@@ -15,6 +15,7 @@ import { FIELDS, FIELD_BY_KEY } from '@/lib/finance/fi/fields-core'
 import { monthsSince, normalizeField } from '@/lib/finance/fi/field-input'
 import { addTimeline } from '@/lib/finance/fi/events'
 import { fiAuth, fiErrorResponse } from '@/lib/finance/fi/route'
+import { openProponent, sealProponent } from '@/lib/finance/fi/pii'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -23,8 +24,9 @@ export async function GET(req: Request, { params }: Ctx) {
   if (!auth.ok) return auth.res
   const { id } = await params
   try {
-    const person = await prisma.financeProponent.findFirst({ where: { id, tenantId: auth.tenantId } })
-    if (!person) return NextResponse.json({ success: false, error: 'Cliente não encontrado.' }, { status: 404 })
+    const row = await prisma.financeProponent.findFirst({ where: { id, tenantId: auth.tenantId } })
+    if (!row) return NextResponse.json({ success: false, error: 'Cliente não encontrado.' }, { status: 404 })
+    const person = openProponent(row)
     const sp = new URL(req.url).searchParams
     const keys = sp.get('all') ? FIELDS.map((f) => f.key) : (sp.get('keys') ?? '').split(',').filter((k) => FIELD_BY_KEY[k]).slice(0, FIELDS.length)
     const out: Record<string, unknown> = {}
@@ -32,7 +34,7 @@ export async function GET(req: Request, { params }: Ctx) {
       const v = (person as Record<string, unknown>)[k]
       out[k] = v instanceof Prisma.Decimal ? Number(v) : v instanceof Date ? v.toISOString().slice(0, 10) : v ?? null
     }
-    return NextResponse.json({ success: true, data: { personType: person.personType, values: out, updatedAt: person.updatedAt } })
+    return NextResponse.json({ success: true, data: { personType: person.personType, values: out, updatedAt: person.updatedAt, anonymized: !!person.anonymizedAt } })
   } catch (err) { return fiErrorResponse(err) }
 }
 
@@ -41,8 +43,10 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!auth.ok) return auth.res
   const { id } = await params
   try {
-    const person = await prisma.financeProponent.findFirst({ where: { id, tenantId: auth.tenantId } })
-    if (!person) return NextResponse.json({ success: false, error: 'Cliente não encontrado.' }, { status: 404 })
+    const row = await prisma.financeProponent.findFirst({ where: { id, tenantId: auth.tenantId } })
+    if (!row) return NextResponse.json({ success: false, error: 'Cliente não encontrado.' }, { status: 404 })
+    if (row.anonymizedAt) return NextResponse.json({ success: false, error: 'Cliente anonimizado (LGPD): o cadastro não pode ser alterado.' }, { status: 409 })
+    const person = openProponent(row)
     const { fields } = z.object({ fields: z.record(z.string().max(40), z.unknown()) }).parse(await req.json())
     const data: Record<string, unknown> = {}
     const errors: Record<string, string> = {}
@@ -63,7 +67,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
       if (rep && !hasRep) { data.representanteNome = rep.nome; data.representanteCpf = rep.documento }
     }
     if (!Object.keys(data).length) return NextResponse.json({ success: true, data: { updated: 0 } })
-    await prisma.financeProponent.update({ where: { id }, data: data as Prisma.FinanceProponentUpdateInput })
+    await prisma.financeProponent.update({ where: { id }, data: sealProponent(data) as Prisma.FinanceProponentUpdateInput })
     const open = await prisma.financeProposal.findMany({ where: { tenantId: auth.tenantId, OR: [{ proponentId: id }, { coProponentId: id }], status: { notIn: ['CANCELADA', 'EXPIRADA'] } }, select: { id: true } })
     const labels = Object.keys(data).filter((k) => FIELD_BY_KEY[k]).map((k) => FIELD_BY_KEY[k].label)
     const changedMsg = labels.length > 6 ? `Cadastro do cliente atualizado (${labels.length} campos).` : `Cadastro do cliente atualizado: ${labels.join(', ')}.`

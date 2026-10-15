@@ -15,6 +15,7 @@ import { zodErrorResponse, num } from '@/lib/finance/finance-service'
 import { fiAuth } from '@/lib/finance/fi/route'
 import { isFiAllowed } from '@/lib/finance/fi-permissions'
 import { maskDoc } from '@/lib/finance/fi/read-model'
+import { docWhere, openProponent, sealProponent } from '@/lib/finance/fi/pii'
 
 export async function GET(req: Request) {
   const auth = await fiAuth(req)
@@ -27,15 +28,15 @@ export async function GET(req: Request) {
     const extra: Record<string, unknown> = {}
     const q = searchParams.get('q')?.trim()
     if (q) {
+      // CPF/CNPJ ficam cifrados: a busca por documento é pelo número completo (índice cego).
+      const digits = q.replace(/\D/g, '')
       extra.OR = [
         { nomeCompleto: { contains: q, mode: 'insensitive' } },
         { razaoSocial: { contains: q, mode: 'insensitive' } },
         { email: { contains: q, mode: 'insensitive' } },
-        ...(q.replace(/\D/g, '').length >= 3 ? [
-          { cpf: { contains: q.replace(/\D/g, '') } },
-          { cnpj: { contains: q.replace(/\D/g, '') } },
-          { celular: { contains: q.replace(/\D/g, '') } },
-        ] : []),
+        ...(digits.length >= 3 ? [{ celular: { contains: digits } }] : []),
+        ...(digits.length === 11 ? [docWhere('cpf', digits)] : []),
+        ...(digits.length === 14 ? [docWhere('cnpj', digits)] : []),
       ]
     }
     const data = await prisma.financeProponent.findMany({
@@ -44,15 +45,16 @@ export async function GET(req: Request) {
       take: 300,
       select: {
         id: true, nomeCompleto: true, cpf: true, celular: true, email: true, personType: true, cnpj: true, razaoSocial: true,
-        occupation: true, cidade: true, estado: true, renda: true, createdAt: true,
+        occupation: true, cidade: true, estado: true, renda: true, rendaEnc: true, createdAt: true,
         _count: { select: { proposals: true } },
       },
     })
     return NextResponse.json({
       success: true,
-      data: data.map(({ _count, ...p }) => ({
-        ...p, cpf: full ? p.cpf : maskDoc(p.cpf), cnpj: full ? p.cnpj : maskDoc(p.cnpj), renda: full ? num(p.renda) : null, proposals: _count.proposals,
-      })),
+      data: data.map(({ _count, ...row }) => {
+        const p = openProponent(row)
+        return { ...p, cpf: full ? p.cpf : maskDoc(p.cpf), cnpj: full ? p.cnpj : maskDoc(p.cnpj), renda: full ? num(p.renda) : null, proposals: _count.proposals }
+      }),
     })
   } catch (err) {
     return handlePrismaError(err)
@@ -66,10 +68,10 @@ export async function POST(req: Request) {
 
   try {
     const d = createProponentSchema.parse(await req.json())
-    const dup = await prisma.financeProponent.findFirst({ where: { tenantId, cpf: d.cpf.replace(/\D/g, '') }, select: { id: true } })
+    const dup = await prisma.financeProponent.findFirst({ where: { tenantId, ...docWhere('cpf', d.cpf) }, select: { id: true } })
     if (dup) return NextResponse.json({ success: false, error: 'Já existe um cliente com este CPF na loja.', id: dup.id }, { status: 409 })
     const proponent = await prisma.financeProponent.create({
-      data: {
+      data: sealProponent({
         tenantId,
         nomeCompleto: d.nomeCompleto, dataNascimento: d.dataNascimento, cpf: d.cpf.replace(/\D/g, ''), rg: d.rg,
         nomeMae: d.nomeMae, nomePai: d.nomePai, email: d.email, celular: d.celular, telefoneFixo: d.telefoneFixo ?? null,
@@ -81,10 +83,10 @@ export async function POST(req: Request) {
         empresaCep: d.empresaCep ?? null, empresaLogradouro: d.empresaLogradouro ?? null, empresaBairro: d.empresaBairro ?? null,
         empresaCidade: d.empresaCidade ?? null, empresaEstado: d.empresaEstado ?? null, empresaNumero: d.empresaNumero ?? null,
         empresaComplemento: d.empresaComplemento ?? null, notes: d.notes ?? null, createdById: user.id,
-      },
+      }),
     })
     await createSafeAuditLog({ userId: user.id, tenantId, action: 'CREATE', entity: 'FinanceProponent', entityId: proponent.id, userName: user.name, userRole: user.role })
-    return NextResponse.json({ success: true, data: proponent }, { status: 201 })
+    return NextResponse.json({ success: true, data: openProponent(proponent) }, { status: 201 })
   } catch (err) {
     if (err instanceof ZodError) return zodErrorResponse(err)
     return handlePrismaError(err)

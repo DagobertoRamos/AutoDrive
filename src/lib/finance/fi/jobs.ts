@@ -8,6 +8,8 @@
 //   4. Retenção LGPD dos arquivos de documentos.
 //   5. Site: simulação que falhou num banco conectado é tentada de novo (1 h);
 //      ficha do site parada sem envio → aviso para a equipe de F&I.
+//   6. LGPD: cifra dados pessoais antigos (em lotes), apaga o conteúdo bruto
+//      dos webhooks vencidos e anonimiza titulares além do prazo de guarda.
 // Cada item é isolado: falha de um não derruba os outros e fica registrada.
 // =============================================================================
 
@@ -18,9 +20,11 @@ import { purgeExpiredDocuments } from './documents'
 import { alertStalledSiteSimulations, runSiteAutoSimulation } from './site-auto'
 import { readResult } from './site-auto-core'
 import { getBankProvider, listBankProviders } from './gateway/registry'
+import { anonymizeExpired, purgeWebhookPayloads } from './lgpd'
+import { sealLegacyProponents } from './pii'
 
 export async function runFiJobs(now = new Date()) {
-  const out = { stuck: 0, verified: 0, verifyErrors: 0, polled: 0, expired: 0, purged: 0, siteRetried: 0, siteStalledAlerts: 0 }
+  const out = { stuck: 0, verified: 0, verifyErrors: 0, polled: 0, expired: 0, purged: 0, siteRetried: 0, siteStalledAlerts: 0, piiSealed: 0, webhooksPurged: 0, anonymized: 0 }
 
   const stuck = await prisma.financeProposalSubmission.findMany({ where: { status: 'ENVIANDO', submittedAt: { lt: new Date(now.getTime() - 2 * 60_000) } }, select: { id: true }, take: 100 })
   for (const s of stuck) {
@@ -80,5 +84,9 @@ export async function runFiJobs(now = new Date()) {
     if (out.siteRetried >= 20) break
   }
   out.siteStalledAlerts = await alertStalledSiteSimulations(now).catch((e) => { console.error('[fi/jobs] alerta de parada', e instanceof Error ? e.message : e); return 0 })
+
+  out.piiSealed = await sealLegacyProponents(prisma, { max: 500 }).then((r) => r.sealed).catch((e) => { console.error('[fi/jobs] cifra de dados pessoais', e instanceof Error ? e.message : e); return 0 })
+  out.webhooksPurged = await purgeWebhookPayloads(now).catch((e) => { console.error('[fi/jobs] retenção de webhooks', e instanceof Error ? e.message : e); return 0 })
+  out.anonymized = await anonymizeExpired(now).catch((e) => { console.error('[fi/jobs] anonimização', e instanceof Error ? e.message : e); return 0 })
   return out
 }

@@ -33,6 +33,7 @@ import { COMMON_REQUIRED, missingForBanks, sanitizeFieldList, type FieldDef, typ
 import { addTimeline, notifyRoles, notifyWatchers, reflectOnCrm, type CrmMilestone } from './events'
 import { resolveBank, type ResolvedBank } from './gateway/resolve'
 import { BankGatewayError, type ApplicantPayload, type BankDecision, type ProposalTerms } from './gateway/types'
+import { PII_INTERNAL_FIELDS, openProposalPeople } from './pii'
 
 // ── Tipos públicos ────────────────────────────────────────────────────────────
 export interface Actor { id: string; name?: string | null; role: string }
@@ -97,7 +98,7 @@ export function applicantFrom(p: Record<string, unknown>, co: Record<string, unk
   const clean = (o: Record<string, unknown>) => {
     const out: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(o)) {
-      if (['id', 'tenantId', 'createdAt', 'updatedAt', 'createdById', 'notes', 'personId', 'customerId'].includes(k)) continue
+      if (['id', 'tenantId', 'createdAt', 'updatedAt', 'createdById', 'notes', 'personId', 'customerId', 'anonymizedAt', ...PII_INTERNAL_FIELDS].includes(k)) continue
       if (v == null || v === '') continue
       out[k] = v instanceof Prisma.Decimal ? Number(v) : v instanceof Date ? v.toISOString().slice(0, 10) : v
     }
@@ -139,9 +140,11 @@ export async function termsWithVehicle(p: Parameters<typeof termsFrom>[0] & { ve
 }
 
 export async function loadFull(proposalId: string) {
-  const p = await prisma.financeProposal.findUnique({ where: { id: proposalId }, include: { proponent: true, coProponent: true } })
-  if (!p) throw new FiError('Ficha não encontrada.', 404)
-  if (!p.tenantId) throw new FiError('Ficha sem loja vinculada.', 400)
+  const row = await prisma.financeProposal.findUnique({ where: { id: proposalId }, include: { proponent: true, coProponent: true } })
+  if (!row) throw new FiError('Ficha não encontrada.', 404)
+  if (!row.tenantId) throw new FiError('Ficha sem loja vinculada.', 400)
+  // Dados pessoais decifrados só aqui, no servidor (bancos e validação de campos).
+  const p = openProposalPeople(row)
   return p as typeof p & { tenantId: string }
 }
 

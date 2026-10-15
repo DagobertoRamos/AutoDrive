@@ -17,6 +17,7 @@ import { bankRequirements, ensureFiCode, personTypeOf } from './orchestrator'
 import { resolveBank } from './gateway/resolve'
 import { CONNECTION_META } from './gateway/registry'
 import { formalizationLinkOf } from './bank-actions'
+import { openProposalPeople } from './pii'
 
 const num = (v: unknown): number | null => (v == null ? null : Number(v))
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null)
@@ -41,10 +42,10 @@ export interface FiMoney { funding: MoneyEntry | null; return?: MoneyEntry | nul
 
 export async function buildProposalView(proposalId: string, perms: Perms) {
   await ensureFiCode(proposalId)
-  const p = await prisma.financeProposal.findUniqueOrThrow({
+  const p = openProposalPeople(await prisma.financeProposal.findUniqueOrThrow({
     where: { id: proposalId },
-    include: { proponent: true, coProponent: { select: { id: true, nomeCompleto: true, razaoSocial: true, personType: true, cpf: true, cnpj: true } }, deal: { select: { id: true, dealNumber: true, status: true } } },
-  })
+    include: { proponent: true, coProponent: { select: { id: true, nomeCompleto: true, razaoSocial: true, personType: true } }, deal: { select: { id: true, dealNumber: true, status: true } } },
+  }))
   const tenantId = p.tenantId!
   const [subs, docs, events, tenantBanks] = await Promise.all([
     prisma.financeProposalSubmission.findMany({ where: { proposalId }, orderBy: [{ bankId: 'asc' }, { attemptVersion: 'desc' }] }),

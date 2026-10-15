@@ -53,6 +53,9 @@ export const lgpdSchema = z.object({
   privacyVersion:        z.string().trim().min(1).max(30).default('1'),
   privacyUrl:            z.string().trim().url().max(300).optional().or(z.literal('')),
   documentRetentionDays: z.number().int().min(30).max(3650).default(180),
+  // Pedidos do titular / retenção (lgpd-core.ts): 0 desliga a anonimização automática.
+  anonymizeAfterDays:          z.number().int().min(0).max(7300).optional(),
+  webhookPayloadRetentionDays: z.number().int().min(7).max(3650).optional(),
 })
 
 // F&I Core — simulação do site (estimativa com taxa de referência da loja; nunca é aprovação).

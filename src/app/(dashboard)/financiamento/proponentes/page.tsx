@@ -7,13 +7,14 @@
 // =============================================================================
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Pencil, Plus, Trash2, Users } from 'lucide-react'
+import { Download, Pencil, Plus, ShieldOff, Trash2, Users } from 'lucide-react'
 import { useSession } from 'next-auth/react'
 import { maskCNPJ, maskCPF, maskPhone } from '@/lib/masks'
 import SearchBox from '@/components/reports/SearchBox'
 import { FieldLabel } from '@/components/ui/field'
 import { CadastroForm, internalEndpoints } from '@/components/fi/CadastroForm'
 import { api, btnPrimary, btnSecondary, inputClass, Modal } from '@/components/fi/ui'
+import { canHandleTitularRequest } from '@/lib/finance/fi/lgpd-core'
 
 interface Row { id: string; personType: string; nomeCompleto: string; razaoSocial: string | null; cpf: string | null; cnpj: string | null; celular: string | null; email: string | null; cidade: string | null; estado: string | null; proposals: number }
 
@@ -86,6 +87,7 @@ export default function ProponentesPage() {
       {editing && (
         <Modal title={`Ficha cadastral — ${editing.name}`} onClose={() => { setEditing(null); load() }} xl>
           <Cadastro id={editing.id} role={role} />
+          {canHandleTitularRequest(role) && <TitularLgpd id={editing.id} onAnonymized={() => { setEditing(null); load() }} />}
         </Modal>
       )}
     </div>
@@ -95,6 +97,41 @@ export default function ProponentesPage() {
 function Cadastro({ id, role }: { id: string; role: string | undefined }) {
   const endpoints = useMemo(() => internalEndpoints(id, role), [id, role])
   return <CadastroForm endpoints={endpoints} highlight />
+}
+
+/** Pedidos do titular (LGPD) — discreto, só para gestores. */
+function TitularLgpd({ id, onAnonymized }: { id: string; onAnonymized: () => void }) {
+  const [msg, setMsg] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const exportar = async () => {
+    setBusy(true); setMsg(null)
+    const res = await fetch(`/api/financing/proponents/${id}/titular`).catch(() => null)
+    setBusy(false)
+    if (!res?.ok) { setMsg((await res?.json().catch(() => null))?.error ?? 'Não foi possível exportar.'); return }
+    const url = URL.createObjectURL(await res.blob())
+    const a = document.createElement('a'); a.href = url; a.download = `dados-titular-${id}.json`; a.click()
+    URL.revokeObjectURL(url)
+  }
+  const anonimizar = async () => {
+    const typed = prompt('Anonimizar apaga de vez os dados pessoais deste cliente (nome, documentos, contatos, endereço, renda e arquivos). Fichas pagas e o financeiro continuam. Não dá para desfazer.\n\nDigite ANONIMIZAR para confirmar:')
+    if (typed?.trim().toUpperCase() !== 'ANONIMIZAR') return
+    const note = prompt('Observação para a auditoria (ex.: protocolo do pedido do titular):') ?? undefined
+    setBusy(true); setMsg(null)
+    const r = await api(`/api/financing/proponents/${id}/titular`, { method: 'POST', body: { confirm: 'ANONIMIZAR', note } })
+    setBusy(false)
+    if (!r.ok) { setMsg(r.error); return }
+    onAnonymized()
+  }
+
+  return (
+    <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-gray-100 pt-3 text-xs text-gray-400">
+      <span>Pedido do titular (LGPD):</span>
+      <button type="button" onClick={exportar} disabled={busy} className="inline-flex items-center gap-1 hover:text-gray-700"><Download size={13} />Exportar dados</button>
+      <button type="button" onClick={anonimizar} disabled={busy} className="inline-flex items-center gap-1 hover:text-red-600"><ShieldOff size={13} />Anonimizar</button>
+      {msg && <span className="w-full text-right text-red-600" role="alert">{msg}</span>}
+    </div>
+  )
 }
 
 function QuickCreate({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string, name: string) => void }) {
