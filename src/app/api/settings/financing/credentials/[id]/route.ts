@@ -16,6 +16,7 @@ import { zodErrorResponse, ownsTenant } from '@/lib/finance/finance-service'
 import { encryptSecrets, decryptSecretsStrict, maskSecret, isCryptoConfigured, SecretsDecryptError } from '@/lib/finance/crypto'
 import { assertModuleEnabled } from '@/lib/tenant-modules'
 import { EXTRA_CREDENTIAL_KEYS } from '@/lib/finance/fi/gateway/credential-specs'
+import { isSignatureCredentialLabel } from '@/lib/finance/fi/signature/specs'
 
 type Ctx = { params: Promise<{ id: string }> }
 const notFound = () => NextResponse.json({ success: false, error: 'Credencial não encontrada.' }, { status: 404 })
@@ -56,7 +57,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
   try {
     const existing = await prisma.financeCredential.findUnique({ where: { id } })
-    if (!existing) return notFound()
+    // Credencial de assinatura eletrônica tem rota própria (/api/settings/financing/signature).
+    if (!existing || (!existing.bankId && isSignatureCredentialLabel(existing.label))) return notFound()
     if (!ownsTenant(user.role, tid, existing.tenantId)) return forbiddenResponse('Credencial de outro tenant.')
 
     const d = updateCredentialSchema.parse(await req.json())
@@ -101,7 +103,8 @@ export async function DELETE(req: Request, { params }: Ctx) {
   const { id } = await params
   try {
     const existing = await prisma.financeCredential.findUnique({ where: { id } })
-    if (!existing) return notFound()
+    // Credencial de assinatura eletrônica tem rota própria (/api/settings/financing/signature).
+    if (!existing || (!existing.bankId && isSignatureCredentialLabel(existing.label))) return notFound()
     if (!ownsTenant(user.role, tid, existing.tenantId)) return forbiddenResponse('Credencial de outro tenant.')
     await prisma.financeCredential.delete({ where: { id } })
     await createSafeAuditLog({ userId: user.id, tenantId: existing.tenantId, action: 'DELETE', entity: 'FinanceCredential', entityId: id, userName: user.name, userRole: user.role })

@@ -17,6 +17,9 @@ import { bankRequirements, ensureFiCode, personTypeOf } from './orchestrator'
 import { resolveBank } from './gateway/resolve'
 import { CONNECTION_META } from './gateway/registry'
 import { formalizationLinkOf } from './bank-actions'
+import { resolveSignature, SIGNATURE_CONNECTION_LABEL } from './signature/resolve'
+import { readSignatureState } from './signature/state-core'
+import { signatureViewOf } from './signature/service'
 
 const num = (v: unknown): number | null => (v == null ? null : Number(v))
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null)
@@ -111,6 +114,16 @@ export async function buildProposalView(proposalId: string, perms: Perms) {
   }))
   const apiOf = new Map(connections.map((c) => [c.bankId, c.api]))
   const formalizationLink = perms.formalizar ? formalizationLinkOf(p.originMeta) : null
+  // Assinatura eletrônica do contrato DA LOJA (conta da loja no provedor).
+  const signature = perms.formalizar ? await (async () => {
+    const r = await resolveSignature(tenantId)
+    return {
+      live: r.live, providerName: r.provider?.name ?? null, hint: r.live ? null : SIGNATURE_CONNECTION_LABEL[r.state],
+      envelope: signatureViewOf(readSignatureState(p.originMeta), { withLinks: true }),
+      /** PDFs já anexados à ficha que podem ir para assinatura. */
+      pdfs: perms.acessarDocumentos !== false ? docs.filter((d) => (d.storageKey || d.fileUrl) && (d.mimeType === 'application/pdf' || /\.pdf$/i.test(d.fileName ?? ''))).map((d) => ({ id: d.id, type: d.type, fileName: d.fileName })) : [],
+    }
+  })() : null
 
   const na = nextAction({
     status: p.status, missingFields: miss.common.length,
@@ -183,6 +196,7 @@ export async function buildProposalView(proposalId: string, perms: Perms) {
       funding: { status: p.fundingStatus, meta: FUNDING_META[p.fundingStatus as keyof typeof FUNDING_META] ?? metaOf('funding', p.fundingStatus), expectedAt: iso(p.fundingExpectedAt), paidAt: iso(p.fundedAt), amount: num(p.fundedAmount), waitingDays },
       contractNumber: p.contractNumber, contractSignedAt: iso(p.contractSignedAt), approvedValue: num(p.approvedValue), monthlyPayment: num(p.monthlyPayment),
       formalizationLink,
+      signature,
       /** O banco da proposta escolhida gera a formalização digital pela integração? */
       digitalFormalization: (() => {
         const sel = subs.find((x) => x.id === p.selectedSubmissionId)

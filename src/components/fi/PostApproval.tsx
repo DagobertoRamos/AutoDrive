@@ -10,6 +10,7 @@ import type { ProposalView } from '@/lib/finance/fi/read-model'
 import { HelpHint } from '@/components/ui/help-hint'
 import { FieldLabel } from '@/components/ui/field'
 import { MoneyInput } from '@/components/ui/money-input'
+import { StoreSignature } from './StoreSignature'
 import { Alert, api, brlOrDash, btnPrimary, btnSecondary, dateBR, Drawer, inputClass, StatusBadge } from './ui'
 
 const NEXT: Record<'formalization' | 'lien' | 'funding', Record<string, { to: string; label: string }[]>> = {
@@ -68,6 +69,7 @@ export function PostApproval({ view, canFormalize, onChanged }: { view: Proposal
         ))}
       </ol>
       {canFormalize && (pa.digitalFormalization || pa.formalizationLink) && <DigitalFormalization view={view} onChanged={onChanged} />}
+      {canFormalize && pa.signature && (pa.signature.envelope || (pa.signature.live && view.status === 'APROVADA' && view.selectedSubmissionId)) && <StoreSignature view={view} sig={pa.signature} onChanged={onChanged} />}
       {open && <StepDrawer view={view} kind={open} onClose={() => setOpen(null)} onDone={onChanged} />}
     </>
   )
