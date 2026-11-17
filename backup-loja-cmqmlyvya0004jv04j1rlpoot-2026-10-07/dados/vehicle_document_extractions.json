@@ -1,0 +1,3251 @@
+[
+ {
+  "id": "0de2a9ca-270d-48eb-aa4f-4a079bfcc1d7",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "documentHash": "e83ead3f4ed5e33f5824525a3f50cd188a90cec7de528aa14d034556cc0642bb",
+  "nativeText": null,
+  "extractedData": {
+   "fields": {
+    "brand": {
+     "field": "brand",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "color": {
+     "field": "color",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "model": {
+     "field": "model",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "plate": {
+     "field": "plate",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "chassis": {
+     "field": "chassis",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "powerCv": {
+     "field": "powerCv",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "renavam": {
+     "field": "renavam",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "version": {
+     "field": "version",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "bodyType": {
+     "field": "bodyType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "fuelType": {
+     "field": "fuelType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "modelYear": {
+     "field": "modelYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "ownerName": {
+     "field": "ownerName",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "vehicleGroup": {
+     "field": "vehicleGroup",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.9,
+     "displayValue": "UNKNOWN",
+     "requiresReview": false,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "ownerDocument": {
+     "field": "ownerDocument",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "displacementCc": {
+     "field": "displacementCc",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "manufactureYear": {
+     "field": "manufactureYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "transmissionType": {
+     "field": "transmissionType",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.8,
+     "displayValue": "UNKNOWN",
+     "requiresReview": true,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "officialSpeciesType": {
+     "field": "officialSpeciesType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "engineCommercialLabel": {
+     "field": "engineCommercialLabel",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": null,
+     "confidence": 0.8,
+     "displayValue": "",
+     "requiresReview": false,
+     "normalizedValue": null,
+     "validationStatus": "VALID"
+    }
+   },
+   "status": "PARTIAL",
+   "confidence": "low",
+   "missingFields": [
+    "plate",
+    "chassis",
+    "renavam",
+    "model",
+    "manufactureYear",
+    "modelYear"
+   ],
+   "parserVersion": 4
+  },
+  "createdAt": "2026-07-14T15:28:28.090Z",
+  "updatedAt": "2026-07-14T15:28:28.090Z"
+ },
+ {
+  "id": "374ffae4-9e56-46b3-a7bc-fa18ffb75ede",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "documentHash": "285d338f7342adc91861ca8055c091038cb778173be0d92c0340c3afdc44f879",
+  "nativeText": null,
+  "extractedData": {
+   "fields": {
+    "brand": {
+     "field": "brand",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "color": {
+     "field": "color",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "model": {
+     "field": "model",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "plate": {
+     "field": "plate",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "chassis": {
+     "field": "chassis",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "powerCv": {
+     "field": "powerCv",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "renavam": {
+     "field": "renavam",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "version": {
+     "field": "version",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "bodyType": {
+     "field": "bodyType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "fuelType": {
+     "field": "fuelType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "modelYear": {
+     "field": "modelYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "ownerName": {
+     "field": "ownerName",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "vehicleGroup": {
+     "field": "vehicleGroup",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.9,
+     "displayValue": "UNKNOWN",
+     "requiresReview": false,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "ownerDocument": {
+     "field": "ownerDocument",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "displacementCc": {
+     "field": "displacementCc",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "manufactureYear": {
+     "field": "manufactureYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "transmissionType": {
+     "field": "transmissionType",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.8,
+     "displayValue": "UNKNOWN",
+     "requiresReview": true,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "officialSpeciesType": {
+     "field": "officialSpeciesType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "engineCommercialLabel": {
+     "field": "engineCommercialLabel",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": null,
+     "confidence": 0.8,
+     "displayValue": "",
+     "requiresReview": false,
+     "normalizedValue": null,
+     "validationStatus": "VALID"
+    }
+   },
+   "status": "PARTIAL",
+   "confidence": "low",
+   "missingFields": [
+    "plate",
+    "chassis",
+    "renavam",
+    "model",
+    "manufactureYear",
+    "modelYear"
+   ],
+   "parserVersion": 4
+  },
+  "createdAt": "2026-07-14T15:29:13.859Z",
+  "updatedAt": "2026-07-14T15:29:13.859Z"
+ },
+ {
+  "id": "98402bd1-8595-4f73-ba7e-4c1b8dcbe45a",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "documentHash": "8697f858a8f49f8564af523e6659f21a8d3c229dd65bb6376586a6fd9d94e2db",
+  "nativeText": null,
+  "extractedData": {
+   "fields": {
+    "brand": {
+     "field": "brand",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "color": {
+     "field": "color",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "model": {
+     "field": "model",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "plate": {
+     "field": "plate",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "chassis": {
+     "field": "chassis",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "powerCv": {
+     "field": "powerCv",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "renavam": {
+     "field": "renavam",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "version": {
+     "field": "version",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "bodyType": {
+     "field": "bodyType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "fuelType": {
+     "field": "fuelType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "modelYear": {
+     "field": "modelYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "ownerName": {
+     "field": "ownerName",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "vehicleGroup": {
+     "field": "vehicleGroup",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.9,
+     "displayValue": "UNKNOWN",
+     "requiresReview": false,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "ownerDocument": {
+     "field": "ownerDocument",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "displacementCc": {
+     "field": "displacementCc",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "manufactureYear": {
+     "field": "manufactureYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "transmissionType": {
+     "field": "transmissionType",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.8,
+     "displayValue": "UNKNOWN",
+     "requiresReview": true,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "officialSpeciesType": {
+     "field": "officialSpeciesType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "engineCommercialLabel": {
+     "field": "engineCommercialLabel",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": null,
+     "confidence": 0.8,
+     "displayValue": "",
+     "requiresReview": false,
+     "normalizedValue": null,
+     "validationStatus": "VALID"
+    }
+   },
+   "status": "PARTIAL",
+   "confidence": "low",
+   "missingFields": [
+    "plate",
+    "chassis",
+    "renavam",
+    "model",
+    "manufactureYear",
+    "modelYear"
+   ],
+   "parserVersion": 4
+  },
+  "createdAt": "2026-07-15T10:39:05.116Z",
+  "updatedAt": "2026-07-15T10:39:05.116Z"
+ },
+ {
+  "id": "49bc22cb-0a8c-4fb5-876a-eb5acf346e1d",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "documentHash": "4cd2daed5ebb376eb22358913fb966753fbabf4233c988b075d75440e6615d7f",
+  "nativeText": null,
+  "extractedData": {
+   "fields": {
+    "brand": {
+     "field": "brand",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": "NISSAN",
+     "confidence": 0.8,
+     "displayValue": "NISSAN",
+     "requiresReview": false,
+     "normalizedValue": "NISSAN",
+     "validationStatus": "VALID"
+    },
+    "color": {
+     "field": "color",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": "PRATA",
+     "confidence": 0.8,
+     "displayValue": "PRATA",
+     "requiresReview": false,
+     "normalizedValue": "PRATA",
+     "validationStatus": "VALID"
+    },
+    "model": {
+     "field": "model",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": "TIIDA",
+     "confidence": 0.8,
+     "displayValue": "TIIDA",
+     "requiresReview": false,
+     "normalizedValue": "TIIDA",
+     "validationStatus": "VALID"
+    },
+    "plate": {
+     "field": "plate",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "chassis": {
+     "field": "chassis",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "powerCv": {
+     "field": "powerCv",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "renavam": {
+     "field": "renavam",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": "00497251248",
+     "confidence": 0.8,
+     "displayValue": "00497251248",
+     "requiresReview": true,
+     "normalizedValue": "00497251248",
+     "validationStatus": "VALID"
+    },
+    "version": {
+     "field": "version",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": "18SL FLEX",
+     "confidence": 0.8,
+     "displayValue": "18SL FLEX",
+     "requiresReview": false,
+     "normalizedValue": "18SL FLEX",
+     "validationStatus": "VALID"
+    },
+    "bodyType": {
+     "field": "bodyType",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "fuelType": {
+     "field": "fuelType",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": "FLEX",
+     "confidence": 0.8,
+     "displayValue": "FLEX",
+     "requiresReview": false,
+     "normalizedValue": "FLEX",
+     "validationStatus": "VALID"
+    },
+    "modelYear": {
+     "field": "modelYear",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "ownerName": {
+     "field": "ownerName",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "vehicleGroup": {
+     "field": "vehicleGroup",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.9,
+     "displayValue": "UNKNOWN",
+     "requiresReview": false,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "ownerDocument": {
+     "field": "ownerDocument",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "displacementCc": {
+     "field": "displacementCc",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "manufactureYear": {
+     "field": "manufactureYear",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "transmissionType": {
+     "field": "transmissionType",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.8,
+     "displayValue": "UNKNOWN",
+     "requiresReview": true,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "officialSpeciesType": {
+     "field": "officialSpeciesType",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "engineCommercialLabel": {
+     "field": "engineCommercialLabel",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": null,
+     "confidence": 0.8,
+     "displayValue": "",
+     "requiresReview": false,
+     "normalizedValue": null,
+     "validationStatus": "VALID"
+    }
+   },
+   "qrCode": {
+    "found": false
+   },
+   "status": "PARTIAL",
+   "ocrLength": 674,
+   "confidence": "low",
+   "missingFields": [
+    "plate",
+    "chassis",
+    "manufactureYear",
+    "modelYear"
+   ],
+   "parserVersion": 4
+  },
+  "createdAt": "2026-07-14T01:16:55.881Z",
+  "updatedAt": "2026-07-14T01:16:57.991Z"
+ },
+ {
+  "id": "f3bac2b1-bdc6-47c9-b790-54d9b0ef376a",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "documentHash": "5b348a550c6c93f8c1b8e056e0462b54342d0eee51d4cd5ecaa06f6af727b16e",
+  "nativeText": null,
+  "extractedData": {
+   "fields": {
+    "brand": {
+     "field": "brand",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "color": {
+     "field": "color",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "model": {
+     "field": "model",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "plate": {
+     "field": "plate",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "chassis": {
+     "field": "chassis",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "powerCv": {
+     "field": "powerCv",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "renavam": {
+     "field": "renavam",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "version": {
+     "field": "version",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "bodyType": {
+     "field": "bodyType",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "fuelType": {
+     "field": "fuelType",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "modelYear": {
+     "field": "modelYear",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "ownerName": {
+     "field": "ownerName",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "vehicleGroup": {
+     "field": "vehicleGroup",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.9,
+     "displayValue": "UNKNOWN",
+     "requiresReview": false,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "ownerDocument": {
+     "field": "ownerDocument",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "displacementCc": {
+     "field": "displacementCc",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "manufactureYear": {
+     "field": "manufactureYear",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "transmissionType": {
+     "field": "transmissionType",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.8,
+     "displayValue": "UNKNOWN",
+     "requiresReview": true,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "officialSpeciesType": {
+     "field": "officialSpeciesType",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "engineCommercialLabel": {
+     "field": "engineCommercialLabel",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": null,
+     "confidence": 0.8,
+     "displayValue": "",
+     "requiresReview": false,
+     "normalizedValue": null,
+     "validationStatus": "VALID"
+    }
+   },
+   "qrCode": {
+    "found": false
+   },
+   "status": "PARTIAL",
+   "ocrLength": 1385,
+   "confidence": "low",
+   "missingFields": [
+    "plate",
+    "chassis",
+    "renavam",
+    "model",
+    "manufactureYear",
+    "modelYear"
+   ],
+   "parserVersion": 4
+  },
+  "createdAt": "2026-07-15T12:01:00.580Z",
+  "updatedAt": "2026-07-15T12:01:12.929Z"
+ },
+ {
+  "id": "bb050ce7-b7a0-4c12-97f7-1359109ed45b",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "documentHash": "330560182206e081851cc63f80f63ea169d378e469013d81be071c91532d2a61",
+  "nativeText": "Valide este QRCode com app Vio\nREPÚBLICA FEDERATIVA DO BRASIL\nMINISTÉRIO DOS TRANSPORTES\nSECRETARIA NACIONAL DE TRÂNSITO - SENATRAN\nCÓDIGO RENAVAM\nDETRAN-\nCERTIFICADO DE REGISTRO E LICENCIAMENTO DE VEÍCULO - DIGITAL\nANO FABRICAÇÃO\nASSINADO DIGITALMENTE PELO DETRAN\nCATEGORIA\nCAPACIDADE\nPOTÊNCIA/CILINDRADA\nPESO BRUTO TOTAL\nCMTEIXOSLOTAÇÃO\nANO MODELO\nPLACAEXERCÍCIO\nMOTOR\nCARROCERIA\nINFORMAÇÕES DO SEGURO DPVAT\nOBSERVAÇÕES DO VEÍCULO\nNOME\nLOCAL\nDATA\nCPF / CNPJ\nMENSAGENS SENATRAN\nVocê Sabia?\nDADOS DO SEGURO DPVAT\nREPASSE OBRIGATÓRIO AO\nFUNDO NACIONAL DE SAÚDE (R$)\nCAT. TARIFDATA DE QUITAÇÃOPAGAMENTO\nCUSTO DO\nBILHETE (R$)\nCUSTO EFETIVO\nDO SEGURO (R$)\nREPASSE OBRIGATÓRIO AO\nDEPARTAMENTO NACIONAL DE\nTRÂNSITO (R$)\nVALOR DO IOF (R$)VALOR TOTAL A SER PAGO\nPELO SEGURADO (R$)\nCOTA ÚNICAPARCELADO\nNÚMERO DO CRV\nMARCA / MODELO / VERSÃO\nPLACA ANTERIOR / UFCHASSI\nCOR PREDOMINANTE\nESPÉCIE / TIPO\nCOMBUSTÍVEL\nCÓDIGO DE SEGURANÇA DO CLACAT\nQRCode\nNa Carteira Digital de Trânsito - CDT, você tem acesso ao CRLV, à CNH e \nainda ganha desconto de 40% nas infrações, além de muitos outros \nserviços de trânsito, sem nenhum custo!\nLeia o QR Code e baixe agora.\n01414194991\nTCP6A692026\n20242025\n244152788100\n05118001028***\nFIAT/MOBI LIKE\nPASSAGEIRO AUTOMOVEL\n*******/**9BD341ACSSY993890\nBRANCAALCOOL/GASOLINA\nPARTICULAR\n*.*\n74CV/9991.36\n4635317050649941.76205P\nNãO APLICAVEL\nARVAL BRASIL LTDA\n07.063.698/0003-03\nBELO HORIZONTE MG31/01/2026\nBENEF. TRIBUTARIO 24/09/2025\n**\n***\n***\nMG\n*\nDocumento emitido por DETRAN MG (364525021238DD00) em 05/02/2026 às 03:10:44.",
+  "extractedData": {
+   "fields": {
+    "brand": {
+     "field": "brand",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "FIAT",
+     "confidence": 0.95,
+     "displayValue": "FIAT",
+     "requiresReview": false,
+     "normalizedValue": "FIAT",
+     "validationStatus": "VALID"
+    },
+    "color": {
+     "field": "color",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "BRANCA",
+     "confidence": 0.95,
+     "displayValue": "BRANCA",
+     "requiresReview": false,
+     "normalizedValue": "BRANCA",
+     "validationStatus": "VALID"
+    },
+    "model": {
+     "field": "model",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "MOBI",
+     "confidence": 0.95,
+     "displayValue": "MOBI",
+     "requiresReview": false,
+     "normalizedValue": "MOBI",
+     "validationStatus": "VALID"
+    },
+    "plate": {
+     "field": "plate",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "TCP6A69",
+     "confidence": 0.95,
+     "displayValue": "TCP6A69",
+     "requiresReview": false,
+     "normalizedValue": "TCP6A69",
+     "validationStatus": "VALID"
+    },
+    "chassis": {
+     "field": "chassis",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "9BD341ACSSY993890",
+     "confidence": 0.95,
+     "displayValue": "9BD341ACSSY993890",
+     "requiresReview": true,
+     "normalizedValue": "9BD341ACSSY993890",
+     "validationStatus": "VALID"
+    },
+    "powerCv": {
+     "field": "powerCv",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "74",
+     "confidence": 0.95,
+     "displayValue": "74",
+     "requiresReview": false,
+     "normalizedValue": 74,
+     "validationStatus": "VALID"
+    },
+    "renavam": {
+     "field": "renavam",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "01414194991",
+     "confidence": 0.95,
+     "displayValue": "01414194991",
+     "requiresReview": false,
+     "normalizedValue": "01414194991",
+     "validationStatus": "VALID"
+    },
+    "version": {
+     "field": "version",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "LIKE",
+     "confidence": 0.95,
+     "displayValue": "LIKE",
+     "requiresReview": false,
+     "normalizedValue": "LIKE",
+     "validationStatus": "VALID"
+    },
+    "bodyType": {
+     "field": "bodyType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "fuelType": {
+     "field": "fuelType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "FLEX",
+     "confidence": 0.95,
+     "displayValue": "FLEX",
+     "requiresReview": false,
+     "normalizedValue": "FLEX",
+     "validationStatus": "VALID"
+    },
+    "modelYear": {
+     "field": "modelYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "2025",
+     "confidence": 0.95,
+     "displayValue": "2025",
+     "requiresReview": false,
+     "normalizedValue": 2025,
+     "validationStatus": "VALID"
+    },
+    "ownerName": {
+     "field": "ownerName",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "vehicleGroup": {
+     "field": "vehicleGroup",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.9,
+     "displayValue": "UNKNOWN",
+     "requiresReview": false,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "ownerDocument": {
+     "field": "ownerDocument",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "displacementCc": {
+     "field": "displacementCc",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "999",
+     "confidence": 0.95,
+     "displayValue": "999",
+     "requiresReview": false,
+     "normalizedValue": 999,
+     "validationStatus": "VALID"
+    },
+    "manufactureYear": {
+     "field": "manufactureYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "2024",
+     "confidence": 0.95,
+     "displayValue": "2024",
+     "requiresReview": false,
+     "normalizedValue": 2024,
+     "validationStatus": "VALID"
+    },
+    "transmissionType": {
+     "field": "transmissionType",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.8,
+     "displayValue": "UNKNOWN",
+     "requiresReview": true,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "officialSpeciesType": {
+     "field": "officialSpeciesType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "engineCommercialLabel": {
+     "field": "engineCommercialLabel",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "1.0",
+     "confidence": 0.8,
+     "displayValue": "1.0",
+     "requiresReview": true,
+     "normalizedValue": "1.0",
+     "validationStatus": "VALID"
+    }
+   },
+   "status": "SUCCESS",
+   "confidence": "high",
+   "missingFields": [],
+   "parserVersion": 4
+  },
+  "createdAt": "2026-07-10T23:55:57.172Z",
+  "updatedAt": "2026-07-15T11:37:32.994Z"
+ },
+ {
+  "id": "5a9bd6ee-c1cd-4149-8499-0810aa12a3fe",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "documentHash": "c6710190e8962f4d140faa420ecbda7508f4ca401175b51a5450d383aca19c32",
+  "nativeText": null,
+  "extractedData": {
+   "fields": {
+    "brand": {
+     "field": "brand",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "color": {
+     "field": "color",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "model": {
+     "field": "model",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "plate": {
+     "field": "plate",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "chassis": {
+     "field": "chassis",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "powerCv": {
+     "field": "powerCv",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "renavam": {
+     "field": "renavam",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "version": {
+     "field": "version",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "bodyType": {
+     "field": "bodyType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "fuelType": {
+     "field": "fuelType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "modelYear": {
+     "field": "modelYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "ownerName": {
+     "field": "ownerName",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "vehicleGroup": {
+     "field": "vehicleGroup",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.9,
+     "displayValue": "UNKNOWN",
+     "requiresReview": false,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "ownerDocument": {
+     "field": "ownerDocument",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "displacementCc": {
+     "field": "displacementCc",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "manufactureYear": {
+     "field": "manufactureYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "transmissionType": {
+     "field": "transmissionType",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.8,
+     "displayValue": "UNKNOWN",
+     "requiresReview": true,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "officialSpeciesType": {
+     "field": "officialSpeciesType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "engineCommercialLabel": {
+     "field": "engineCommercialLabel",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": null,
+     "confidence": 0.8,
+     "displayValue": "",
+     "requiresReview": false,
+     "normalizedValue": null,
+     "validationStatus": "VALID"
+    }
+   },
+   "status": "PARTIAL",
+   "confidence": "low",
+   "missingFields": [
+    "plate",
+    "chassis",
+    "renavam",
+    "model",
+    "manufactureYear",
+    "modelYear"
+   ],
+   "parserVersion": 4
+  },
+  "createdAt": "2026-07-14T15:10:17.282Z",
+  "updatedAt": "2026-07-14T15:10:17.282Z"
+ },
+ {
+  "id": "ffadf019-2b0a-47d4-874d-34e13b3fd3b8",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "documentHash": "7d0598f8348f13db3fff5f8d55df4841d0c65d1bd8f9ffeda8d2949121716fba",
+  "nativeText": null,
+  "extractedData": {
+   "fields": {
+    "brand": {
+     "field": "brand",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "TOVOTA",
+     "confidence": 0.95,
+     "displayValue": "TOVOTA",
+     "requiresReview": false,
+     "normalizedValue": "TOVOTA",
+     "validationStatus": "VALID"
+    },
+    "color": {
+     "field": "color",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "BRANCA",
+     "confidence": 0.95,
+     "displayValue": "BRANCA",
+     "requiresReview": false,
+     "normalizedValue": "BRANCA",
+     "validationStatus": "VALID"
+    },
+    "model": {
+     "field": "model",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "CCROSS",
+     "confidence": 0.95,
+     "displayValue": "CCROSS",
+     "requiresReview": false,
+     "normalizedValue": "CCROSS",
+     "validationStatus": "VALID"
+    },
+    "plate": {
+     "field": "plate",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "chassis": {
+     "field": "chassis",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "9BRK3AAG8S0169093",
+     "confidence": 0.95,
+     "displayValue": "9BRK3AAG8S0169093",
+     "requiresReview": true,
+     "normalizedValue": "9BRK3AAG8S0169093",
+     "validationStatus": "VALID"
+    },
+    "powerCv": {
+     "field": "powerCv",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "renavam": {
+     "field": "renavam",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "version": {
+     "field": "version",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "XRX 20",
+     "confidence": 0.95,
+     "displayValue": "XRX 20",
+     "requiresReview": false,
+     "normalizedValue": "XRX 20",
+     "validationStatus": "VALID"
+    },
+    "bodyType": {
+     "field": "bodyType",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "fuelType": {
+     "field": "fuelType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": "FLEX",
+     "confidence": 0.95,
+     "displayValue": "FLEX",
+     "requiresReview": false,
+     "normalizedValue": "FLEX",
+     "validationStatus": "VALID"
+    },
+    "modelYear": {
+     "field": "modelYear",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "ownerName": {
+     "field": "ownerName",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "vehicleGroup": {
+     "field": "vehicleGroup",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.9,
+     "displayValue": "UNKNOWN",
+     "requiresReview": false,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "ownerDocument": {
+     "field": "ownerDocument",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "displacementCc": {
+     "field": "displacementCc",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "manufactureYear": {
+     "field": "manufactureYear",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "transmissionType": {
+     "field": "transmissionType",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.8,
+     "displayValue": "UNKNOWN",
+     "requiresReview": true,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "officialSpeciesType": {
+     "field": "officialSpeciesType",
+     "source": "LOCAL_OCR",
+     "provider": "tesseract.js",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "engineCommercialLabel": {
+     "field": "engineCommercialLabel",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": null,
+     "confidence": 0.8,
+     "displayValue": "",
+     "requiresReview": false,
+     "normalizedValue": null,
+     "validationStatus": "VALID"
+    }
+   },
+   "qrCode": {
+    "found": false
+   },
+   "status": "PARTIAL",
+   "ocrLength": 367,
+   "confidence": "low",
+   "missingFields": [
+    "plate",
+    "renavam",
+    "manufactureYear",
+    "modelYear"
+   ],
+   "parserVersion": 4
+  },
+  "createdAt": "2026-07-15T12:01:26.373Z",
+  "updatedAt": "2026-07-15T12:01:59.339Z"
+ },
+ {
+  "id": "e8b8a135-4ea7-48ea-b56d-ae789042b3a7",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "documentHash": "3d4aa0b8d2cc4e606706028c444d878fdbf81baeb5e6640eb1e4b25a2df5ab64",
+  "nativeText": null,
+  "extractedData": {
+   "fields": {
+    "brand": {
+     "field": "brand",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "color": {
+     "field": "color",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "model": {
+     "field": "model",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "plate": {
+     "field": "plate",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "chassis": {
+     "field": "chassis",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "powerCv": {
+     "field": "powerCv",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "renavam": {
+     "field": "renavam",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "version": {
+     "field": "version",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "bodyType": {
+     "field": "bodyType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "fuelType": {
+     "field": "fuelType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "modelYear": {
+     "field": "modelYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "ownerName": {
+     "field": "ownerName",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "vehicleGroup": {
+     "field": "vehicleGroup",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.9,
+     "displayValue": "UNKNOWN",
+     "requiresReview": false,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "ownerDocument": {
+     "field": "ownerDocument",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "displacementCc": {
+     "field": "displacementCc",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "manufactureYear": {
+     "field": "manufactureYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "transmissionType": {
+     "field": "transmissionType",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.8,
+     "displayValue": "UNKNOWN",
+     "requiresReview": true,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "officialSpeciesType": {
+     "field": "officialSpeciesType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "engineCommercialLabel": {
+     "field": "engineCommercialLabel",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": null,
+     "confidence": 0.8,
+     "displayValue": "",
+     "requiresReview": false,
+     "normalizedValue": null,
+     "validationStatus": "VALID"
+    }
+   },
+   "status": "PARTIAL",
+   "confidence": "low",
+   "missingFields": [
+    "plate",
+    "chassis",
+    "renavam",
+    "model",
+    "manufactureYear",
+    "modelYear"
+   ],
+   "parserVersion": 4
+  },
+  "createdAt": "2026-07-14T15:11:40.092Z",
+  "updatedAt": "2026-07-14T15:11:40.092Z"
+ },
+ {
+  "id": "9bfa9462-03cc-4668-8a6c-6a08b7190a81",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "documentHash": "f6e8e1795d6530208b59e96f9102c6015a586bf4a99b6f423585330260884354",
+  "nativeText": null,
+  "extractedData": {
+   "fields": {
+    "brand": {
+     "field": "brand",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "color": {
+     "field": "color",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "model": {
+     "field": "model",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "plate": {
+     "field": "plate",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "chassis": {
+     "field": "chassis",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "powerCv": {
+     "field": "powerCv",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "renavam": {
+     "field": "renavam",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "version": {
+     "field": "version",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "bodyType": {
+     "field": "bodyType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "fuelType": {
+     "field": "fuelType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "modelYear": {
+     "field": "modelYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "ownerName": {
+     "field": "ownerName",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "vehicleGroup": {
+     "field": "vehicleGroup",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.9,
+     "displayValue": "UNKNOWN",
+     "requiresReview": false,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "ownerDocument": {
+     "field": "ownerDocument",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "displacementCc": {
+     "field": "displacementCc",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "manufactureYear": {
+     "field": "manufactureYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "transmissionType": {
+     "field": "transmissionType",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.8,
+     "displayValue": "UNKNOWN",
+     "requiresReview": true,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "officialSpeciesType": {
+     "field": "officialSpeciesType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "engineCommercialLabel": {
+     "field": "engineCommercialLabel",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": null,
+     "confidence": 0.8,
+     "displayValue": "",
+     "requiresReview": false,
+     "normalizedValue": null,
+     "validationStatus": "VALID"
+    }
+   },
+   "status": "PARTIAL",
+   "confidence": "low",
+   "missingFields": [
+    "plate",
+    "chassis",
+    "renavam",
+    "model",
+    "manufactureYear",
+    "modelYear"
+   ],
+   "parserVersion": 4
+  },
+  "createdAt": "2026-07-14T13:31:53.804Z",
+  "updatedAt": "2026-07-14T13:31:53.804Z"
+ },
+ {
+  "id": "99543360-2a07-496c-b66b-68d1f311fa5a",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "documentHash": "e1080643942396dfa3cb02ea8229ab7ef113c7db4827afd93196f383c4221fc3",
+  "nativeText": null,
+  "extractedData": {
+   "fields": {
+    "brand": {
+     "field": "brand",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "color": {
+     "field": "color",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "model": {
+     "field": "model",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "plate": {
+     "field": "plate",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "chassis": {
+     "field": "chassis",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "powerCv": {
+     "field": "powerCv",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "renavam": {
+     "field": "renavam",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "version": {
+     "field": "version",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "bodyType": {
+     "field": "bodyType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "fuelType": {
+     "field": "fuelType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "modelYear": {
+     "field": "modelYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "ownerName": {
+     "field": "ownerName",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "vehicleGroup": {
+     "field": "vehicleGroup",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.9,
+     "displayValue": "UNKNOWN",
+     "requiresReview": false,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "ownerDocument": {
+     "field": "ownerDocument",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "displacementCc": {
+     "field": "displacementCc",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "manufactureYear": {
+     "field": "manufactureYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "transmissionType": {
+     "field": "transmissionType",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.8,
+     "displayValue": "UNKNOWN",
+     "requiresReview": true,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "officialSpeciesType": {
+     "field": "officialSpeciesType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "engineCommercialLabel": {
+     "field": "engineCommercialLabel",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": null,
+     "confidence": 0.8,
+     "displayValue": "",
+     "requiresReview": false,
+     "normalizedValue": null,
+     "validationStatus": "VALID"
+    }
+   },
+   "status": "PARTIAL",
+   "confidence": "low",
+   "missingFields": [
+    "plate",
+    "chassis",
+    "renavam",
+    "model",
+    "manufactureYear",
+    "modelYear"
+   ],
+   "parserVersion": 4
+  },
+  "createdAt": "2026-07-14T15:18:58.933Z",
+  "updatedAt": "2026-07-14T15:18:58.933Z"
+ },
+ {
+  "id": "1eedc208-65cf-419a-a7b8-98bd941005bf",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "documentHash": "0c170326186053fd8cf7d5910b5cf8bba81ae898be1fed4508964c1f70387772",
+  "nativeText": null,
+  "extractedData": {
+   "fields": {
+    "brand": {
+     "field": "brand",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "color": {
+     "field": "color",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "model": {
+     "field": "model",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "plate": {
+     "field": "plate",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "chassis": {
+     "field": "chassis",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "powerCv": {
+     "field": "powerCv",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "renavam": {
+     "field": "renavam",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "version": {
+     "field": "version",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "bodyType": {
+     "field": "bodyType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "fuelType": {
+     "field": "fuelType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "modelYear": {
+     "field": "modelYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "ownerName": {
+     "field": "ownerName",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "vehicleGroup": {
+     "field": "vehicleGroup",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.9,
+     "displayValue": "UNKNOWN",
+     "requiresReview": false,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "ownerDocument": {
+     "field": "ownerDocument",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "displacementCc": {
+     "field": "displacementCc",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "manufactureYear": {
+     "field": "manufactureYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "transmissionType": {
+     "field": "transmissionType",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.8,
+     "displayValue": "UNKNOWN",
+     "requiresReview": true,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "officialSpeciesType": {
+     "field": "officialSpeciesType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "engineCommercialLabel": {
+     "field": "engineCommercialLabel",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": null,
+     "confidence": 0.8,
+     "displayValue": "",
+     "requiresReview": false,
+     "normalizedValue": null,
+     "validationStatus": "VALID"
+    }
+   },
+   "status": "PARTIAL",
+   "confidence": "low",
+   "missingFields": [
+    "plate",
+    "chassis",
+    "renavam",
+    "model",
+    "manufactureYear",
+    "modelYear"
+   ],
+   "parserVersion": 4
+  },
+  "createdAt": "2026-07-15T10:35:30.325Z",
+  "updatedAt": "2026-07-15T10:35:30.325Z"
+ },
+ {
+  "id": "cc4e4a02-7a92-497e-b797-65dd699d6a70",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "documentHash": "e58ee9b93b659ab5c28e7eb540f0434521da2c30da2e1c8540675123f07642f4",
+  "nativeText": null,
+  "extractedData": {
+   "fields": {
+    "brand": {
+     "field": "brand",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "color": {
+     "field": "color",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "model": {
+     "field": "model",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "plate": {
+     "field": "plate",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "chassis": {
+     "field": "chassis",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "powerCv": {
+     "field": "powerCv",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "renavam": {
+     "field": "renavam",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "version": {
+     "field": "version",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "bodyType": {
+     "field": "bodyType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "fuelType": {
+     "field": "fuelType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "modelYear": {
+     "field": "modelYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "ownerName": {
+     "field": "ownerName",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "vehicleGroup": {
+     "field": "vehicleGroup",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.9,
+     "displayValue": "UNKNOWN",
+     "requiresReview": false,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "ownerDocument": {
+     "field": "ownerDocument",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "displacementCc": {
+     "field": "displacementCc",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "manufactureYear": {
+     "field": "manufactureYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "transmissionType": {
+     "field": "transmissionType",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.8,
+     "displayValue": "UNKNOWN",
+     "requiresReview": true,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "officialSpeciesType": {
+     "field": "officialSpeciesType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "engineCommercialLabel": {
+     "field": "engineCommercialLabel",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": null,
+     "confidence": 0.8,
+     "displayValue": "",
+     "requiresReview": false,
+     "normalizedValue": null,
+     "validationStatus": "VALID"
+    }
+   },
+   "status": "PARTIAL",
+   "confidence": "low",
+   "missingFields": [
+    "plate",
+    "chassis",
+    "renavam",
+    "model",
+    "manufactureYear",
+    "modelYear"
+   ],
+   "parserVersion": 4
+  },
+  "createdAt": "2026-07-15T10:47:39.556Z",
+  "updatedAt": "2026-07-15T10:47:39.556Z"
+ },
+ {
+  "id": "c0319de6-8125-4045-b3d6-5c9344d44712",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "documentHash": "9dbaab41fde6cb06b6c7e027d3edcdf1987aaf2f6b7786ad40b707eff2e95c92",
+  "nativeText": null,
+  "extractedData": {
+   "fields": {
+    "brand": {
+     "field": "brand",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "color": {
+     "field": "color",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "model": {
+     "field": "model",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "plate": {
+     "field": "plate",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "chassis": {
+     "field": "chassis",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "powerCv": {
+     "field": "powerCv",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "renavam": {
+     "field": "renavam",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "version": {
+     "field": "version",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "bodyType": {
+     "field": "bodyType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "fuelType": {
+     "field": "fuelType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "modelYear": {
+     "field": "modelYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "ownerName": {
+     "field": "ownerName",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "vehicleGroup": {
+     "field": "vehicleGroup",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.9,
+     "displayValue": "UNKNOWN",
+     "requiresReview": false,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "ownerDocument": {
+     "field": "ownerDocument",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "displacementCc": {
+     "field": "displacementCc",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "manufactureYear": {
+     "field": "manufactureYear",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "transmissionType": {
+     "field": "transmissionType",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": "UNKNOWN",
+     "confidence": 0.8,
+     "displayValue": "UNKNOWN",
+     "requiresReview": true,
+     "normalizedValue": "UNKNOWN",
+     "validationStatus": "VALID"
+    },
+    "officialSpeciesType": {
+     "field": "officialSpeciesType",
+     "source": "NATIVE_PDF_TEXT",
+     "provider": "pdfjs-dist",
+     "rawValue": null,
+     "confidence": 0,
+     "displayValue": "",
+     "requiresReview": true,
+     "normalizedValue": null,
+     "validationStatus": "NOT_FOUND"
+    },
+    "engineCommercialLabel": {
+     "field": "engineCommercialLabel",
+     "source": "CATALOG_DERIVED",
+     "provider": "autodrive-catalog",
+     "rawValue": null,
+     "confidence": 0.8,
+     "displayValue": "",
+     "requiresReview": false,
+     "normalizedValue": null,
+     "validationStatus": "VALID"
+    }
+   },
+   "status": "PARTIAL",
+   "confidence": "low",
+   "missingFields": [
+    "plate",
+    "chassis",
+    "renavam",
+    "model",
+    "manufactureYear",
+    "modelYear"
+   ],
+   "parserVersion": 4
+  },
+  "createdAt": "2026-07-14T15:27:44.943Z",
+  "updatedAt": "2026-07-14T15:27:44.943Z"
+ }
+]

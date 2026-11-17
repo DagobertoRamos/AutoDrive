@@ -1,0 +1,42 @@
+[
+ {
+  "id": "cmrfti5r90005ld04whgw3zt0",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "leadId": "cmr160krg000bjy04nlj34iai",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "hostUserId": "cmqsjtv3b0001ju040ojy53yv",
+  "scheduledAt": "2026-07-11T21:02:00.000Z",
+  "durationMinutes": 60,
+  "status": "SCHEDULED",
+  "objective": null,
+  "vehicleRef": null,
+  "clientConfirmed": false,
+  "notes": null,
+  "rescheduleCount": 0,
+  "cancelReason": null,
+  "completedAt": null,
+  "createdByUserId": "cmr2vvjic0001le04wfyv1dh4",
+  "createdAt": "2026-07-11T03:41:21.957Z",
+  "updatedAt": "2026-07-11T03:41:21.957Z"
+ },
+ {
+  "id": "cmrgbn3zw000bl704trbjrtpu",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "leadId": "cmrf3zfb90007le04z4eyb0z2",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "hostUserId": "cmqsj232d0001le04d2a1vigr",
+  "scheduledAt": "2026-07-13T14:30:00.000Z",
+  "durationMinutes": 60,
+  "status": "SCHEDULED",
+  "objective": "FINALIZAR A NEGOCIAÇÃO",
+  "vehicleRef": "TIGGO 2",
+  "clientConfirmed": false,
+  "notes": "CLIENTE QUER 20 NO PICANTO, TIGGO TEM QUE TERMINAR DE PREPARAR",
+  "rescheduleCount": 0,
+  "cancelReason": null,
+  "completedAt": null,
+  "createdByUserId": "cmqsj232d0001le04d2a1vigr",
+  "createdAt": "2026-07-11T12:09:06.044Z",
+  "updatedAt": "2026-07-11T12:09:06.044Z"
+ }
+]

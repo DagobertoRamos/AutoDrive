@@ -1,0 +1,112 @@
+[
+ {
+  "id": "cmrb8kvr30000ib04i2omaw42",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "date": "2026-07-07T00:00:00.000Z",
+  "status": "OPEN",
+  "openedAt": "2026-07-07T22:44:32.319Z",
+  "closedAt": null,
+  "createdAt": "2026-07-07T22:44:32.319Z",
+  "updatedAt": "2026-07-07T22:44:32.319Z"
+ },
+ {
+  "id": "cmrc1amii0001ky04gh6d6cv1",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "date": "2026-07-08T00:00:00.000Z",
+  "status": "OPEN",
+  "openedAt": "2026-07-08T12:08:22.650Z",
+  "closedAt": null,
+  "createdAt": "2026-07-08T12:08:22.650Z",
+  "updatedAt": "2026-07-08T12:08:22.650Z"
+ },
+ {
+  "id": "cmrdhakhi0005jq046yhbf5vu",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "date": "2026-07-09T00:00:00.000Z",
+  "status": "OPEN",
+  "openedAt": "2026-07-09T12:24:00.055Z",
+  "closedAt": null,
+  "createdAt": "2026-07-09T12:24:00.055Z",
+  "updatedAt": "2026-07-09T12:24:00.055Z"
+ },
+ {
+  "id": "cmrewmlge0005l904qu6bvnqq",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "date": "2026-07-10T00:00:00.000Z",
+  "status": "OPEN",
+  "openedAt": "2026-07-10T12:21:01.599Z",
+  "closedAt": null,
+  "createdAt": "2026-07-10T12:21:01.599Z",
+  "updatedAt": "2026-07-10T12:21:01.599Z"
+ },
+ {
+  "id": "cmrga3ynl0003l5043ini5i2d",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "date": "2026-07-11T00:00:00.000Z",
+  "status": "OPEN",
+  "openedAt": "2026-07-11T11:26:13.042Z",
+  "closedAt": null,
+  "createdAt": "2026-07-11T11:26:13.042Z",
+  "updatedAt": "2026-07-11T11:26:13.042Z"
+ },
+ {
+  "id": "cmrj5n40t0005l804jxdozn14",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "date": "2026-07-13T00:00:00.000Z",
+  "status": "OPEN",
+  "openedAt": "2026-07-13T11:44:26.910Z",
+  "closedAt": null,
+  "createdAt": "2026-07-13T11:44:26.910Z",
+  "updatedAt": "2026-07-13T11:44:26.910Z"
+ },
+ {
+  "id": "cmrklzpd50001l5041vc0w6q0",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "date": "2026-07-14T00:00:00.000Z",
+  "status": "OPEN",
+  "openedAt": "2026-07-14T12:09:54.474Z",
+  "closedAt": null,
+  "createdAt": "2026-07-14T12:09:54.474Z",
+  "updatedAt": "2026-07-14T12:09:54.474Z"
+ },
+ {
+  "id": "cmrm1tgxy0003la04w6qmsqie",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "date": "2026-07-15T00:00:00.000Z",
+  "status": "OPEN",
+  "openedAt": "2026-07-15T12:20:43.654Z",
+  "closedAt": null,
+  "createdAt": "2026-07-15T12:20:43.654Z",
+  "updatedAt": "2026-07-15T12:20:43.654Z"
+ },
+ {
+  "id": "cmrnhgjxn0001ks04qp3uhzqm",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "date": "2026-07-16T00:00:00.000Z",
+  "status": "OPEN",
+  "openedAt": "2026-07-16T12:26:21.035Z",
+  "closedAt": null,
+  "createdAt": "2026-07-16T12:26:21.035Z",
+  "updatedAt": "2026-07-16T12:26:21.035Z"
+ },
+ {
+  "id": "cmrovyi4i0001lb04pt36m6q5",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "date": "2026-07-17T00:00:00.000Z",
+  "status": "OPEN",
+  "openedAt": "2026-07-17T11:59:59.299Z",
+  "closedAt": null,
+  "createdAt": "2026-07-17T11:59:59.299Z",
+  "updatedAt": "2026-07-17T11:59:59.299Z"
+ }
+]

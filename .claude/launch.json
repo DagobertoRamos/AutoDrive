@@ -1,0 +1,104 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000,
+      "autoPort": true
+    },
+    {
+      "name": "site-prod-local",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        ".claude/start-local-prod.cjs"
+      ],
+      "port": 3010,
+      "autoPort": true
+    },
+    {
+      "name": "fi-build",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        ".claude/start-fi-build.cjs"
+      ],
+      "port": 3020
+    },
+    {
+      "name": "omni-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/betod/AppData/Local/Temp/claude/D--Sistema-de-avisos-Robo/a143185d-5968-4cbc-ac96-93179f7134d6/scratchpad/start-omni.cjs"
+      ],
+      "port": 3030
+    },
+    {
+      "name": "deal-search-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/betod/AppData/Local/Temp/claude/D--Sistema-de-avisos-Robo/a143185d-5968-4cbc-ac96-93179f7134d6/scratchpad/start-dealsearch.cjs"
+      ],
+      "port": 3040
+    },
+    {
+      "name": "cancel-eval-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/betod/AppData/Local/Temp/claude/D--Sistema-de-avisos-Robo/a143185d-5968-4cbc-ac96-93179f7134d6/scratchpad/start-cancel.cjs"
+      ],
+      "port": 3050
+    },
+    {
+      "name": "site-fin-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/betod/AppData/Local/Temp/claude/D--Sistema-de-avisos-Robo/a143185d-5968-4cbc-ac96-93179f7134d6/scratchpad/start-sitefin.cjs"
+      ],
+      "port": 3060
+    },
+    {
+      "name": "site-fi-auto-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/betod/AppData/Local/Temp/claude/D--Sistema-de-avisos-Robo/a143185d-5968-4cbc-ac96-93179f7134d6/scratchpad/start-sitefi.cjs"
+      ],
+      "port": 3070
+    },
+    {
+      "name": "dash-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/betod/AppData/Local/Temp/claude/D--Sistema-de-avisos-Robo/58d761b0-d7da-41f1-85e3-6c04ceb90448/scratchpad/start-dash.cjs"
+      ],
+      "port": 3090
+    },
+    {
+      "name": "site-search-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/betod/AppData/Local/Temp/claude/D--Sistema-de-avisos-Robo/826d4ad4-a3b6-4635-889d-543153469973/scratchpad/start-search.cjs"
+      ],
+      "port": 3110
+    },
+    {
+      "name": "mods-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/betod/AppData/Local/Temp/claude/D--Sistema-de-avisos-Robo/7c1622f9-e53d-4797-be53-378679940f14/scratchpad/start-mods.cjs"
+      ],
+      "port": 3120
+    },
+    {
+      "name": "banner-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/betod/AppData/Local/Temp/claude/D--Sistema-de-avisos-Robo/1a3cd667-1d9c-42fa-8a58-b1d5f4c0074a/scratchpad/start-banner.cjs"
+      ],
+      "port": 3130
+    }
+  ]
+}

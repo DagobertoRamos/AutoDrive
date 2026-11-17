@@ -1,0 +1,290 @@
+[
+ {
+  "id": "cmqmvb65c0000l2044j98pgju",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "active": true,
+  "presenceMethods": [
+   "GPS",
+   "QR_CODE",
+   "DEVICE_CHECK"
+  ],
+  "geofenceLat": -23.5266206778984,
+  "geofenceLng": -46.79844387028781,
+  "geofenceRadiusM": 60,
+  "qrSecret": null,
+  "acceptTimeoutSeconds": 300,
+  "requireRevalidationOnAccept": true,
+  "openTime": "07:30",
+  "closeTime": "19:30",
+  "allowedDays": [
+   "MON",
+   "TUE",
+   "WED",
+   "THU",
+   "FRI",
+   "SAT"
+  ],
+  "recurringCustomerRule": "RESPONSIBLE",
+  "requestByNameRequiresApproval": true,
+  "config": {
+   "quality": {
+    "enabled": true,
+    "pointCosts": {
+     "manual_penalty": 5,
+     "manual_warning": 2,
+     "lead_no_summary_48h": 2,
+     "pendency_sla_breach": 3,
+     "lead_no_response_24h": 1,
+     "lead_no_response_48h": 2,
+     "admin_procedure_missed": 5,
+     "pendency_overdue_daily": 1,
+     "attendance_not_finalized": 4,
+     "attendance_no_registration": 3
+    },
+    "thresholds": {
+     "warnAt": -8,
+     "popupAt": -5,
+     "blockLeadsAt": -25,
+     "blockQueueAt": -50,
+     "blockNewSalesAt": -30,
+     "blockPendencyCreateAt": -15,
+     "maxUnresolvedPendencies": 4
+    },
+    "scorePeriodDays": 30,
+    "autoSweepEnabled": true
+   },
+   "autoBlock": {
+    "enabled": true,
+    "cooldownHours": 3,
+    "strikesForCooldown": 3,
+    "strikesForDailyBlock": 6
+   },
+   "queuePush": {
+    "sound": true,
+    "enabled": true,
+    "urgency": "HIGH",
+    "maxRetries": 6,
+    "resendUntil": "ACKNOWLEDGED",
+    "targetScope": "CURRENT_SELLER",
+    "allowedEndTime": "20:00",
+    "intervalSeconds": 300,
+    "allowedStartTime": "07:30",
+    "antiSpamUserLimit": 8,
+    "antiSpamQueueLimit": 60,
+    "antiSpamWindowMinutes": 10,
+    "antiSpamAttendanceLimit": 6,
+    "allowOutsideHoursForAdmins": true
+   },
+   "vacations": {},
+   "escalation": {
+    "active": true,
+    "levels": [
+     {
+      "id": "lvl1",
+      "name": "Vendedor da vez",
+      "role": null,
+      "active": true,
+      "notifyAll": false,
+      "targetType": "VENDEDOR_DA_VEZ",
+      "maxAttempts": 1,
+      "targetUserIds": [],
+      "timeoutSeconds": 600
+     },
+     {
+      "id": "lvl2",
+      "name": "Vendedor líder",
+      "role": null,
+      "active": true,
+      "notifyAll": true,
+      "targetType": "VENDEDOR_LIDER",
+      "maxAttempts": 1,
+      "targetUserIds": [],
+      "timeoutSeconds": 300
+     },
+     {
+      "id": "lvl3",
+      "name": "Gerente",
+      "role": null,
+      "active": true,
+      "notifyAll": true,
+      "targetType": "GERENTE",
+      "maxAttempts": 1,
+      "targetUserIds": [],
+      "timeoutSeconds": 12000
+     },
+     {
+      "id": "lvl4",
+      "name": "Gerente geral",
+      "role": null,
+      "active": false,
+      "notifyAll": true,
+      "targetType": "GERENTE_GERAL",
+      "maxAttempts": 1,
+      "targetUserIds": [],
+      "timeoutSeconds": 60
+     }
+    ],
+    "onDecline": "PAUSE",
+    "onNoResponse": "NOTIFY_MANAGER",
+    "firstAcceptWins": true
+   },
+   "panelSound": {
+    "volume": 100,
+    "enabled": true,
+    "wakeLock": true,
+    "soundType": "alarm",
+    "repeatSeconds": 3,
+    "onlyStorePanel": true,
+    "refreshSeconds": 3,
+    "playOnDashboard": true,
+    "muteOutsideHours": false,
+    "showHiddenWarning": true,
+    "repeatUntilAccepted": true,
+    "requireManualActivation": true
+   },
+   "autoSchedule": true,
+   "attendanceTypes": {
+    "types": [
+     {
+      "code": "CLIENTE_PORTA",
+      "label": "Cliente de porta",
+      "active": true,
+      "consumesTurn": true,
+      "requiresDescription": false
+     },
+     {
+      "code": "AGENDAMENTO",
+      "label": "Agendamento",
+      "active": true,
+      "consumesTurn": false,
+      "requiresDescription": false
+     },
+     {
+      "code": "RETORNO",
+      "label": "Retorno",
+      "active": true,
+      "consumesTurn": false,
+      "requiresDescription": false
+     },
+     {
+      "code": "POS_VENDA",
+      "label": "Pós-venda",
+      "active": true,
+      "consumesTurn": false,
+      "requiresDescription": false
+     },
+     {
+      "code": "RETIRADA_CARRO",
+      "label": "Retirada de carro",
+      "active": true,
+      "consumesTurn": false,
+      "requiresDescription": false
+     },
+     {
+      "code": "ENTREGA_VEICULO",
+      "label": "Entrega de veículo",
+      "active": true,
+      "consumesTurn": false,
+      "requiresDescription": false
+     },
+     {
+      "code": "DOCUMENTACAO",
+      "label": "Documentação",
+      "active": true,
+      "consumesTurn": false,
+      "requiresDescription": false
+     },
+     {
+      "code": "TEST_DRIVE",
+      "label": "Test-drive",
+      "active": true,
+      "consumesTurn": true,
+      "requiresDescription": false
+     },
+     {
+      "code": "AVALIACAO",
+      "label": "Avaliação",
+      "active": true,
+      "consumesTurn": true,
+      "requiresDescription": false
+     },
+     {
+      "code": "OUTRO",
+      "label": "Outro",
+      "active": true,
+      "consumesTurn": true,
+      "requiresDescription": true
+     },
+     {
+      "code": "IFORMACAO",
+      "label": "Informções",
+      "active": true,
+      "consumesTurn": false,
+      "requiresDescription": false
+     }
+    ]
+   },
+   "compliancePilot": {
+    "enabled": true,
+    "timeoutPoints": 2,
+    "notifyManagers": true,
+    "reviewWindowDays": 7,
+    "confirmedFraudHighPoints": 20,
+    "autoCreateManagerPendency": true,
+    "confirmedFraudMediumPoints": 8,
+    "requireConfirmedFraudForRanking": true
+   },
+   "maxPauseMinutes": 30,
+   "leadCloseReasons": [
+    "Sem veículo de interesse em estoque",
+    "Crédito não aprovado",
+    "Vai pensar mais",
+    "Vamos reagendar",
+    "Não gostou da avaliação",
+    "Tem oferta melhor em outra loja",
+    "Estamos em negociação",
+    "Negócio fechado",
+    "Proposta em analise"
+   ],
+   "allowSellerFinish": true,
+   "attendanceReminder": {
+    "enabled": true,
+    "allowSnooze": true,
+    "autoEscalate": true,
+    "maxReminders": 6,
+    "escalateAfter": 3,
+    "logEveryReminder": true,
+    "firstAfterMinutes": 15,
+    "requireFinishOnNo": true,
+    "repeatIntervalSeconds": 300
+   },
+   "negotiationReasons": [
+    "Crédito não aprovado",
+    "Vai pensar mais",
+    "Vamos reagendar",
+    "Não gostou da avaliação",
+    "Tem oferta melhor em outra loja",
+    "Estamos em negociação",
+    "Negócio fechado",
+    "Proposta em analise",
+    "Sem veículo de interesse em estoque"
+   ],
+   "responsibleUserIds": [
+    "cmr2vvjic0001le04wfyv1dh4",
+    "cmplmjkvt0009uzsfsgn7lfhi",
+    "cmr3ox98q0001l804bt9o1ln2"
+   ]
+  },
+  "updatedById": "cmr2vvjic0001le04wfyv1dh4",
+  "createdAt": "2026-06-20T21:26:36.000Z",
+  "updatedAt": "2026-07-11T18:43:55.869Z",
+  "alertSound": true,
+  "alertBrowserPush": true,
+  "alertWhatsapp": true,
+  "alertWhatsappManagers": true,
+  "alertRepeatSeconds": 5,
+  "allowChooseSeller": true,
+  "alertSoundType": "alarm"
+ }
+]

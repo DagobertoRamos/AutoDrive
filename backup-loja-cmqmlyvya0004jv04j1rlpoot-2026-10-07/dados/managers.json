@@ -1,0 +1,50 @@
+[
+ {
+  "id": "cmr2pa1yf000gie04xrxju8i9",
+  "userId": "cmr2pa1uz000eie04hdhi3qp3",
+  "fullName": "Luciano F Dourado",
+  "cpf": "33500069819",
+  "whatsapp": "11936837984",
+  "email": "lucianofdourado@hotmail.com",
+  "unitId": "cmqmvz2qo0003la0487l1jgrr",
+  "accessProfile": "GERENTE",
+  "active": true,
+  "receivesNotifications": true,
+  "notes": null,
+  "createdAt": "2026-07-01T23:22:05.031Z",
+  "updatedAt": "2026-07-01T23:22:05.031Z",
+  "positionId": "cmpio4v7c000310zv0fsikpqw"
+ },
+ {
+  "id": "cmr3ox9c70003l804txrunlsc",
+  "userId": "cmr3ox98q0001l804bt9o1ln2",
+  "fullName": "Renan Amaral Bium",
+  "cpf": "37111104870",
+  "whatsapp": "11977219566",
+  "email": "vendas@easycarveiculos.com.br",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "accessProfile": "ADM",
+  "active": true,
+  "receivesNotifications": true,
+  "notes": null,
+  "createdAt": "2026-07-02T15:59:54.247Z",
+  "updatedAt": "2026-07-02T15:59:54.247Z",
+  "positionId": "cmpio4v81000410zvem1tn5jz"
+ },
+ {
+  "id": "cmr2vvjlo0003le04ql418hlo",
+  "userId": "cmr2vvjic0001le04wfyv1dh4",
+  "fullName": "Dagoberto Ramos de Francisco",
+  "cpf": "30891349855",
+  "whatsapp": "11934718276",
+  "email": "beto1910@gmail.com",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "accessProfile": "GERENTE",
+  "active": true,
+  "receivesNotifications": true,
+  "notes": null,
+  "createdAt": "2026-07-02T02:26:45.372Z",
+  "updatedAt": "2026-07-08T13:08:02.969Z",
+  "positionId": "cmpio4v7c000310zv0fsikpqw"
+ }
+]

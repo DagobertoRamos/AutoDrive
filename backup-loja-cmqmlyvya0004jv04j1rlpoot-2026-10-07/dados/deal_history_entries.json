@@ -1,0 +1,182 @@
+[
+ {
+  "id": "cmsadvxni001njr04006zqtzd",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432693",
+  "userName": "Renan Amaral Bium",
+  "dateLabel": "Criado em 31/07/2026 às 21:49",
+  "summary": "Negociação criada por: Renan Amaral Bium Pagamento nome: Pix Pagamento sinal: não Código do criador da negociação: 3812",
+  "createdAt": "2026-08-01T13:05:02.239Z"
+ },
+ {
+  "id": "cmsadvyqx001zjr04thyda0op",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432686",
+  "userName": "Marcelo B Rodrigues",
+  "dateLabel": "Criado em 31/07/2026 às 21:48",
+  "summary": "Veículo tipo operação: Saída Veículo marca: VolksWagen Veículo modelo: CROSSFOX Veículo versão: 1.6 Mi Total Flex 8V 5p Veículo valor: 21.000,00 Veículo vínculado por: Marcelo B Rodrigues",
+  "createdAt": "2026-08-01T13:05:03.657Z"
+ },
+ {
+  "id": "cmsadvx3s001hjr04m9x5wker",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432696",
+  "userName": "Renan Amaral Bium",
+  "dateLabel": "Criado em 31/07/2026 às 21:50",
+  "summary": "Pagamento valor: 500,00 Pagamento sinal: sim Pagamento data base: 31/07/2026 Pagamento data limite reserva sinal: 07/08/2026",
+  "createdAt": "2026-08-01T13:05:01.529Z"
+ },
+ {
+  "id": "cmsadvwqp001djr045pmj12rv",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432700",
+  "userName": "Marcelo B Rodrigues",
+  "dateLabel": "Criado em 31/07/2026 às 21:50",
+  "summary": "Etapa da negociação: Cadastro dos pagamentos Última atualização da negociação: 2026-07-31 21:50:37",
+  "createdAt": "2026-08-01T13:05:01.057Z"
+ },
+ {
+  "id": "cmsadvy0n001rjr04e8hp0eox",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432691",
+  "userName": "Marcelo B Rodrigues",
+  "dateLabel": "Criado em 31/07/2026 às 21:48",
+  "summary": "Etapa da negociação: Cadastro dos débitos Última atualização da negociação: 2026-07-31 21:48:50",
+  "createdAt": "2026-08-01T13:05:02.712Z"
+ },
+ {
+  "id": "cmsadvxad001jjr04m6sm2hgd",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432695",
+  "userName": "Marcelo B Rodrigues",
+  "dateLabel": "Criado em 31/07/2026 às 21:49",
+  "summary": "Negociação criada por: Marcelo B Rodrigues Pagamento nome: Pix Pagamento sinal: não Código do criador da negociação: 3929",
+  "createdAt": "2026-08-01T13:05:01.765Z"
+ },
+ {
+  "id": "cmsadvw5z0017jr04hubxpa4g",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432707",
+  "userName": "Marcelo B Rodrigues",
+  "dateLabel": "Criado em 31/07/2026 às 21:51",
+  "summary": "Status da negociação: Aguardando Aprovação Negociação realizada por: Marcelo B Rodrigues Código do status da negociação: 6 Última atualização da negociação: 2026-07-31 21:51:11 Código de quem realizou a negociação: 3929",
+  "createdAt": "2026-08-01T13:05:00.312Z"
+ },
+ {
+  "id": "cmsadvz430023jr044dr1ffw1",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432684",
+  "userName": "Marcelo B Rodrigues",
+  "dateLabel": "Criado em 31/07/2026 às 21:47",
+  "summary": "Tipo da negociação: Venda Status da negociação: Pendente Etapa da negociação: Tipo da negociação Negociação criada por: Marcelo B Rodrigues Origem da Negociação: Easycar Veiculos Data de cadastro da negociação: 2026-07-31 21:47:43 Código do tipo da negociação: 2 Código do status da negociação: 1 Última atualização da negociação: 2026-07-31 21:47:43 Código do criador da negociação: 3929 Código da origem da negociação: 433",
+  "createdAt": "2026-08-01T13:05:04.131Z"
+ },
+ {
+  "id": "cmsadvwck0019jr04kb04ur4m",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432702",
+  "userName": "Marcelo B Rodrigues",
+  "dateLabel": "Criado em 31/07/2026 às 21:51",
+  "summary": "Etapa da negociação: Agendamento do veículo Última atualização da negociação: 2026-07-31 21:51:01",
+  "createdAt": "2026-08-01T13:05:00.549Z"
+ },
+ {
+  "id": "cmsadvyxi0021jr04hf3u839y",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432685",
+  "userName": "Marcelo B Rodrigues",
+  "dateLabel": "Criado em 31/07/2026 às 21:48",
+  "summary": "Etapa da negociação: Vínculo do cliente Nome/Razão Social: EVERTON VICENTE DA SILVA CPF/CNPJ: 229.707.138-88 Estrangeiro: Não Email: everton.majote@gmail.com Telefone: (11)91909-1390 Indicador Inscrição Estadual: 9 CEP: 06.390-440 Endereço: Rifâina UF: SP Município: Carapicuíba Bairro: Cidade Ariston Estela Azevedo Código do estado do cliente: 25 País do cliente: Brasil Código do bairro do cliente: 17008 Número do cliente: 438 Código do país do cliente: 1058 Código do município do cliente: 9044 ",
+  "createdAt": "2026-08-01T13:05:03.894Z"
+ },
+ {
+  "id": "cmsadvykc001xjr04z6ghyr8t",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432688",
+  "userName": "Renan Amaral Bium",
+  "dateLabel": "Criado em 31/07/2026 às 21:48",
+  "summary": "Última atualização da negociação: 2026-07-31 21:48:19",
+  "createdAt": "2026-08-01T13:05:03.421Z"
+ },
+ {
+  "id": "cmsadvydt001vjr0427xm9t2q",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432689",
+  "userName": "Marcelo B Rodrigues",
+  "dateLabel": "Criado em 31/07/2026 às 21:48",
+  "summary": "Veículo valor: 20.000,00 Veículo desconto: 0 Última atualização da negociação: 2026-07-31 21:48:28",
+  "createdAt": "2026-08-01T13:05:03.185Z"
+ },
+ {
+  "id": "cmsadvvzf0015jr049ljdlps7",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432708",
+  "userName": "Marcelo B Rodrigues",
+  "dateLabel": "Criado em 31/07/2026 às 21:51",
+  "summary": "Status da negociação: Pendente Contrato Etapa da negociação: Etapa de resumo Código do status da negociação: 4 Última atualização da negociação: 2026-07-31 21:51:15",
+  "createdAt": "2026-08-01T13:05:00.075Z"
+ },
+ {
+  "id": "cmsadvxu2001pjr04vdtv0cbn",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432692",
+  "userName": "Marcelo B Rodrigues",
+  "dateLabel": "Criado em 31/07/2026 às 21:48",
+  "summary": "Pagamento nome: Pix Pagamento sinal: não",
+  "createdAt": "2026-08-01T13:05:02.474Z"
+ },
+ {
+  "id": "cmsadvxgx001ljr04r6ayza9c",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432694",
+  "userName": "Marcelo B Rodrigues",
+  "dateLabel": "Criado em 31/07/2026 às 21:49",
+  "summary": "Pagamento valor: 1.000,00 Pagamento data base: 31/07/2026",
+  "createdAt": "2026-08-01T13:05:02.002Z"
+ },
+ {
+  "id": "cmsadvwj5001bjr04ejf5uzlk",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432701",
+  "userName": "Marcelo B Rodrigues",
+  "dateLabel": "Criado em 31/07/2026 às 21:50",
+  "summary": "Veículo data entrega/recebimento: 01/08/2026 12:00",
+  "createdAt": "2026-08-01T13:05:00.785Z"
+ },
+ {
+  "id": "cmsadvwx9001fjr0498gs2lx8",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432697",
+  "userName": "Marcelo B Rodrigues",
+  "dateLabel": "Criado em 31/07/2026 às 21:50",
+  "summary": "Pagamento valor: 19.000,00 Pagamento data base: 01/08/2026",
+  "createdAt": "2026-08-01T13:05:01.293Z"
+ },
+ {
+  "id": "cmsadvy78001tjr04rqd8non9",
+  "dealId": "cmsadvvss0013jr04tq9nm0la",
+  "source": "AUTOCONF",
+  "externalId": "11432690",
+  "userName": "Marcelo B Rodrigues",
+  "dateLabel": "Criado em 31/07/2026 às 21:48",
+  "summary": "Veículo desconto: 0 Última atualização da negociação: 2026-07-31 21:48:30",
+  "createdAt": "2026-08-01T13:05:02.948Z"
+ }
+]

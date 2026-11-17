@@ -1,0 +1,192 @@
+[
+ {
+  "id": "cmrcmimf20002ld0481gkshu5",
+  "goalId": "cmrcmimf20001ld040vgns8fx",
+  "level": 1,
+  "targetValue": "10",
+  "label": "Meta 01",
+  "reward": null,
+  "createdAt": "2026-07-08T22:02:27.710Z",
+  "updatedAt": "2026-07-08T22:02:27.710Z"
+ },
+ {
+  "id": "cmrcmimf20003ld049y4bz54z",
+  "goalId": "cmrcmimf20001ld040vgns8fx",
+  "level": 2,
+  "targetValue": "15",
+  "label": "meta 02",
+  "reward": null,
+  "createdAt": "2026-07-08T22:02:27.710Z",
+  "updatedAt": "2026-07-08T22:02:27.710Z"
+ },
+ {
+  "id": "cmrcmimf20004ld04msu6k3g8",
+  "goalId": "cmrcmimf20001ld040vgns8fx",
+  "level": 3,
+  "targetValue": "20",
+  "label": "Meta 03",
+  "reward": null,
+  "createdAt": "2026-07-08T22:02:27.710Z",
+  "updatedAt": "2026-07-08T22:02:27.710Z"
+ },
+ {
+  "id": "cmrcmjwp60002l9041de1rgr0",
+  "goalId": "cmrcmjwp60001l904t7r5b8jh",
+  "level": 1,
+  "targetValue": "10",
+  "label": "Meta 01",
+  "reward": null,
+  "createdAt": "2026-07-08T22:03:27.690Z",
+  "updatedAt": "2026-07-08T22:03:27.690Z"
+ },
+ {
+  "id": "cmrcmjwp60003l904vbuvvyg8",
+  "goalId": "cmrcmjwp60001l904t7r5b8jh",
+  "level": 2,
+  "targetValue": "15",
+  "label": "Meta 02",
+  "reward": null,
+  "createdAt": "2026-07-08T22:03:27.690Z",
+  "updatedAt": "2026-07-08T22:03:27.690Z"
+ },
+ {
+  "id": "cmrcmjwp60004l9040minojot",
+  "goalId": "cmrcmjwp60001l904t7r5b8jh",
+  "level": 3,
+  "targetValue": "20",
+  "label": "Meta 03",
+  "reward": null,
+  "createdAt": "2026-07-08T22:03:27.690Z",
+  "updatedAt": "2026-07-08T22:03:27.690Z"
+ },
+ {
+  "id": "cmrcmn33g0002l104c8t3dq57",
+  "goalId": "cmrcmn33g0001l104eqy9ekbw",
+  "level": 1,
+  "targetValue": "7",
+  "label": null,
+  "reward": null,
+  "createdAt": "2026-07-08T22:05:55.948Z",
+  "updatedAt": "2026-07-08T22:05:55.948Z"
+ },
+ {
+  "id": "cmrcmn33g0003l104rjc5zrd4",
+  "goalId": "cmrcmn33g0001l104eqy9ekbw",
+  "level": 2,
+  "targetValue": "10",
+  "label": null,
+  "reward": null,
+  "createdAt": "2026-07-08T22:05:55.948Z",
+  "updatedAt": "2026-07-08T22:05:55.948Z"
+ },
+ {
+  "id": "cmrcmn33g0004l104iqtymkqa",
+  "goalId": "cmrcmn33g0001l104eqy9ekbw",
+  "level": 3,
+  "targetValue": "13",
+  "label": null,
+  "reward": null,
+  "createdAt": "2026-07-08T22:05:55.948Z",
+  "updatedAt": "2026-07-08T22:05:55.948Z"
+ },
+ {
+  "id": "cmrcmn33g0005l104jaxqucab",
+  "goalId": "cmrcmn33g0001l104eqy9ekbw",
+  "level": 4,
+  "targetValue": "17",
+  "label": null,
+  "reward": null,
+  "createdAt": "2026-07-08T22:05:55.948Z",
+  "updatedAt": "2026-07-08T22:05:55.948Z"
+ },
+ {
+  "id": "cmrcmo0y5000dl904vaquyute",
+  "goalId": "cmrcmo0y5000cl904oadh8et8",
+  "level": 1,
+  "targetValue": "7",
+  "label": null,
+  "reward": null,
+  "createdAt": "2026-07-08T22:06:39.821Z",
+  "updatedAt": "2026-07-08T22:06:39.821Z"
+ },
+ {
+  "id": "cmrcmo0y5000el904onxlkw7n",
+  "goalId": "cmrcmo0y5000cl904oadh8et8",
+  "level": 2,
+  "targetValue": "10",
+  "label": null,
+  "reward": null,
+  "createdAt": "2026-07-08T22:06:39.821Z",
+  "updatedAt": "2026-07-08T22:06:39.821Z"
+ },
+ {
+  "id": "cmrcmo0y5000fl904y8prdand",
+  "goalId": "cmrcmo0y5000cl904oadh8et8",
+  "level": 3,
+  "targetValue": "13",
+  "label": null,
+  "reward": null,
+  "createdAt": "2026-07-08T22:06:39.821Z",
+  "updatedAt": "2026-07-08T22:06:39.821Z"
+ },
+ {
+  "id": "cmrcmo0y5000gl9042d802vjn",
+  "goalId": "cmrcmo0y5000cl904oadh8et8",
+  "level": 4,
+  "targetValue": "17",
+  "label": null,
+  "reward": null,
+  "createdAt": "2026-07-08T22:06:39.821Z",
+  "updatedAt": "2026-07-08T22:06:39.821Z"
+ },
+ {
+  "id": "cmrcmp10v000ll904u3817rt4",
+  "goalId": "cmrcmp10u000kl904lxhv891f",
+  "level": 1,
+  "targetValue": "4",
+  "label": null,
+  "reward": null,
+  "createdAt": "2026-07-08T22:07:26.575Z",
+  "updatedAt": "2026-07-08T22:07:26.575Z"
+ },
+ {
+  "id": "cmrcmp10v000ml904tuom0j5v",
+  "goalId": "cmrcmp10u000kl904lxhv891f",
+  "level": 2,
+  "targetValue": "9",
+  "label": null,
+  "reward": null,
+  "createdAt": "2026-07-08T22:07:26.575Z",
+  "updatedAt": "2026-07-08T22:07:26.575Z"
+ },
+ {
+  "id": "cmrcmp10v000nl90449n0jiun",
+  "goalId": "cmrcmp10u000kl904lxhv891f",
+  "level": 3,
+  "targetValue": "12",
+  "label": null,
+  "reward": null,
+  "createdAt": "2026-07-08T22:07:26.575Z",
+  "updatedAt": "2026-07-08T22:07:26.575Z"
+ },
+ {
+  "id": "cmrcmp10v000ol904kto2ygjh",
+  "goalId": "cmrcmp10u000kl904lxhv891f",
+  "level": 4,
+  "targetValue": "16",
+  "label": null,
+  "reward": null,
+  "createdAt": "2026-07-08T22:07:26.575Z",
+  "updatedAt": "2026-07-08T22:07:26.575Z"
+ },
+ {
+  "id": "cmrcmp10v000pl904srr61cln",
+  "goalId": "cmrcmp10u000kl904lxhv891f",
+  "level": 5,
+  "targetValue": "18",
+  "label": null,
+  "reward": null,
+  "createdAt": "2026-07-08T22:07:26.575Z",
+  "updatedAt": "2026-07-08T22:07:26.575Z"
+ }
+]

@@ -1,0 +1,74 @@
+[
+ {
+  "id": "cmr6qh80r0003l804du9q9bgb",
+  "pendencyId": "cmr6qh7de0001l804igu2hp9g",
+  "previousStatus": null,
+  "newStatus": "ABERTA",
+  "changedByUserId": "cmqmlyw8x0008jv04d8swuc3t",
+  "reason": null,
+  "createdAt": "2026-07-04T19:06:43.804Z"
+ },
+ {
+  "id": "cmrf538m00005l204qlf16dmu",
+  "pendencyId": "cmr6qh7de0001l804igu2hp9g",
+  "previousStatus": "ABERTA",
+  "newStatus": "EM_ANDAMENTO",
+  "changedByUserId": "cmqmne14s0001jr04yvjddrn2",
+  "reason": "Prazo comprometido pelo responsável",
+  "createdAt": "2026-07-10T16:17:55.032Z"
+ },
+ {
+  "id": "cmrf6aw1h0009jm04jnajskjk",
+  "pendencyId": "cmrf6avf70007jm04kisetd40",
+  "previousStatus": null,
+  "newStatus": "ABERTA",
+  "changedByUserId": "cmr2vvjic0001le04wfyv1dh4",
+  "reason": null,
+  "createdAt": "2026-07-10T16:51:51.605Z"
+ },
+ {
+  "id": "cmrf6dnt1000jjm040n22cy6u",
+  "pendencyId": "cmrf6dn61000hjm04gjw17j1n",
+  "previousStatus": null,
+  "newStatus": "ABERTA",
+  "changedByUserId": "cmr2vvjic0001le04wfyv1dh4",
+  "reason": null,
+  "createdAt": "2026-07-10T16:54:00.901Z"
+ },
+ {
+  "id": "cmrf6f41l0007ie04brd7kdq1",
+  "pendencyId": "cmr6qh7de0001l804igu2hp9g",
+  "previousStatus": "EM_ANDAMENTO",
+  "newStatus": "FINALIZADA",
+  "changedByUserId": "cmr2vvjic0001le04wfyv1dh4",
+  "reason": null,
+  "createdAt": "2026-07-10T16:55:08.602Z"
+ },
+ {
+  "id": "cmrf76ssr0005la04mjop8s03",
+  "pendencyId": "cmrf6dn61000hjm04gjw17j1n",
+  "previousStatus": "ABERTA",
+  "newStatus": "EM_ANDAMENTO",
+  "changedByUserId": "cmqmne14s0001jr04yvjddrn2",
+  "reason": "Prazo comprometido pelo responsável",
+  "createdAt": "2026-07-10T17:16:40.395Z"
+ },
+ {
+  "id": "cmrgacxr00005jo04gtfx9tpe",
+  "pendencyId": "cmrf6avf70007jm04kisetd40",
+  "previousStatus": "ABERTA",
+  "newStatus": "EM_ANDAMENTO",
+  "changedByUserId": "cmqwbda3z0001lh04j1wziy2k",
+  "reason": "Prazo comprometido pelo responsável",
+  "createdAt": "2026-07-11T11:33:11.772Z"
+ },
+ {
+  "id": "cmufzda7i0007l204yjs6cci9",
+  "pendencyId": "cmr6qh7de0001l804igu2hp9g",
+  "previousStatus": "FINALIZADA",
+  "newStatus": "CANCELADA",
+  "changedByUserId": null,
+  "reason": "Arquivada automaticamente pelo sistema após 3 dia(s) da resolução e aprovação da gerência.",
+  "createdAt": "2026-09-24T20:24:39.150Z"
+ }
+]

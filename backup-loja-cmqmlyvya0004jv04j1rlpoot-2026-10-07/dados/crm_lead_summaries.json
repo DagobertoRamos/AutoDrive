@@ -1,0 +1,24 @@
+[
+ {
+  "id": "cmrgbkdom0002l604i2cjyx8l",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "leadId": "cmrf3zfb90007le04z4eyb0z2",
+  "version": 1,
+  "objective": null,
+  "desiredVehicle": null,
+  "hasTradeIn": false,
+  "tradeInVehicle": null,
+  "tradeInValue": null,
+  "budget": null,
+  "downPayment": null,
+  "monthlyPayment": null,
+  "paymentMethod": null,
+  "purchaseTimeline": null,
+  "objections": null,
+  "competitors": null,
+  "narrative": "CLIENTE TEM UM PICANTO PARA DAR NA TROCA, FOI AVALIADO E ESTÁ NO AUTOCONF, DEPOIS O DAGOBERTO TRANSFERE PARA CÁ",
+  "authorId": "cmqsj232d0001le04d2a1vigr",
+  "authorName": "Vanessa Cristina de Oliveira",
+  "createdAt": "2026-07-11T12:06:58.631Z"
+ }
+]

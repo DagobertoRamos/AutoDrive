@@ -1,0 +1,38 @@
+[
+ {
+  "id": "cmr6qirsc0008l8041jm21zny",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "label": "Documentação",
+  "description": null,
+  "category": "DOCUMENTACAO",
+  "active": true,
+  "createdByMaster": false,
+  "order": 5,
+  "createdAt": "2026-07-04T19:07:56.076Z",
+  "updatedAt": "2026-07-04T19:07:56.076Z"
+ },
+ {
+  "id": "cmr012qs30004il04ch1hti0e",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "label": "Financeiro",
+  "description": null,
+  "category": "FINANCEIRO",
+  "active": true,
+  "createdByMaster": false,
+  "order": 5,
+  "createdAt": "2026-06-30T02:29:00.820Z",
+  "updatedAt": "2026-07-04T19:08:23.731Z"
+ },
+ {
+  "id": "cmr6qjw7h000dl804hzwmd6ln",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "label": "Atendimento de LEAD",
+  "description": null,
+  "category": "OUTROS",
+  "active": true,
+  "createdByMaster": false,
+  "order": 6,
+  "createdAt": "2026-07-04T19:08:48.462Z",
+  "updatedAt": "2026-07-04T19:08:48.462Z"
+ }
+]

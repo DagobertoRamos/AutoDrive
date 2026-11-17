@@ -1,0 +1,786 @@
+[
+ {
+  "id": "cmrcf50i6000wl904s718bylc",
+  "userId": "cmqsj232d0001le04d2a1vigr",
+  "moduleKey": "marketing",
+  "allowed": false,
+  "createdAt": "2026-07-08T18:35:55.357Z",
+  "updatedAt": "2026-07-08T18:35:55.357Z"
+ },
+ {
+  "id": "cmrb3x2q10005l5048o9hi6f2",
+  "userId": "cmqr93ta10003l104fjm4grfx",
+  "moduleKey": "marketing.telephony",
+  "allowed": false,
+  "createdAt": "2026-07-07T20:34:03.026Z",
+  "updatedAt": "2026-07-07T20:34:03.026Z"
+ },
+ {
+  "id": "cmrclroah000qjy04azosx45u",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "registrations.sellers",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrdjrmyj000bjn04ahjmkjtc",
+  "userId": "cmrb3u8080007lc0465qrdcd9",
+  "moduleKey": "ai",
+  "allowed": false,
+  "createdAt": "2026-07-09T13:33:15.527Z",
+  "updatedAt": "2026-07-09T13:33:15.527Z"
+ },
+ {
+  "id": "cmrb3x2q10000l504ggxc538o",
+  "userId": "cmqr93ta10003l104fjm4grfx",
+  "moduleKey": "queue.call_current_seller",
+  "allowed": true,
+  "createdAt": "2026-07-07T20:34:03.026Z",
+  "updatedAt": "2026-07-07T20:34:03.026Z"
+ },
+ {
+  "id": "cmrclroah000ujy04h22z395f",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "ai",
+  "allowed": false,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrdjc3pq0006l404oium1adp",
+  "userId": "cmr2vvjic0001le04wfyv1dh4",
+  "moduleKey": "registrations.managers",
+  "allowed": true,
+  "createdAt": "2026-07-09T13:21:10.743Z",
+  "updatedAt": "2026-07-09T13:21:10.743Z"
+ },
+ {
+  "id": "cmrdiafy50007js0469irkrkz",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "moduleKey": "sellerQueue.settings",
+  "allowed": true,
+  "createdAt": "2026-07-09T12:51:53.674Z",
+  "updatedAt": "2026-07-09T12:51:53.674Z"
+ },
+ {
+  "id": "cmrcey8fs0001ju04bccl9mbn",
+  "userId": "cmqsjtv3b0001ju040ojy53yv",
+  "moduleKey": "communication",
+  "allowed": true,
+  "createdAt": "2026-07-08T18:30:39.043Z",
+  "updatedAt": "2026-07-08T18:30:39.043Z"
+ },
+ {
+  "id": "cmrclroah000kjy04rl2qs8rz",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "queue.block_participant",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrdiafy5000cjs0439ow3y0f",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "moduleKey": "marketing.sdr",
+  "allowed": false,
+  "createdAt": "2026-07-09T12:51:53.674Z",
+  "updatedAt": "2026-07-09T12:51:53.674Z"
+ },
+ {
+  "id": "cmrclroah0005jy04antxuhdo",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "communication.templates",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrclroah000njy04dj7bq2cb",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "registrations",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrclroah0009jy04ld18q35f",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "sellerQueue.settings",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrcey8fs0000ju04n555for0",
+  "userId": "cmqsjtv3b0001ju040ojy53yv",
+  "moduleKey": "pendencies.central",
+  "allowed": true,
+  "createdAt": "2026-07-08T18:30:39.043Z",
+  "updatedAt": "2026-07-08T18:30:39.043Z"
+ },
+ {
+  "id": "cmrb3x2q10002l504yhmv37uk",
+  "userId": "cmqr93ta10003l104fjm4grfx",
+  "moduleKey": "ranking",
+  "allowed": false,
+  "createdAt": "2026-07-07T20:34:03.026Z",
+  "updatedAt": "2026-07-07T20:34:03.026Z"
+ },
+ {
+  "id": "cmrcf50i6000zl904tl44qjp5",
+  "userId": "cmqsj232d0001le04d2a1vigr",
+  "moduleKey": "ai",
+  "allowed": false,
+  "createdAt": "2026-07-08T18:35:55.357Z",
+  "updatedAt": "2026-07-08T18:35:55.357Z"
+ },
+ {
+  "id": "cmrfbnj4e000gld046i4fxipy",
+  "userId": "cmqz70jed0001lg047yz1yz45",
+  "moduleKey": "ai",
+  "allowed": false,
+  "createdAt": "2026-07-10T19:21:39.355Z",
+  "updatedAt": "2026-07-10T19:21:39.355Z"
+ },
+ {
+  "id": "cmrclroah000ejy04f3sb4ypm",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "queue.takeover_attendance",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrfbnj4e000bld04aeqypcbe",
+  "userId": "cmqz70jed0001lg047yz1yz45",
+  "moduleKey": "sellerQueue.settings",
+  "allowed": true,
+  "createdAt": "2026-07-10T19:21:39.355Z",
+  "updatedAt": "2026-07-10T19:21:39.355Z"
+ },
+ {
+  "id": "cmrdiafy50006js04i3g8gung",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "moduleKey": "pendencies.central",
+  "allowed": true,
+  "createdAt": "2026-07-09T12:51:53.674Z",
+  "updatedAt": "2026-07-09T12:51:53.674Z"
+ },
+ {
+  "id": "cmrdjc3pq0005l4044ixy6rma",
+  "userId": "cmr2vvjic0001le04wfyv1dh4",
+  "moduleKey": "registrations.units",
+  "allowed": true,
+  "createdAt": "2026-07-09T13:21:10.743Z",
+  "updatedAt": "2026-07-09T13:21:10.743Z"
+ },
+ {
+  "id": "cmrclroah000ojy04hyyv0gmg",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "registrations.customers",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrcey8fs0004ju04bsbm0qjk",
+  "userId": "cmqsjtv3b0001ju040ojy53yv",
+  "moduleKey": "registrations",
+  "allowed": true,
+  "createdAt": "2026-07-08T18:30:39.043Z",
+  "updatedAt": "2026-07-08T18:30:39.043Z"
+ },
+ {
+  "id": "cmrcf2z050003l3047l5vn7du",
+  "userId": "cmqz8w5y00001kw04oxhuwxj3",
+  "moduleKey": "marketing",
+  "allowed": false,
+  "createdAt": "2026-07-08T18:34:20.099Z",
+  "updatedAt": "2026-07-08T18:34:20.099Z"
+ },
+ {
+  "id": "cmrdjc3pq0008l404y18l5lgl",
+  "userId": "cmr2vvjic0001le04wfyv1dh4",
+  "moduleKey": "registrations.services",
+  "allowed": true,
+  "createdAt": "2026-07-09T13:21:10.743Z",
+  "updatedAt": "2026-07-09T13:21:10.743Z"
+ },
+ {
+  "id": "cmrcf0rxo0004l804vfj6208h",
+  "userId": "cmqmne14s0001jr04yvjddrn2",
+  "moduleKey": "marketing.sdr",
+  "allowed": false,
+  "createdAt": "2026-07-08T18:32:37.622Z",
+  "updatedAt": "2026-07-08T18:32:37.622Z"
+ },
+ {
+  "id": "cmrdjrmyj000ajn04jwz5qjxc",
+  "userId": "cmrb3u8080007lc0465qrdcd9",
+  "moduleKey": "marketing.sdr",
+  "allowed": false,
+  "createdAt": "2026-07-09T13:33:15.527Z",
+  "updatedAt": "2026-07-09T13:33:15.527Z"
+ },
+ {
+  "id": "cmrclroah0004jy047h9oey9i",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "communication.dispatch",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrdjc3pq0004l4048rv6uj9u",
+  "userId": "cmr2vvjic0001le04wfyv1dh4",
+  "moduleKey": "marketing.telephony.manage",
+  "allowed": true,
+  "createdAt": "2026-07-09T13:21:10.743Z",
+  "updatedAt": "2026-07-09T13:21:10.743Z"
+ },
+ {
+  "id": "cmrcey8fs0005ju046hbntl12",
+  "userId": "cmqsjtv3b0001ju040ojy53yv",
+  "moduleKey": "registrations.customers",
+  "allowed": true,
+  "createdAt": "2026-07-08T18:30:39.043Z",
+  "updatedAt": "2026-07-08T18:30:39.043Z"
+ },
+ {
+  "id": "cmrclroah0007jy04gduu49fw",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "sellerQueue.manage",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrcey8fs0002ju04i3zqkqg8",
+  "userId": "cmqsjtv3b0001ju040ojy53yv",
+  "moduleKey": "sellerQueue.settings",
+  "allowed": true,
+  "createdAt": "2026-07-08T18:30:39.043Z",
+  "updatedAt": "2026-07-08T18:30:39.043Z"
+ },
+ {
+  "id": "cmrfbnj4e000cld04xkm3pupb",
+  "userId": "cmqz70jed0001lg047yz1yz45",
+  "moduleKey": "queue.call_current_seller",
+  "allowed": true,
+  "createdAt": "2026-07-10T19:21:39.355Z",
+  "updatedAt": "2026-07-10T19:21:39.355Z"
+ },
+ {
+  "id": "cmrclroah000hjy040fkst6p8",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "queue.resume_other",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrcf50i6000vl9044ga4dwl3",
+  "userId": "cmqsj232d0001le04d2a1vigr",
+  "moduleKey": "queue.call_current_seller",
+  "allowed": true,
+  "createdAt": "2026-07-08T18:35:55.357Z",
+  "updatedAt": "2026-07-08T18:35:55.357Z"
+ },
+ {
+  "id": "cmrcey8fs0009ju04lour2q7z",
+  "userId": "cmqsjtv3b0001ju040ojy53yv",
+  "moduleKey": "marketing.telephony",
+  "allowed": false,
+  "createdAt": "2026-07-08T18:30:39.043Z",
+  "updatedAt": "2026-07-08T18:30:39.043Z"
+ },
+ {
+  "id": "cmrcf2z050001l304urz2stm6",
+  "userId": "cmqz8w5y00001kw04oxhuwxj3",
+  "moduleKey": "sellerQueue.settings",
+  "allowed": true,
+  "createdAt": "2026-07-08T18:34:20.099Z",
+  "updatedAt": "2026-07-08T18:34:20.099Z"
+ },
+ {
+  "id": "cmrclroah0001jy04mh2rhmzv",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "commissions.calculate",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrdjc3pq0003l404bfrvsju7",
+  "userId": "cmr2vvjic0001le04wfyv1dh4",
+  "moduleKey": "communication.templates",
+  "allowed": true,
+  "createdAt": "2026-07-09T13:21:10.743Z",
+  "updatedAt": "2026-07-09T13:21:10.743Z"
+ },
+ {
+  "id": "cmrdjc3pq0000l404dowtdvzt",
+  "userId": "cmr2vvjic0001le04wfyv1dh4",
+  "moduleKey": "finance",
+  "allowed": true,
+  "createdAt": "2026-07-09T13:21:10.743Z",
+  "updatedAt": "2026-07-09T13:21:10.743Z"
+ },
+ {
+  "id": "cmrclroah000tjy0416dsmmpb",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "marketing.telephony",
+  "allowed": false,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrclroah000ijy04bydpcd9v",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "queue.add_participant",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrclroah0002jy04gks11gtt",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "pendencies.central",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrclroah000bjy04eg3znu9h",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "queue.view_logs",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrdiafy5000bjs040d1d4o2h",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "moduleKey": "marketing",
+  "allowed": false,
+  "createdAt": "2026-07-09T12:51:53.674Z",
+  "updatedAt": "2026-07-09T12:51:53.674Z"
+ },
+ {
+  "id": "cmrb3x2q10003l504ht5dte8q",
+  "userId": "cmqr93ta10003l104fjm4grfx",
+  "moduleKey": "marketing",
+  "allowed": false,
+  "createdAt": "2026-07-07T20:34:03.026Z",
+  "updatedAt": "2026-07-07T20:34:03.026Z"
+ },
+ {
+  "id": "cmrcf2z050005l304mqh06iz2",
+  "userId": "cmqz8w5y00001kw04oxhuwxj3",
+  "moduleKey": "ai",
+  "allowed": false,
+  "createdAt": "2026-07-08T18:34:20.099Z",
+  "updatedAt": "2026-07-08T18:34:20.099Z"
+ },
+ {
+  "id": "cmrclroah0003jy04quorrq99",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "communication",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrdjrmyj0006jn046wqsbgf4",
+  "userId": "cmrb3u8080007lc0465qrdcd9",
+  "moduleKey": "sellerQueue.settings",
+  "allowed": true,
+  "createdAt": "2026-07-09T13:33:15.527Z",
+  "updatedAt": "2026-07-09T13:33:15.527Z"
+ },
+ {
+  "id": "cmrdiafy5000ejs04yfk8afvq",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "moduleKey": "ai",
+  "allowed": false,
+  "createdAt": "2026-07-09T12:51:53.674Z",
+  "updatedAt": "2026-07-09T12:51:53.674Z"
+ },
+ {
+  "id": "cmrfbnj4e000dld04sm4mnd85",
+  "userId": "cmqz70jed0001lg047yz1yz45",
+  "moduleKey": "pendencies",
+  "allowed": false,
+  "createdAt": "2026-07-10T19:21:39.355Z",
+  "updatedAt": "2026-07-10T19:21:39.355Z"
+ },
+ {
+  "id": "cmrdjc3pq0007l404denndnus",
+  "userId": "cmr2vvjic0001le04wfyv1dh4",
+  "moduleKey": "registrations.positions",
+  "allowed": true,
+  "createdAt": "2026-07-09T13:21:10.743Z",
+  "updatedAt": "2026-07-09T13:21:10.743Z"
+ },
+ {
+  "id": "cmrcf2z050002l304t4zjdbht",
+  "userId": "cmqz8w5y00001kw04oxhuwxj3",
+  "moduleKey": "queue.call_current_seller",
+  "allowed": true,
+  "createdAt": "2026-07-08T18:34:20.099Z",
+  "updatedAt": "2026-07-08T18:34:20.099Z"
+ },
+ {
+  "id": "cmrclroah000djy04hski73m1",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "queue.transfer_attendance",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrdiafy5000ajs04kdgygz40",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "moduleKey": "registrations.vehicles",
+  "allowed": true,
+  "createdAt": "2026-07-09T12:51:53.674Z",
+  "updatedAt": "2026-07-09T12:51:53.674Z"
+ },
+ {
+  "id": "cmrclroah0008jy04utckf5cs",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "sellerQueue.reports",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrb3x2q10007l504ub7gkp85",
+  "userId": "cmqr93ta10003l104fjm4grfx",
+  "moduleKey": "sellerQueue.attend",
+  "allowed": false,
+  "createdAt": "2026-07-07T20:34:03.026Z",
+  "updatedAt": "2026-07-07T20:34:03.026Z"
+ },
+ {
+  "id": "cmrclroah0006jy041rva3m2j",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "sellerQueue.lead",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrb3x2q10001l504ds0ddqq8",
+  "userId": "cmqr93ta10003l104fjm4grfx",
+  "moduleKey": "negotiations",
+  "allowed": false,
+  "createdAt": "2026-07-07T20:34:03.026Z",
+  "updatedAt": "2026-07-07T20:34:03.026Z"
+ },
+ {
+  "id": "cmrdjc3pq0001l404g07wnhoh",
+  "userId": "cmr2vvjic0001le04wfyv1dh4",
+  "moduleKey": "ranking.configure",
+  "allowed": true,
+  "createdAt": "2026-07-09T13:21:10.743Z",
+  "updatedAt": "2026-07-09T13:21:10.743Z"
+ },
+ {
+  "id": "cmrdjrmyj0009jn04qjyfhct2",
+  "userId": "cmrb3u8080007lc0465qrdcd9",
+  "moduleKey": "marketing",
+  "allowed": false,
+  "createdAt": "2026-07-09T13:33:15.527Z",
+  "updatedAt": "2026-07-09T13:33:15.527Z"
+ },
+ {
+  "id": "cmrclroah000cjy04ddoh0jkx",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "queue.send_alert_all",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrdjrmyj0008jn04du7qozp6",
+  "userId": "cmrb3u8080007lc0465qrdcd9",
+  "moduleKey": "pendencies",
+  "allowed": false,
+  "createdAt": "2026-07-09T13:33:15.527Z",
+  "updatedAt": "2026-07-09T13:33:15.527Z"
+ },
+ {
+  "id": "cmrdiafy50009js041dqcfxrm",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "moduleKey": "registrations.customers",
+  "allowed": true,
+  "createdAt": "2026-07-09T12:51:53.674Z",
+  "updatedAt": "2026-07-09T12:51:53.674Z"
+ },
+ {
+  "id": "cmrdiafy50008js04imkhsbh8",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "moduleKey": "queue.call_current_seller",
+  "allowed": true,
+  "createdAt": "2026-07-09T12:51:53.674Z",
+  "updatedAt": "2026-07-09T12:51:53.674Z"
+ },
+ {
+  "id": "cmrb3x2q10008l5045co1my61",
+  "userId": "cmqr93ta10003l104fjm4grfx",
+  "moduleKey": "ai",
+  "allowed": false,
+  "createdAt": "2026-07-07T20:34:03.026Z",
+  "updatedAt": "2026-07-07T20:34:03.026Z"
+ },
+ {
+  "id": "cmrclroah000sjy04tq829unv",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "marketing.sdr",
+  "allowed": false,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrdjc3pq0009l404vnp5cuji",
+  "userId": "cmr2vvjic0001le04wfyv1dh4",
+  "moduleKey": "registrations.warranties",
+  "allowed": true,
+  "createdAt": "2026-07-09T13:21:10.743Z",
+  "updatedAt": "2026-07-09T13:21:10.743Z"
+ },
+ {
+  "id": "cmrcf50i6000xl904v970xtcu",
+  "userId": "cmqsj232d0001le04d2a1vigr",
+  "moduleKey": "marketing.sdr",
+  "allowed": false,
+  "createdAt": "2026-07-08T18:35:55.357Z",
+  "updatedAt": "2026-07-08T18:35:55.357Z"
+ },
+ {
+  "id": "cmrcey8fs0003ju04wdgb5rsr",
+  "userId": "cmqsjtv3b0001ju040ojy53yv",
+  "moduleKey": "queue.call_current_seller",
+  "allowed": true,
+  "createdAt": "2026-07-08T18:30:39.043Z",
+  "updatedAt": "2026-07-08T18:30:39.043Z"
+ },
+ {
+  "id": "cmrcey8fs0006ju04w9l5u261",
+  "userId": "cmqsjtv3b0001ju040ojy53yv",
+  "moduleKey": "registrations.vehicles",
+  "allowed": true,
+  "createdAt": "2026-07-08T18:30:39.043Z",
+  "updatedAt": "2026-07-08T18:30:39.043Z"
+ },
+ {
+  "id": "cmrb3x2q10004l504d0toa7g9",
+  "userId": "cmqr93ta10003l104fjm4grfx",
+  "moduleKey": "marketing.sdr",
+  "allowed": false,
+  "createdAt": "2026-07-07T20:34:03.026Z",
+  "updatedAt": "2026-07-07T20:34:03.026Z"
+ },
+ {
+  "id": "cmrdjc3pq0002l404c6jwa9ok",
+  "userId": "cmr2vvjic0001le04wfyv1dh4",
+  "moduleKey": "pendencies.settings",
+  "allowed": true,
+  "createdAt": "2026-07-09T13:21:10.743Z",
+  "updatedAt": "2026-07-09T13:21:10.743Z"
+ },
+ {
+  "id": "cmrcf0rxo0002l8043v8nhyyt",
+  "userId": "cmqmne14s0001jr04yvjddrn2",
+  "moduleKey": "sellerQueue.settings",
+  "allowed": true,
+  "createdAt": "2026-07-08T18:32:37.622Z",
+  "updatedAt": "2026-07-08T18:32:37.622Z"
+ },
+ {
+  "id": "cmrcf2z050004l304y9qix0qa",
+  "userId": "cmqz8w5y00001kw04oxhuwxj3",
+  "moduleKey": "marketing.sdr",
+  "allowed": false,
+  "createdAt": "2026-07-08T18:34:20.099Z",
+  "updatedAt": "2026-07-08T18:34:20.099Z"
+ },
+ {
+  "id": "cmrclroah000mjy04xmk9m2wu",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "queue.reorder",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrclroah0000jy04zyi3dnfw",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "negotiations.approve",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrdiafy5000djs04si1znsjl",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "moduleKey": "marketing.telephony",
+  "allowed": false,
+  "createdAt": "2026-07-09T12:51:53.674Z",
+  "updatedAt": "2026-07-09T12:51:53.674Z"
+ },
+ {
+  "id": "cmrcf0rxo0005l8043p7u59cz",
+  "userId": "cmqmne14s0001jr04yvjddrn2",
+  "moduleKey": "marketing.telephony",
+  "allowed": false,
+  "createdAt": "2026-07-08T18:32:37.622Z",
+  "updatedAt": "2026-07-08T18:32:37.622Z"
+ },
+ {
+  "id": "cmrcey8fs0008ju04b52aftwf",
+  "userId": "cmqsjtv3b0001ju040ojy53yv",
+  "moduleKey": "marketing.sdr",
+  "allowed": false,
+  "createdAt": "2026-07-08T18:30:39.043Z",
+  "updatedAt": "2026-07-08T18:30:39.043Z"
+ },
+ {
+  "id": "cmrcf0rxo0003l804m5qpr5ip",
+  "userId": "cmqmne14s0001jr04yvjddrn2",
+  "moduleKey": "marketing",
+  "allowed": false,
+  "createdAt": "2026-07-08T18:32:37.622Z",
+  "updatedAt": "2026-07-08T18:32:37.622Z"
+ },
+ {
+  "id": "cmrb3x2q10006l504wxvenbpb",
+  "userId": "cmqr93ta10003l104fjm4grfx",
+  "moduleKey": "sellerQueue.checkIn",
+  "allowed": false,
+  "createdAt": "2026-07-07T20:34:03.026Z",
+  "updatedAt": "2026-07-07T20:34:03.026Z"
+ },
+ {
+  "id": "cmrcf50i6000yl904eiui5x3h",
+  "userId": "cmqsj232d0001le04d2a1vigr",
+  "moduleKey": "marketing.telephony",
+  "allowed": false,
+  "createdAt": "2026-07-08T18:35:55.357Z",
+  "updatedAt": "2026-07-08T18:35:55.357Z"
+ },
+ {
+  "id": "cmrclroah000rjy04mxur122d",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "marketing",
+  "allowed": false,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrdjrmyj0007jn04iai7rf75",
+  "userId": "cmrb3u8080007lc0465qrdcd9",
+  "moduleKey": "goals",
+  "allowed": false,
+  "createdAt": "2026-07-09T13:33:15.527Z",
+  "updatedAt": "2026-07-09T13:33:15.527Z"
+ },
+ {
+  "id": "cmrcey8fs0007ju04wlnoexpe",
+  "userId": "cmqsjtv3b0001ju040ojy53yv",
+  "moduleKey": "marketing",
+  "allowed": false,
+  "createdAt": "2026-07-08T18:30:39.043Z",
+  "updatedAt": "2026-07-08T18:30:39.043Z"
+ },
+ {
+  "id": "cmrclroah000jjy04kneg0v91",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "queue.remove_participant",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrclroah000ljy04zcmq81qb",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "queue.unblock_participant",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrfbnj4e000eld043xxuyn4m",
+  "userId": "cmqz70jed0001lg047yz1yz45",
+  "moduleKey": "marketing",
+  "allowed": false,
+  "createdAt": "2026-07-10T19:21:39.355Z",
+  "updatedAt": "2026-07-10T19:21:39.355Z"
+ },
+ {
+  "id": "cmrfbnj4e000ald04sx6q3bxo",
+  "userId": "cmqz70jed0001lg047yz1yz45",
+  "moduleKey": "sellerQueue.customerArrived",
+  "allowed": true,
+  "createdAt": "2026-07-10T19:21:39.355Z",
+  "updatedAt": "2026-07-10T19:21:39.355Z"
+ },
+ {
+  "id": "cmrcf50i6000ul904ri39jnmi",
+  "userId": "cmqsj232d0001le04d2a1vigr",
+  "moduleKey": "sellerQueue.settings",
+  "allowed": true,
+  "createdAt": "2026-07-08T18:35:55.357Z",
+  "updatedAt": "2026-07-08T18:35:55.357Z"
+ },
+ {
+  "id": "cmrclroah000fjy04ot7tfmks",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "queue.finish_other_attendance",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrclroah000pjy04nt2osc97",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "registrations.vehicles",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrcf2z050000l304kme999m0",
+  "userId": "cmqz8w5y00001kw04oxhuwxj3",
+  "moduleKey": "sellerQueue.customerArrived",
+  "allowed": true,
+  "createdAt": "2026-07-08T18:34:20.099Z",
+  "updatedAt": "2026-07-08T18:34:20.099Z"
+ },
+ {
+  "id": "cmrfbnj4e000fld044jb391sn",
+  "userId": "cmqz70jed0001lg047yz1yz45",
+  "moduleKey": "marketing.sdr",
+  "allowed": false,
+  "createdAt": "2026-07-10T19:21:39.355Z",
+  "updatedAt": "2026-07-10T19:21:39.355Z"
+ },
+ {
+  "id": "cmrclroah000gjy04121rjket",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "queue.pause_other",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ },
+ {
+  "id": "cmrclroah000ajy04n9o5w24e",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "moduleKey": "queue.call_current_seller",
+  "allowed": true,
+  "createdAt": "2026-07-08T21:41:30.306Z",
+  "updatedAt": "2026-07-08T21:41:30.306Z"
+ }
+]

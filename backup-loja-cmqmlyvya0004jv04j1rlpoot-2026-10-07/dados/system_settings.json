@@ -1,0 +1,24 @@
+[
+ {
+  "id": "cmr01278u0001il04pujq0812",
+  "key": "t:cmqmlyvya0004jv04j1rlpoot:pendency_settings",
+  "value": "{\"slaByPriority\":{\"BAIXA\":4320,\"MEDIA\":2880,\"ALTA\":1440,\"URGENTE\":480},\"autoSend\":{\"enabled\":true,\"allowedDays\":[\"MON\",\"TUE\",\"WED\",\"THU\",\"FRI\",\"SAT\"],\"startTime\":\"08:00\",\"endTime\":\"19:00\",\"frequency\":\"HOURLY\",\"maxSends\":20,\"sendsPerDay\":13},\"autoArchive\":{\"enabled\":true,\"afterValue\":3,\"afterUnit\":\"days\",\"onlyAfterManagerApproval\":true,\"onlyIfNotReopened\":false}}",
+  "description": "Padrões automáticos de pendências (SLA + janela de envio)",
+  "updatedAt": "2026-07-04T19:09:03.509Z",
+  "updatedByUserId": "cmqmlyw8x0008jv04d8swuc3t",
+  "group": "pendency",
+  "isPublic": false,
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmr2r70tf000ijx04jngf6nkg",
+  "key": "t:cmqmlyvya0004jv04j1rlpoot:commission_behavior",
+  "value": "{\"managerReceivesOnOwnSale\":true}",
+  "description": "Comportamento do motor de comissões",
+  "updatedAt": "2026-07-02T16:15:19.517Z",
+  "updatedByUserId": null,
+  "group": "commission",
+  "isPublic": false,
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ }
+]

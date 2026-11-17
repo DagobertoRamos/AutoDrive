@@ -1,0 +1,38 @@
+[
+ {
+  "id": "cmrftgylc0004ld04i2x5oaz7",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "leadId": "cmr160krg000bjy04nlj34iai",
+  "type": "ATTENDANCE",
+  "channel": null,
+  "result": "VISIT_SCHEDULED",
+  "summary": "Motivo: Estamos em negociação. cliente ira vim amanha para andar no carro.",
+  "objections": null,
+  "nextAction": null,
+  "nextActionAt": "2026-07-11T18:00:00.000Z",
+  "nextActionUserId": null,
+  "discussedVehicle": null,
+  "authorId": "cmr2vvjic0001le04wfyv1dh4",
+  "authorName": "Dagoberto Ramos de Francisco",
+  "occurredAt": "2026-07-11T03:40:25.341Z",
+  "createdAt": "2026-07-11T03:40:26.016Z"
+ },
+ {
+  "id": "cmrg6fdze0004l704prbaqf3t",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "leadId": "cmr28mtnr003fih04busr0m5y",
+  "type": "NOTE",
+  "channel": null,
+  "result": "PENDING_CREATED",
+  "summary": "Pendência criada: Alimentar lead — vence em 11/07/2026",
+  "objections": null,
+  "nextAction": null,
+  "nextActionAt": null,
+  "nextActionUserId": null,
+  "discussedVehicle": null,
+  "authorId": "cmr2vvjic0001le04wfyv1dh4",
+  "authorName": "Dagoberto Ramos de Francisco",
+  "occurredAt": "2026-07-11T09:43:07.657Z",
+  "createdAt": "2026-07-11T09:43:07.658Z"
+ }
+]

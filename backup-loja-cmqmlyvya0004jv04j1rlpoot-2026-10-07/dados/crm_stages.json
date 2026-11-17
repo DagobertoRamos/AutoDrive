@@ -1,0 +1,155 @@
+[
+ {
+  "id": "cmrfj7qlm0000kz04gx6iqslt",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "code": "NEW",
+  "displayName": "Novo atendimento",
+  "color": "#6366f1",
+  "order": 0,
+  "active": true,
+  "category": null,
+  "createdAt": "2026-07-10T22:53:19.594Z",
+  "updatedAt": "2026-07-11T00:37:58.487Z",
+  "requiredFields": [
+   "name",
+   "phone",
+   "vehicleId",
+   "assignedToUserId"
+  ],
+  "allowSkip": true,
+  "allowBack": true
+ },
+ {
+  "id": "cmrfj7qp30001kz04ks15vo8p",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "code": "ASSIGNED",
+  "displayName": "Em atendimento",
+  "color": "#0ea5e9",
+  "order": 1,
+  "active": true,
+  "category": null,
+  "createdAt": "2026-07-10T22:53:19.720Z",
+  "updatedAt": "2026-07-11T00:37:58.606Z",
+  "requiredFields": [
+   "name",
+   "phone",
+   "vehicleId",
+   "assignedToUserId"
+  ],
+  "allowSkip": true,
+  "allowBack": true
+ },
+ {
+  "id": "cmrfj7qsh0002kz04ar9bcvjz",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "code": "WORKING",
+  "displayName": "Agendado visita",
+  "color": "#f59e0b",
+  "order": 2,
+  "active": true,
+  "category": null,
+  "createdAt": "2026-07-10T22:53:19.842Z",
+  "updatedAt": "2026-07-11T00:37:58.725Z",
+  "requiredFields": [
+   "name",
+   "phone",
+   "vehicleId",
+   "assignedToUserId"
+  ],
+  "allowSkip": true,
+  "allowBack": true
+ },
+ {
+  "id": "cmrfj7r920007kz04duoww9zk",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "code": "RECYCLED",
+  "displayName": "Visitas realizadas",
+  "color": "#a855f7",
+  "order": 3,
+  "active": true,
+  "category": null,
+  "createdAt": "2026-07-10T22:53:20.438Z",
+  "updatedAt": "2026-07-11T00:37:58.846Z",
+  "requiredFields": [
+   "name",
+   "phone",
+   "email",
+   "vehicleId",
+   "assignedToUserId"
+  ],
+  "allowSkip": true,
+  "allowBack": true
+ },
+ {
+  "id": "cmrfj7qvu0003kz047wezfxjh",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "code": "QUALIFIED",
+  "displayName": "Negócio fechado",
+  "color": "#10b981",
+  "order": 4,
+  "active": true,
+  "category": null,
+  "createdAt": "2026-07-10T22:53:19.963Z",
+  "updatedAt": "2026-07-11T00:37:58.964Z",
+  "requiredFields": [
+   "name",
+   "phone",
+   "email",
+   "vehicleId",
+   "assignedToUserId"
+  ],
+  "allowSkip": true,
+  "allowBack": true
+ },
+ {
+  "id": "cmrfj7r2g0005kz045vzuitgy",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "code": "LOST",
+  "displayName": "Perdido",
+  "color": "#ef4444",
+  "order": 5,
+  "active": true,
+  "category": null,
+  "createdAt": "2026-07-10T22:53:20.201Z",
+  "updatedAt": "2026-07-11T00:37:59.083Z",
+  "requiredFields": [
+   "name",
+   "phone",
+   "email",
+   "vehicleId",
+   "assignedToUserId"
+  ],
+  "allowSkip": true,
+  "allowBack": true
+ },
+ {
+  "id": "cmrfj7qz60004kz041of6jb53",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "code": "CONVERTED",
+  "displayName": "Reaberto",
+  "color": "#22c55e",
+  "order": 6,
+  "active": false,
+  "category": null,
+  "createdAt": "2026-07-10T22:53:20.082Z",
+  "updatedAt": "2026-07-11T00:37:59.202Z",
+  "requiredFields": [],
+  "allowSkip": true,
+  "allowBack": true
+ },
+ {
+  "id": "cmrfj7r5r0006kz04m4qnaq6p",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "code": "DISCARDED",
+  "displayName": "Desqualificado",
+  "color": "#6b7280",
+  "order": 7,
+  "active": false,
+  "category": null,
+  "createdAt": "2026-07-10T22:53:20.320Z",
+  "updatedAt": "2026-07-11T00:37:59.321Z",
+  "requiredFields": [],
+  "allowSkip": true,
+  "allowBack": true
+ }
+]

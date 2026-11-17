@@ -1,0 +1,48 @@
+[
+ {
+  "id": "cmrmbxpch0003kz044wpj3wbp",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "evaluationId": "cmrmbwduk0001l904a91zyq17",
+  "itemId": "cmrmbwdy1000el9041f33ugbv",
+  "serviceId": null,
+  "userId": "cmr2vvjic0001le04wfyv1dh4",
+  "userName": "Dagoberto Ramos de Francisco",
+  "userRole": "GERENTE",
+  "action": "UPDATE_ITEM",
+  "oldValue": {
+   "notes": null,
+   "status": "PENDING",
+   "priority": null
+  },
+  "newValue": {
+   "notes": null,
+   "status": "CONFORME",
+   "priority": null
+  },
+  "notes": null,
+  "createdAt": "2026-07-15T17:03:57.330Z"
+ },
+ {
+  "id": "cmrmby8hg0007jo04pbwxm81k",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "evaluationId": "cmrmbwduk0001l904a91zyq17",
+  "itemId": "cmrmbwdy1000el9041f33ugbv",
+  "serviceId": null,
+  "userId": "cmr2vvjic0001le04wfyv1dh4",
+  "userName": "Dagoberto Ramos de Francisco",
+  "userRole": "GERENTE",
+  "action": "UPDATE_ITEM",
+  "oldValue": {
+   "notes": null,
+   "status": "CONFORME",
+   "priority": null
+  },
+  "newValue": {
+   "notes": null,
+   "status": "CONFORME",
+   "priority": null
+  },
+  "notes": null,
+  "createdAt": "2026-07-15T17:04:22.132Z"
+ }
+]

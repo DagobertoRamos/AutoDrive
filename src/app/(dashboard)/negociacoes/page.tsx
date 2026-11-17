@@ -37,6 +37,8 @@ import {
 import { canAccessModule } from '@/lib/permissions'
 import { DealDraftsPanel } from '@/components/negotiations/DealDraftsPanel'
 import { dealMainVehicle, dealVehiclePrice } from '@/lib/negotiation-value'
+import { HelpHint } from '@/components/ui/help-hint'
+import { DEAL_HINTS } from '@/lib/glossary-deals'
 import CancelDealModal, { type CancelDealPayload } from '@/components/deals/CancelDealModal'
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
@@ -659,7 +661,7 @@ export default function NegociacoesPage() {
             <div key={card.label} className={`flex items-center gap-3 rounded-xl border px-4 py-3 ${card.color}`}>
               <Icon size={18} />
               <div>
-                <p className="text-xs font-medium opacity-70">{card.label}</p>
+                <p className="flex items-center gap-1 text-xs font-medium opacity-70">{card.label}{card.label === 'Trocas' && <HelpHint {...DEAL_HINTS.TROCA} />}{card.label === 'Consignações' && <HelpHint {...DEAL_HINTS.CONSIGNACAO} />}</p>
                 <p className="text-lg font-bold">{card.count}</p>
               </div>
             </div>

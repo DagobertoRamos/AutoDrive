@@ -1,0 +1,17 @@
+[
+ {
+  "id": "cmr441y2n0000ky04d0b8v2cu",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "name": "r",
+  "percentualInformado": "0.01",
+  "percentualAplicado": "10",
+  "bank": null,
+  "tipoRetorno": null,
+  "active": true,
+  "validFrom": null,
+  "validUntil": null,
+  "notes": null,
+  "createdAt": "2026-07-02T23:03:27.168Z",
+  "updatedAt": "2026-07-02T23:03:27.168Z"
+ }
+]

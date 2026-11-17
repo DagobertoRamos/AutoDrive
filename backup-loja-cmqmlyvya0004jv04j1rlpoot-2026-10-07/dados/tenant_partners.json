@@ -1,0 +1,27 @@
+[
+ {
+  "id": "cmqmlywcm000ajv043qpy5whs",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "cpf": "32475279826",
+  "nomeCompleto": "Marcelo Bruno Rodrigues",
+  "rg": "42850072",
+  "celular": "11934718276",
+  "email": "betodavi1910@gmail.com",
+  "dataNascimento": "1985-11-21T12:00:00.000Z",
+  "role": "SOCIO",
+  "participacao": "100",
+  "principal": true,
+  "cep": "06194060",
+  "logradouro": "Avenida dos Autonomistas",
+  "numero": "5334",
+  "complemento": null,
+  "bairro": "km 18",
+  "cidade": "Osasco",
+  "estado": "SP",
+  "userId": "cmqmlyw8x0008jv04d8swuc3t",
+  "active": true,
+  "notes": null,
+  "createdAt": "2026-06-20T17:05:06.886Z",
+  "updatedAt": "2026-06-20T17:05:06.886Z"
+ }
+]

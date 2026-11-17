@@ -1,0 +1,19 @@
+[
+ {
+  "id": "cmrfjajze0001jo043a118not",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "leadId": "cmr160krg000bjy04nlj34iai",
+  "assignmentId": null,
+  "cadenceId": null,
+  "assignedToUserId": "cmqsjtv3b0001ju040ojy53yv",
+  "type": "FOLLOW_UP",
+  "title": "Fazer acompanhamento junto ao cliente",
+  "status": "PENDING",
+  "dueAt": "2026-07-11T22:55:00.000Z",
+  "completedAt": null,
+  "notes": "entrar em contato com o cliente ou descrever o ocorrrido",
+  "createdById": "cmr2vvjic0001le04wfyv1dh4",
+  "createdAt": "2026-07-10T22:55:30.986Z",
+  "updatedAt": "2026-07-10T22:55:30.986Z"
+ }
+]

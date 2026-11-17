@@ -1,0 +1,23 @@
+[
+ {
+  "id": "cmrgbi74p000al704sivkeab7",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "leadId": "cmrf3zfb90007le04z4eyb0z2",
+  "vehicleId": null,
+  "brand": "TIGGO",
+  "model": "2",
+  "version": null,
+  "year": null,
+  "plate": "FRR6B23",
+  "priceViewed": null,
+  "interest": "PRIMARY",
+  "status": "INTERESTED",
+  "isPrimary": true,
+  "notes": null,
+  "addedByUserId": "cmqsj232d0001le04d2a1vigr",
+  "addedAt": "2026-07-11T12:05:16.825Z",
+  "removedAt": null,
+  "removedReason": null,
+  "role": "TROCA"
+ }
+]

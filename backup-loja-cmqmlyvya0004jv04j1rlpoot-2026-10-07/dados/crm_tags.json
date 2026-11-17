@@ -1,0 +1,35 @@
+[
+ {
+  "id": "cmrfmyu1l000ela04gc3raj18",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "name": "Cliente de porta",
+  "color": "#6366f1",
+  "description": null,
+  "category": null,
+  "active": true,
+  "createdAt": "2026-07-11T00:38:22.617Z",
+  "updatedAt": "2026-07-11T00:38:22.617Z"
+ },
+ {
+  "id": "cmrfmz9yg0002l504i8ex91hd",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "name": "Cliente de carteira do vendedor",
+  "color": "#64cef2",
+  "description": null,
+  "category": null,
+  "active": true,
+  "createdAt": "2026-07-11T00:38:43.241Z",
+  "updatedAt": "2026-07-11T00:38:43.241Z"
+ },
+ {
+  "id": "cmrfmzy8e0007l504549no9gt",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "name": "Cliente de indicação",
+  "color": "#c5f264",
+  "description": null,
+  "category": null,
+  "active": true,
+  "createdAt": "2026-07-11T00:39:14.702Z",
+  "updatedAt": "2026-07-11T00:39:14.702Z"
+ }
+]

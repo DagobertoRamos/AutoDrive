@@ -1,0 +1,20 @@
+[
+ {
+  "id": "cmrgrjd030002l704lh70eupa",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "sellerId": "cmqmne14s0001jr04yvjddrn2",
+  "actorId": "cmr2vvjic0001le04wfyv1dh4",
+  "arrivalId": "cmrgrboos0001l704xr7a2fht",
+  "attendanceId": null,
+  "kind": "FAVORITISM",
+  "severity": "LOW",
+  "detail": "Vendedor forçado pela gestão: está atendendo",
+  "status": "OPEN",
+  "reviewedById": null,
+  "reviewedAt": null,
+  "metadata": null,
+  "createdAt": "2026-07-11T19:34:04.947Z",
+  "updatedAt": "2026-07-11T19:34:04.947Z"
+ }
+]

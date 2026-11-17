@@ -1,0 +1,389 @@
+[
+ {
+  "id": "cmrf5mu5w0003l704kr40fxl3",
+  "userId": "cmqsj232d0001le04d2a1vigr",
+  "title": "Você ainda está em atendimento?",
+  "message": "Confirme se este atendimento continua em andamento.",
+  "type": "SISTEMA",
+  "read": true,
+  "actionUrl": "/vendedor-da-vez",
+  "createdAt": "2026-07-10T16:33:09.428Z",
+  "metadata": {
+   "kind": "seller_queue_attendance_reminder",
+   "manual": true,
+   "unitId": "cmqmlyw5d0006jv0424p526kg",
+   "queueId": "cmrewmlge0005l904qu6bvnqq",
+   "entityId": "cmrf4wx2y000djl045hamq57x",
+   "priority": "high",
+   "pushData": {
+    "kind": "seller_queue_attendance_reminder",
+    "attendanceId": "cmrf4wx2y000djl045hamq57x"
+   },
+   "pushType": "QUEUE_ATTENDANCE_REMINDER",
+   "sellerId": "cmqsj232d0001le04d2a1vigr",
+   "entityType": "SellerQueueAttendance",
+   "attendanceId": "cmrf4wx2y000djl045hamq57x"
+  },
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmrf6awef000fjm04gbk3e4vt",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "title": "Nova pendência: Documentação",
+  "message": "Fabiana de oliveira Antonio — RUN7D90: FALTA PROCURAÇÕES E  MANDADO EMITIR ATPVE / AVERBAÇÃO POR CONTA DO CLIENTE",
+  "type": "NOVA_PENDENCIA",
+  "read": true,
+  "actionUrl": "/pendencias/central",
+  "createdAt": "2026-07-10T16:51:52.071Z",
+  "metadata": null,
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmr6gnw2l0005k304p913gmat",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "title": "Alerta da fila",
+  "message": "Por favor finalizem os atendimentos para voltar para a fila!",
+  "type": "SISTEMA",
+  "read": true,
+  "actionUrl": "/vendedor-da-vez",
+  "createdAt": "2026-07-04T14:31:58.749Z",
+  "metadata": {
+   "kind": "seller_queue_manual_alert",
+   "scope": "CURRENT_SELLER",
+   "unitId": "cmqmlyw5d0006jv0424p526kg",
+   "pushData": {
+    "kind": "seller_queue_manual_alert"
+   },
+   "pushType": "QUEUE_ALERT"
+  },
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmrgpkzq9000ejj04n49gae22",
+  "userId": "cmqmne14s0001jr04yvjddrn2",
+  "title": "⚠️ Ponto(s) descontado(s) — Procedimento não seguido",
+  "message": "15 ponto(s) descontado(s). Motivo: Não fez procedimento administrativo",
+  "type": "PENDENCIA_CRITICA",
+  "read": false,
+  "actionUrl": "/vendedor-da-vez/qualidade",
+  "createdAt": "2026-07-11T18:39:21.826Z",
+  "metadata": null,
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmr6qh8at0007l804j1wpdakx",
+  "userId": "cmqmne14s0001jr04yvjddrn2",
+  "title": "Nova pendência: teste",
+  "message": "Marisa Scauri — SUD5J03: Comprovante de endereço e procuração do carro da troca",
+  "type": "NOVA_PENDENCIA",
+  "read": true,
+  "actionUrl": "/pendencias/central",
+  "createdAt": "2026-07-04T19:06:44.165Z",
+  "metadata": null,
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmrgih20z0007l204pvlldphu",
+  "userId": "cmplmjkvt0009uzsfsgn7lfhi",
+  "title": "Você ainda está em atendimento?",
+  "message": "Confirme se este atendimento continua em andamento.",
+  "type": "SISTEMA",
+  "read": false,
+  "actionUrl": "/vendedor-da-vez",
+  "createdAt": "2026-07-11T15:20:20.868Z",
+  "metadata": {
+   "kind": "seller_queue_attendance_reminder",
+   "manual": true,
+   "unitId": "cmqmlyw5d0006jv0424p526kg",
+   "queueId": "cmrga3ynl0003l5043ini5i2d",
+   "entityId": "cmrghybm70007l5041motnq7k",
+   "priority": "high",
+   "pushData": {
+    "kind": "seller_queue_attendance_reminder",
+    "attendanceId": "cmrghybm70007l5041motnq7k"
+   },
+   "pushType": "QUEUE_ATTENDANCE_REMINDER",
+   "sellerId": "cmplmjkvt0009uzsfsgn7lfhi",
+   "entityType": "SellerQueueAttendance",
+   "attendanceId": "cmrghybm70007l5041motnq7k"
+  },
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmusz1crh0003jq048mbp1oa3",
+  "userId": "cmr2vvjic0001le04wfyv1dh4",
+  "title": "⚠️ Pendência não resolvida — cobrança esgotada",
+  "message": "FOLLOWUP: Denis não foi resolvida após os lembretes. Confira.",
+  "type": "PENDENCIA_CRITICA",
+  "read": false,
+  "actionUrl": "/pendencias/central",
+  "createdAt": "2026-10-03T22:36:22.878Z",
+  "metadata": null,
+  "tenantId": null
+ },
+ {
+  "id": "cmusz1cut0005jq04odkj96ma",
+  "userId": "cmr3ox98q0001l804bt9o1ln2",
+  "title": "⚠️ Pendência não resolvida — cobrança esgotada",
+  "message": "FOLLOWUP: Denis não foi resolvida após os lembretes. Confira.",
+  "type": "PENDENCIA_CRITICA",
+  "read": false,
+  "actionUrl": "/pendencias/central",
+  "createdAt": "2026-10-03T22:36:22.997Z",
+  "metadata": null,
+  "tenantId": null
+ },
+ {
+  "id": "cmrf7r50z0008l104vhscwium",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "title": "🔔 Retorno na sua fila",
+  "message": "Retorno entrou na sua fila individual. A gestão libera o atendimento.",
+  "type": "INFO",
+  "read": false,
+  "actionUrl": "/vendedor-da-vez/minha-fila",
+  "createdAt": "2026-07-10T17:32:29.363Z",
+  "metadata": {
+   "kind": "personal_queue",
+   "priority": "high"
+  },
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmr6kflhy0001jo04gwzfohpf",
+  "userId": "cmqmne14s0001jr04yvjddrn2",
+  "title": "Você ainda está em atendimento?",
+  "message": "Confirme se este atendimento continua em andamento.",
+  "type": "SISTEMA",
+  "read": false,
+  "actionUrl": "/vendedor-da-vez",
+  "createdAt": "2026-07-04T16:17:30.262Z",
+  "metadata": {
+   "kind": "seller_queue_attendance_reminder",
+   "manual": true,
+   "unitId": "cmqmlyw5d0006jv0424p526kg",
+   "queueId": "cmr69mij60001l704ypqz46t8",
+   "entityId": "cmr6gv7c6000hk304nv9x07bi",
+   "priority": "high",
+   "pushData": {
+    "kind": "seller_queue_attendance_reminder",
+    "attendanceId": "cmr6gv7c6000hk304nv9x07bi"
+   },
+   "pushType": "QUEUE_ATTENDANCE_REMINDER",
+   "sellerId": "cmqmne14s0001jr04yvjddrn2",
+   "entityType": "SellerQueueAttendance",
+   "attendanceId": "cmr6gv7c6000hk304nv9x07bi"
+  },
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmrg7h6td0002jq04shn0s39m",
+  "userId": "cmqsjtv3b0001ju040ojy53yv",
+  "title": "✅ Penalidade estornada",
+  "message": "1 ponto(s) estornado(s). Motivo: .",
+  "type": "SISTEMA",
+  "read": false,
+  "actionUrl": "/vendedor-da-vez/conformidade",
+  "createdAt": "2026-07-11T10:12:31.297Z",
+  "metadata": null,
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmrf7rh0x000pl104vpbwdh8f",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "title": "🔔 Retorno na sua fila",
+  "message": "Retorno entrou na sua fila individual. A gestão libera o atendimento.",
+  "type": "INFO",
+  "read": false,
+  "actionUrl": "/vendedor-da-vez/minha-fila",
+  "createdAt": "2026-07-10T17:32:44.913Z",
+  "metadata": {
+   "kind": "personal_queue",
+   "priority": "high"
+  },
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmrgphd78000jl404f7k1bj1a",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "title": "⚠️ Ponto(s) descontado(s) — Procedimento não seguido",
+  "message": "20 ponto(s) descontado(s). Motivo: Atendeu sem estar na fila, pulou procedimentos",
+  "type": "PENDENCIA_CRITICA",
+  "read": false,
+  "actionUrl": "/vendedor-da-vez/qualidade",
+  "createdAt": "2026-07-11T18:36:32.660Z",
+  "metadata": null,
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmrgpwkru0001l504gsfftrcw",
+  "userId": "cmqmne14s0001jr04yvjddrn2",
+  "title": "Alerta da fila",
+  "message": "Darcio recebeu 4 penalidades",
+  "type": "SISTEMA",
+  "read": false,
+  "actionUrl": "/vendedor-da-vez",
+  "createdAt": "2026-07-11T18:48:22.314Z",
+  "metadata": {
+   "kind": "seller_queue_manual_alert",
+   "scope": "CURRENT_SELLER",
+   "unitId": "cmqmlyw5d0006jv0424p526kg",
+   "pushData": {
+    "kind": "seller_queue_manual_alert"
+   },
+   "pushType": "QUEUE_ALERT"
+  },
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmrf7gbj8000bjs04efzzme9e",
+  "userId": "cmqsj232d0001le04d2a1vigr",
+  "title": "Você ainda está em atendimento?",
+  "message": "Confirme se este atendimento continua em andamento.",
+  "type": "SISTEMA",
+  "read": true,
+  "actionUrl": "/vendedor-da-vez",
+  "createdAt": "2026-07-10T17:24:04.580Z",
+  "metadata": {
+   "kind": "seller_queue_attendance_reminder",
+   "manual": true,
+   "unitId": "cmqmlyw5d0006jv0424p526kg",
+   "queueId": "cmrewmlge0005l904qu6bvnqq",
+   "entityId": "cmrf4wx2y000djl045hamq57x",
+   "priority": "high",
+   "pushData": {
+    "kind": "seller_queue_attendance_reminder",
+    "attendanceId": "cmrf4wx2y000djl045hamq57x"
+   },
+   "pushType": "QUEUE_ATTENDANCE_REMINDER",
+   "sellerId": "cmqsj232d0001le04d2a1vigr",
+   "entityType": "SellerQueueAttendance",
+   "attendanceId": "cmrf4wx2y000djl045hamq57x"
+  },
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmusz1co50001jq04blfrbble",
+  "userId": "cmqmlyw8x0008jv04d8swuc3t",
+  "title": "⚠️ Pendência não resolvida — cobrança esgotada",
+  "message": "FOLLOWUP: Denis não foi resolvida após os lembretes. Confira.",
+  "type": "PENDENCIA_CRITICA",
+  "read": false,
+  "actionUrl": "/pendencias/central",
+  "createdAt": "2026-10-03T22:36:22.758Z",
+  "metadata": null,
+  "tenantId": null
+ },
+ {
+  "id": "cmrgih8tt0001l6040exscl2i",
+  "userId": "cmqsj232d0001le04d2a1vigr",
+  "title": "Você ainda está em atendimento?",
+  "message": "Confirme se este atendimento continua em andamento.",
+  "type": "SISTEMA",
+  "read": true,
+  "actionUrl": "/vendedor-da-vez",
+  "createdAt": "2026-07-11T15:20:29.682Z",
+  "metadata": {
+   "kind": "seller_queue_attendance_reminder",
+   "manual": true,
+   "unitId": "cmqmlyw5d0006jv0424p526kg",
+   "queueId": "cmrga3ynl0003l5043ini5i2d",
+   "entityId": "cmrgd37r50007l3044hkqokey",
+   "priority": "high",
+   "pushData": {
+    "kind": "seller_queue_attendance_reminder",
+    "attendanceId": "cmrgd37r50007l3044hkqokey"
+   },
+   "pushType": "QUEUE_ATTENDANCE_REMINDER",
+   "sellerId": "cmqsj232d0001le04d2a1vigr",
+   "entityType": "SellerQueueAttendance",
+   "attendanceId": "cmrgd37r50007l3044hkqokey"
+  },
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmrf6do5v000pjm04v06fsxun",
+  "userId": "cmqmne14s0001jr04yvjddrn2",
+  "title": "Nova pendência: Documentação",
+  "message": "Marisa Scauri — SUD5J03: TERMO DE RESP. POR  SEMELHANÇA",
+  "type": "NOVA_PENDENCIA",
+  "read": true,
+  "actionUrl": "/pendencias/central",
+  "createdAt": "2026-07-10T16:54:01.363Z",
+  "metadata": null,
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmr6m7gfi0001jy041rp3t38u",
+  "userId": "cmqsj232d0001le04d2a1vigr",
+  "title": "Alerta da fila",
+  "message": "teste",
+  "type": "SISTEMA",
+  "read": true,
+  "actionUrl": "/vendedor-da-vez",
+  "createdAt": "2026-07-04T17:07:09.678Z",
+  "metadata": {
+   "kind": "seller_queue_manual_alert",
+   "scope": "CURRENT_SELLER",
+   "unitId": "cmqmlyw5d0006jv0424p526kg",
+   "pushData": {
+    "kind": "seller_queue_manual_alert"
+   },
+   "pushType": "QUEUE_ALERT"
+  },
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmrfddo2l0001lc0485bq0wdb",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "title": "Você ainda está em atendimento?",
+  "message": "Confirme se este atendimento continua em andamento.",
+  "type": "SISTEMA",
+  "read": false,
+  "actionUrl": "/vendedor-da-vez",
+  "createdAt": "2026-07-10T20:09:58.557Z",
+  "metadata": {
+   "kind": "seller_queue_attendance_reminder",
+   "manual": true,
+   "unitId": "cmqmlyw5d0006jv0424p526kg",
+   "queueId": "cmrewmlge0005l904qu6bvnqq",
+   "entityId": "cmrf173pv0003gn048earhku8",
+   "priority": "high",
+   "pushData": {
+    "kind": "seller_queue_attendance_reminder",
+    "attendanceId": "cmrf173pv0003gn048earhku8"
+   },
+   "pushType": "QUEUE_ATTENDANCE_REMINDER",
+   "sellerId": "cmqwbda3z0001lh04j1wziy2k",
+   "entityType": "SellerQueueAttendance",
+   "attendanceId": "cmrf173pv0003gn048earhku8"
+  },
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmrgpjztr000ekz04ud434olx",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "title": "⚠️ Ponto(s) descontado(s) — Cliente de lead aguardando",
+  "message": "15 ponto(s) descontado(s). Motivo: Não finalizou atendimentos na data de 10/07/2026, totalizando 3 atendimentos",
+  "type": "PENDENCIA_CRITICA",
+  "read": false,
+  "actionUrl": "/vendedor-da-vez/qualidade",
+  "createdAt": "2026-07-11T18:38:35.296Z",
+  "metadata": null,
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ },
+ {
+  "id": "cmrf7roxq0008jv04665x5z5l",
+  "userId": "cmqwbda3z0001lh04j1wziy2k",
+  "title": "🔔 Retorno na sua fila",
+  "message": "Retorno entrou na sua fila individual. A gestão libera o atendimento.",
+  "type": "INFO",
+  "read": false,
+  "actionUrl": "/vendedor-da-vez/minha-fila",
+  "createdAt": "2026-07-10T17:32:55.166Z",
+  "metadata": {
+   "kind": "personal_queue",
+   "priority": "high"
+  },
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot"
+ }
+]

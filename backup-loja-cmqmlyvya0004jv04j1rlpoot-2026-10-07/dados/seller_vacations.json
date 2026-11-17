@@ -1,0 +1,18 @@
+[
+ {
+  "id": "cmrgcfrl40000l104zzdsjbbl",
+  "tenantId": "cmqmlyvya0004jv04j1rlpoot",
+  "unitId": "cmqmlyw5d0006jv0424p526kg",
+  "sellerId": "cmr2vvjic0001le04wfyv1dh4",
+  "type": "FERIAS",
+  "startAt": "2026-07-12T03:00:00.000Z",
+  "endAt": "2026-07-27T02:59:59.999Z",
+  "reason": null,
+  "status": "PROGRAMADO",
+  "autoReturn": true,
+  "createdById": "cmr2vvjic0001le04wfyv1dh4",
+  "canceledById": null,
+  "createdAt": "2026-07-11T12:31:22.985Z",
+  "updatedAt": "2026-07-11T12:31:22.985Z"
+ }
+]
