@@ -63,7 +63,7 @@ export function buildMetaFeed(vehicles: SiteVehicle[], o: MetaFeedOptions): Meta
     items.push({
       id: v.id,
       title: v.title.slice(0, 150),
-      description: description(v, o.city),
+      description: description(v, v.city ?? o.city),
       availability: 'in stock',
       condition: 'used',
       price: money(promo ? v.oldPrice! : v.price),
@@ -80,8 +80,9 @@ export function buildMetaFeed(vehicles: SiteVehicle[], o: MetaFeedOptions): Meta
       fuel_type: fuelLabel(v.fuel),
       body_style: v.bodyType,
       color: v.color,
-      city: o.city,
-      state: o.state,
+      // Carro de parceiro em outra cidade (ex.: loja Unidas): a cidade é a da loja dele.
+      city: v.city ?? o.city,
+      state: v.uf ?? o.state,
     })
   }
   return { items, issues, csv: toCsv(items), total: vehicles.length, exported: items.length, ignored: vehicles.length - items.length }

@@ -30,12 +30,15 @@ export interface SiteVehicle {
   photos: string[]; cover: string | null
   description: string; options: string[]; videoUrl: string
   seoTitle: string; seoDescription: string
+  /** Onde o carro está (loja parceira com cidade/UF — ex.: lojas Unidas). */
+  city: string | null; uf: string | null
 }
 
 export interface SiteFilters {
   q?: string; brand?: string; fuel?: string; transmission?: string
   yearMin?: number; yearMax?: number; priceMin?: number; priceMax?: number
   type?: 'cars' | 'motorcycles'; sort?: string; page?: number
+  uf?: string; city?: string
 }
 
 const SELECT = {
@@ -46,16 +49,29 @@ const SELECT = {
   originType: true, partnerStoreId: true, stockType: true,
   photos: { select: { url: true, isMain: true, order: true }, orderBy: [{ isMain: 'desc' as const }, { order: 'asc' as const }] },
   siteListing: { select: { photosStatus: true, hidden: true, featured: true, description: true, options: true, videoUrl: true, seoTitle: true, seoDescription: true, title: true } },
+  partnerStore: { select: { city: true, state: true } },
+} satisfies Prisma.VehicleSelect
+
+// Vitrine (lista em cache): só a foto de capa + contagem, sem textos longos —
+// com ~1.600 carros de parceiro o cache precisa caber em 2 MB e a leitura do
+// banco ficar pequena. O anúncio (findSiteVehicle) lê o carro completo.
+const SELECT_LIST = {
+  ...SELECT,
+  photos: { ...SELECT.photos, take: 1 },
+  _count: { select: { photos: true } },
+  siteListing: { select: { photosStatus: true, hidden: true, featured: true, title: true } },
 } satisfies Prisma.VehicleSelect
 
 type Row = Prisma.VehicleGetPayload<{ select: typeof SELECT }>
+type ListRow = Prisma.VehicleGetPayload<{ select: typeof SELECT_LIST }>
 
 const num = (d: Prisma.Decimal | null) => (d == null ? null : Number(d))
 
-function toSiteVehicle(r: Row): SiteVehicle {
-  const l = r.siteListing
+function toSiteVehicle(r: Row | ListRow): SiteVehicle {
+  const l = r.siteListing as Partial<NonNullable<Row['siteListing']>> & { photosStatus: string | null; hidden: boolean } | null
   const photos = realPhotoUrls(r.photos.map((p) => p.url))
-  const state = siteVehicleState({ active: r.active, stockStatus: r.stockStatus }, l, photos.length)
+  const photoCount = '_count' in r ? Math.max(photos.length, r._count.photos) : photos.length
+  const state = siteVehicleState({ active: r.active, stockStatus: r.stockStatus }, l as never, photoCount)
   const { price, oldPrice } = effectivePrice({ salePrice: num(r.salePrice), promoPrice: num(r.promoPrice), isPromo: r.isPromo, promoStartsAt: r.promoStartsAt, promoEndsAt: r.promoEndsAt })
   const options = Array.isArray(l?.options) ? (l!.options as unknown[]).filter((x): x is string => typeof x === 'string') : []
   const t = { id: r.id, brand: r.brand, model: r.model, version: r.version, modelYear: r.modelYear, year: r.year }
@@ -69,6 +85,7 @@ function toSiteVehicle(r: Row): SiteVehicle {
     photos, cover: photos[0] ?? null,
     description: l?.description ?? '', options, videoUrl: classifyVideo(l?.videoUrl)?.siteUrl ?? '',
     seoTitle: l?.seoTitle ?? '', seoDescription: l?.seoDescription ?? '',
+    city: r.partnerStore?.city?.trim() || null, uf: r.partnerStore?.state?.trim().toUpperCase() || null,
   }
 }
 
@@ -94,16 +111,30 @@ interface CatalogEntry { v: SiteVehicle; createdAt: number; rawBrand: string | n
 const siteVehiclesTag = (tenantId: string) => `site-vehicles:${tenantId}`
 
 async function loadCatalog(tenantId: string): Promise<CatalogEntry[]> {
-  const rows = await prisma.vehicle.findMany({ where: baseWhere(tenantId), select: SELECT, orderBy: { createdAt: 'desc' }, take: 2000 })
-  return rows.map((r) => ({ v: toSiteVehicle(r), createdAt: r.createdAt.getTime(), rawBrand: r.brand }))
+  const rows = await prisma.vehicle.findMany({ where: baseWhere(tenantId), select: SELECT_LIST, orderBy: { createdAt: 'desc' }, take: 6000 })
+  // photos: [] — a listagem usa só a capa (cover); cada byte conta p/ o cache caber em 2 MB.
+  return rows.map((r) => { const v = toSiteVehicle(r); return { v: { ...v, photos: [] }, createdAt: r.createdAt.getTime(), rawBrand: r.brand } })
 }
 
+// Segunda proteção: se o cache de dados recusar (entrada > 2 MB) ou falhar,
+// cada instância ainda guarda a vitrine 10 min em memória — o banco nunca é
+// lido a cada página (foi o que estourou a cota em out/2026).
+const MEMO_MS = 10 * 60_000
+const memo = new Map<string, { at: number; data: Promise<CatalogEntry[]> }>()
+
 function catalog(tenantId: string): Promise<CatalogEntry[]> {
-  return unstable_cache(() => loadCatalog(tenantId), ['site-catalog-v2', tenantId], { revalidate: SITE_REFRESH_S, tags: [siteVehiclesTag(tenantId)] })()
+  const hit = memo.get(tenantId)
+  if (hit && Date.now() - hit.at < MEMO_MS) return hit.data
+  const data = unstable_cache(() => loadCatalog(tenantId), ['site-catalog-v3', tenantId], { revalidate: SITE_REFRESH_S, tags: [siteVehiclesTag(tenantId)] })()
+    .catch(() => loadCatalog(tenantId)) // fora do Next (scripts/testes) ou cache indisponível
+  memo.set(tenantId, { at: Date.now(), data })
+  data.catch(() => { if (memo.get(tenantId)?.data === data) memo.delete(tenantId) })
+  return data
 }
 
 /** Força o site da loja a reler o estoque na próxima visita. */
 export function refreshSiteVehicles(tenantId: string) {
+  memo.delete(tenantId)
   try { revalidateTag(siteVehiclesTag(tenantId), { expire: 0 }) } catch (e) { console.warn('[site] atualizar vitrine', e instanceof Error ? e.message : e) }
 }
 
@@ -121,6 +152,8 @@ function matches(e: CatalogEntry, f: SiteFilters, brandIn: string[] | null): boo
   if (f.yearMax && !(v.modelYear != null && v.modelYear <= f.yearMax)) return false
   if (f.type === 'motorcycles' && v.vehicleType !== 'MOTORCYCLE') return false
   if (f.type === 'cars' && v.vehicleType === 'MOTORCYCLE') return false
+  if (f.uf && !eqi(v.uf ?? '', f.uf)) return false
+  if (f.city && !eqi(v.city ?? '', f.city)) return false
   return true
 }
 
@@ -170,8 +203,21 @@ export async function listAllSiteVehicles(tenantId: string, max = 2000): Promise
 export async function findSiteVehicle(tenantId: string, slug: string): Promise<SiteVehicle | null> {
   const id = vehicleIdFromSlug(slug)
   if (!id) return null
-  const v = (await catalog(tenantId)).find((e) => e.v.id === id)?.v ?? null
+  const load = async () => {
+    const row = await prisma.vehicle.findFirst({ where: { ...baseWhere(tenantId), id }, select: SELECT })
+    return row ? toSiteVehicle(row) : null
+  }
+  const v = await unstable_cache(load, ['site-vehicle-v1', tenantId, id], { revalidate: SITE_REFRESH_S, tags: [siteVehiclesTag(tenantId)] })()
   return v && v.state !== 'HIDDEN' ? v : null
+}
+
+/** Todos os carros visíveis com fotos e textos (catálogo da Meta). Sem cache de dados (passa de 2 MB): a rota do catálogo fica 6 h na CDN. */
+export async function listSiteVehiclesForFeed(tenantId: string, maxPhotos = 10): Promise<SiteVehicle[]> {
+  const rows = await prisma.vehicle.findMany({
+    where: baseWhere(tenantId), orderBy: { createdAt: 'desc' }, take: 6000,
+    select: { ...SELECT, photos: { ...SELECT.photos, take: maxPhotos } },
+  })
+  return rows.map(toSiteVehicle)
 }
 
 export async function siteFilterOptions(tenantId: string) {
@@ -182,6 +228,9 @@ export async function siteFilterOptions(tenantId: string) {
     fuels: (uniq(rows.map((e) => e.v.fuel)) as string[]).sort(),
     transmissions: (uniq(rows.map((e) => e.v.transmission)) as string[]).sort(),
     years: (uniq(rows.map((e) => e.v.modelYear)) as number[]).sort((a, b) => b - a),
+    ufs: (uniq(rows.map((e) => e.v.uf)) as string[]).sort(),
+    cities: [...new Map(rows.filter((e) => e.v.city && e.v.uf).map((e) => [`${e.v.uf}|${e.v.city!.toLowerCase()}`, { city: e.v.city!, uf: e.v.uf! }])).values()]
+      .sort((a, b) => a.uf.localeCompare(b.uf) || a.city.localeCompare(b.city, 'pt-BR')),
   }
 }
 

@@ -18,6 +18,12 @@ const SORT_OPTIONS = [
   { value: 'year_desc', label: 'Ano mais novo' }, { value: 'year_asc', label: 'Ano mais antigo' }, { value: 'km_asc', label: 'Menor km' }, { value: 'name', label: 'Marca/Modelo' },
 ]
 const int = (v?: string) => (v && /^\d+$/.test(v) ? parseInt(v, 10) : undefined)
+/** Páginas a mostrar: 1, …, atual±2, …, última (0 = reticências). Com ~70 páginas, listar todas quebra a barra. */
+function pageWindow(page: number, total: number): number[] {
+  const set = new Set([1, total, page - 2, page - 1, page, page + 1, page + 2].filter((n) => n >= 1 && n <= total))
+  const sorted = [...set].sort((a, b) => a - b)
+  return sorted.flatMap((n, i) => (i && n - sorted[i - 1] > 1 ? [0, n] : [n]))
+}
 
 export default async function SiteStock({ params, searchParams }: { params: Promise<{ site: string }>; searchParams: Promise<Record<string, string>> }) {
   const [{ site }, sp] = await Promise.all([params, searchParams])
@@ -27,15 +33,18 @@ export default async function SiteStock({ params, searchParams }: { params: Prom
     q: sp.q || '', brand: (sp.brand && canonicalBrand(sp.brand)?.slug) || sp.brand || '', fuel: sp.fuel || '', transmission: sp.transmission || '',
     yearMin: int(sp.yearMin), yearMax: int(sp.yearMax), priceMin: int(sp.priceMin), priceMax: int(sp.priceMax),
     type: sp.type === 'cars' || sp.type === 'motorcycles' ? sp.type : undefined, sort: sp.sort || 'recent', page: int(sp.p) ?? 1,
+    uf: (sp.uf || '').toUpperCase().slice(0, 2), city: (sp.city || '').slice(0, 80),
   }
   const [{ items, total }, opts, brands] = await Promise.all([
     listSiteVehicles(ctx.tenantId, filters).catch(() => ({ items: [], total: 0 })),
-    siteFilterOptions(ctx.tenantId).catch(() => ({ brands: [], fuels: [], transmissions: [], years: [] })),
+    siteFilterOptions(ctx.tenantId).catch(() => ({ brands: [], fuels: [], transmissions: [], years: [], ufs: [] as string[], cities: [] as { city: string; uf: string }[] })),
     siteBrandCounts(ctx.tenantId).catch(() => []),
   ])
   const totalPages = Math.ceil(total / SITE_PAGE_SIZE)
   const page = filters.page ?? 1
-  const hasFilters = !!(filters.brand || filters.fuel || filters.transmission || filters.yearMin || filters.yearMax || filters.priceMin || filters.priceMax || filters.type)
+  const hasFilters = !!(filters.brand || filters.fuel || filters.transmission || filters.yearMin || filters.yearMax || filters.priceMin || filters.priceMax || filters.type || filters.uf || filters.city)
+  // Cidade depende do estado (como no site da Unidas): sem estado, lista todas com a UF.
+  const cityOpts = opts.cities.filter((c) => !filters.uf || c.uf === filters.uf)
   const buildHref = (over: Record<string, string>) => {
     const merged: Record<string, string> = { ...sp, ...over }
     Object.keys(merged).forEach((k) => { if (!merged[k] || merged[k] === '0') delete merged[k] })
@@ -60,7 +69,7 @@ export default async function SiteStock({ params, searchParams }: { params: Prom
             <button type="submit" className="search-btn" aria-label="Buscar">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
             </button>
-            {hidden(['brand', 'fuel', 'transmission', 'type', 'yearMin', 'yearMax', 'priceMin', 'priceMax'])}
+            {hidden(['brand', 'fuel', 'transmission', 'type', 'yearMin', 'yearMax', 'priceMin', 'priceMax', 'uf', 'city'])}
             {filters.sort && filters.sort !== 'recent' && <input type="hidden" name="sort" value={filters.sort} />}
           </form>
           <details className="filter-dropdown">
@@ -72,6 +81,12 @@ export default async function SiteStock({ params, searchParams }: { params: Prom
               <form action={listHref}>
                 {hidden(['q', 'type'])}
                 {filters.sort && filters.sort !== 'recent' && <input type="hidden" name="sort" value={filters.sort} />}
+                {opts.ufs.length > 0 && (
+                  <div className="filter-row">
+                    <div className="filter-group"><label>Estado</label><select name="uf" defaultValue={filters.uf}><option value="">Todos</option>{opts.ufs.map((u) => <option key={u} value={u}>{u}</option>)}</select></div>
+                    <div className="filter-group"><label>Cidade</label><select name="city" defaultValue={filters.city}><option value="">Todas</option>{cityOpts.map((c) => <option key={`${c.uf}-${c.city}`} value={c.city}>{filters.uf ? c.city : `${c.city} - ${c.uf}`}</option>)}</select></div>
+                  </div>
+                )}
                 <div className="filter-group"><label>Marca</label><select name="brand" defaultValue={filters.brand}><option value="">Todas</option>{opts.brands.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}</select></div>
                 <div className="filter-group"><label>Combustível</label><select name="fuel" defaultValue={filters.fuel}><option value="">Todos</option>{opts.fuels.map((f) => <option key={f} value={f}>{fuelLabel(f)}</option>)}</select></div>
                 <div className="filter-group"><label>Câmbio</label><select name="transmission" defaultValue={filters.transmission}><option value="">Todos</option>{opts.transmissions.map((t) => <option key={t} value={t}>{transmissionLabel(t)}</option>)}</select></div>
@@ -106,7 +121,9 @@ export default async function SiteStock({ params, searchParams }: { params: Prom
             {totalPages > 1 && (
               <nav className="pagination" aria-label="Páginas">
                 {page > 1 && <Link href={buildHref({ p: String(page - 1) })} className="pagination-link">&#8249; Anterior</Link>}
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => <Link key={n} href={buildHref({ p: String(n) })} className={`pagination-link${n === page ? ' active' : ''}`}>{n}</Link>)}
+                {pageWindow(page, totalPages).map((n, i) => n === 0
+                  ? <span key={`gap-${i}`} className="pagination-link" aria-hidden="true">…</span>
+                  : <Link key={n} href={buildHref({ p: String(n) })} className={`pagination-link${n === page ? ' active' : ''}`}>{n}</Link>)}
                 {page < totalPages && <Link href={buildHref({ p: String(page + 1) })} className="pagination-link">Próxima &#8250;</Link>}
               </nav>
             )}

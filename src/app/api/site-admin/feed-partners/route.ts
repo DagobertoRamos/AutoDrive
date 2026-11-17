@@ -14,6 +14,8 @@ import { resolveActingTenant, actingTenantError } from '@/lib/acting-tenant'
 import { canAccessModuleForUser } from '@/lib/tenant-modules'
 import { feedImportSourceFor, listFeedPartners, runFeedImport, setFeedPartnerBlocked } from '@/lib/site/feed-import'
 import { notifyStockChanged } from '@/lib/publications/service'
+import { UNIDAS_REF } from '@/lib/site/unidas-core'
+import { runUnidasImport } from '@/lib/site/unidas-import'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 300
@@ -42,7 +44,8 @@ export async function POST(req: Request) {
   try {
     const { deactivated } = await setFeedPartnerBlocked(tenantId, ref, body.blocked)
     if (deactivated.length) notifyStockChanged(tenantId, deactivated)
-    if (!body.blocked) after(() => runFeedImport(src).then(() => undefined).catch((e) => console.error('[feed-partners] importação após reativar', e instanceof Error ? e.message : e)))
+    if (!body.blocked && ref === UNIDAS_REF) after(() => runUnidasImport(tenantId).then(() => undefined).catch((e) => console.error('[feed-partners] Unidas após reativar', e instanceof Error ? e.message : e)))
+    else if (!body.blocked) after(() => runFeedImport(src).then(() => undefined).catch((e) => console.error('[feed-partners] importação após reativar', e instanceof Error ? e.message : e)))
     await createSafeAuditLog({
       userId: user.id, tenantId, action: body.blocked ? 'SITE_FEED_PARTNER_PAUSED' : 'SITE_FEED_PARTNER_RESUMED',
       entity: 'SiteFeedPartner', entityId: ref, userName: user.name, userRole: user.role,

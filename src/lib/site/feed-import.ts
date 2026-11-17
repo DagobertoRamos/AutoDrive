@@ -28,6 +28,7 @@ import { normalizeOrigin, partnerRefFromName } from '@/lib/stock/origin-core'
 import { ensurePartnerStoreByName } from '@/lib/stock/partner-stores'
 import { realPhotoUrls } from '@/lib/vehicle-placeholder'
 import { SITE_VISIBLE_STOCK } from './listing-core'
+import { UNIDAS_PARTNER_NAME, UNIDAS_REF } from './unidas-core'
 
 // Status definidos no SaaS que a importação nunca sobrescreve.
 const KEEP_STOCK = ['VENDIDO', 'EM_NEGOCIACAO', 'RESERVADO']
@@ -130,6 +131,11 @@ async function updatePartnerBlocks(tenantId: string, fn: (b: PartnerBlocks) => v
   await saveSetting(tenantId, partnersKey(tenantId), b, 'Parceiros pausados na importação do site')
 }
 
+/** Parceiro pausado em Site › Configurações (usado também pela importação da Unidas). */
+export async function isFeedPartnerBlocked(tenantId: string, ref: string): Promise<boolean> {
+  return !!(await loadPartnerBlocks(tenantId)).blocked[ref]
+}
+
 const originRef = (o: FeedOrigin | null | undefined) => (o?.partnerName?.trim() ? partnerRefFromName(o.partnerName) : null)
 
 // Em negociação/vendido no SaaS a pausa não mexe.
@@ -158,6 +164,12 @@ export async function listFeedPartners(tenantId: string): Promise<FeedPartner[]>
     if (v.active && (SITE_VISIBLE_STOCK as readonly string[]).includes(v.stockStatus ?? '')) p.onSite++
     out.set(ref, p)
   }
+  // Unidas Seminovos (importação própria, unidas-import.ts).
+  const { unidasConfigFor, unidasPartnerCounts } = await import('./unidas-import')
+  if (await unidasConfigFor(tenantId).catch(() => null)) {
+    const c = await unidasPartnerCounts(tenantId)
+    out.set(UNIDAS_REF, { ref: UNIDAS_REF, name: UNIDAS_PARTNER_NAME, city: null, onSite: c.onSite, total: c.total, blocked: false, blockedAt: null })
+  }
   for (const [ref, b] of Object.entries(blocks.blocked)) {
     const p = out.get(ref) ?? { ref, name: b.name, city: null, onSite: 0, total: 0, blocked: false, blockedAt: null }
     out.set(ref, { ...p, blocked: true, blockedAt: b.at })
@@ -174,6 +186,11 @@ export async function setFeedPartnerBlocked(tenantId: string, ref: string, block
   if (!block) {
     await updatePartnerBlocks(tenantId, (b) => { delete b.blocked[ref] })
     return { deactivated: [] }
+  }
+  if (ref === UNIDAS_REF) {
+    const ids = await (await import('./unidas-import')).pauseUnidasVehicles(tenantId)
+    await updatePartnerBlocks(tenantId, (b) => { b.blocked[ref] = { name: UNIDAS_PARTNER_NAME, at: b.blocked[ref]?.at ?? new Date().toISOString() } })
+    return { deactivated: ids }
   }
   const state = await loadState(tenantId)
   const mine = Object.entries(state.origins).filter(([, o]) => originRef(o) === ref)

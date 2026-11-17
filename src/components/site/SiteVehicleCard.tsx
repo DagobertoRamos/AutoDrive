@@ -1,6 +1,6 @@
 // Card do veículo na vitrine (porta do VehicleCard do dagobertoeasycar).
 import Link from 'next/link'
-import { CalendarDays, Gauge, ShieldCheck } from 'lucide-react'
+import { CalendarDays, Gauge, ShieldCheck, MapPin } from 'lucide-react'
 import { money } from '@/lib/site/listing-core'
 import { originPublicTag } from '@/lib/stock/origin-core'
 import { brandLogo, canonicalBrand } from '@/lib/site/brands-core'
@@ -62,6 +62,7 @@ export function SiteVehicleCard({ vehicle, base, index = 0, originTags = false, 
           {(vehicle.year || vehicle.modelYear) && <span><CalendarDays size={14} aria-hidden="true" />{vehicle.year ?? '—'}/{vehicle.modelYear ?? '—'}</span>}
           {vehicle.km != null && <span><Gauge size={14} aria-hidden="true" />{vehicle.km.toLocaleString('pt-BR')} km</span>}
           {vehicle.inspected && <span className="vcard-inspected"><ShieldCheck size={14} aria-hidden="true" />Periciado</span>}
+          {vehicle.city && <span><MapPin size={14} aria-hidden="true" />{vehicle.city}{vehicle.uf ? ` - ${vehicle.uf}` : ''}</span>}
         </div>
         <div className="vcard-foot">
           <div className="vcard-price">

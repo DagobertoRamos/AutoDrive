@@ -13,6 +13,7 @@ export const PARTNER_PHOTO_HOSTS: readonly RegExp[] = [
   /(^|\.)bndv\.com\.br$/i,
   /^bndv[a-z0-9]*\.blob\.core\.windows\.net$/i,
   /^autoconf-production\.s3(\.[a-z0-9-]+)?\.amazonaws\.com$/i,
+  /(^|\.)autocerto\.com$/i, // Unidas Seminovos
 ]
 
 /** Larguras aceitas pela rota (miniatura → galeria). */

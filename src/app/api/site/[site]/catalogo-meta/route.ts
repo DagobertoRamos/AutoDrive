@@ -39,8 +39,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ site: st
   const headers = {
     'Content-Type': 'text/csv; charset=utf-8',
     'Content-Disposition': `inline; filename="catalogo-${resolved.config.slug}.csv"`,
-    // s-maxage: a CDN da Vercel guarda 15 min (a Meta e robôs não regeram o feed a cada busca).
-    'Cache-Control': 'public, max-age=900, s-maxage=900',
+    // s-maxage: a CDN da Vercel guarda 6 h (mesmo ciclo do estoque) — com ~1.600
+    // carros o feed é grande e a Meta não deve regerar a cada busca.
+    'Cache-Control': 'public, max-age=900, s-maxage=21600',
     'X-Robots-Tag': 'noindex',
     'X-Feed-Decision': decision.serve,
   }

@@ -7,7 +7,7 @@ const car = (p: Partial<SiteVehicle> = {}): SiteVehicle => ({
   year: 2022, modelYear: 2023, km: 38500, fuel: 'FLEX', transmission: 'AUTOMATICO', color: 'Branco', doors: 4, bodyType: 'SUV', vehicleType: 'CARRO',
   price: 99900, oldPrice: null, state: 'PUBLICADO', featured: false, promo: false, inspected: false, origin: 'OWN',
   photos: ['/api/site/assets/abc', 'https://cdn.x.com/2.jpg'], cover: '/api/site/assets/abc',
-  description: '<p>Único dono</p>', options: ['Ar'], videoUrl: '', seoTitle: '', seoDescription: '', ...p,
+  description: '<p>Único dono</p>', options: ['Ar'], videoUrl: '', seoTitle: '', seoDescription: '', city: null, uf: null, ...p,
 })
 const opts = { abs: (p: string) => `https://www.loja.com.br${p}`, city: 'Osasco', state: 'SP' }
 
