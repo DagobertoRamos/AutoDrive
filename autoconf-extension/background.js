@@ -281,6 +281,15 @@ chrome.runtime.onInstalled.addListener(prepararAlarmes)
 prepararAlarmes()
 
 chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
+  // Leads Unidas (unidas-crm.js): chamadas ao AutoDrive e abertura no WhatsApp.
+  if (req?.type === 'unidasSync' || req?.type === 'unidasContato' || req?.type === 'unidasAgenda') {
+    unidasApi(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
+    return true
+  }
+  if (req?.type === 'unidasAbrirWhatsapp') {
+    unidasAbrirWhatsapp(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
+    return true
+  }
   if (req?.type === 'autoConfigChanged') { setupAutoAlarm().then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false })); return true }
   if (req?.type === 'runAutoNow') { runAutoUpdate({ force: true }).then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false })); return true }
   // Campanha Feirão: o painel do WhatsApp Web pede a tela de campanha.
@@ -508,4 +517,64 @@ async function abrirCampanha(hash) {
     return
   }
   await chrome.tabs.create({ url, active: true })
+}
+
+
+// =============================================================================
+// Leads Unidas — ponte entre o painel no CRM da Unidas e o AutoDrive/WhatsApp.
+// Token: o de "Leads Unidas" no popup; vazio = usa o token principal.
+// =============================================================================
+const UNIDAS_CFG_KEY = 'unidasConfig' // { token, sellerEmail, vendedor, loja }
+
+async function unidasCfg() {
+  const st = await getLocal([UNIDAS_CFG_KEY, TOKEN_KEY])
+  const c = st[UNIDAS_CFG_KEY] || {}
+  return { ...c, token: (c.token || st[TOKEN_KEY] || '').trim() }
+}
+
+async function unidasApi(req) {
+  const cfg = await unidasCfg()
+  if (!cfg.token) return { ok: false, error: 'Falta o token do AutoDrive. Abra o popup da extensão → Leads Unidas.' }
+  const headers = { 'Content-Type': 'application/json', 'x-autoconf-token': cfg.token }
+  let res
+  try {
+    if (req.type === 'unidasSync') {
+      res = await fetch(`${AUTODRIVE}/api/integrations/unidas/lead`, { method: 'POST', headers, body: JSON.stringify({ lead: req.lead, sellerEmail: cfg.sellerEmail || null }) })
+    } else if (req.type === 'unidasContato') {
+      res = await fetch(`${AUTODRIVE}/api/integrations/unidas/contact`, { method: 'POST', headers, body: JSON.stringify(req.payload || {}) })
+    } else {
+      res = await fetch(`${AUTODRIVE}/api/integrations/unidas/agenda`, { headers })
+    }
+  } catch (e) {
+    return { ok: false, error: 'Sem conexão com o AutoDrive. Confira a internet.' }
+  }
+  const body = await res.json().catch(() => ({}))
+  if (res.status === 401) return { ok: false, error: 'Token recusado pelo AutoDrive. Gere o token do tenant autodrive e salve em Leads Unidas.' }
+  if (!res.ok || body.success === false) return { ok: false, error: body.error || `Erro do AutoDrive (HTTP ${res.status}).` }
+  return { ok: true, ...body, config: { vendedor: cfg.vendedor || '', loja: cfg.loja || '' } }
+}
+
+async function unidasAbrirWhatsapp(req) {
+  const tel = String(req.telefone || '').replace(/\D/g, '')
+  if (tel.length < 10) return { ok: false, error: 'Celular inválido na ficha.' }
+  let [tab] = await chrome.tabs.query({ url: 'https://web.whatsapp.com/*' })
+  const nova = !tab
+  if (!tab) tab = await chrome.tabs.create({ url: 'https://web.whatsapp.com/', active: true })
+  else await chrome.tabs.update(tab.id, { active: true })
+  if (tab.windowId) await chrome.windows.update(tab.windowId, { focused: true })
+
+  const msg = { type: 'abrirComTexto', contato: { telefone: req.telefone, nome: req.nome || '' }, texto: req.texto || '' }
+  // O painel do WhatsApp Web demora a subir numa aba nova (login, sincronização).
+  const limite = Date.now() + (nova ? 60_000 : 15_000)
+  while (Date.now() < limite) {
+    const r = await sendToTab(tab.id, msg)
+    if (r && r.ok) return { ok: true }
+    if (r && r.motivo && r.final) return { ok: false, error: r.motivo }
+    // Só tenta de novo enquanto o painel ainda não existe. Se a mensagem chegou e
+    // a página navegou (link oficial com o texto), não reenvia: duplicaria o texto.
+    const aindaSubindo = (r && r.motivo === 'painel ainda carregando') || /Receiving end does not exist|Could not establish connection/i.test(String(r && r.error || ''))
+    if (!aindaSubindo) return { ok: true, viaLink: true }
+    await sleep(1500)
+  }
+  return { ok: false, error: 'O WhatsApp Web não respondeu. Confira se ele está conectado (QR code) e tente de novo.' }
 }

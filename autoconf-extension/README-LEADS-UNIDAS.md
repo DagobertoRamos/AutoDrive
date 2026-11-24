@@ -1,0 +1,45 @@
+# Leads Unidas → AutoDrive
+
+Painel da extensão dentro do CRM da Unidas Seminovos (`vendaseminovos.unidas.com.br`).
+
+## O que faz
+
+Na **ficha do lead** (`/crm/lead/<código>`):
+
+1. Lê a ficha (cliente, celular, e-mail, mídia, veículo, valor anunciado, etapa, selo "Vendido", responsável, loja) e cria/atualiza o lead no AutoDrive (`source = UNIDAS`, `metadata.unidasLeadId`).
+2. Sugere o modelo de mensagem: carro vendido → "Carro já vendido"; lead sem contato → "Primeiro contato"; com tarefa pendente → o modelo indicado pela cadência.
+3. **Abrir no WhatsApp**: foca (ou abre) o WhatsApp Web e abre a conversa do cliente com o texto já no campo. **Não envia**: quem aperta Enter é você.
+4. **Registrar contato**: grava a interação no AutoDrive, conclui as tarefas pendentes do lead, cria a próxima tarefa da cadência e devolve o resumo.
+5. **Colar no CRM**: coloca o resumo na caixa de observação que estiver aberta na Unidas ("Realizar Agendamento" ou "Adicionar Comentário"). Não salva nada na Unidas: você confere e salva.
+
+Nas **outras telas do CRM** (board, Gerenciar Leads...): mostra a agenda dos próximos contatos, com os atrasados em destaque. Ela se atualiza a cada 5 minutos.
+
+## Cadência (sem resposta)
+
+| Tentativa | Próximo contato |
+|---|---|
+| 1ª | +2 horas |
+| 2ª | D+1, 10h |
+| 3ª | D+3, 10h |
+| 4ª | D+7, 10h (última tentativa) |
+| 5ª | Fim: lead vai para Reciclado (Stand By) |
+
+Outros resultados: conversou → D+1 às 10h; proposta → D+1 às 11h; visita → lembrete às 9h do dia da visita (ou 1h antes, se for hoje); sem interesse → Perdido.
+Horário comercial: seg–sáb, 9h–18h (São Paulo). Fora disso, o contato passa para o próximo horário de abertura.
+
+## Configuração (uma vez)
+
+1. Gere o token do tenant **autodrive**, na pasta do AutoDrive:
+   `node scripts/autoconf-token.js --novo --tenant=<slug-do-tenant-autodrive>`
+2. Popup da extensão → **Leads Unidas**: cole o token, seu e-mail de login no AutoDrive (os leads ficam atribuídos a você), seu nome e a loja que aparecem nas mensagens. Clique em **Salvar**.
+3. Em `chrome://extensions`, recarregue a extensão e dê F5 no CRM da Unidas e no WhatsApp Web.
+
+## API (AutoDrive)
+
+Todas usam o header `x-autoconf-token`.
+
+- `POST /api/integrations/unidas/lead`: `{ lead, sellerEmail? }` → lead + tarefas + últimas interações + modelos
+- `POST /api/integrations/unidas/contact`: `{ unidasId, result, templateId?, message?, observacao?, visitaEm?, vendedor? }` → `{ record, next }`
+- `GET /api/integrations/unidas/agenda`: tarefas pendentes dos leads da Unidas
+
+Os modelos podem ser trocados por tenant no `SystemSetting` `t:<tenantId>:unidas_templates` (JSON: `[{ id, title, when, body }]`). As variáveis são `{nome}`, `{veiculo}`, `{preco}`, `{vendedor}`, `{loja}`, `{visita}` e `{saudacao}`.

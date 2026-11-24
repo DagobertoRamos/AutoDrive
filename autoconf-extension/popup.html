@@ -61,6 +61,17 @@
   <p class="sub">Busque negociações filtradas no AutoConf logado, confira a prévia e importe para o AutoDrive sem duplicar.</p>
 
   <div class="section">
+    <h2>Leads Unidas</h2>
+    <p class="mini">Painel que aparece no CRM da Unidas (vendaseminovos.unidas.com.br). Use o token do tenant <b>autodrive</b>; em branco, usa o token principal abaixo.</p>
+    <div class="row" style="margin-top:4px"><input id="unidasToken" type="password" placeholder="Token do tenant autodrive (acd_...)" /></div>
+    <div class="row" style="margin-top:6px"><input id="unidasEmail" type="email" placeholder="Seu e-mail de login no AutoDrive (dono dos leads)" /></div>
+    <div class="row" style="margin-top:6px"><input id="unidasVendedor" placeholder="Seu nome nas mensagens (ex.: Dagoberto)" /></div>
+    <div class="row" style="margin-top:6px"><input id="unidasLoja" placeholder="Loja nas mensagens (ex.: Unidas Seminovos – Av. dos Autonomistas, Osasco)" /></div>
+    <div class="row" style="margin-top:6px"><button id="unidasSalvar" class="ghost">Salvar</button></div>
+    <p class="mini" id="unidasStatus" style="margin-top:6px"></p>
+  </div>
+
+  <div class="section">
     <h2>Token do AutoDrive</h2>
     <div class="row" style="margin-top:4px">
       <input id="token" type="password" placeholder="acd_..." />
