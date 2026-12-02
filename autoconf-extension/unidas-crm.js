@@ -1,0 +1,370 @@
+// =============================================================================
+// unidas-crm.js — painel do AutoDrive dentro do CRM da Unidas Seminovos
+// (vendaseminovos.unidas.com.br).
+//
+// Na ficha do lead (/crm/lead/<código>):
+//   1. lê a ficha (cliente, celular, veículo, valor, etapa, "Vendido") e
+//      sincroniza com o AutoDrive (lead source UNIDAS no tenant do token);
+//   2. sugere o modelo de mensagem certo e deixa o texto editável;
+//   3. "Abrir no WhatsApp" abre a conversa no WhatsApp Web com o texto já no
+//      campo — quem aperta Enter é você;
+//   4. "Registrar contato" grava no AutoDrive, agenda o próximo passo da
+//      cadência e devolve o resumo, que o botão "Colar no CRM" põe na caixa
+//      de observação aberta (sem salvar nada na Unidas por você).
+// Nas outras telas do CRM: mostra a agenda (atrasados e de hoje).
+//
+// Só LÊ a página da Unidas. Não clica em botões de salvar/agendar de lá.
+// =============================================================================
+(() => {
+  'use strict'
+  if (window.__adUnidasLoaded) return
+  window.__adUnidasLoaded = true
+
+  const BASE = 'https://vendaseminovos.unidas.com.br'
+  const RESULTADOS = [
+    ['WHATSAPP_ENVIADO', 'WhatsApp enviado, aguardando'],
+    ['LIGACAO_SEM_RESPOSTA', 'Liguei, não atendeu'],
+    ['CONVERSOU', 'Conversei com o cliente'],
+    ['VISITA_AGENDADA', 'Visita agendada'],
+    ['PROPOSTA_ENVIADA', 'Proposta enviada'],
+    ['SEM_INTERESSE', 'Sem interesse'],
+  ]
+
+  // ---------------------------------------------------------------------------
+  // Comunicação com o background (as chamadas ao AutoDrive saem de lá).
+  // ---------------------------------------------------------------------------
+  const viva = () => { try { return !!(chrome && chrome.runtime && chrome.runtime.id) } catch (e) { return false } }
+  function bg(msg) {
+    return new Promise((resolve) => {
+      if (!viva()) return resolve({ ok: false, error: 'A extensão foi atualizada. Recarregue a página (F5).' })
+      try {
+        chrome.runtime.sendMessage(msg, (r) => {
+          const err = chrome.runtime.lastError
+          resolve(err ? { ok: false, error: err.message } : (r || { ok: false, error: 'sem resposta' }))
+        })
+      } catch (e) { resolve({ ok: false, error: String(e && e.message || e) }) }
+    })
+  }
+
+  // ---------------------------------------------------------------------------
+  // Leitura da ficha (pelo texto visível, rótulo → valor da linha seguinte).
+  // ---------------------------------------------------------------------------
+  const ROTULOS = ['Data de Nascimento:', 'Código:', 'Email:', 'Celular', 'Telefone', 'Mídia', 'Local', 'Deseja financiar?',
+    'Aceita veículo na troca?', 'Aceita receber emails', 'Aceita receber ofertas por whatsapp', 'Lead Anterior', 'Próximo Lead',
+    'Veículos de Interesse', 'Valor Anunciado', 'Responsável', 'Loja', 'Cidade / Estado', 'content_copy']
+
+  function linhas() {
+    return (document.body.innerText || '').split('\n').map((s) => s.trim()).filter(Boolean)
+  }
+  function depois(ls, rotulo, de = 0) {
+    const i = ls.indexOf(rotulo, de)
+    if (i < 0) return null
+    for (let j = i + 1; j < Math.min(ls.length, i + 4); j++) {
+      const v = ls[j]
+      if (v === 'content_copy') continue
+      if (ROTULOS.includes(v)) return null
+      return v === '-' || v === '- -' ? null : v
+    }
+    return null
+  }
+
+  function lerFicha() {
+    const m = location.pathname.match(/\/crm\/lead\/(\d+)/)
+    if (!m) return null
+    const ls = linhas()
+    const cab = ls.find((l) => /^Lead nº\s*\d+/.test(l)) || ''
+    const etapa = (cab.match(/^Lead nº\s*\d+\s*-\s*(.+)$/) || [])[1] || null
+    const iNasc = ls.findIndex((l) => l.startsWith('Data de Nascimento'))
+    const nome = iNasc > 0 ? ls[iNasc - 1] : null
+    const iVeic = ls.indexOf('Veículos de Interesse')
+    let veiculo = iVeic >= 0 ? depois(ls, 'Veículos de Interesse') : null
+    if (veiculo) veiculo = veiculo.replace(/\s*-\s*Ano:.*$/i, '').trim()
+    const iValor = ls.indexOf('Valor Anunciado')
+    // O selo "Vendido" aparece no bloco do veículo, entre o interesse e o valor.
+    const bloco = iVeic >= 0 && iValor > iVeic ? ls.slice(iVeic, iValor) : []
+    const usuario = (ls.find((l) => /\|\s*VENDEDOR/i.test(l)) || '').replace(/\|.*$/, '').trim()
+    return {
+      unidasId: m[1],
+      nome,
+      telefone: depois(ls, 'Celular') || depois(ls, 'Telefone'),
+      email: depois(ls, 'Email:'),
+      midia: depois(ls, 'Mídia'),
+      veiculo,
+      valorAnunciado: depois(ls, 'Valor Anunciado'),
+      veiculoVendido: bloco.includes('Vendido'),
+      etapa,
+      responsavel: depois(ls, 'Responsável', iValor > 0 ? iValor : 0),
+      loja: depois(ls, 'Loja', iValor > 0 ? iValor : 0),
+      financiar: depois(ls, 'Deseja financiar?'),
+      troca: depois(ls, 'Aceita veículo na troca?'),
+      url: BASE + '/crm/lead/' + m[1],
+      _usuario: usuario,
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Modelos (mesma regra do AutoDrive: src/lib/integrations/unidas-crm-core.ts)
+  // ---------------------------------------------------------------------------
+  const primeiroNome = (n) => { const p = String(n || '').trim().split(/\s+/)[0] || ''; return p ? p[0].toUpperCase() + p.slice(1).toLowerCase() : '' }
+  const brl = (v) => { const s = String(v || '').replace(/[^\d,]/g, ''); return s ? s : '' }
+  function render(body, f, extra) {
+    const h = new Date().getHours()
+    const valor = brl(f.valorAnunciado)
+    const map = {
+      nome: primeiroNome(f.nome) || 'tudo bem',
+      veiculo: f.veiculo || 'carro',
+      preco: valor ? `, anunciado por R$ ${f.valorAnunciado.replace(/^R\$\s*/, '')}` : '',
+      vendedor: primeiroNome(extra.vendedor) || 'seu consultor',
+      loja: extra.loja || 'nossa loja',
+      visita: extra.visita || 'no horário combinado',
+      saudacao: h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite',
+    }
+    return body.replace(/\{(\w+)\}/g, (mm, k) => (k in map ? map[k] : mm))
+  }
+  function sugerirModelo(f, estado) {
+    const ids = (estado.templates || []).map((t) => t.id)
+    const pref = (id) => (ids.includes(id) ? id : ids[0])
+    if (f.veiculoVendido) return pref('carro-vendido')
+    const t = (estado.tasks || [])[0]
+    const sug = t && /Modelo sugerido: ([\w-]+)/.exec(t.notes || '')
+    if (sug) return pref(sug[1])
+    if (!estado.interactions || !estado.interactions.length) return pref('primeiro-contato')
+    if (/negocia/i.test(f.etapa || '')) return pref('negociacao')
+    return pref('qualificacao')
+  }
+
+  // ---------------------------------------------------------------------------
+  // Painel (Shadow DOM: o CSS do Angular da Unidas não vaza para cá).
+  // ---------------------------------------------------------------------------
+  let host, root, estado = null, ficha = null, ultimaUrl = ''
+  const CSS = `
+  :host{all:initial}
+  .box{position:fixed;right:16px;bottom:16px;z-index:2147483000;width:380px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;
+    background:#0b1f4b;color:#fff;border-radius:14px;box-shadow:0 12px 40px #0006;font:14px/1.45 system-ui,Segoe UI,sans-serif;overflow:hidden}
+  .box.min{width:auto}
+  .hd{display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;user-select:none}
+  .hd b{font-size:14px}.hd .sp{flex:1}
+  .pill{font-size:12px;padding:2px 8px;border-radius:99px;background:#ffffff22}
+  .pill.late{background:#e0115f}.pill.ok{background:#0e9f6e}
+  .bd{background:#fff;color:#0b1f4b;padding:12px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+  .min .bd{display:none}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .mut{color:#5a6683;font-size:12px}
+  .warn{background:#fff4e5;color:#8a4b00;border-radius:8px;padding:6px 8px;font-size:13px}
+  .late{color:#b0003a;font-weight:600}
+  label{font-size:12px;color:#5a6683;font-weight:600}
+  select,textarea,input{width:100%;box-sizing:border-box;font:inherit;font-size:14px;border:1px solid #d9deea;border-radius:8px;padding:7px 9px;color:#0b1f4b;background:#fff}
+  textarea{min-height:130px;resize:vertical}
+  button{font:inherit;font-weight:600;font-size:13px;border-radius:8px;padding:8px 12px;cursor:pointer;border:1px solid #d9deea;background:#fff;color:#0b1f4b}
+  button.pri{background:#e0115f;border-color:#e0115f;color:#fff}
+  button.ok{background:#0e9f6e;border-color:#0e9f6e;color:#fff}
+  button:disabled{opacity:.5;cursor:default}
+  .msg{font-size:12px;min-height:16px}
+  .rec{background:#eef1f7;border-radius:8px;padding:8px;font-size:13px;white-space:pre-wrap}
+  ul{margin:0;padding:0;list-style:none}li{padding:6px 0;border-bottom:1px solid #eef1f7}
+  a{color:#0b1f4b;font-weight:600}
+  hr{border:0;border-top:1px solid #eef1f7;margin:4px 0}`
+
+  const h = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag)
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k.startsWith('on')) n.addEventListener(k.slice(2), v)
+      else if (k === 'class') n.className = v
+      else if (v !== false && v !== null && v !== undefined) n.setAttribute(k, v === true ? '' : v)
+    }
+    kids.flat().forEach((c) => c != null && n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c))
+    return n
+  }
+
+  function montar() {
+    if (host) return
+    host = h('div', { id: 'autodrive-unidas' })
+    root = host.attachShadow({ mode: 'open' })
+    document.documentElement.appendChild(host)
+  }
+
+  let minimizado = false
+  try { minimizado = sessionStorage.getItem('adUnidasMin') === '1' } catch (e) { /* ok */ }
+
+  function moldura(titulo, pill, corpo) {
+    const box = h('div', { class: 'box' + (minimizado ? ' min' : '') },
+      h('div', { class: 'hd', onclick: () => { minimizado = !minimizado; try { sessionStorage.setItem('adUnidasMin', minimizado ? '1' : '0') } catch (e) { /* ok */ } box.classList.toggle('min', minimizado) } },
+        h('b', {}, titulo), pill, h('span', { class: 'sp' }), h('span', { class: 'mut', style: 'color:#c7d0ea' }, minimizado ? '▲' : '▼')),
+      h('div', { class: 'bd' }, corpo))
+    root.replaceChildren(h('style', {}, CSS), box)
+  }
+
+  const fmt = (iso) => { const d = new Date(iso); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }
+  const atrasada = (iso) => new Date(iso).getTime() < Date.now()
+
+  // ---- Ficha do lead --------------------------------------------------------
+  function telaLead() {
+    const f = ficha, e = estado
+    const tpls = e.templates || []
+    let modeloId = sugerirModelo(f, e)
+    const cfg = e.config || {}
+    const task = (e.tasks || [])[0]
+    const pill = task
+      ? h('span', { class: 'pill ' + (atrasada(task.dueAt) ? 'late' : 'ok') }, (atrasada(task.dueAt) ? 'Atrasado ' : 'Próx. ') + fmt(task.dueAt))
+      : h('span', { class: 'pill' }, e.leadNumber ? '#' + e.leadNumber : 'novo')
+
+    const sel = h('select', { onchange: () => { modeloId = sel.value; atualizarTexto() } },
+      tpls.map((t) => h('option', { value: t.id, selected: t.id === modeloId }, t.title)))
+    const quando = h('div', { class: 'mut' })
+    const visita = h('input', { placeholder: 'ex.: amanhã, 26/11, às 15h', oninput: () => atualizarTexto() })
+    const visitaBox = h('div', {}, h('label', {}, 'Visita (para o texto)'), visita)
+    const texto = h('textarea', { spellcheck: 'true' })
+    const aviso = h('div', { class: 'msg' })
+    const dizer = (m, cor) => { aviso.textContent = m; aviso.style.color = cor || '#5a6683' }
+
+    function atualizarTexto() {
+      const t = tpls.find((x) => x.id === modeloId) || tpls[0]
+      if (!t) return
+      quando.textContent = t.when ? 'Quando usar: ' + t.when : ''
+      visitaBox.style.display = /visita/.test(t.id) ? '' : 'none'
+      texto.value = render(t.body, f, { vendedor: cfg.vendedor || f._usuario, loja: cfg.loja, visita: visita.value.trim() })
+    }
+
+    const btnWa = h('button', { class: 'pri', onclick: async () => {
+      if (!f.telefone) return dizer('Esta ficha não tem celular.', '#b0003a')
+      btnWa.disabled = true; dizer('Abrindo o WhatsApp Web...')
+      const r = await bg({ type: 'unidasAbrirWhatsapp', telefone: f.telefone, nome: f.nome, texto: texto.value })
+      btnWa.disabled = false
+      if (r.ok) { dizer('Conversa aberta com o texto no campo. Confira e aperte Enter lá. Depois registre o contato abaixo.', '#047857'); resultado.value = 'WHATSAPP_ENVIADO' }
+      else dizer(r.error || 'Não consegui abrir o WhatsApp Web.', '#b0003a')
+    } }, 'Abrir no WhatsApp')
+    const btnCopiar = h('button', { onclick: () => copiar(texto.value, dizer, 'Mensagem copiada.') }, 'Copiar')
+
+    // registro do contato
+    const resultado = h('select', {}, RESULTADOS.map(([v, l]) => h('option', { value: v }, l)))
+    const visitaEm = h('input', { type: 'datetime-local' })
+    const visitaEmBox = h('div', { style: 'display:none' }, h('label', {}, 'Data e hora da visita'), visitaEm)
+    resultado.addEventListener('change', () => { visitaEmBox.style.display = resultado.value === 'VISITA_AGENDADA' ? '' : 'none' })
+    const obs = h('input', { placeholder: 'Observação (opcional): o que o cliente disse' })
+    const rec = h('div', { class: 'rec', style: 'display:none' })
+    const btnColar = h('button', { class: 'ok', style: 'display:none', onclick: () => colarNoCrm(rec.textContent, dizer) }, 'Colar no CRM')
+    const btnCopRec = h('button', { style: 'display:none', onclick: () => copiar(rec.textContent, dizer, 'Registro copiado.') }, 'Copiar registro')
+    const btnReg = h('button', { onclick: async () => {
+      if (resultado.value === 'VISITA_AGENDADA' && !visitaEm.value) return dizer('Informe a data e hora da visita.', '#b0003a')
+      btnReg.disabled = true; dizer('Registrando no AutoDrive...')
+      const r = await bg({ type: 'unidasContato', payload: {
+        unidasId: f.unidasId, result: resultado.value, templateId: modeloId,
+        message: resultado.value === 'LIGACAO_SEM_RESPOSTA' ? null : texto.value,
+        observacao: obs.value, visitaEm: visitaEm.value ? new Date(visitaEm.value).toISOString() : null,
+        vendedor: cfg.vendedor || f._usuario,
+      } })
+      btnReg.disabled = false
+      if (!r.ok) return dizer(r.error || 'Falha ao registrar.', '#b0003a')
+      rec.textContent = r.record
+      ;[rec, btnColar, btnCopRec].forEach((n) => { n.style.display = '' })
+      dizer(r.next ? `Registrado. Próximo contato: ${fmt(r.next.dueAt)} — marque o mesmo horário no agendamento da Unidas.` : 'Registrado. Cadência encerrada.', '#047857')
+      // Atualiza o estado sem redesenhar: o resumo e o "Colar no CRM" ficam na tela.
+      pill.className = 'pill ' + (r.next ? 'ok' : '')
+      pill.textContent = r.next ? 'Próx. ' + fmt(r.next.dueAt) : 'encerrado'
+    } }, 'Registrar contato')
+
+    const corpo = [
+      h('div', {}, h('b', {}, f.nome || 'Cliente'), ' ', h('span', { class: 'mut' }, `Unidas ${f.unidasId}${e.leadNumber ? ' · AutoDrive #' + e.leadNumber : ''}`)),
+      h('div', { class: 'mut' }, [f.telefone, f.veiculo, f.valorAnunciado].filter(Boolean).join(' · ') || 'Sem dados de contato'),
+      f.veiculoVendido ? h('div', { class: 'warn' }, 'O carro de interesse já está VENDIDO. Ofereça similares.') : null,
+      task ? h('div', { class: atrasada(task.dueAt) ? 'late' : 'mut' }, `${atrasada(task.dueAt) ? 'Atrasado' : 'Próximo'}: ${task.title} — ${fmt(task.dueAt)}`) : null,
+      e.tentativasSemResposta ? h('div', { class: 'mut' }, `Tentativas sem resposta: ${e.tentativasSemResposta} de 4`) : null,
+      h('hr'),
+      h('label', {}, 'Modelo'), sel, quando, visitaBox, texto,
+      h('div', { class: 'row' }, btnWa, btnCopiar),
+      h('hr'),
+      h('label', {}, 'Resultado do contato'), resultado, visitaEmBox, obs,
+      h('div', { class: 'row' }, btnReg, btnColar, btnCopRec), rec, aviso,
+    ]
+    moldura('AutoDrive', pill, corpo)
+    atualizarTexto()
+  }
+
+  // ---- Agenda (board e demais telas) ---------------------------------------
+  async function telaAgenda() {
+    moldura('AutoDrive · Agenda', h('span', { class: 'pill' }, '...'), [h('div', { class: 'mut' }, 'Carregando...')])
+    const r = await bg({ type: 'unidasAgenda' })
+    if (!r.ok) return moldura('AutoDrive · Agenda', h('span', { class: 'pill late' }, '!'), [h('div', { class: 'warn' }, r.error || 'Sem conexão com o AutoDrive.')])
+    const itens = (r.data || []).filter((t) => t.hoje)
+    const late = itens.filter((t) => t.atrasado).length
+    const pill = h('span', { class: 'pill ' + (late ? 'late' : 'ok') }, late ? `${late} atrasado${late > 1 ? 's' : ''}` : 'em dia')
+    const lista = itens.length
+      ? h('ul', {}, itens.map((t) => h('li', {},
+          h('a', { href: t.url || (BASE + '/crm/lead/' + t.unidasId) }, t.cliente || ('Lead ' + t.unidasId)),
+          h('div', { class: t.atrasado ? 'late' : 'mut' }, `${fmt(t.dueAt)} · ${t.title}`),
+          t.veiculo ? h('div', { class: 'mut' }, t.veiculo) : null)))
+      : h('div', { class: 'mut' }, 'Nenhum contato pendente para as próximas 24 horas. Abra uma ficha para sincronizar leads novos.')
+    moldura('AutoDrive · Agenda', pill, [lista])
+  }
+
+  // ---------------------------------------------------------------------------
+  // Utilidades
+  // ---------------------------------------------------------------------------
+  async function copiar(t, dizer, ok) {
+    try { await navigator.clipboard.writeText(t); dizer(ok, '#047857') } catch (e) { dizer('O navegador não deixou copiar. Selecione e use Ctrl+C.', '#b0003a') }
+  }
+
+  /** Preenche a caixa de observação que estiver aberta na Unidas (sem salvar). */
+  function colarNoCrm(t, dizer) {
+    const visiveis = [...document.querySelectorAll('textarea, input[type="text"]')]
+      .filter((el) => el.offsetParent !== null && !host.contains(el))
+      .filter((el) => {
+        const ctx = ((el.placeholder || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.closest('mat-form-field, .mat-mdc-form-field, label, div')?.innerText || '')).toLowerCase()
+        return el.tagName === 'TEXTAREA' || /observa|coment|descri/.test(ctx)
+      })
+    const alvo = visiveis[visiveis.length - 1]
+    if (!alvo) {
+      copiar(t, dizer, 'Copiado. Abra "Realizar Agendamento" ou "Adicionar Comentário" na Unidas e clique em Colar no CRM de novo (ou cole com Ctrl+V).')
+      return
+    }
+    const proto = alvo.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(alvo, t)
+    alvo.dispatchEvent(new Event('input', { bubbles: true }))
+    alvo.dispatchEvent(new Event('change', { bubbles: true }))
+    alvo.focus()
+    dizer('Texto colocado na observação. Confira e salve na Unidas.', '#047857')
+  }
+
+  // ---------------------------------------------------------------------------
+  // Ciclo: o CRM é SPA (Angular). Acompanha a URL e espera a ficha montar.
+  // ---------------------------------------------------------------------------
+  async function sincronizar(silencioso) {
+    const f = lerFicha()
+    if (!f || !f.nome) return false
+    ficha = f
+    const r = await bg({ type: 'unidasSync', lead: f })
+    if (!r.ok) {
+      if (!silencioso || !estado) moldura('AutoDrive', h('span', { class: 'pill late' }, '!'), [h('div', { class: 'warn' }, r.error || 'Sem conexão com o AutoDrive.'),
+        h('div', { class: 'mut' }, 'Confira o token em Leads Unidas, no popup da extensão.')])
+      return true
+    }
+    estado = r
+    telaLead()
+    return true
+  }
+
+  async function aoMudarDeTela() {
+    const url = location.href
+    if (url === ultimaUrl) return
+    ultimaUrl = url
+    estado = null; ficha = null
+    if (/\/login/.test(location.pathname)) { if (host) root.replaceChildren(); return }
+    montar()
+    if (/\/crm\/lead\/\d+/.test(location.pathname)) {
+      moldura('AutoDrive', h('span', { class: 'pill' }, '...'), [h('div', { class: 'mut' }, 'Lendo a ficha...')])
+      // a ficha carrega depois da rota; tenta por até ~15 s
+      for (let i = 0; i < 30 && url === location.href; i++) {
+        if (await sincronizar(false)) return
+        await new Promise((r) => setTimeout(r, 500))
+      }
+      if (url === location.href) moldura('AutoDrive', h('span', { class: 'pill late' }, '!'), [h('div', { class: 'warn' }, 'Não consegui ler a ficha deste lead (nome não encontrado).')])
+    } else if (/\/crm\//.test(location.pathname)) {
+      telaAgenda()
+    } else if (host) root.replaceChildren()
+  }
+
+  setInterval(() => { if (viva()) aoMudarDeTela() }, 800)
+  // A agenda do board se atualiza sozinha a cada 5 minutos.
+  setInterval(() => { if (viva() && host && !/\/crm\/lead\//.test(location.pathname) && /\/crm\//.test(location.pathname) && !document.hidden) telaAgenda() }, 5 * 60_000)
+  aoMudarDeTela()
+})()

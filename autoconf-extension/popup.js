@@ -1055,3 +1055,23 @@ if (btnChecklist) {
   // Rodada iniciada antes e ainda viva: reabrir o popup volta a acompanhar.
   fotoPedir({ type: 'fotoEstado' }).then((r) => { if (r.ok && r.estado?.rodando) fotoAcompanhar() })
 }
+
+
+// ── Leads Unidas: token do tenant, e-mail do dono dos leads e textos ──────────
+;(() => {
+  const KEY = 'unidasConfig'
+  const ids = { token: 'unidasToken', sellerEmail: 'unidasEmail', vendedor: 'unidasVendedor', loja: 'unidasLoja' }
+  chrome.storage.local.get(KEY, (r) => {
+    const c = r[KEY] || {}
+    for (const [k, id] of Object.entries(ids)) if (c[k]) $(id).value = c[k]
+  })
+  $('unidasSalvar').addEventListener('click', () => {
+    const c = {}
+    for (const [k, id] of Object.entries(ids)) c[k] = $(id).value.trim()
+    chrome.storage.local.set({ [KEY]: c }, () => {
+      const st = $('unidasStatus')
+      st.textContent = 'Salvo. Abra (ou recarregue) uma ficha de lead na Unidas.'
+      st.style.color = '#047857'
+    })
+  })
+})()

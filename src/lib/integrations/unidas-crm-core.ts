@@ -1,0 +1,311 @@
+// =============================================================================
+// Leads da Unidas Seminovos → AutoDrive — núcleo puro (sem banco, testável).
+//
+// A extensão do Chrome lê a ficha do lead no CRM da Unidas
+// (vendaseminovos.unidas.com.br/crm/lead/<código>) e manda um "retrato" dela.
+// Aqui ficam as regras que não dependem do banco:
+//   • validar/normalizar o retrato;
+//   • traduzir a etapa da Unidas para o LeadStatus do AutoDrive;
+//   • os modelos de mensagem e o preenchimento das variáveis;
+//   • a cadência (quando é o próximo contato, conforme o resultado);
+//   • o texto do registro que volta para a observação do CRM da Unidas.
+//
+// Horários: tudo é calculado no fuso de São Paulo (UTC-3, sem horário de
+// verão desde 2019), em horário comercial da loja (seg–sáb, 9h–18h).
+// =============================================================================
+
+export type LeadStatusCode = 'NEW' | 'ASSIGNED' | 'WORKING' | 'QUALIFIED' | 'CONVERTED' | 'LOST' | 'DISCARDED' | 'RECYCLED'
+
+export interface UnidasLeadSnapshot {
+  unidasId: string
+  nome: string
+  telefone: string | null
+  email: string | null
+  midia: string | null
+  veiculo: string | null
+  valorAnunciado: number | null
+  veiculoVendido: boolean
+  etapa: string | null
+  responsavel: string | null
+  loja: string | null
+  financiar: string | null
+  troca: string | null
+  url: string | null
+}
+
+const txt = (v: unknown, max = 200): string | null => {
+  if (v === null || v === undefined) return null
+  const s = String(v).replace(/\s+/g, ' ').trim()
+  return s ? s.slice(0, max) : null
+}
+
+/** "R$ 61.990,00" | "61990" | 61990 → 61990. */
+export function parseBrl(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) && v > 0 ? v : null
+  const s = String(v ?? '').replace(/[^\d,.-]/g, '')
+  if (!s) return null
+  const n = s.includes(',') ? Number(s.replace(/\./g, '').replace(',', '.')) : Number(s.replace(/\.(?=\d{3}(\D|$))/g, ''))
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+export function formatBrl(n: number): string {
+  return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+/** Telefone BR em dígitos com DDI 55, ou null. */
+export function phoneE164Digits(v: unknown): string | null {
+  let d = String(v ?? '').replace(/\D/g, '')
+  if (d.startsWith('0')) d = d.replace(/^0+/, '')
+  if (d.length === 10 || d.length === 11) d = '55' + d
+  return d.length === 12 || d.length === 13 ? d : null
+}
+
+export function normalizeSnapshot(raw: unknown): { ok: true; data: UnidasLeadSnapshot } | { ok: false; error: string } {
+  if (!raw || typeof raw !== 'object') return { ok: false, error: 'Retrato do lead ausente.' }
+  const r = raw as Record<string, unknown>
+  const unidasId = String(r.unidasId ?? '').replace(/\D/g, '')
+  if (!unidasId || unidasId.length > 12) return { ok: false, error: 'Código do lead da Unidas inválido.' }
+  const nome = txt(r.nome, 180)
+  if (!nome) return { ok: false, error: 'Nome do cliente não encontrado na ficha.' }
+  const url = txt(r.url, 300)
+  return {
+    ok: true,
+    data: {
+      unidasId,
+      nome,
+      telefone: txt(r.telefone, 40),
+      email: txt(r.email, 180),
+      midia: txt(r.midia, 80),
+      veiculo: txt(r.veiculo, 160),
+      valorAnunciado: parseBrl(r.valorAnunciado),
+      veiculoVendido: r.veiculoVendido === true,
+      etapa: txt(r.etapa, 60),
+      responsavel: txt(r.responsavel, 120),
+      loja: txt(r.loja, 120),
+      financiar: txt(r.financiar, 20),
+      troca: txt(r.troca, 20),
+      url: url && /^https:\/\/vendaseminovos\.unidas\.com\.br\//.test(url) ? url : null,
+    },
+  }
+}
+
+const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+/** Etapa exibida no CRM da Unidas → LeadStatus do AutoDrive. */
+export function mapUnidasStage(etapa: string | null | undefined): LeadStatusCode {
+  const s = sem(String(etapa ?? ''))
+  if (!s) return 'ASSIGNED'
+  if (s.includes('aguardando contato')) return 'ASSIGNED'
+  if (s.includes('qualifica') || s.includes('atendimento')) return 'WORKING'
+  if (s.includes('negocia')) return 'QUALIFIED'
+  if (s.includes('vend') || s.includes('faturad') || s.includes('ganho')) return 'CONVERTED'
+  if (s.includes('insucesso') || s.includes('perdid') || s.includes('cancel')) return 'LOST'
+  if (s.includes('stand by') || s.includes('standby')) return 'RECYCLED'
+  return 'WORKING'
+}
+
+// ── Modelos de mensagem ──────────────────────────────────────────────────────
+
+export interface MessageTemplate {
+  id: string
+  title: string
+  when: string
+  body: string
+}
+
+export const DEFAULT_TEMPLATES: MessageTemplate[] = [
+  { id: 'primeiro-contato', title: 'Primeiro contato', when: 'Até 5 min após o lead cair',
+    body: 'Olá, {nome}! Tudo bem? Aqui é o {vendedor}, consultor da Unidas Seminovos.\n\nVi seu interesse no {veiculo}{preco}. Ele está disponível para você conhecer.\n\nPara eu já te passar a melhor condição: a ideia é pagar à vista ou financiar? Tem algum carro para dar na troca?' },
+  { id: 'sem-resposta-2h', title: 'Sem resposta – 2 horas', when: 'Mesmo dia, depois da ligação sem sucesso',
+    body: '{nome}, tentei te ligar agora há pouco. Posso te mandar fotos e um vídeo do {veiculo} por aqui? Assim você já vê os detalhes sem compromisso.' },
+  { id: 'sem-resposta-d1', title: 'Sem resposta – dia seguinte', when: 'D+1, de manhã',
+    body: '{saudacao}, {nome}! Separei as informações do {veiculo}{preco}.\n\nQual o melhor horário para eu te ligar rapidinho, coisa de 2 minutos? Se preferir, seguimos por aqui mesmo.' },
+  { id: 'carro-vendido', title: 'Carro já vendido', when: 'Quando o anúncio já saiu do estoque',
+    body: '{nome}, o {veiculo} que você viu acabou de ser vendido. Mas tenho opções parecidas na mesma faixa de preço, revisadas e com procedência.\n\nVocê prefere manter o mesmo modelo ou topa ver similares? Te mando as fotos agora.' },
+  { id: 'qualificacao', title: 'Qualificação', when: 'Cliente respondeu, falta entender o perfil',
+    body: 'Perfeito, {nome}! Para eu montar a proposta certinha:\n\n1. Quanto pretende dar de entrada?\n2. Qual parcela fica confortável por mês?\n3. Vai dar algum carro na troca? Se sim, modelo, ano e km.\n\nCom isso te retorno ainda hoje.' },
+  { id: 'confirmar-visita', title: 'Confirmar visita', when: 'Assim que marcar o horário',
+    body: 'Combinado, {nome}! Sua visita está confirmada {visita} na {loja}.\n\nVou deixar o {veiculo} separado para você. Se tiver carro na troca, traga junto que já avaliamos na hora. Qualquer imprevisto, me avisa por aqui.' },
+  { id: 'lembrete-visita', title: 'Lembrete no dia da visita', when: 'Manhã do dia agendado',
+    body: '{saudacao}, {nome}! Passando para lembrar da sua visita {visita}. O {veiculo} já está separado te esperando. Até logo!' },
+  { id: 'pos-visita', title: 'Pós-visita (não fechou)', when: 'Mesmo dia ou D+1 após a visita',
+    body: '{nome}, obrigado pela visita! Fiquei pensando no que conversamos sobre o {veiculo}.\n\nO que faltou para fecharmos? Se for valor, entrada ou parcela, me fala que eu vejo o que consigo com a gerência.' },
+  { id: 'negociacao', title: 'Negociação / proposta', when: 'Cliente em negociação, esperando retorno',
+    body: '{nome}, consegui avançar na sua proposta do {veiculo}. Tenho uma condição para te apresentar e ela vale por pouco tempo.\n\nConsegue falar comigo hoje? Me diz um horário.' },
+  { id: 'ultima-tentativa', title: 'Última tentativa', when: 'D+7 sem resposta, antes do Stand By',
+    body: '{nome}, como não consegui mais falar com você, vou encerrar seu atendimento por aqui para não te incomodar.\n\nSe ainda tiver interesse no {veiculo} ou em outro carro, é só me responder esta mensagem que eu retomo na hora.' },
+  { id: 'pos-venda', title: 'Pós-venda e indicação', when: 'Após a entrega do carro',
+    body: '{nome}, parabéns pelo {veiculo}! Foi um prazer te atender.\n\nSe algum amigo ou familiar estiver procurando carro, me indica? Atendo com o mesmo cuidado. Qualquer dúvida, conte comigo.' },
+]
+
+/** Lista de modelos válida vinda da configuração do tenant, ou os padrões. */
+export function sanitizeTemplates(raw: unknown): MessageTemplate[] {
+  if (!Array.isArray(raw)) return DEFAULT_TEMPLATES
+  const out: MessageTemplate[] = []
+  for (const t of raw) {
+    if (!t || typeof t !== 'object') continue
+    const r = t as Record<string, unknown>
+    const id = String(r.id ?? '').trim().slice(0, 60)
+    const title = txt(r.title, 80)
+    const body = String(r.body ?? '').trim().slice(0, 2000)
+    if (id && title && body) out.push({ id, title, when: txt(r.when, 120) ?? '', body })
+  }
+  return out.length ? out : DEFAULT_TEMPLATES
+}
+
+export function firstName(nome: string | null | undefined): string {
+  const p = String(nome ?? '').trim().split(/\s+/)[0] ?? ''
+  if (!p) return ''
+  return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()
+}
+
+/** Parte de hora em São Paulo (0–23). */
+function spHour(now: Date): number {
+  return (now.getUTCHours() + 24 - 3) % 24
+}
+
+export function greeting(now: Date): string {
+  const h = spHour(now)
+  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'
+}
+
+export interface TemplateVars {
+  nome?: string | null
+  veiculo?: string | null
+  valor?: number | null
+  vendedor?: string | null
+  loja?: string | null
+  visita?: string | null
+  now?: Date
+}
+
+export function renderTemplate(body: string, v: TemplateVars): string {
+  const map: Record<string, string> = {
+    nome: firstName(v.nome) || 'tudo bem',
+    veiculo: v.veiculo?.trim() || 'carro',
+    preco: v.valor ? `, anunciado por R$ ${formatBrl(v.valor)}` : '',
+    vendedor: firstName(v.vendedor) || 'seu consultor',
+    loja: v.loja?.trim() || 'nossa loja',
+    visita: v.visita?.trim() || 'no horário combinado',
+    saudacao: greeting(v.now ?? new Date()),
+  }
+  return body.replace(/\{(\w+)\}/g, (m, k: string) => (k in map ? map[k] : m))
+}
+
+// ── Cadência ─────────────────────────────────────────────────────────────────
+
+export const CONTACT_RESULTS = {
+  WHATSAPP_ENVIADO: 'WhatsApp enviado',
+  LIGACAO_SEM_RESPOSTA: 'Ligação sem resposta',
+  CONVERSOU: 'Conversou com o cliente',
+  VISITA_AGENDADA: 'Visita agendada',
+  PROPOSTA_ENVIADA: 'Proposta enviada',
+  SEM_INTERESSE: 'Sem interesse',
+} as const
+export type ContactResult = keyof typeof CONTACT_RESULTS
+
+export function isContactResult(v: unknown): v is ContactResult {
+  return typeof v === 'string' && v in CONTACT_RESULTS
+}
+
+const H = 3600_000
+const SP_OFFSET = -3 * H
+
+/** Data/hora em São Paulo → instante UTC. */
+function spToUtc(y: number, m: number, d: number, h: number, min = 0): Date {
+  return new Date(Date.UTC(y, m, d, h, min) - SP_OFFSET)
+}
+function spParts(t: Date) {
+  const s = new Date(t.getTime() + SP_OFFSET)
+  return { y: s.getUTCFullYear(), m: s.getUTCMonth(), d: s.getUTCDate(), h: s.getUTCHours(), min: s.getUTCMinutes(), dow: s.getUTCDay() }
+}
+
+const OPEN_H = 9
+const CLOSE_H = 18
+
+/** Empurra um instante para dentro do horário comercial (seg–sáb, 9h–18h, SP). */
+export function intoBusinessHours(t: Date): Date {
+  let p = spParts(t)
+  let out = t
+  if (p.h < OPEN_H) out = spToUtc(p.y, p.m, p.d, OPEN_H)
+  else if (p.h >= CLOSE_H) out = spToUtc(p.y, p.m, p.d + 1, OPEN_H)
+  p = spParts(out)
+  if (p.dow === 0) out = spToUtc(p.y, p.m, p.d + 1, OPEN_H) // domingo → segunda 9h
+  return out
+}
+
+/** Dia N a partir de hoje, às `hora` (SP), ajustado ao horário comercial. */
+function dayAt(now: Date, plusDays: number, hora: number): Date {
+  const p = spParts(now)
+  return intoBusinessHours(spToUtc(p.y, p.m, p.d + plusDays, hora))
+}
+
+export interface NextStep {
+  dueAt: Date
+  title: string
+  type: 'CALL' | 'WHATSAPP' | 'FOLLOW_UP'
+  templateId: string | null
+}
+
+/**
+ * Próximo contato conforme o resultado. `tentativasSemResposta` conta as
+ * tentativas sem retorno ANTES desta (0 = esta é a primeira).
+ * Retorna null quando a cadência acabou (sem interesse, ou D+7 esgotado).
+ */
+export function nextStep(result: ContactResult, tentativasSemResposta: number, now: Date, visitaEm?: Date | null): NextStep | null {
+  switch (result) {
+    case 'WHATSAPP_ENVIADO':
+    case 'LIGACAO_SEM_RESPOSTA': {
+      const n = Math.max(0, tentativasSemResposta)
+      if (n === 0) return { dueAt: intoBusinessHours(new Date(now.getTime() + 2 * H)), title: 'Nova tentativa (+2h)', type: 'CALL', templateId: 'sem-resposta-2h' }
+      if (n === 1) return { dueAt: dayAt(now, 1, 10), title: 'Retorno D+1 (manhã)', type: 'CALL', templateId: 'sem-resposta-d1' }
+      if (n === 2) return { dueAt: dayAt(now, 2, 10), title: 'Retorno D+3: fotos ou similar', type: 'WHATSAPP', templateId: 'carro-vendido' }
+      if (n === 3) return { dueAt: dayAt(now, 4, 10), title: 'Última tentativa D+7', type: 'WHATSAPP', templateId: 'ultima-tentativa' }
+      return null
+    }
+    case 'CONVERSOU':
+      return { dueAt: dayAt(now, 1, 10), title: 'Retomar conversa (D+1)', type: 'WHATSAPP', templateId: 'qualificacao' }
+    case 'PROPOSTA_ENVIADA':
+      return { dueAt: dayAt(now, 1, 11), title: 'Cobrar retorno da proposta', type: 'CALL', templateId: 'negociacao' }
+    case 'VISITA_AGENDADA': {
+      if (!visitaEm || Number.isNaN(visitaEm.getTime())) return { dueAt: dayAt(now, 1, 9), title: 'Confirmar visita', type: 'WHATSAPP', templateId: 'confirmar-visita' }
+      const v = spParts(visitaEm)
+      const lembrete = spToUtc(v.y, v.m, v.d, OPEN_H)
+      // Visita hoje (ou lembrete já passou): lembrete 1h antes; senão às 9h do dia.
+      const due = lembrete.getTime() > now.getTime() && visitaEm.getTime() - lembrete.getTime() >= H
+        ? lembrete
+        : new Date(Math.max(now.getTime(), visitaEm.getTime() - H))
+      return { dueAt: due, title: 'Lembrete da visita', type: 'WHATSAPP', templateId: 'lembrete-visita' }
+    }
+    case 'SEM_INTERESSE':
+      return null
+  }
+}
+
+export function fmtSp(t: Date): string {
+  const p = spParts(t)
+  const z = (n: number) => String(n).padStart(2, '0')
+  return `${z(p.d)}/${z(p.m + 1)} ${z(p.h)}:${z(p.min)}`
+}
+
+/** Texto curto para colar na observação do CRM da Unidas. */
+export function buildCrmRecord(a: {
+  now: Date
+  result: ContactResult
+  templateTitle?: string | null
+  snapshot: Pick<UnidasLeadSnapshot, 'veiculo' | 'valorAnunciado' | 'veiculoVendido'>
+  observacao?: string | null
+  next: NextStep | null
+}): string {
+  const parts: string[] = []
+  const canal = a.result === 'LIGACAO_SEM_RESPOSTA' ? 'Ligação' : 'WhatsApp'
+  parts.push(`${fmtSp(a.now)} – ${CONTACT_RESULTS[a.result]}${a.templateTitle && canal === 'WhatsApp' ? ` (${a.templateTitle})` : ''}.`)
+  if (a.snapshot.veiculo) {
+    const valor = a.snapshot.valorAnunciado ? ` – R$ ${formatBrl(a.snapshot.valorAnunciado)}` : ''
+    parts.push(`Interesse: ${a.snapshot.veiculo}${valor}${a.snapshot.veiculoVendido ? ' (unidade vendida; oferecidas alternativas)' : ''}.`)
+  }
+  const obs = a.observacao?.replace(/\s+/g, ' ').trim()
+  if (obs) parts.push(`Obs.: ${obs.slice(0, 400)}${/[.!?]$/.test(obs) ? '' : '.'}`)
+  parts.push(a.next ? `Próximo passo: ${a.next.title} em ${fmtSp(a.next.dueAt)}.` : (a.result === 'SEM_INTERESSE' ? 'Cliente sem interesse: encerrar.' : 'Cadência encerrada: mover para Stand By.'))
+  return parts.join(' ')
+}

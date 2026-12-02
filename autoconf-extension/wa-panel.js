@@ -1821,6 +1821,16 @@ Mandar mensagens em sequência é o que faz a Meta banir o número.`)
   // O próprio listener precisa ser registrado com cuidado: num script órfão,
   // até `chrome.runtime.onMessage` estoura.
   if (extensaoViva()) chrome.runtime.onMessage.addListener((req, _s, responder) => {
+    // Leads Unidas: abrir a conversa com o texto no campo (sem enviar).
+    if (req && req.type === 'abrirComTexto') {
+      if (!panel) { responder({ ok: false, motivo: 'painel ainda carregando' }); return }
+      ;(async () => {
+        const config = await FEIRAO.getConfig()
+        const r = await irParaConversa(req.contato || {}, String(req.texto || ''), config)
+        responder({ ok: !!r.ok, motivo: r.motivo || '', final: !r.ok })
+      })().catch((e) => responder({ ok: false, motivo: String(e && e.message || e), final: true }))
+      return true
+    }
     if (req && req.type === 'auditarAgora') {
       varrerRespostas({ silencioso: false })
         .then((r) => responder({
