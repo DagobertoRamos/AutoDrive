@@ -30,14 +30,14 @@ export async function getTemplates(tenantId: string): Promise<MessageTemplate[]>
 }
 
 /** Usuário do tenant dono dos leads da Unidas (e-mail configurado), se houver. */
-async function resolveOwnerUserId(tenantId: string, sellerEmail?: string | null): Promise<{ id: string; name: string } | null> {
+async function resolveOwnerUserId(tenantId: string, sellerEmail?: string | null): Promise<{ id: string; name: string; unitId: string | null } | null> {
   let email = sellerEmail?.trim().toLowerCase() || null
   if (!email) {
     const row = await prisma.systemSetting.findFirst({ where: { key: SELLER_KEY(tenantId) }, select: { value: true } }).catch(() => null)
     email = row?.value?.trim().toLowerCase() || null
   }
   if (!email) return null
-  return prisma.user.findFirst({ where: { tenantId, email: { equals: email, mode: 'insensitive' } }, select: { id: true, name: true } }).catch(() => null)
+  return prisma.user.findFirst({ where: { tenantId, email: { equals: email, mode: 'insensitive' } }, select: { id: true, name: true, unitId: true } }).catch(() => null)
 }
 
 export async function findUnidasLead(tenantId: string, unidasId: string) {
@@ -51,12 +51,23 @@ function asObj(v: unknown): Record<string, unknown> {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {}
 }
 
-/** Cria ou atualiza o lead a partir do retrato da ficha. */
-export async function upsertUnidasLead(tenantId: string, s: UnidasLeadSnapshot, sellerEmail?: string | null) {
-  const owner = await resolveOwnerUserId(tenantId, sellerEmail)
+/** Só as chaves com valor: uma leitura parcial (lista) não apaga o que a ficha completa trouxe. */
+function compact<T extends Record<string, unknown>>(o: T): Partial<T> {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== '')) as Partial<T>
+}
+
+type Owner = Awaited<ReturnType<typeof resolveOwnerUserId>>
+
+/**
+ * Cria ou atualiza o lead a partir do retrato da ficha (ou de uma linha da
+ * lista "Gerenciar Leads"). `partial` = leitura da lista: não mexe em
+ * "veiculoVendido" e não apaga campos que a lista não mostra.
+ */
+export async function upsertUnidasLead(tenantId: string, s: UnidasLeadSnapshot, sellerEmail?: string | null, opts: { partial?: boolean; owner?: Owner } = {}) {
+  const owner = opts.owner !== undefined ? opts.owner : await resolveOwnerUserId(tenantId, sellerEmail)
   const existing = await findUnidasLead(tenantId, s.unidasId)
-  const status = mapUnidasStage(s.etapa)
-  const unidas = {
+  const status = s.etapa ? mapUnidasStage(s.etapa) : undefined
+  const unidas = compact({
     unidasLeadId: s.unidasId,
     externalLeadId: s.unidasId,
     origin: 'UNIDAS_CRM',
@@ -65,20 +76,21 @@ export async function upsertUnidasLead(tenantId: string, s: UnidasLeadSnapshot, 
     midia: s.midia,
     veiculo: s.veiculo,
     valorAnunciado: s.valorAnunciado,
-    veiculoVendido: s.veiculoVendido,
+    veiculoVendido: opts.partial ? null : s.veiculoVendido,
     responsavel: s.responsavel,
     loja: s.loja,
     financiar: s.financiar,
     troca: s.troca,
     syncedAt: new Date().toISOString(),
-  }
-  const base = {
+  })
+  const base = compact({
     name: s.nome,
     phone: s.telefone,
     email: s.email,
     status,
-    ...(owner ? { assignedToUserId: owner.id } : {}),
-  }
+    assignedToUserId: owner?.id,
+    unitId: owner?.unitId,
+  })
 
   let leadId: string
   let created = false
@@ -94,7 +106,9 @@ export async function upsertUnidasLead(tenantId: string, s: UnidasLeadSnapshot, 
       data: {
         tenantId,
         source: UNIDAS_SOURCE,
+        name: s.nome,
         ...base,
+        status: status ?? 'ASSIGNED',
         createdById: owner?.id ?? null,
         notes: `Lead do CRM da Unidas Seminovos nº ${s.unidasId}${s.midia ? ` (mídia: ${s.midia})` : ''}.`,
         metadata: { ...unidas, tentativasSemResposta: 0 } as Prisma.InputJsonValue,
@@ -105,7 +119,25 @@ export async function upsertUnidasLead(tenantId: string, s: UnidasLeadSnapshot, 
     created = true
   }
   const leadNumber = await assignLeadNumber(leadId, tenantId)
-  return { leadId, leadNumber, created }
+  return { leadId, leadNumber, created, assigned: !!owner }
+}
+
+/** Importação em lote (lista "Gerenciar Leads"). Um erro numa linha não para as outras. */
+export async function upsertUnidasLeadsBulk(tenantId: string, leads: UnidasLeadSnapshot[], sellerEmail?: string | null) {
+  const owner = await resolveOwnerUserId(tenantId, sellerEmail)
+  let created = 0, updated = 0
+  const failed: string[] = []
+  for (const l of leads) {
+    try {
+      const r = await upsertUnidasLead(tenantId, l, sellerEmail, { partial: true, owner })
+      if (r.created) created++
+      else updated++
+    } catch (e) {
+      console.error('[unidas/bulk]', l.unidasId, e)
+      failed.push(l.unidasId)
+    }
+  }
+  return { created, updated, failed, assignedTo: owner?.name ?? null }
 }
 
 export async function leadState(tenantId: string, leadId: string) {

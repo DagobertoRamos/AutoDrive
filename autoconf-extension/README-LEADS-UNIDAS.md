@@ -12,6 +12,8 @@ Na **ficha do lead** (`/crm/lead/<código>`):
 4. **Registrar contato**: grava a interação no AutoDrive, conclui as tarefas pendentes do lead, cria a próxima tarefa da cadência e devolve o resumo.
 5. **Colar no CRM**: coloca o resumo na caixa de observação que estiver aberta na Unidas ("Realizar Agendamento" ou "Adicionar Comentário"). Não salva nada na Unidas: você confere e salva.
 
+Na tela **Gerenciar Leads**, depois de escolher o período e clicar em **Filtrar** na Unidas, o painel mostra **Importar os N leads da lista**. A extensão percorre as páginas da tabela e envia todos de uma vez: código, cliente, celular, mídia, situação e loja. Veículo e valor entram quando você abre a ficha, e a importação pela lista nunca apaga o que a ficha já trouxe.
+
 Nas **outras telas do CRM** (board, Gerenciar Leads...): mostra a agenda dos próximos contatos, com os atrasados em destaque. Ela se atualiza a cada 5 minutos.
 
 ## Cadência (sem resposta)
@@ -39,6 +41,7 @@ Horário comercial: seg–sáb, 9h–18h (São Paulo). Fora disso, o contato pas
 Todas usam o header `x-autoconf-token`.
 
 - `POST /api/integrations/unidas/lead`: `{ lead, sellerEmail? }` → lead + tarefas + últimas interações + modelos
+- `POST /api/integrations/unidas/leads`: `{ leads: [...], sellerEmail? }` → importação em lote (até 300 por vez)
 - `POST /api/integrations/unidas/contact`: `{ unidasId, result, templateId?, message?, observacao?, visitaEm?, vendedor? }` → `{ record, next }`
 - `GET /api/integrations/unidas/agenda`: tarefas pendentes dos leads da Unidas
 

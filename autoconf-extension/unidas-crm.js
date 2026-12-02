@@ -297,6 +297,99 @@
     moldura('AutoDrive · Agenda', pill, [lista])
   }
 
+  // ---- Gerenciar Leads: importação em lote da tabela ------------------------
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms))
+  const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
+
+  /** Lê as linhas visíveis da tabela (cabeçalho → coluna). */
+  function lerTabela() {
+    const t = document.querySelector('table')
+    if (!t) return []
+    const ths = [...t.querySelectorAll('thead th')].map((e) => semAcento(e.innerText))
+    const col = (nome) => ths.findIndex((h) => h === semAcento(nome))
+    const iCod = col('Código'), iSit = col('Situação'), iCli = col('Cliente'), iCel = col('Celular'),
+      iMid = col('Mídia'), iResp = col('Responsável do Lead'), iLoja = col('Loja Atual')
+    if (iCod < 0 || iCli < 0) return []
+    const val = (cells, i) => {
+      if (i < 0 || !cells[i]) return null
+      const v = cells[i].innerText.replace(/\s+/g, ' ').trim()
+      return v && v !== '-' ? v : null
+    }
+    const out = []
+    for (const tr of t.querySelectorAll('tr')) {
+      if (tr.parentElement && tr.parentElement.tagName === 'THEAD') continue
+      const cells = [...tr.children]
+      const cod = (val(cells, iCod) || '').replace(/\D/g, '')
+      const nome = val(cells, iCli)
+      if (!cod || !nome) continue
+      out.push({
+        unidasId: cod, nome, telefone: val(cells, iCel), midia: val(cells, iMid), etapa: val(cells, iSit),
+        responsavel: val(cells, iResp), loja: val(cells, iLoja), url: BASE + '/crm/lead/' + cod,
+      })
+    }
+    return out
+  }
+
+  function totalDaLista() {
+    const p = document.querySelector('mat-paginator, .mat-mdc-paginator')
+    const m = p && /de\s+(\d+)/.exec(p.innerText)
+    return m ? Number(m[1]) : null
+  }
+
+  function botaoProxima() {
+    const b = document.querySelector('.mat-mdc-paginator-navigation-next, .mat-paginator-navigation-next, button[aria-label*="Próxima" i], button[aria-label*="Next" i]')
+    return b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' ? b : null
+  }
+
+  /** Percorre as páginas da tabela (só troca de página; não altera nada). */
+  async function coletarTodas(progresso) {
+    const todos = new Map()
+    for (let pag = 1; pag <= 40; pag++) {
+      const linhas = lerTabela()
+      linhas.forEach((l) => todos.set(l.unidasId, l))
+      progresso(todos.size)
+      const prox = botaoProxima()
+      if (!prox) break
+      const primeiro = linhas[0] && linhas[0].unidasId
+      prox.click()
+      // espera a página trocar (primeira linha muda)
+      for (let i = 0; i < 40; i++) {
+        await espera(250)
+        const agora = lerTabela()
+        if (agora.length && agora[0].unidasId !== primeiro) break
+      }
+    }
+    return [...todos.values()]
+  }
+
+  let ultimoTotal = -1
+  function telaGerenciar() {
+    const total = totalDaLista()
+    const visiveis = lerTabela().length
+    ultimoTotal = total ?? visiveis
+    const aviso = h('div', { class: 'msg' })
+    const dizer = (m, cor) => { aviso.textContent = m; aviso.style.color = cor || '#5a6683' }
+    const btn = h('button', { class: 'pri', disabled: !visiveis, onclick: async () => {
+      btn.disabled = true
+      dizer('Lendo a lista...')
+      const leads = await coletarTodas((n) => dizer(`Lendo a lista... ${n} lead${n === 1 ? '' : 's'}`))
+      if (!leads.length) { btn.disabled = false; return dizer('Nenhum lead encontrado na tabela.', '#b0003a') }
+      dizer(`Enviando ${leads.length} leads para o AutoDrive...`)
+      const r = await bg({ type: 'unidasImportar', leads })
+      btn.disabled = false
+      if (!r.ok) return dizer(r.error || 'Falha ao importar.', '#b0003a')
+      const partes = [`${r.created} novo${r.created === 1 ? '' : 's'}`, `${r.updated} atualizado${r.updated === 1 ? '' : 's'}`]
+      if (r.failed && r.failed.length) partes.push(`${r.failed.length} com erro`)
+      dizer(`Pronto: ${partes.join(', ')}.` + (r.assignedTo ? ` Responsável no AutoDrive: ${r.assignedTo}.` : ' Atenção: sem responsável. Confira o e-mail em Leads Unidas, no popup da extensão.'), r.assignedTo ? '#047857' : '#8a4b00')
+    } }, total ? `Importar os ${total} leads da lista` : 'Importar leads da lista')
+    moldura('AutoDrive · Importar', h('span', { class: 'pill' }, visiveis ? String(total ?? visiveis) : '0'), [
+      visiveis
+        ? h('div', { class: 'mut' }, 'Envia para o AutoDrive todos os leads desta lista, página por página: código, cliente, celular, mídia e situação. Veículo e valor entram quando você abrir a ficha.')
+        : h('div', { class: 'mut' }, 'Escolha o período (ex.: 30 dias) e clique em "Filtrar" na Unidas. Depois volte aqui para importar.'),
+      h('div', { class: 'row' }, btn), aviso,
+    ])
+  }
+
   // ---------------------------------------------------------------------------
   // Utilidades
   // ---------------------------------------------------------------------------
@@ -358,13 +451,21 @@
         await new Promise((r) => setTimeout(r, 500))
       }
       if (url === location.href) moldura('AutoDrive', h('span', { class: 'pill late' }, '!'), [h('div', { class: 'warn' }, 'Não consegui ler a ficha deste lead (nome não encontrado).')])
+    } else if (/\/crm\/gerenciador-de-leads/.test(location.pathname)) {
+      telaGerenciar()
     } else if (/\/crm\//.test(location.pathname)) {
       telaAgenda()
     } else if (host) root.replaceChildren()
   }
 
   setInterval(() => { if (viva()) aoMudarDeTela() }, 800)
+  setInterval(() => {
+    if (!viva() || !host || !/\/crm\/gerenciador-de-leads/.test(location.pathname)) return
+    const t = totalDaLista() ?? lerTabela().length
+    const ocupado = root.querySelector('button.pri[disabled]') && t > 0
+    if (t !== ultimoTotal && !ocupado) telaGerenciar()
+  }, 1500)
   // A agenda do board se atualiza sozinha a cada 5 minutos.
-  setInterval(() => { if (viva() && host && !/\/crm\/lead\//.test(location.pathname) && /\/crm\//.test(location.pathname) && !document.hidden) telaAgenda() }, 5 * 60_000)
+  setInterval(() => { if (viva() && host && !/\/crm\/(lead\/|gerenciador-de-leads)/.test(location.pathname) && /\/crm\//.test(location.pathname) && !document.hidden) telaAgenda() }, 5 * 60_000)
   aoMudarDeTela()
 })()

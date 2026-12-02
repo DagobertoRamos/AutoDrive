@@ -282,7 +282,7 @@ prepararAlarmes()
 
 chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
   // Leads Unidas (unidas-crm.js): chamadas ao AutoDrive e abertura no WhatsApp.
-  if (req?.type === 'unidasSync' || req?.type === 'unidasContato' || req?.type === 'unidasAgenda') {
+  if (req?.type === 'unidasSync' || req?.type === 'unidasContato' || req?.type === 'unidasAgenda' || req?.type === 'unidasImportar') {
     unidasApi(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
     return true
   }
@@ -540,6 +540,8 @@ async function unidasApi(req) {
   try {
     if (req.type === 'unidasSync') {
       res = await fetch(`${AUTODRIVE}/api/integrations/unidas/lead`, { method: 'POST', headers, body: JSON.stringify({ lead: req.lead, sellerEmail: cfg.sellerEmail || null }) })
+    } else if (req.type === 'unidasImportar') {
+      res = await fetch(`${AUTODRIVE}/api/integrations/unidas/leads`, { method: 'POST', headers, body: JSON.stringify({ leads: req.leads || [], sellerEmail: cfg.sellerEmail || null }) })
     } else if (req.type === 'unidasContato') {
       res = await fetch(`${AUTODRIVE}/api/integrations/unidas/contact`, { method: 'POST', headers, body: JSON.stringify(req.payload || {}) })
     } else {
