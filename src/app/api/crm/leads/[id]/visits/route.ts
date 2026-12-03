@@ -3,6 +3,7 @@
 // GET: lista todas. POST: agenda nova. Tolerante a migration pendente.
 // =============================================================================
 
+import { enfileirarVisita } from '@/lib/integrations/unidas-fila'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse } from '@/lib/auth-guards'
@@ -54,6 +55,7 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
       notes: b?.notes ? String(b.notes).trim() : null,
       createdByUserId: user.id,
     }})
+    await enfileirarVisita(tenantId, id, { scheduledAt: visit.scheduledAt, objective: visit.objective, notes: visit.notes, vehicleRef: visit.vehicleRef })
     return NextResponse.json({ success: true, data: visit }, { status: 201 })
   } catch (err) { return handlePrismaError(err) }
 }

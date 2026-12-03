@@ -3,6 +3,7 @@
 // WhatsApp, notas, propostas, visitas, etc.). Paginado. Gate: crm.
 // =============================================================================
 
+import { enfileirarInteracao } from '@/lib/integrations/unidas-fila'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse } from '@/lib/auth-guards'
@@ -65,6 +66,7 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
     await prisma.marketingLead.update({ where: { id }, data: { lastContactAt: occurredAt } }).catch(() => {})
     // Houve contato: cumpre o SLA aberto do lead (não estoura/recicla depois).
     if (type !== 'NO_CONTACT') await closeOpenLeadSlas(prisma, id).catch(() => {})
+    await enfileirarInteracao(tenantId, id, { type, summary, nextAction: interaction.nextAction, nextActionAt })
     return NextResponse.json({ success: true, data: interaction }, { status: 201 })
   } catch (err) { return handlePrismaError(err) }
 }

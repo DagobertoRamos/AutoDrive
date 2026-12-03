@@ -1,3 +1,4 @@
+import { enfileirarTarefa } from '@/lib/integrations/unidas-fila'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { createSafeAuditLog, forbiddenResponse, getSessionUser, unauthorizedResponse } from '@/lib/auth-guards'
@@ -86,6 +87,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     })
 
     await createSafeAuditLog({ userId: user.id, tenantId, action: 'CREATE_TASK', entity: 'MarketingLeadTask', entityId: task.id, userName: user.name, userRole: user.role })
+    await enfileirarTarefa(tenantId, id, { type: task.type, title: task.title, notes: task.notes, dueAt: task.dueAt })
     return NextResponse.json({ success: true, data: task }, { status: 201 })
   } catch (err) {
     return handlePrismaError(err)
