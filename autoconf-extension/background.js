@@ -674,7 +674,28 @@ async function unidasRodadaAuto() {
       const imp = await unidasPostar('/api/integrations/unidas/leads', { leads: r.leads, sellerEmail: cfg.sellerEmail || null }, cfg)
       created = imp.created || 0; updated = imp.updated || 0
     }
-    await sinal('OK', { created, updated, mensagem: `${r.leads.length} leads lidos` })
+    // AutoDrive → Ficha Única: executa o que foi feito no AutoDrive (até 10 por rodada)
+    let feitas = 0, falhas = 0
+    try {
+      const fr = await fetch(`${AUTODRIVE}/api/integrations/unidas/fila`, { headers: { 'x-autoconf-token': cfg.token } })
+      const fila = ((await fr.json().catch(() => ({}))).data || []).slice(0, 10)
+      for (const item of fila) {
+        await chrome.tabs.update(tab.id, { url: `https://vendaseminovos.unidas.com.br/crm/lead/${item.unidasId}` })
+        const t2 = await esperarCarregar(tab.id)
+        if (deslogadoUrl(t2 && t2.url)) { await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' }); return }
+        let rr = null
+        for (let i = 0; i < 15; i++) {
+          rr = await sendToTab(tab.id, { type: 'unidasExecutarAcao', acao: item.acao })
+          if (rr && (rr.final || rr.deslogado)) break
+          await sleep(2000)
+        }
+        if (rr && rr.deslogado) { await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' }); return }
+        const ok = !!(rr && rr.ok)
+        ok ? feitas++ : falhas++
+        await unidasPostar('/api/integrations/unidas/fila', { leadId: item.leadId, acaoId: item.acao.id, ok, erro: ok ? null : ((rr && (rr.erro || rr.motivo || rr.error)) || 'sem resposta da página') }, cfg).catch(() => {})
+      }
+    } catch (e) { falhas++ }
+    await sinal('OK', { created, updated, mensagem: `${r.leads.length} leads lidos` + (feitas || falhas ? ` · ${feitas} atualizações salvas na Ficha Única${falhas ? `, ${falhas} com erro` : ''}` : '') })
   } catch (e) {
     await sinal('ERRO', { mensagem: String(e && e.message || e).slice(0, 200) })
   } finally {

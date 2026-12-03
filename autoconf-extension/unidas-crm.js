@@ -423,20 +423,20 @@
     return null
   }
 
-  async function escolherLigacao(form) {
+  async function escolherForma(form, re) {
     const sel = form.querySelector('mat-select[formcontrolname="formaContato"]')
     if (!sel) return false
-    if (/liga/i.test(sel.innerText)) return true
+    if (re.test(sel.innerText)) return true
     ;(sel.querySelector('.mat-mdc-select-trigger, .mat-select-trigger') || sel).click()
-    const opc = await esperarEl(() => [...document.querySelectorAll('mat-option, .mat-mdc-option')].find((o) => visivel(o) && /liga/i.test(o.innerText)))
-    if (!opc) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return false }
+    const opc = await esperarEl(() => [...document.querySelectorAll('mat-option, .mat-mdc-option')].find((o) => visivel(o) && re.test(o.innerText)))
+    if (!opc) { document.querySelector('.cdk-overlay-backdrop')?.click(); return false }
     opc.click()
     await espera(200)
-    return /liga/i.test(sel.innerText)
+    return re.test(sel.innerText)
   }
+  const escolherLigacao = (form) => escolherForma(form, /liga/i)
 
-  async function escolherAmanha(form) {
-    const amanha = new Date(); amanha.setDate(amanha.getDate() + 1)
+  async function escolherData(form, alvo) {
     const input = form.querySelector('input[matdatepicker], input[ng-reflect-mat-datepicker], input[formcontrolname="dataLiberacao"]') ||
       [...form.querySelectorAll('input')].find((i) => i.getAttribute('aria-haspopup') === 'dialog')
     const toggle = form.querySelector('mat-datepicker-toggle button') || (input && input.closest('mat-form-field')?.querySelector('button'))
@@ -444,28 +444,30 @@
     ;(toggle || input).click()
     // O rótulo acessível do dia depende do idioma do calendário (pt ou en).
     const rotulos = [
-      `${amanha.getDate()} de ${MESES[amanha.getMonth()]} de ${amanha.getFullYear()}`,
-      amanha.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }),
-      amanha.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }),
+      `${alvo.getDate()} de ${MESES[alvo.getMonth()]} de ${alvo.getFullYear()}`,
+      alvo.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }),
+      alvo.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }),
     ].map((r) => r.toLowerCase())
-    const nomesMes = [MESES[amanha.getMonth()], amanha.toLocaleDateString('en-US', { month: 'long' }).toLowerCase(), amanha.toLocaleDateString('en-US', { month: 'short' }).toLowerCase()]
+    const nomesMes = [MESES[alvo.getMonth()], String(alvo.getMonth() + 1).padStart(2, '0') + '/', alvo.toLocaleDateString('en-US', { month: 'long' }).toLowerCase(), alvo.toLocaleDateString('en-US', { month: 'short' }).toLowerCase()]
     const achar = () => {
       const cells = [...document.querySelectorAll('.mat-calendar-body-cell')].filter(visivel)
       const porRotulo = cells.find((c) => rotulos.includes((c.getAttribute('aria-label') || '').toLowerCase()))
       if (porRotulo) return porRotulo
-      // reserva: o mês exibido é o de amanhã → procura o dia pelo número
+      // reserva: o mês exibido é o do alvo → procura o dia pelo número
       const periodo = (document.querySelector('.mat-calendar-period-button')?.innerText || '').toLowerCase()
-      if (!nomesMes.some((m) => periodo.includes(m)) || !periodo.includes(String(amanha.getFullYear()))) return null
-      return cells.find((c) => (c.querySelector('.mat-calendar-body-cell-content')?.innerText || '').trim() === String(amanha.getDate())) || null
+      if (!nomesMes.some((m) => periodo.includes(m)) || !periodo.includes(String(alvo.getFullYear()))) return null
+      return cells.find((c) => (c.querySelector('.mat-calendar-body-cell-content')?.innerText || '').trim() === String(alvo.getDate())) || null
     }
-    let cell = await esperarEl(achar)
-    if (!cell) {
-      // virada de mês: avança uma página do calendário e procura de novo
+    let cell = await esperarEl(achar, 2500)
+    // avança mês a mês (até 12) até achar o dia
+    for (let i = 0; !cell && i < 12; i++) {
       const prox = document.querySelector('.mat-calendar-next-button')
-      if (prox) { prox.click(); cell = await esperarEl(achar, 1500) }
+      if (!prox || prox.disabled) break
+      prox.click()
+      cell = await esperarEl(achar, 800)
     }
     if (!cell || cell.getAttribute('aria-disabled') === 'true') {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      document.querySelector('.cdk-overlay-backdrop')?.click()
       return false
     }
     cell.click()
@@ -473,7 +475,12 @@
     // fecha o calendário se ele continuar aberto
     if (document.querySelector('.mat-calendar')) { document.querySelector('.cdk-overlay-backdrop')?.click(); await espera(250) }
     const z = (n) => String(n).padStart(2, '0')
-    return !input || input.value.includes(`${z(amanha.getDate())}/${z(amanha.getMonth() + 1)}`) || input.value.includes(String(amanha.getDate()))
+    return !input || input.value.includes(`${z(alvo.getDate())}/${z(alvo.getMonth() + 1)}`)
+  }
+
+  async function escolherAmanha(form) {
+    const amanha = new Date(); amanha.setDate(amanha.getDate() + 1)
+    return escolherData(form, amanha)
   }
 
   /**
@@ -557,6 +564,82 @@
     } else if (host) root.replaceChildren()
   }
 
+  // ---- Executor: ação feita no AutoDrive → salva na Ficha Única -------------
+  const botaoPorTexto = (re, raiz = document) => [...raiz.querySelectorAll('button')].find((b) => visivel(b) && re.test(b.innerText.trim()))
+  const thumbs = () => {
+    const up = [...document.querySelectorAll('button')].filter((b) => visivel(b) && b.innerText.trim() === 'thumb_up')
+    const down = [...document.querySelectorAll('button')].filter((b) => visivel(b) && b.innerText.trim() === 'thumb_down')
+    return { up: up[0] || null, down: down[0] || null }
+  }
+  const avisoSucesso = () => [...document.querySelectorAll('mat-snack-bar-container, .mat-mdc-snack-bar-container, simple-snack-bar, .toast, .swal2-popup')]
+    .map((e) => e.innerText || '').find((t) => /sucesso|registrad/i.test(t)) || null
+
+  async function executarAcao(acao) {
+    if (/\/login/.test(location.pathname)) return { deslogado: true }
+    const m = location.pathname.match(/\/crm\/lead\/(\d+)/)
+    if (!m) return { ok: false, erro: 'fora da ficha do lead' }
+    // espera a ficha montar (botões de interação)
+    const realizar = () => botaoPorTexto(/^Realizar Agendamento$/i)
+    if (!(await esperarEl(() => realizar() || botaoPorTexto(/^Adicionar Coment/i), 20_000))) return { ok: false, erro: 'a ficha do lead não carregou' }
+
+    // 1) 👍/👎 no agendamento pendente
+    let { up, down } = thumbs()
+    const precisaResolver = (up || down) && (acao.contato || (acao.agendar && realizar()?.disabled))
+    if (precisaResolver) {
+      const alvo = (acao.contato || 'NAO') === 'SIM' ? up : down
+      if (!alvo) return { ok: false, erro: 'botão 👍/👎 não encontrado' }
+      alvo.click()
+      const resolvido = await esperarEl(() => (!thumbs().up && !thumbs().down) || avisoSucesso() || (realizar() && !realizar().disabled) ? true : null, 15_000)
+      if (!resolvido) return { ok: false, erro: 'a Unidas não confirmou o 👍/👎' }
+      await espera(1200)
+    }
+
+    // 2) novo agendamento
+    if (acao.agendar) {
+      const btn = await esperarEl(() => (realizar() && !realizar().disabled ? realizar() : null), 15_000)
+      if (!btn) return { ok: false, erro: '"Realizar Agendamento" continua bloqueado' }
+      let form = [...document.querySelectorAll('app-registro-contato')].find(visivel)
+      if (!form || !form.querySelector('mat-select[formcontrolname="formaContato"]')) { btn.click(); form = await esperarEl(() => [...document.querySelectorAll('app-registro-contato')].find((f) => visivel(f) && f.querySelector('mat-select[formcontrolname="formaContato"]')), 10_000) }
+      if (!form) return { ok: false, erro: 'o formulário de agendamento não abriu' }
+      const quando = new Date(acao.agendar.quando)
+      const re = acao.agendar.forma === 'VISITA' ? /visita/i : /liga/i
+      if (!(await escolherForma(form, re))) return { ok: false, erro: `opção "${acao.agendar.forma === 'VISITA' ? 'Visita' : 'Ligação'}" não encontrada em Tipo de contato` }
+      if (!(await escolherData(form, quando))) return { ok: false, erro: 'não consegui escolher a data no calendário' }
+      const hora = [...form.querySelectorAll('input[type="time"]')].find(visivel)
+      if (!hora) return { ok: false, erro: 'campo de hora não encontrado' }
+      setValor(hora, `${String(quando.getHours()).padStart(2, '0')}:${String(quando.getMinutes()).padStart(2, '0')}`)
+      const chave = [...form.querySelectorAll('mat-slide-toggle [role="switch"], mat-slide-toggle input[type="checkbox"]')]
+        .find((b) => /eu sou o respons/i.test(b.closest('mat-slide-toggle')?.parentElement?.innerText || ''))
+      if (chave && (chave.getAttribute('aria-checked') ?? String(chave.checked)) !== 'true') { chave.click(); await espera(500) }
+      const obs = form.querySelector('textarea[formcontrolname="observacao"]') || [...form.querySelectorAll('textarea')].find(visivel)
+      if (!obs) return { ok: false, erro: 'campo de descrição não encontrado' }
+      setValor(obs, `${acao.agendar.descricao} [AutoDrive]`)
+      await espera(400)
+      const salvar = [...form.querySelectorAll('button.btn-salvar, button.agendar')].find(visivel) || botaoPorTexto(/^(Agendar|Salvar)$/i, form)
+      if (!salvar) return { ok: false, erro: 'botão de salvar não encontrado' }
+      if (salvar.disabled) return { ok: false, erro: 'a Unidas não liberou o salvar (campo obrigatório vazio)' }
+      salvar.click()
+      const salvo = await esperarEl(() => avisoSucesso() || (![...document.querySelectorAll('app-registro-contato')].some((f) => visivel(f) && f.querySelector('mat-select[formcontrolname="formaContato"]')) ? true : null), 15_000)
+      if (!salvo) return { ok: false, erro: 'a Unidas não confirmou o agendamento' }
+      return { ok: true }
+    }
+
+    // 3) só comentário
+    if (acao.comentario) {
+      let caixa = [...document.querySelectorAll('textarea')].find((t) => visivel(t) && /coment/i.test(t.placeholder || ''))
+      if (!caixa) { botaoPorTexto(/^Adicionar Coment/i)?.click(); caixa = await esperarEl(() => [...document.querySelectorAll('textarea')].find((t) => visivel(t) && /coment/i.test(t.placeholder || '')), 8000) }
+      if (!caixa) return { ok: false, erro: 'caixa de comentário não abriu' }
+      setValor(caixa, `${acao.comentario} [AutoDrive]`)
+      await espera(400)
+      const comentar = botaoPorTexto(/^Comentar$/i)
+      if (!comentar || comentar.disabled) return { ok: false, erro: 'botão "Comentar" indisponível' }
+      comentar.click()
+      const salvo = await esperarEl(() => avisoSucesso() || (caixa.value === '' ? true : null), 12_000)
+      return salvo ? { ok: true } : { ok: false, erro: 'a Unidas não confirmou o comentário' }
+    }
+    return { ok: true }
+  }
+
   // Rodada automática (background → esta aba): filtra, lê todas as páginas e devolve os leads.
   async function rodadaAutomatica() {
     if (/\/login/.test(location.pathname)) return { deslogado: true }
@@ -572,9 +655,15 @@
   }
   try {
     chrome.runtime.onMessage.addListener((req, _s, responder) => {
-      if (!req || req.type !== 'unidasAutoImportar') return
-      rodadaAutomatica().then(responder).catch((e) => responder({ ok: false, final: true, motivo: String(e && e.message || e) }))
-      return true
+      if (!req) return
+      if (req.type === 'unidasAutoImportar') {
+        rodadaAutomatica().then(responder).catch((e) => responder({ ok: false, final: true, motivo: String(e && e.message || e) }))
+        return true
+      }
+      if (req.type === 'unidasExecutarAcao') {
+        executarAcao(req.acao || {}).then((r) => responder({ ...r, final: true })).catch((e) => responder({ ok: false, final: true, erro: String(e && e.message || e) }))
+        return true
+      }
     })
   } catch (e) { /* extensão recarregada */ }
 
