@@ -547,7 +547,7 @@ async function unidasApi(req) {
   let res
   try {
     if (req.type === 'unidasSync') {
-      res = await fetch(`${AUTODRIVE}/api/integrations/unidas/lead`, { method: 'POST', headers, body: JSON.stringify({ lead: req.lead, sellerEmail: cfg.sellerEmail || null }) })
+      res = await fetch(`${AUTODRIVE}/api/integrations/unidas/lead`, { method: 'POST', headers, body: JSON.stringify({ lead: req.lead, ficha: req.ficha || null, sellerEmail: cfg.sellerEmail || null }) })
     } else if (req.type === 'unidasImportar') {
       res = await fetch(`${AUTODRIVE}/api/integrations/unidas/leads`, { method: 'POST', headers, body: JSON.stringify({ leads: req.leads || [], sellerEmail: cfg.sellerEmail || null }) })
     } else if (req.type === 'unidasContato') {
@@ -675,10 +675,31 @@ async function unidasRodadaAuto(manual = false) {
     // falha na lista não impede de salvar na Ficha Única o que veio do AutoDrive
     const erroLista = (!r || !r.ok) ? ((r && (r.motivo || r.error)) || 'Não consegui ler a lista de leads.') : null
     if (erroLista) r = { ok: false, leads: [] }
-    let created = 0, updated = 0
+    let created = 0, updated = 0, precisamFicha = []
     if (r.leads.length) {
       const imp = await unidasPostar('/api/integrations/unidas/leads', { leads: r.leads, sellerEmail: cfg.sellerEmail || null }, cfg)
       created = imp.created || 0; updated = imp.updated || 0
+      precisamFicha = Array.isArray(imp.precisamFicha) ? imp.precisamFicha : []
+    }
+    // Ficha completa (carro, pré-análise, histórico) dos leads novos/alterados: até 6 por rodada
+    let fichas = 0
+    for (const unidasId of precisamFicha.slice(0, manual ? 25 : 6)) { // "Importar agora" lê mais de uma vez
+      try {
+        await chrome.tabs.update(tab.id, { url: `https://vendaseminovos.unidas.com.br/crm/lead/${unidasId}` })
+        const t3 = await esperarCarregar(tab.id)
+        if (deslogadoUrl(t3 && t3.url)) { await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' }); return }
+        let rf = null
+        for (let i = 0; i < 15; i++) {
+          rf = await sendToTab(tab.id, { type: 'unidasLerFicha' })
+          if (rf && rf.final) break
+          await sleep(2000)
+        }
+        if (rf && rf.deslogado) { await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' }); return }
+        if (rf && rf.ok && rf.lead && rf.lead.nome) {
+          await unidasPostar('/api/integrations/unidas/lead', { lead: rf.lead, ficha: rf.ficha, sellerEmail: cfg.sellerEmail || null }, cfg)
+          fichas++
+        }
+      } catch (e) { /* tenta de novo na próxima rodada */ }
     }
     // AutoDrive → Ficha Única: executa o que foi feito no AutoDrive (até 10 por rodada)
     let feitas = 0, falhas = 0, ultimoErro = ''
@@ -703,7 +724,7 @@ async function unidasRodadaAuto(manual = false) {
         await unidasPostar('/api/integrations/unidas/fila', { leadId: item.leadId, acaoId: item.acao.id, ok, erro: erroTxt }, cfg).catch(() => {})
       }
     } catch (e) { falhas++ }
-    await sinal(erroLista ? 'ERRO' : 'OK', { created, updated, mensagem: (erroLista ? `Lista: ${erroLista}` : `${r.leads.length} leads lidos`) + (feitas || falhas ? ` · ${feitas} atualizações salvas na Ficha Única${falhas ? `, ${falhas} com erro (${ultimoErro})` : ''}` : '') })
+    await sinal(erroLista ? 'ERRO' : 'OK', { created, updated, mensagem: (erroLista ? `Lista: ${erroLista}` : `${r.leads.length} leads lidos`) + (fichas ? ` · ${fichas} fichas completas` : '') + ((precisamFicha.length - fichas) > 0 ? ` (faltam ${precisamFicha.length - fichas})` : '') + (feitas || falhas ? ` · ${feitas} atualizações salvas na Ficha Única${falhas ? `, ${falhas} com erro (${ultimoErro})` : ''}` : '') })
   } catch (e) {
     await sinal('ERRO', { mensagem: String(e && e.message || e).slice(0, 200) })
   } finally {

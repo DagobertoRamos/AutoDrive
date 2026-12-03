@@ -102,6 +102,27 @@
     }
   }
 
+  /** Além do retrato básico: bloco do carro, pré-análise de crédito e histórico. */
+  function lerFichaCompleta() {
+    const ls = linhas()
+    const v = ls.indexOf('Veículos de Interesse')
+    const va = ls.indexOf('Valor Anunciado')
+    const h = ls.findIndex((l) => /^Histórico de interações/i.test(l))
+    const fim = ls.findIndex((l, i) => i > h && /^Realizar Agendamento$/i.test(l))
+    const fin = {}
+    if (ls.includes('Pré-Análise de Crédito')) {
+      for (const r of ['Simulou Financimento no Site?', 'Valor Veículo Simulado', 'Entrada', 'Quantidade Parcelas', 'Valor Parcela', 'Financeira', 'Taxa']) {
+        const i = ls.indexOf(r)
+        if (i >= 0 && ls[i + 1] && !/^(Valor|Entrada|Quantidade|Financeira|Taxa|keyboard_)/.test(ls[i + 1])) fin[r.replace('?', '')] = ls[i + 1]
+      }
+    }
+    return {
+      linhasVeiculo: v >= 0 && va > v ? ls.slice(v, va + 2) : [],
+      historico: h >= 0 ? ls.slice(h + 1, fim > h ? fim : h + 400) : [],
+      financiamento: fin,
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Modelos (mesma regra do AutoDrive: src/lib/integrations/unidas-crm-core.ts)
   // ---------------------------------------------------------------------------
@@ -536,7 +557,7 @@
     const f = lerFicha()
     if (!f || !f.nome) return false
     ficha = f
-    const r = await bg({ type: 'unidasSync', lead: f })
+    const r = await bg({ type: 'unidasSync', lead: f, ficha: lerFichaCompleta() })
     if (!r.ok) {
       if (!silencioso || !estado) moldura('AutoDrive', h('span', { class: 'pill late' }, '!'), [h('div', { class: 'warn' }, r.error || 'Sem conexão com o AutoDrive.'),
         h('div', { class: 'mut' }, 'Confira o token em Leads Unidas, no popup da extensão.')])
@@ -721,6 +742,16 @@
       if (!req) return
       if (req.type === 'unidasAutoImportar') {
         rodadaAutomatica().then(responder).catch((e) => responder({ ok: false, final: true, motivo: String(e && e.message || e) }))
+        return true
+      }
+      if (req.type === 'unidasLerFicha') {
+        ;(async () => {
+          if (/\/login/.test(location.pathname)) return { deslogado: true, final: true }
+          const pronto = await esperarEl(() => (lerFicha()?.nome && /Histórico de interações|Realizar Agendamento/i.test(document.body.innerText) ? true : null), 20_000)
+          if (!pronto) return { ok: false, final: true, motivo: 'a ficha não carregou' }
+          await espera(2500) // histórico termina de carregar depois do cabeçalho
+          return { ok: true, final: true, lead: lerFicha(), ficha: lerFichaCompleta() }
+        })().then(responder).catch((e) => responder({ ok: false, final: true, motivo: String(e && e.message || e) }))
         return true
       }
       if (req.type === 'unidasExecutarAcao') {
