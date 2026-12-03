@@ -13,6 +13,10 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { assignLeadNumber } from '@/lib/crm/lead-number'
 import { closeOpenLeadSlas } from '@/lib/marketing/distribution'
+import { notify } from '@/services/notification.service'
+import {
+  interacaoDoHistorico, lerInteresse, lerLinhaVeiculo, marcaDoModelo, separarHistorico,
+} from '@/lib/integrations/unidas-ficha-core'
 import {
   type ContactResult, type MessageTemplate, type NextStep, type UnidasLeadSnapshot,
   buildCrmRecord, mapUnidasStage, nextStep, renderTemplate, sanitizeTemplates, CONTACT_RESULTS,
@@ -51,6 +55,86 @@ function asObj(v: unknown): Record<string, unknown> {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {}
 }
 
+/** O que a extensão lê da ficha aberta, além do retrato básico. */
+export interface FichaCompleta {
+  linhasVeiculo?: string[] // linhas entre "Veículos de Interesse" e "Valor Anunciado"
+  historico?: string[] // linhas do "Histórico de interações com o cliente"
+  financiamento?: Record<string, string> // pré-análise de crédito
+}
+
+function sanitizeFicha(raw: unknown): FichaCompleta | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const arr = (v: unknown, max: number) => (Array.isArray(v) ? v.map((x) => String(x ?? '').slice(0, 600)).slice(0, max) : undefined)
+  const fin = r.financiamento && typeof r.financiamento === 'object'
+    ? Object.fromEntries(Object.entries(r.financiamento as Record<string, unknown>).slice(0, 12).map(([k, v]) => [k.slice(0, 40), String(v ?? '').slice(0, 60)]))
+    : undefined
+  return { linhasVeiculo: arr(r.linhasVeiculo, 80), historico: arr(r.historico, 600), financiamento: fin }
+}
+export { sanitizeFicha }
+
+/**
+ * Aplica a ficha completa: veículo de interesse (casado com o estoque pela
+ * placa), pré-análise de crédito e histórico (sem duplicar, pela chave).
+ */
+async function aplicarFicha(tenantId: string, leadId: string, s: UnidasLeadSnapshot, f: FichaCompleta, ownerId: string | null) {
+  const lead = await prisma.marketingLead.findUnique({ where: { id: leadId }, select: { vehicleId: true, metadata: true } })
+  const meta = asObj(lead?.metadata)
+  const agora = new Date()
+
+  // 1) veículo de interesse
+  const interesse = lerInteresse(s.veiculo ? `${s.veiculo}` : null)
+  const linha = lerLinhaVeiculo(f.linhasVeiculo ?? [])
+  const modelo = interesse.modelo
+  let vehicleId: string | null = null
+  if (linha.placa) {
+    const comHifen = `${linha.placa.slice(0, 3)}-${linha.placa.slice(3)}`
+    const v = await prisma.vehicle.findFirst({
+      where: { tenantId, OR: [{ plate: { equals: linha.placa, mode: 'insensitive' } }, { plate: { equals: comHifen, mode: 'insensitive' } }] },
+      select: { id: true }, orderBy: { createdAt: 'desc' },
+    }).catch(() => null)
+    vehicleId = v?.id ?? null
+  }
+  if (modelo || linha.placa) {
+    const existente = await prisma.crmLeadVehicle.findFirst({
+      where: { tenantId, leadId, removedAt: null, OR: [...(vehicleId ? [{ vehicleId }] : []), ...(linha.placa ? [{ plate: linha.placa }] : []), ...(modelo ? [{ model: modelo, vehicleId: null }] : [])] },
+      select: { id: true },
+    })
+    const temPrincipal = await prisma.crmLeadVehicle.count({ where: { tenantId, leadId, removedAt: null, isPrimary: true } })
+    const dados = {
+      vehicleId, brand: marcaDoModelo(modelo), model: modelo, year: linha.anoMod ?? interesse.anoMod ?? linha.anoFab ?? interesse.anoFab,
+      plate: linha.placa, priceViewed: s.valorAnunciado ?? linha.valorTabela ?? null,
+      notes: [`Interesse vindo da Ficha Única (Unidas ${s.unidasId}).`, linha.valorTabela ? `Tabela: R$ ${linha.valorTabela.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}.` : '', s.veiculoVendido ? 'Unidade marcada como vendida na Unidas.' : '', vehicleId ? '' : 'Placa não encontrada no estoque do AutoDrive.'].filter(Boolean).join(' '),
+    }
+    if (existente) await prisma.crmLeadVehicle.update({ where: { id: existente.id }, data: dados })
+    else await prisma.crmLeadVehicle.create({ data: { tenantId, leadId, ...dados, interest: 'PRIMARY', status: 'INTERESTED', role: 'COMPRA', isPrimary: temPrincipal === 0, addedByUserId: ownerId } })
+    if (vehicleId && !lead?.vehicleId) await prisma.marketingLead.update({ where: { id: leadId }, data: { vehicleId } })
+  }
+
+  // 2) histórico (sem duplicar)
+  const vistos = new Set(Array.isArray(meta.unidasHistKeys) ? (meta.unidasHistKeys as string[]) : [])
+  const entradas = separarHistorico(f.historico ?? []).map((e) => interacaoDoHistorico(e, agora)).filter((i) => !vistos.has(i.chave))
+  for (const i of entradas.reverse()) { // mais antigo primeiro
+    await prisma.crmLeadInteraction.create({ data: {
+      tenantId, leadId, type: i.type, channel: 'UNIDAS', result: i.result, summary: i.summary,
+      discussedVehicle: modelo, authorId: UNIDAS_AUTHOR_ID, authorName: i.authorName ?? 'Ficha Única', occurredAt: i.occurredAt,
+    } })
+    vistos.add(i.chave)
+  }
+
+  // 3) metadados (pré-análise, carro, controle)
+  await prisma.marketingLead.update({ where: { id: leadId }, data: { metadata: {
+    ...meta,
+    ...(f.financiamento && Object.keys(f.financiamento).length ? { financiamento: f.financiamento } : {}),
+    ...(linha.placa ? { placa: linha.placa, valorTabela: linha.valorTabela, anoModelo: linha.anoMod } : {}),
+    veiculoEstoqueId: vehicleId ?? meta.veiculoEstoqueId ?? null,
+    unidasHistKeys: [...vistos].slice(-300),
+    fichaLidaEm: agora.toISOString(),
+    precisaFicha: false,
+  } as unknown as Prisma.InputJsonValue } })
+  return { veiculoCasado: !!vehicleId, historicoNovo: entradas.length }
+}
+
 /** Só as chaves com valor: uma leitura parcial (lista) não apaga o que a ficha completa trouxe. */
 function compact<T extends Record<string, unknown>>(o: T): Partial<T> {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== '')) as Partial<T>
@@ -63,7 +147,7 @@ type Owner = Awaited<ReturnType<typeof resolveOwnerUserId>>
  * lista "Gerenciar Leads"). `partial` = leitura da lista: não mexe em
  * "veiculoVendido" e não apaga campos que a lista não mostra.
  */
-export async function upsertUnidasLead(tenantId: string, s: UnidasLeadSnapshot, sellerEmail?: string | null, opts: { partial?: boolean; owner?: Owner } = {}) {
+export async function upsertUnidasLead(tenantId: string, s: UnidasLeadSnapshot, sellerEmail?: string | null, opts: { partial?: boolean; owner?: Owner; ficha?: FichaCompleta | null } = {}) {
   const owner = opts.owner !== undefined ? opts.owner : await resolveOwnerUserId(tenantId, sellerEmail)
   const existing = await findUnidasLead(tenantId, s.unidasId)
   const status = s.etapa ? mapUnidasStage(s.etapa) : undefined
@@ -96,9 +180,11 @@ export async function upsertUnidasLead(tenantId: string, s: UnidasLeadSnapshot, 
   let created = false
   if (existing) {
     const meta = asObj(existing.metadata)
+    // a lista mostrou mudança de etapa: relê a ficha (histórico novo)
+    const mudouEtapa = !!(opts.partial && s.etapa && meta.etapa && s.etapa !== meta.etapa)
     await prisma.marketingLead.update({
       where: { id: existing.id },
-      data: { ...base, metadata: { ...meta, ...unidas, tentativasSemResposta: meta.tentativasSemResposta ?? 0 } as Prisma.InputJsonValue },
+      data: { ...base, metadata: { ...meta, ...unidas, tentativasSemResposta: meta.tentativasSemResposta ?? 0, ...(mudouEtapa || !meta.fichaLidaEm ? { precisaFicha: true } : {}) } as Prisma.InputJsonValue },
     })
     leadId = existing.id
   } else {
@@ -111,7 +197,7 @@ export async function upsertUnidasLead(tenantId: string, s: UnidasLeadSnapshot, 
         status: status ?? 'ASSIGNED',
         createdById: owner?.id ?? null,
         notes: `Lead do CRM da Unidas Seminovos nº ${s.unidasId}${s.midia ? ` (mídia: ${s.midia})` : ''}.`,
-        metadata: { ...unidas, tentativasSemResposta: 0 } as Prisma.InputJsonValue,
+        metadata: { ...unidas, tentativasSemResposta: 0, precisaFicha: true } as Prisma.InputJsonValue,
       },
       select: { id: true },
     })
@@ -119,7 +205,22 @@ export async function upsertUnidasLead(tenantId: string, s: UnidasLeadSnapshot, 
     created = true
   }
   const leadNumber = await assignLeadNumber(leadId, tenantId)
-  return { leadId, leadNumber, created, assigned: !!owner }
+  let fichaAplicada: { veiculoCasado: boolean; historicoNovo: number } | null = null
+  if (opts.ficha) fichaAplicada = await aplicarFicha(tenantId, leadId, s, opts.ficha, owner?.id ?? null).catch((e) => { console.error('[unidas] ficha', e); return null })
+  if (created && !opts.partial) await avisarLeadsNovos(tenantId, owner?.id ?? null, [{ leadId, nome: s.nome, midia: s.midia, veiculo: s.veiculo }])
+  return { leadId, leadNumber, created, assigned: !!owner, ficha: fichaAplicada }
+}
+
+/** Push/sino/app para o vendedor quando entram leads novos da Unidas. */
+async function avisarLeadsNovos(tenantId: string, userId: string | null, novos: { leadId: string; nome: string; midia: string | null; veiculo: string | null }[]) {
+  if (!userId || !novos.length) return
+  const canais = ['APP_WEB', 'APP_MOBILE', 'PUSH'] as const
+  const envio = (title: string, message: string, actionUrl: string) => notify({ userId, tenantId, type: 'INFO', title, message, actionUrl, metadata: { origem: 'unidas_lead_novo' }, channels: [...canais] }).catch((e) => console.error('[unidas] push lead novo', e))
+  if (novos.length <= 3) {
+    for (const n of novos) await envio('Novo lead da Unidas', [n.nome, n.veiculo, n.midia ? `via ${n.midia}` : ''].filter(Boolean).join(' · '), `/crm/leads/${n.leadId}`)
+  } else {
+    await envio(`${novos.length} novos leads da Unidas`, novos.slice(0, 5).map((n) => n.nome).join(', ') + (novos.length > 5 ? ` e mais ${novos.length - 5}` : ''), '/crm/leads?source=UNIDAS')
+  }
 }
 
 /** Importação em lote (lista "Gerenciar Leads"). Um erro numa linha não para as outras. */
@@ -127,17 +228,25 @@ export async function upsertUnidasLeadsBulk(tenantId: string, leads: UnidasLeadS
   const owner = await resolveOwnerUserId(tenantId, sellerEmail)
   let created = 0, updated = 0
   const failed: string[] = []
+  const novos: { leadId: string; nome: string; midia: string | null; veiculo: string | null }[] = []
   for (const l of leads) {
     try {
       const r = await upsertUnidasLead(tenantId, l, sellerEmail, { partial: true, owner })
-      if (r.created) created++
+      if (r.created) { created++; novos.push({ leadId: r.leadId, nome: l.nome, midia: l.midia, veiculo: l.veiculo }) }
       else updated++
     } catch (e) {
       console.error('[unidas/bulk]', l.unidasId, e)
       failed.push(l.unidasId)
     }
   }
-  return { created, updated, failed, assignedTo: owner?.name ?? null }
+  await avisarLeadsNovos(tenantId, owner?.id ?? null, novos)
+  // fichas a ler na próxima passada da extensão (novos, mudaram de etapa ou nunca lidos)
+  const pend = await prisma.marketingLead.findMany({
+    where: { tenantId, source: UNIDAS_SOURCE, deletedAt: null, metadata: { path: ['precisaFicha'], equals: true } as never },
+    select: { metadata: true }, orderBy: { updatedAt: 'desc' }, take: 50,
+  })
+  const precisamFicha = pend.map((p) => String(asObj(p.metadata).unidasLeadId ?? '')).filter(Boolean)
+  return { created, updated, failed, assignedTo: owner?.name ?? null, precisamFicha }
 }
 
 export async function leadState(tenantId: string, leadId: string) {
