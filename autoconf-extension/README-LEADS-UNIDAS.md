@@ -46,3 +46,14 @@ Todas usam o header `x-autoconf-token`.
 - `GET /api/integrations/unidas/agenda`: tarefas pendentes dos leads da Unidas
 
 Os modelos podem ser trocados por tenant no `SystemSetting` `t:<tenantId>:unidas_templates` (JSON: `[{ id, title, when, body }]`). As variáveis são `{nome}`, `{veiculo}`, `{preco}`, `{vendedor}`, `{loja}`, `{visita}` e `{saudacao}`.
+
+## Colocar leads atrasados em dia (0.38.0)
+
+Botão **"Colocar leads atrasados em dia"** no painel da Ficha Única (telas Gerenciar Leads e demais telas do CRM) e no popup → Leads Unidas.
+
+1. A extensão liga o filtro **Atrasados** na aba fixa da Ficha Única e lê todos os leads.
+2. Em cada lead: se houver ação pendente, dá 👎 com a observação "Insucesso"; depois **Realizar Agendamento** → Ligação, **amanhã às 20:00**, "Eu sou o responsável", descrição **"Lead em tratamento, nova tentativa realizada"** → Agendar → SIM.
+3. Cada lead resolvido entra na lista **Acompanhar** (extensão e AutoDrive: card amarelo na tela Leads e aviso na ficha do lead).
+4. Depois de falar com o cliente, clique em **Feito** (na extensão ou no AutoDrive): sai da lista nos dois e fica uma nota no histórico do lead. O Feito não mexe na Ficha Única.
+
+Roda em segundo plano (pode fechar o popup); espera a importação automática terminar antes de começar. Leva cerca de 30 a 60 s por lead.

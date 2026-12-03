@@ -10,6 +10,7 @@
 import { SiteLeadPhotos } from '@/components/crm/SiteLeadPhotos'
 import { LeadVehicleInterests } from '@/components/crm/LeadVehicleInterests'
 import { WhatsAppPhone } from '@/components/crm/WhatsAppPhone'
+import { UnidasEmDiaCard } from '@/components/crm/UnidasEmDiaCard'
 import Link from 'next/link'
 import { use, useCallback, useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
@@ -1113,6 +1114,8 @@ export default function LeadWorkspacePage({ params }: { params: Promise<{ id: st
         />
       )}
       {showTransfer && <TransferModal leadId={leadId} currentName={lead.assignedToUserName} onClose={() => setShowTransfer(false)} onDone={() => { setShowTransfer(false); void load() }} />}
+
+      {lead.source === 'UNIDAS' && <UnidasEmDiaCard leadId={leadId} onChange={() => void load()} />}
 
       {/* ── Cabeçalho ── */}
       <div className="rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900">

@@ -315,7 +315,70 @@
           h('div', { class: t.atrasado ? 'late' : 'mut' }, `${fmt(t.dueAt)} · ${t.title}`),
           t.veiculo ? h('div', { class: 'mut' }, t.veiculo) : null)))
       : h('div', { class: 'mut' }, 'Nenhum contato pendente para as próximas 24 horas. Abra uma ficha para sincronizar leads novos.')
-    moldura('AutoDrive · Agenda', pill, [lista])
+    moldura('AutoDrive · Agenda', pill, [lista, blocoEmDia()])
+  }
+
+
+  // ---- Colocar leads em dia + acompanhamento --------------------------------
+  // Botão: o background filtra "Atrasados" na aba fixa e agenda Ligação para
+  // amanhã 20:00 em cada um. A lista abaixo são os leads que o sistema tirou
+  // do atraso e ainda esperam o seu contato; "Feito" tira da lista aqui e no
+  // AutoDrive (não mexe na Ficha Única).
+  let emDiaTimer = null
+  function blocoEmDia() {
+    const caixa = h('div', {})
+    const msg = h('div', { class: 'msg' })
+    const dizer = (m, cor) => { msg.textContent = m; msg.style.color = cor || '#5a6683' }
+    const btn = h('button', { class: 'pri', onclick: async () => {
+      btn.disabled = true
+      dizer('Iniciando...')
+      const r = await bg({ type: 'unidasEmDiaIniciar' })
+      if (!r.ok) { btn.disabled = false; return dizer(r.error || 'Não consegui iniciar.', '#b0003a') }
+      atualizar()
+    } }, 'Colocar leads atrasados em dia')
+    const prog = h('div', {})
+    const lista = h('div', {})
+    async function atualizar() {
+      clearTimeout(emDiaTimer)
+      if (!caixa.isConnected && emDiaTimer) return
+      const r = await bg({ type: 'unidasEmDiaEstado' })
+      if (!r.ok) return dizer(r.error || 'Sem conexão.', '#b0003a')
+      const p = r.progresso
+      const rodando = !!(p && p.rodando && Date.now() - (p.at || 0) < 10 * 60_000)
+      btn.disabled = rodando
+      btn.textContent = rodando ? 'Colocando em dia...' : 'Colocar leads atrasados em dia'
+      prog.replaceChildren(...(p && p.fase ? [
+        h('div', { class: rodando ? 'mut' : (p.falhas ? 'warn' : 'mut') }, (rodando && p.total ? `[${(p.feitos || 0) + (p.falhas || 0)}/${p.total}] ` : '') + p.fase),
+        ...(!rodando && p.erros && p.erros.length ? [h('ul', {}, p.erros.slice(-8).map((e) => h('li', { class: 'mut' }, e)))] : []),
+      ] : []))
+      const itens = r.lista || []
+      lista.replaceChildren(
+        h('label', {}, `Acompanhar: tirados do atraso pelo sistema (${r.lista ? itens.length : '?'})`),
+        r.erroLista ? h('div', { class: 'warn' }, r.erroLista) : null,
+        itens.length ? h('ul', {}, itens.map((it) => {
+          const bFeito = h('button', { class: 'ok', onclick: async () => {
+            bFeito.disabled = true
+            const rr = await bg({ type: 'unidasEmDiaConcluir', unidasId: it.unidasId, leadId: it.leadId })
+            if (!rr.ok) { bFeito.disabled = false; return dizer(rr.error || 'Falha ao marcar como feito.', '#b0003a') }
+            dizer(`${it.cliente}: feito, saiu do acompanhamento.`, '#047857')
+            atualizar()
+          } }, 'Feito')
+          const bWa = it.telefone ? h('button', { onclick: async () => {
+            const rr = await bg({ type: 'unidasAbrirWhatsapp', telefone: it.telefone, nome: it.cliente, texto: '' })
+            if (!rr.ok) dizer(rr.error || 'Não consegui abrir o WhatsApp.', '#b0003a')
+          } }, 'WhatsApp') : null
+          return h('li', {},
+            h('div', {}, h('a', { href: it.url || (BASE + '/crm/lead/' + it.unidasId) }, it.cliente || ('Lead ' + it.unidasId)), ' ', h('span', { class: 'mut' }, [it.telefone, it.vezes > 1 ? `${it.vezes}ª vez` : null].filter(Boolean).join(' · '))),
+            h('div', { class: 'mut' }, `Ligação na Ficha Única: ${it.agendadoPara ? fmt(it.agendadoPara) : '—'} · tirado do atraso em ${fmt(it.desde)}`),
+            h('div', { class: 'row', style: 'margin-top:4px' }, bWa, bFeito))
+        })) : (r.lista ? h('div', { class: 'mut' }, 'Nenhum lead para acompanhar.') : null))
+      if (rodando && caixa.isConnected) emDiaTimer = setTimeout(atualizar, 3000)
+    }
+    caixa.append(h('hr'), h('label', {}, 'Leads atrasados na Ficha Única'),
+      h('div', { class: 'mut' }, 'Agenda Ligação para amanhã às 20:00 em todos os atrasados (👎 Insucesso na ação pendente, "Lead em tratamento, nova tentativa realizada"). Eles ficam na lista abaixo até você falar com o cliente.'),
+      h('div', { class: 'row' }, btn), prog, msg, lista)
+    setTimeout(atualizar, 0)
+    return caixa
   }
 
   // ---- Gerenciar Leads: importação em lote da tabela ------------------------
@@ -416,7 +479,7 @@
       visiveis
         ? h('div', { class: 'mut' }, 'Envia para o AutoDrive todos os leads desta lista, página por página: código, cliente, celular, mídia e situação. Veículo e valor entram quando você abrir a ficha.')
         : h('div', { class: 'mut' }, 'Escolha o período (ex.: 30 dias) e clique em "Filtrar" na Unidas. Depois volte aqui para importar.'),
-      h('div', { class: 'row' }, btn), aviso,
+      h('div', { class: 'row' }, btn), aviso, blocoEmDia(),
     ])
   }
 
@@ -707,7 +770,7 @@
   }
 
   // Rodada automática (background → esta aba): filtra, lê todas as páginas e devolve os leads.
-  async function rodadaAutomatica() {
+  async function rodadaAutomatica(atrasados = false) {
     if (/\/login/.test(location.pathname)) return { deslogado: true }
     if (!/\/crm\/gerenciador-de-leads/.test(location.pathname)) return { ok: false, motivo: 'fora da lista' }
     const filtrar = await esperarEl(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Filtrar' && !b.disabled), 20_000)
@@ -723,13 +786,20 @@
       return (!usuario || txt.toLowerCase().includes(usuario.toLowerCase())) && lojaOk ? true : null
     }, 20_000)
     await espera(3000)
+    if (atrasados) {
+      // liga "Atrasados" (só filtro de pesquisa, não altera nada)
+      const sw = await esperarEl(() => document.querySelector('mat-slide-toggle[formcontrolname="atrasados"] button[role="switch"], mat-slide-toggle[formcontrolname="atrasados"] input[type="checkbox"]'), 10_000)
+      if (!sw) return { ok: false, final: true, motivo: 'o filtro "Atrasados" não apareceu na lista' }
+      if ((sw.getAttribute('aria-checked') ?? String(sw.checked)) !== 'true') { sw.click(); await espera(600) }
+      if ((sw.getAttribute('aria-checked') ?? String(sw.checked)) !== 'true') return { ok: false, final: true, motivo: 'não consegui ligar o filtro "Atrasados"' }
+    }
     const total = () => { const m = /total de resultados:\s*(\d+)/i.exec(document.body.innerText); return m ? Number(m[1]) : (lerTabela().length ? lerTabela().length : null) }
     let n = null
     for (let tentativa = 1; tentativa <= 3; tentativa++) {
       const b = [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === 'Filtrar' && !x.disabled) || filtrar
       b.click()
       n = await esperarEl(() => (total() !== null ? total() + 1 : null), 15_000) // +1 para o 0 contar como "carregou"
-      if (n && n - 1 > 0) break
+      if (n && (n - 1 > 0 || atrasados)) break
       await espera(5000) // 0 resultados logo de cara costuma ser filtro ainda incompleto: tenta de novo
     }
     if (!n) return { ok: false, final: true, motivo: 'a lista não carregou depois de clicar em Filtrar (3 tentativas)' }
@@ -742,6 +812,10 @@
       if (!req) return
       if (req.type === 'unidasAutoImportar') {
         rodadaAutomatica().then(responder).catch((e) => responder({ ok: false, final: true, motivo: String(e && e.message || e) }))
+        return true
+      }
+      if (req.type === 'unidasListarAtrasados') {
+        rodadaAutomatica(true).then((r) => responder({ ...r, final: true })).catch((e) => responder({ ok: false, final: true, motivo: String(e && e.message || e) }))
         return true
       }
       if (req.type === 'unidasLerFicha') {
