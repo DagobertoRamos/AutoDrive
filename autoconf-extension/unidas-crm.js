@@ -422,7 +422,7 @@
     el.dispatchEvent(new Event('blur', { bubbles: true }))
   }
 
-  async function esperarEl(fn, ms = 3000) {
+  async function esperarEl(fn, ms = 8000) {
     const fim = Date.now() + ms
     while (Date.now() < fim) { const el = fn(); if (el) return el; await espera(100) }
     return null
@@ -463,13 +463,13 @@
       if (!nomesMes.some((m) => periodo.includes(m)) || !periodo.includes(String(alvo.getFullYear()))) return null
       return cells.find((c) => (c.querySelector('.mat-calendar-body-cell-content')?.innerText || '').trim() === String(alvo.getDate())) || null
     }
-    let cell = await esperarEl(achar, 2500)
+    let cell = await esperarEl(achar, 8000)
     // avança mês a mês (até 12) até achar o dia
     for (let i = 0; !cell && i < 12; i++) {
       const prox = document.querySelector('.mat-calendar-next-button')
       if (!prox || prox.disabled) break
       prox.click()
-      cell = await esperarEl(achar, 800)
+      cell = await esperarEl(achar, 4000)
     }
     if (!cell || cell.getAttribute('aria-disabled') === 'true') {
       document.querySelector('.cdk-overlay-backdrop')?.click()
@@ -596,19 +596,27 @@
       if (!alvo) return { ok: false, erro: 'botão 👍/👎 não encontrado' }
       alvo.click()
       // a Unidas abre uma janela ("Insucesso do Contato" / confirmação) pedindo observação
-      const janela = await esperarEl(() => [...document.querySelectorAll('.cdk-overlay-pane.mat-mdc-dialog-panel, mat-dialog-container, .mat-mdc-dialog-container')].find(visivel), 6000)
+      // Em aba de fundo a Unidas desenha o conteúdo da janela com atraso: espera o
+      // painel E os controles dentro dele (campo/botão) existirem.
+      const painel = () => [...document.querySelectorAll('.cdk-overlay-pane.mat-mdc-dialog-panel, mat-dialog-container, .mat-mdc-dialog-container')].find(visivel)
+      const botaoJanela = (j) => [...j.querySelectorAll('button')].find((b) => /^(Salvar|Confirmar|Sim|OK)$/i.test(b.innerText.trim()))
+      const janela = await esperarEl(() => { const j = painel(); return j && botaoJanela(j) ? j : null }, 15_000)
       if (janela) {
-        const campo = janela.querySelector('[formcontrolname="observacao"], textarea, input:not([type="hidden"])')
-        if (campo) {
-          const motivo = (acao.contato || 'NAO') === 'SIM'
-            ? (acao.agendar?.descricao || acao.comentario || 'Contato realizado com o cliente.')
-            : 'Cliente não atendeu / sem retorno.'
-          setValor(campo, motivo.slice(0, 250))
-          await espera(400)
+        const motivo = ((acao.contato || 'NAO') === 'SIM'
+          ? (acao.agendar?.descricao || acao.comentario || 'Contato realizado com o cliente.')
+          : 'Cliente não atendeu / sem retorno.').slice(0, 250)
+        let salvarJanela = null
+        for (let i = 0; i < 4 && !salvarJanela; i++) {
+          const campo = janela.querySelector('[formcontrolname="observacao"], textarea, input:not([type="hidden"])')
+          if (campo && campo.value !== motivo) setValor(campo, motivo)
+          salvarJanela = await esperarEl(() => { const b = botaoJanela(janela); return b && !b.disabled ? b : null }, 5000)
         }
-        const ok = await esperarEl(() => [...janela.querySelectorAll('button')].find((b) => /^(Salvar|Confirmar|Sim|OK)$/i.test(b.innerText.trim()) && !b.disabled), 5000)
-        if (!ok) return { ok: false, erro: 'a janela do 👍/👎 não liberou o Salvar' }
-        ok.click()
+        if (!salvarJanela) {
+          janela.querySelector('button.close')?.click() // não deixa a janela aberta
+          return { ok: false, erro: 'a janela do 👍/👎 não liberou o Salvar' }
+        }
+        salvarJanela.click()
+        await esperarEl(() => (!painel() ? true : null), 15_000)
       }
       const resolvido = await esperarEl(() => !/Pendente Resposta/i.test(document.body.innerText) || avisoSucesso() || (realizar() && !realizar().disabled) ? true : null, 15_000)
       if (!resolvido) return { ok: false, erro: 'a Unidas não confirmou o 👍/👎' }
