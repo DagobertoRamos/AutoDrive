@@ -602,12 +602,15 @@
       const botaoJanela = (j) => [...j.querySelectorAll('button')].find((b) => /^(Salvar|Confirmar|Sim|OK)$/i.test(b.innerText.trim()))
       const janela = await esperarEl(() => { const j = painel(); return j && botaoJanela(j) ? j : null }, 15_000)
       if (janela) {
-        const motivo = ((acao.contato || 'NAO') === 'SIM'
-          ? (acao.agendar?.descricao || acao.comentario || 'Contato realizado com o cliente.')
-          : 'Cliente não atendeu / sem retorno.').slice(0, 250)
+        // Regra da Unidas (Beto): o texto é só "Sucesso" (👍) ou "Insucesso" (👎).
+        // Data e horário do contato já vêm preenchidos — não mexe neles.
+        const motivo = (acao.contato || 'NAO') === 'SIM' ? 'Sucesso' : 'Insucesso'
+        const campoTexto = () => janela.querySelector('textarea') ||
+          [...janela.querySelectorAll('input')].find((i) => !['hidden', 'date', 'time', 'datetime-local'].includes(i.type) &&
+            !i.hasAttribute('matdatepicker') && !i.getAttribute('aria-haspopup') && !/data|hor[aá]rio/i.test(i.closest('mat-form-field')?.innerText || ''))
         let salvarJanela = null
         for (let i = 0; i < 4 && !salvarJanela; i++) {
-          const campo = janela.querySelector('[formcontrolname="observacao"], textarea, input:not([type="hidden"])')
+          const campo = campoTexto()
           if (campo && campo.value !== motivo) setValor(campo, motivo)
           salvarJanela = await esperarEl(() => { const b = botaoJanela(janela); return b && !b.disabled ? b : null }, 5000)
         }
