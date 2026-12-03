@@ -1066,7 +1066,7 @@ if (btnChecklist) {
     const el = $('unidasUltima')
     if (!u) { el.textContent = 'Importação automática: ainda não rodou.'; return }
     const quando = new Date(u.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-    const nums = u.estado === 'OK' ? ` (${u.created || 0} novos, ${u.updated || 0} atualizados)` : (u.mensagem ? ` — ${u.mensagem}` : '')
+    const nums = (u.estado === 'OK' ? ` (${u.created || 0} novos, ${u.updated || 0} atualizados)` : '') + (u.mensagem ? ` — ${u.mensagem}` : '')
     el.textContent = `Última importação às ${quando}: ${ESTADOS[u.estado] || u.estado}${nums}`
     el.style.color = u.estado === 'OK' ? '#047857' : '#b0003a'
   }

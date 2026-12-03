@@ -1,4 +1,5 @@
 import { enfileirarTarefa } from '@/lib/integrations/unidas-fila'
+import { parseLocalDateTime } from '@/lib/crm/local-datetime'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { createSafeAuditLog, forbiddenResponse, getSessionUser, unauthorizedResponse } from '@/lib/auth-guards'
@@ -80,7 +81,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         type: String(body.type ?? 'FOLLOW_UP').trim() || 'FOLLOW_UP',
         title,
         status: 'PENDING',
-        dueAt: body.dueAt ? new Date(String(body.dueAt)) : null,
+        dueAt: parseLocalDateTime(body.dueAt),
         notes: String(body.notes ?? '').trim() || null,
         createdById: user.id,
       },

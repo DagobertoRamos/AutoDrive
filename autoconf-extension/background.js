@@ -286,6 +286,10 @@ chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
     unidasApi(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
     return true
   }
+  if (req?.type === 'unidasDormir') {
+    setTimeout(() => sendResponse({ ok: true }), Math.min(Math.max(Number(req.ms) || 0, 0), 5000))
+    return true
+  }
   if (req?.type === 'unidasRodarAgora') {
     unidasRodadaAuto(true).then(() => getLocal(UNIDAS_LAST_KEY)).then((st) => sendResponse({ ok: true, last: st[UNIDAS_LAST_KEY] || null })).catch((e) => sendResponse({ ok: false, error: String(e) }))
     return true

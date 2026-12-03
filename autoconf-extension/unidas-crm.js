@@ -298,7 +298,12 @@
   }
 
   // ---- Gerenciar Leads: importação em lote da tabela ------------------------
-  const espera = (ms) => new Promise((r) => setTimeout(r, ms))
+  // Aba em segundo plano: o Chrome segura os cronômetros da página (até 1 por
+  // minuto). Nesse caso a espera é feita pelo background da extensão, que não
+  // sofre esse limite.
+  const espera = (ms) => (document.hidden && viva()
+    ? bg({ type: 'unidasDormir', ms }).then(() => {})
+    : new Promise((r) => setTimeout(r, ms)))
   const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 
   /** Lê as linhas visíveis da tabela (cabeçalho → coluna). */

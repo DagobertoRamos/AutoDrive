@@ -162,7 +162,7 @@ function InteractionForm({ leadId, onSaved }: { leadId: string; onSaved: () => v
     if (!summary.trim()) { setErr('Descreva a interação.'); return }
     setBusy(true); setErr('')
     try {
-      const res = await fetch(`/api/crm/leads/${leadId}/interactions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ type, result: result || null, summary: summary || null, nextAction: nextAction || null, nextActionAt: nextActionAt || null, occurredAt: new Date().toISOString() }) })
+      const res = await fetch(`/api/crm/leads/${leadId}/interactions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ type, result: result || null, summary: summary || null, nextAction: nextAction || null, nextActionAt: nextActionAt ? new Date(nextActionAt).toISOString() : null, occurredAt: new Date().toISOString() }) })
       const j = await res.json().catch(() => ({}))
       if (!res.ok) { setErr(j?.error ?? 'Falha ao registrar.'); return }
       setSummary(''); setResult(''); setNextAction(''); setNextActionAt('')
@@ -261,7 +261,7 @@ function SummaryTab({ leadId, lead, workspace, tasks, interactions, timeline, re
     if (!taskForm.title.trim()) return
     setSavingTask(true)
     try {
-      await fetch(`/api/crm/leads/${leadId}/tasks`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ ...taskForm, dueAt: taskForm.dueAt || null }) })
+      await fetch(`/api/crm/leads/${leadId}/tasks`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ ...taskForm, dueAt: taskForm.dueAt ? new Date(taskForm.dueAt).toISOString() : null }) })
       setTaskForm({ title: '', type: 'FOLLOW_UP', dueAt: '', notes: '', assignedToUserId: '' }); setShowTaskForm(false); onRefresh()
     } finally { setSavingTask(false) }
   }

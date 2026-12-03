@@ -4,6 +4,7 @@
 // =============================================================================
 
 import { enfileirarInteracao } from '@/lib/integrations/unidas-fila'
+import { parseLocalDateTime } from '@/lib/crm/local-datetime'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse } from '@/lib/auth-guards'
@@ -53,7 +54,7 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
     const type = VALID_TYPES.includes(String(b?.type ?? '').toUpperCase()) ? String(b.type).toUpperCase() : 'NOTE'
     const occurredAt = b?.occurredAt ? new Date(b.occurredAt) : new Date()
     const summary = String(b?.summary ?? '').trim() || null
-    const nextActionAt = b?.nextActionAt ? new Date(b.nextActionAt) : null
+    const nextActionAt = parseLocalDateTime(b?.nextActionAt)
 
     const interaction = await prisma.crmLeadInteraction.create({ data: {
       tenantId, leadId: id, type, channel: b?.channel ? String(b.channel) : null,
