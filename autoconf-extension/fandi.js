@@ -119,7 +119,8 @@
     if (vs) { const t = vs.querySelector('.v-select__selection-text, .v-autocomplete__selection-text, .v-chip'); return !t || !norm(t.innerText) }
     if (el.tagName === 'SELECT') { const o = el.options[el.selectedIndex]; return !o || !o.value || /selecione/i.test(o.text) }
     if (el.getAttribute('role') === 'combobox' && el.tagName !== 'INPUT') return /selecione|^$/i.test(norm(el.innerText))
-    return !String(el.value || '').trim()
+    const val = String(el.value || '').trim()
+    return !val || /^(r\$\s*)?0+([.,]0+)?%?$/i.test(val) // "0,00" / "R$ 0,00" que o FANDI já mostra
   }
 
   function setNativo(el, v) {
@@ -309,7 +310,7 @@
     const at = new Set(tokens(alvo))
     let best = null, score = 0
     for (const o of opts) {
-      if (!o.value || /selecione/i.test(o.text)) continue
+      if (!norm(o.text) || /selecione|^laga$/i.test(norm(o.text))) continue
       const ot = tokens(o.text)
       const sc = ot.filter((t) => at.has(t)).length + (norm(o.text) === norm(alvo) ? 5 : 0) - ot.length * 0.01
       if (sc > score) { score = sc; best = o }
@@ -319,7 +320,7 @@
   /** Espera um <select> ter opções (listas que carregam depois da anterior). */
   async function esperarOpcoes(sel, ms = 9000) {
     const t0 = Date.now()
-    while (Date.now() - t0 < ms) { if ([...sel.options].filter((o) => o.value).length > 0) return true; await sleep(300) }
+    while (Date.now() - t0 < ms) { if ([...sel.options].filter((o) => norm(o.text) && !/selecione/.test(norm(o.text))).length > 0) return true; await sleep(300) }
     return false
   }
   /** <select> nativo (com select2 por cima): escolhe pela opção mais parecida e avisa o FANDI. */
@@ -329,7 +330,7 @@
     const opts = [...sel.options]
     const o = exata ? opts.find((x) => norm(x.text) === norm(alvo)) || opts.find((x) => norm(x.text).includes(norm(alvo))) : melhorOpcao(opts, alvo, min)
     if (!o) { await rel(`${nome}: "${alvo}" não encontrado (${opts.length} opções)`, false); return false }
-    sel.value = o.value
+    sel.selectedIndex = o.index
     sel.dispatchEvent(new Event('change', { bubbles: true }))
     sel.dispatchEvent(new Event('input', { bubbles: true }))
     await rel(`${nome} ✓ (${o.text.trim()})`)
@@ -442,19 +443,6 @@
           await sleep(1200)
           const usado = opcaoPorTexto(v.usado === false ? 'Novo' : 'Usado', 'radio')
           if (usado) await marcar(usado)
-          for (const [rot, ano, nome] of [['Ano de fabricação', v.anoFabricacao, 'Ano de fabricação'], ['Ano do modelo', v.anoModelo, 'Ano do modelo']]) {
-            if (!ano) { await rel(`${nome}: a ficha não tem`, false); continue }
-            const lab = [...document.querySelectorAll('label, span, div, p')].find((x) => visivel(x) && norm(ownText(x)) === norm(rot))
-            let box = lab, feito = false
-            for (let i = 0; i < 4 && box && !feito; i++) {
-              box = box.parentElement
-              const b = box && [...box.querySelectorAll('button, a, label, span, div')].find((x) => visivel(x) && x.children.length === 0 && norm(x.innerText) === String(ano))
-              if (b) { b.click(); feito = true; await sleep(500) }
-              const sel = !feito && box && box.querySelector('select')
-              if (sel) feito = await escolherNativo(sel, String(ano), nome, { exata: true })
-            }
-            await rel(feito ? `${nome} ✓ (${ano})` : `${nome}: ${ano} não encontrado`, feito)
-          }
           if (v.estoque) await escolherNativo(campo(['Estoque/Faturamento', 'estoque/faturamento']), v.estoque, 'Estoque/Faturamento', { exata: true })
           else await rel('Estoque/Faturamento: escolha RAC (Unidas) ou FLEET (Ouro Verde)', false)
           const marcaSel = document.getElementById('opo_slctMarca') || campo(['Marca'])
@@ -465,6 +453,20 @@
               const versaoSel = document.getElementById('opo_slctVersao') || campo(['Versão', 'Versao'])
               await escolherNativo(versaoSel, `${v.modelo} ${v.versao} ${v.anoModelo || ''}`, 'Versão')
             }
+          }
+          await sleep(1200) // anos carregam conforme a versão
+          for (const [rot, ano, nome] of [['Ano de fabricação', v.anoFabricacao, 'Ano de fabricação'], ['Ano do modelo', v.anoModelo, 'Ano do modelo']]) {
+            if (!ano) { await rel(`${nome}: a ficha não tem`, false); continue }
+            const lab = [...document.querySelectorAll('label, span, div, p')].find((x) => visivel(x) && norm(ownText(x)) === norm(rot))
+            let box = lab, feito = false
+            for (let i = 0; i < 4 && box && !feito; i++) {
+              box = box.parentElement
+              const b = box && [...box.querySelectorAll('button, a, label, span, div')].find((x) => visivel(x) && x.children.length === 0 && norm(x.innerText) === String(ano))
+              if (b) { b.click(); feito = true; await sleep(500) }
+              const sel = !feito && box && box.querySelector('select')
+              if (sel && [...sel.options].some((o) => norm(o.text) === String(ano))) feito = await escolherNativo(sel, String(ano), nome, { exata: true })
+            }
+            await rel(feito ? `${nome} ✓ (${ano})` : `${nome}: ${ano} não encontrado`, feito)
           }
           await preencher(['Valor do veículo', 'Valor do veiculo'], v.valor, 'Valor do veículo', { mascara: true })
           await preencher(['Valor da entrada (R$)', 'Valor da entrada'], v.entrada, 'Valor da entrada', { mascara: true })
