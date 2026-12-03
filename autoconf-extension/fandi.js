@@ -31,6 +31,7 @@
   const K_MAPA = 'fandiMapa'         // { [frame]: { em, campos, botoes, textos } }
   const K_CFG = 'fandiConfig'        // { marcarAceites }
   const VALIDADE_MS = 20 * 60 * 1000
+  const FANDI_URL = 'https://grupounidas.fandi.com.br/operacao/cadastrar/financiada?Cna_Codigo=5&embed=fandi-one'
   const FRAME = location.host.split('.')[0] + location.pathname.replace(/\.aspx$/i, '').slice(-40)
 
   // ---------------------------------------------------------------------------
@@ -458,6 +459,8 @@
   // ---------------------------------------------------------------------------
   // Painel (frame de cima)
   // ---------------------------------------------------------------------------
+  // Recarregar a extensão sem recarregar a página deixa o painel antigo: remove.
+  document.querySelectorAll('#ad-fandi-host').forEach((n) => n.remove())
   const host = document.createElement('div')
   host.id = 'ad-fandi-host'
   host.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483646'
@@ -527,6 +530,8 @@
     await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'teste' } })
     msg = r.ficha.faltando?.length ? `Faltam na ficha: ${r.ficha.faltando.join(', ')}.` : ''
     desenhar()
+    // Fora da tela de cadastro (monitor, clientes…): abre a operação financiada.
+    if (!/\/operacao\/cadastrar\/financiada/.test(location.pathname)) location.href = FANDI_URL
   }
 
   async function desenhar() {
