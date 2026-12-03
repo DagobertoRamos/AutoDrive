@@ -7,6 +7,7 @@ describe('unidas em dia', () => {
   it('marca o lead como pendente e conta as vezes', () => {
     const a = marcarEmDia(null, '2026-12-04T23:00:00.000Z', agora)
     expect(a).toMatchObject({ status: 'PENDENTE', vezes: 1, agendadoPara: '2026-12-04T23:00:00.000Z', desde: agora.toISOString() })
+    expect(marcarEmDia(a, '2026-12-05T23:00:00.000Z', new Date('2026-12-04T10:00:00.000Z'))).toMatchObject({ vezes: 1, desde: agora.toISOString(), agendadoPara: '2026-12-05T23:00:00.000Z' })
     const b = marcarEmDia({ ...a, status: 'RESOLVIDO' }, null, agora)
     expect(b.vezes).toBe(2)
     expect(b.status).toBe('PENDENTE')

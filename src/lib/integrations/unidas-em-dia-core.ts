@@ -49,6 +49,8 @@ export function parseEmDia(v: unknown): EmDia | null {
 /** Lead tirado do atraso agora: entra (ou volta) para o acompanhamento. */
 export function marcarEmDia(atual: unknown, agendadoPara: unknown, now = new Date()): EmDia {
   const antes = parseEmDia(atual)
+  // já estava no acompanhamento: só atualiza o agendamento (não conta de novo)
+  if (antes?.status === 'PENDENTE') return { ...antes, agendadoPara: iso(agendadoPara) ?? antes.agendadoPara }
   return {
     status: 'PENDENTE',
     desde: now.toISOString(),
