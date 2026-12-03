@@ -672,14 +672,16 @@ async function unidasRodadaAuto(manual = false) {
     }
     const atual = await chrome.tabs.get(tab.id).catch(() => null)
     if ((r && r.deslogado) || deslogadoUrl(atual && atual.url)) return await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' })
-    if (!r || !r.ok) return await sinal('ERRO', { mensagem: (r && (r.motivo || r.error)) || 'Não consegui ler a lista de leads.' })
+    // falha na lista não impede de salvar na Ficha Única o que veio do AutoDrive
+    const erroLista = (!r || !r.ok) ? ((r && (r.motivo || r.error)) || 'Não consegui ler a lista de leads.') : null
+    if (erroLista) r = { ok: false, leads: [] }
     let created = 0, updated = 0
     if (r.leads.length) {
       const imp = await unidasPostar('/api/integrations/unidas/leads', { leads: r.leads, sellerEmail: cfg.sellerEmail || null }, cfg)
       created = imp.created || 0; updated = imp.updated || 0
     }
     // AutoDrive → Ficha Única: executa o que foi feito no AutoDrive (até 10 por rodada)
-    let feitas = 0, falhas = 0
+    let feitas = 0, falhas = 0, ultimoErro = ''
     try {
       const fr = await fetch(`${AUTODRIVE}/api/integrations/unidas/fila`, { headers: { 'x-autoconf-token': cfg.token } })
       const fila = ((await fr.json().catch(() => ({}))).data || []).slice(0, 10)
@@ -695,11 +697,13 @@ async function unidasRodadaAuto(manual = false) {
         }
         if (rr && rr.deslogado) { await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' }); return }
         const ok = !!(rr && rr.ok)
-        ok ? feitas++ : falhas++
-        await unidasPostar('/api/integrations/unidas/fila', { leadId: item.leadId, acaoId: item.acao.id, ok, erro: ok ? null : ((rr && (rr.erro || rr.motivo || rr.error)) || 'sem resposta da página') }, cfg).catch(() => {})
+        const erroTxt = ok ? null : ((rr && (rr.erro || rr.motivo || rr.error)) || 'sem resposta da página')
+        if (ok) feitas++
+        else { falhas++; ultimoErro = `${item.cliente || 'lead ' + item.unidasId}: ${erroTxt}` }
+        await unidasPostar('/api/integrations/unidas/fila', { leadId: item.leadId, acaoId: item.acao.id, ok, erro: erroTxt }, cfg).catch(() => {})
       }
     } catch (e) { falhas++ }
-    await sinal('OK', { created, updated, mensagem: `${r.leads.length} leads lidos` + (feitas || falhas ? ` · ${feitas} atualizações salvas na Ficha Única${falhas ? `, ${falhas} com erro` : ''}` : '') })
+    await sinal(erroLista ? 'ERRO' : 'OK', { created, updated, mensagem: (erroLista ? `Lista: ${erroLista}` : `${r.leads.length} leads lidos`) + (feitas || falhas ? ` · ${feitas} atualizações salvas na Ficha Única${falhas ? `, ${falhas} com erro (${ultimoErro})` : ''}` : '') })
   } catch (e) {
     await sinal('ERRO', { mensagem: String(e && e.message || e).slice(0, 200) })
   } finally {

@@ -422,7 +422,7 @@
     el.dispatchEvent(new Event('blur', { bubbles: true }))
   }
 
-  async function esperarEl(fn, ms = 3000) {
+  async function esperarEl(fn, ms = 8000) {
     const fim = Date.now() + ms
     while (Date.now() < fim) { const el = fn(); if (el) return el; await espera(100) }
     return null
@@ -463,13 +463,13 @@
       if (!nomesMes.some((m) => periodo.includes(m)) || !periodo.includes(String(alvo.getFullYear()))) return null
       return cells.find((c) => (c.querySelector('.mat-calendar-body-cell-content')?.innerText || '').trim() === String(alvo.getDate())) || null
     }
-    let cell = await esperarEl(achar, 2500)
+    let cell = await esperarEl(achar, 8000)
     // avança mês a mês (até 12) até achar o dia
     for (let i = 0; !cell && i < 12; i++) {
       const prox = document.querySelector('.mat-calendar-next-button')
       if (!prox || prox.disabled) break
       prox.click()
-      cell = await esperarEl(achar, 800)
+      cell = await esperarEl(achar, 4000)
     }
     if (!cell || cell.getAttribute('aria-disabled') === 'true') {
       document.querySelector('.cdk-overlay-backdrop')?.click()
@@ -579,6 +579,14 @@
   const avisoSucesso = () => [...document.querySelectorAll('mat-snack-bar-container, .mat-mdc-snack-bar-container, simple-snack-bar, .toast, .swal2-popup')]
     .map((e) => e.innerText || '').find((t) => /sucesso|registrad/i.test(t)) || null
 
+  /** Confirmação "Atenção – Deseja inserir uma ação? SIM / NÃO" que a Unidas abre ao salvar. */
+  async function confirmarSim(ms = 10_000) {
+    const sim = await esperarEl(() => [...document.querySelectorAll('.cdk-overlay-pane.mat-mdc-dialog-panel, mat-dialog-container')].filter(visivel)
+      .map((d) => [...d.querySelectorAll('button')].find((b) => /^(SIM|Confirmar|OK)$/i.test(b.innerText.trim()) && !b.disabled)).find(Boolean) || null, ms)
+    if (sim) { sim.click(); await espera(800); return true }
+    return false
+  }
+
   async function executarAcao(acao) {
     if (/\/login/.test(location.pathname)) return { deslogado: true }
     const m = location.pathname.match(/\/crm\/lead\/(\d+)/)
@@ -586,6 +594,7 @@
     // espera a ficha montar (botões de interação)
     const realizar = () => botaoPorTexto(/^Realizar Agendamento$/i)
     if (!(await esperarEl(() => realizar() || botaoPorTexto(/^Adicionar Coment/i), 20_000))) return { ok: false, erro: 'a ficha do lead não carregou' }
+    await espera(3000) // histórico e 👍/👎 terminam de carregar depois dos botões
 
     // 1) 👍/👎 no agendamento pendente
     let { up, down } = thumbs()
@@ -594,7 +603,33 @@
       const alvo = (acao.contato || 'NAO') === 'SIM' ? up : down
       if (!alvo) return { ok: false, erro: 'botão 👍/👎 não encontrado' }
       alvo.click()
-      const resolvido = await esperarEl(() => (!thumbs().up && !thumbs().down) || avisoSucesso() || (realizar() && !realizar().disabled) ? true : null, 15_000)
+      // a Unidas abre uma janela ("Insucesso do Contato" / confirmação) pedindo observação
+      // Em aba de fundo a Unidas desenha o conteúdo da janela com atraso: espera o
+      // painel E os controles dentro dele (campo/botão) existirem.
+      const painel = () => [...document.querySelectorAll('.cdk-overlay-pane.mat-mdc-dialog-panel, mat-dialog-container, .mat-mdc-dialog-container')].find(visivel)
+      const botaoJanela = (j) => [...j.querySelectorAll('button')].find((b) => /^(Salvar|Confirmar|Sim|OK)$/i.test(b.innerText.trim()))
+      const janela = await esperarEl(() => { const j = painel(); return j && botaoJanela(j) ? j : null }, 15_000)
+      if (janela) {
+        // Regra da Unidas (Beto): o texto é só "Sucesso" (👍) ou "Insucesso" (👎).
+        // Data e horário do contato já vêm preenchidos — não mexe neles.
+        const motivo = (acao.contato || 'NAO') === 'SIM' ? 'Sucesso' : 'Insucesso'
+        const campoTexto = () => janela.querySelector('textarea') ||
+          [...janela.querySelectorAll('input')].find((i) => !['hidden', 'date', 'time', 'datetime-local'].includes(i.type) &&
+            !i.hasAttribute('matdatepicker') && !i.getAttribute('aria-haspopup') && !/data|hor[aá]rio/i.test(i.closest('mat-form-field')?.innerText || ''))
+        let salvarJanela = null
+        for (let i = 0; i < 4 && !salvarJanela; i++) {
+          const campo = campoTexto()
+          if (campo && campo.value !== motivo) setValor(campo, motivo)
+          salvarJanela = await esperarEl(() => { const b = botaoJanela(janela); return b && !b.disabled ? b : null }, 5000)
+        }
+        if (!salvarJanela) {
+          janela.querySelector('button.close')?.click() // não deixa a janela aberta
+          return { ok: false, erro: 'a janela do 👍/👎 não liberou o Salvar' }
+        }
+        salvarJanela.click()
+        await esperarEl(() => (!painel() ? true : null), 15_000)
+      }
+      const resolvido = await esperarEl(() => !/Pendente Resposta/i.test(document.body.innerText) || avisoSucesso() || (realizar() && !realizar().disabled) ? true : null, 15_000)
       if (!resolvido) return { ok: false, erro: 'a Unidas não confirmou o 👍/👎' }
       await espera(1200)
     }
@@ -624,8 +659,12 @@
       if (!salvar) return { ok: false, erro: 'botão de salvar não encontrado' }
       if (salvar.disabled) return { ok: false, erro: 'a Unidas não liberou o salvar (campo obrigatório vazio)' }
       salvar.click()
-      const salvo = await esperarEl(() => avisoSucesso() || (![...document.querySelectorAll('app-registro-contato')].some((f) => visivel(f) && f.querySelector('mat-select[formcontrolname="formaContato"]')) ? true : null), 15_000)
-      if (!salvo) return { ok: false, erro: 'a Unidas não confirmou o agendamento' }
+      await confirmarSim()
+      // confere no histórico: agendamento novo com a data/hora escolhidas
+      const z = (n) => String(n).padStart(2, '0')
+      const alvoTxt = `${z(quando.getDate())}/${z(quando.getMonth() + 1)}/${quando.getFullYear()} ${z(quando.getHours())}:${z(quando.getMinutes())}`
+      const salvo = await esperarEl(() => (document.body.innerText.includes(`agendamento: ${alvoTxt}`) || avisoSucesso() ? true : null), 20_000)
+      if (!salvo) return { ok: false, erro: `a Unidas não mostrou o agendamento de ${alvoTxt} no histórico` }
       return { ok: true }
     }
 
@@ -639,7 +678,8 @@
       const comentar = botaoPorTexto(/^Comentar$/i)
       if (!comentar || comentar.disabled) return { ok: false, erro: 'botão "Comentar" indisponível' }
       comentar.click()
-      const salvo = await esperarEl(() => avisoSucesso() || (caixa.value === '' ? true : null), 12_000)
+      await confirmarSim(6000)
+      const salvo = await esperarEl(() => avisoSucesso() || (caixa.value === '' || document.body.innerText.includes(acao.comentario.slice(0, 40)) ? true : null), 15_000)
       return salvo ? { ok: true } : { ok: false, erro: 'a Unidas não confirmou o comentário' }
     }
     return { ok: true }
@@ -651,10 +691,28 @@
     if (!/\/crm\/gerenciador-de-leads/.test(location.pathname)) return { ok: false, motivo: 'fora da lista' }
     const filtrar = await esperarEl(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Filtrar' && !b.disabled), 20_000)
     if (!filtrar) return /\/login/.test(location.pathname) ? { deslogado: true } : { ok: false, motivo: 'botão Filtrar não apareceu' }
-    filtrar.click()
-    // espera a tabela (ou a lista vazia) aparecer
-    const pronto = await esperarEl(() => lerTabela().length || /nenhum (resultado|registro)|n[aã]o (h[aá]|foram encontrad)/i.test(document.body.innerText) ? true : null, 25_000)
-    if (!pronto) return { ok: true, leads: [] }
+    // os filtros (loja, vendedor, período) carregam depois do botão: espera
+    // o vendedor aparecer preenchido e mais um respiro antes de clicar
+    // os filtros carregam depois do botão: espera a loja e o nome do vendedor
+    // logado (canto superior) aparecerem preenchidos nos campos
+    const usuario = ((document.body.innerText.match(/^(.+?)\s*\|\s*VENDEDOR/m) || [])[1] || '').trim().split(/\s+/)[0]
+    await esperarEl(() => {
+      const txt = [...document.querySelectorAll('mat-select')].map((m) => m.innerText).join(' | ')
+      const lojaOk = [...document.querySelectorAll('mat-select')].some((m) => /loja/i.test(m.closest('mat-form-field')?.innerText || '') && /\S{3,}/.test(m.innerText.replace(/loja atual/i, '')))
+      return (!usuario || txt.toLowerCase().includes(usuario.toLowerCase())) && lojaOk ? true : null
+    }, 20_000)
+    await espera(3000)
+    const total = () => { const m = /total de resultados:\s*(\d+)/i.exec(document.body.innerText); return m ? Number(m[1]) : (lerTabela().length ? lerTabela().length : null) }
+    let n = null
+    for (let tentativa = 1; tentativa <= 3; tentativa++) {
+      const b = [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === 'Filtrar' && !x.disabled) || filtrar
+      b.click()
+      n = await esperarEl(() => (total() !== null ? total() + 1 : null), 15_000) // +1 para o 0 contar como "carregou"
+      if (n && n - 1 > 0) break
+      await espera(5000) // 0 resultados logo de cara costuma ser filtro ainda incompleto: tenta de novo
+    }
+    if (!n) return { ok: false, final: true, motivo: 'a lista não carregou depois de clicar em Filtrar (3 tentativas)' }
+    if (n - 1 === 0) return { ok: true, leads: [] }
     const leads = await coletarTodas(() => {})
     return { ok: true, leads }
   }
