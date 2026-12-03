@@ -298,7 +298,12 @@
   }
 
   // ---- Gerenciar Leads: importação em lote da tabela ------------------------
-  const espera = (ms) => new Promise((r) => setTimeout(r, ms))
+  // Aba em segundo plano: o Chrome segura os cronômetros da página (até 1 por
+  // minuto). Nesse caso a espera é feita pelo background da extensão, que não
+  // sofre esse limite.
+  const espera = (ms) => (document.hidden && viva()
+    ? bg({ type: 'unidasDormir', ms }).then(() => {})
+    : new Promise((r) => setTimeout(r, ms)))
   const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 
   /** Lê as linhas visíveis da tabela (cabeçalho → coluna). */
@@ -613,7 +618,7 @@
       if (chave && (chave.getAttribute('aria-checked') ?? String(chave.checked)) !== 'true') { chave.click(); await espera(500) }
       const obs = form.querySelector('textarea[formcontrolname="observacao"]') || [...form.querySelectorAll('textarea')].find(visivel)
       if (!obs) return { ok: false, erro: 'campo de descrição não encontrado' }
-      setValor(obs, `${acao.agendar.descricao} [AutoDrive]`)
+      setValor(obs, acao.agendar.descricao)
       await espera(400)
       const salvar = [...form.querySelectorAll('button.btn-salvar, button.agendar')].find(visivel) || botaoPorTexto(/^(Agendar|Salvar)$/i, form)
       if (!salvar) return { ok: false, erro: 'botão de salvar não encontrado' }
@@ -629,7 +634,7 @@
       let caixa = [...document.querySelectorAll('textarea')].find((t) => visivel(t) && /coment/i.test(t.placeholder || ''))
       if (!caixa) { botaoPorTexto(/^Adicionar Coment/i)?.click(); caixa = await esperarEl(() => [...document.querySelectorAll('textarea')].find((t) => visivel(t) && /coment/i.test(t.placeholder || '')), 8000) }
       if (!caixa) return { ok: false, erro: 'caixa de comentário não abriu' }
-      setValor(caixa, `${acao.comentario} [AutoDrive]`)
+      setValor(caixa, acao.comentario)
       await espera(400)
       const comentar = botaoPorTexto(/^Comentar$/i)
       if (!comentar || comentar.disabled) return { ok: false, erro: 'botão "Comentar" indisponível' }
