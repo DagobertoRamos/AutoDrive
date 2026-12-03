@@ -301,17 +301,17 @@
     await rel(ok ? `${nome} ✓` : `${nome}: não marcou`, ok)
   }
 
+  /** Marca a caixa cujo PRÓPRIO rótulo contém a frase (não a primeira caixa do bloco). */
   async function aceite(frases, nome) {
-    const els = [...document.querySelectorAll('label, span, div, p, td')].filter((x) => visivel(x) && frases.some((f) => norm(x.innerText).includes(norm(f))) && x.innerText.length < 400)
-    for (const t of els) {
-      let box = t
-      for (let i = 0; i < 4 && box; i++) {
-        const c = box.querySelector('input[type=checkbox], [role=checkbox]')
-        if (c) { const ok = await marcar(c); await rel(ok ? `${nome} ✓` : `${nome}: não marcou`, ok); return }
-        box = box.parentElement
-      }
-    }
-    await rel(`${nome}: caixa não encontrada`, false)
+    const alvos = frases.map(norm)
+    const caixas = [...document.querySelectorAll('input[type=checkbox], [role=checkbox]')].map((c) => ({ c, box: c.closest('.v-checkbox, .v-selection-control, .v-input, label') || c.parentElement }))
+      .filter(({ box }) => box && visivel(box) && box.querySelectorAll('input[type=checkbox], [role=checkbox]').length === 1)
+    const achada = caixas.find(({ box }) => { const t = norm(box.innerText || box.parentElement?.innerText); return alvos.some((a) => t.includes(a)) })
+      // Rótulo fora do .v-checkbox: texto do irmão seguinte.
+      || caixas.find(({ box }) => { const t = norm(box.nextElementSibling?.innerText || box.parentElement?.innerText); return alvos.some((a) => t.includes(a)) && box.parentElement.querySelectorAll('input[type=checkbox]').length === 1 })
+    if (!achada) { await rel(`${nome}: caixa não encontrada`, false); return }
+    const ok = await marcar(achada.c)
+    await rel(ok ? `${nome} ✓` : `${nome}: não marcou`, ok)
   }
 
   async function clicar(textos, nome) {
