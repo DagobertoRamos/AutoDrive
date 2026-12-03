@@ -724,6 +724,16 @@
     return {}
   }
 
+  // Data do agendamento pendente (o cartão do histórico onde estão os 👍/👎).
+  function dataDoPendente(botao) {
+    let el = botao
+    for (let i = 0; el && i < 10; i++, el = el.parentElement) {
+      const m = /Data escolhida para agendamento:\s*(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})/.exec(el.innerText || '')
+      if (m) return new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5])
+    }
+    return null
+  }
+
   async function executarAcao(acao) {
     if (/\/login/.test(location.pathname)) return { deslogado: true }
     const m = location.pathname.match(/\/crm\/lead\/(\d+)/)
@@ -735,7 +745,25 @@
 
     // 1) 👍/👎 no agendamento pendente
     let { up, down } = thumbs()
-    const precisaResolver = (up || down) && (acao.contato || (acao.agendar && realizar()?.disabled))
+    // Regra do Beto: agendamento com data FUTURA fica em aberto, nunca leva
+    // 👍/👎 automático (só o encerramento do lead fecha tudo).
+    const quandoPend = dataDoPendente(up || down)
+    const futuro = !!(quandoPend && quandoPend.getTime() > Date.now())
+    if (futuro && !acao.finalizar) {
+      if (String(acao.id || '').startsWith('emdia-')) return { ok: true } // já está em dia
+      if (acao.agendar) {
+        const alvo = new Date(acao.agendar.quando)
+        if (Math.abs(alvo.getTime() - quandoPend.getTime()) < 60_000) return { ok: true } // já agendado nessa data/hora
+        if (realizar()?.disabled) {
+          // não dá para abrir outro agendamento: registra como comentário
+          const z = (n) => String(n).padStart(2, '0')
+          const forma = acao.agendar.forma === 'VISITA' ? 'Visita' : 'Ligação'
+          acao = { ...acao, agendar: null, contato: null, comentario: `${acao.agendar.descricao} Próximo contato: ${forma} em ${z(alvo.getDate())}/${z(alvo.getMonth() + 1)}/${alvo.getFullYear()} ${z(alvo.getHours())}:${z(alvo.getMinutes())}.` }
+        }
+      }
+      if (!acao.agendar && !acao.comentario) return { ok: true }
+    }
+    const precisaResolver = !(futuro && !acao.finalizar) && (up || down) && (acao.contato || (acao.agendar && realizar()?.disabled))
     if (precisaResolver) {
       const alvo = (acao.contato || 'NAO') === 'SIM' ? up : down
       if (!alvo) return { ok: false, erro: 'botão 👍/👎 não encontrado' }
