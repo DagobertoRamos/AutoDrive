@@ -221,6 +221,7 @@
   // ---- Ficha do lead --------------------------------------------------------
   function telaLead() {
     const f = ficha, e = estado
+    if (!f || !e) return
     const tpls = e.templates || []
     let modeloId = sugerirModelo(f, e)
     const cfg = e.config || {}
@@ -619,8 +620,12 @@
   async function sincronizar(silencioso) {
     const f = lerFicha()
     if (!f || !f.nome) return false
+    const url = location.href
     ficha = f
     const r = await bg({ type: 'unidasSync', lead: f, ficha: lerFichaCompleta() })
+    // a página mudou (outro lead, login) enquanto o AutoDrive respondia: não desenha
+    if (location.href !== url) return true
+    ficha = f
     if (!r.ok) {
       if (!silencioso || !estado) moldura('AutoDrive', h('span', { class: 'pill late' }, '!'), [h('div', { class: 'warn' }, r.error || 'Sem conexão com o AutoDrive.'),
         h('div', { class: 'mut' }, 'Confira o token em Leads Unidas, no popup da extensão.')])
@@ -821,7 +826,15 @@
     let n = null
     for (let tentativa = 1; tentativa <= 3; tentativa++) {
       const b = [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === 'Filtrar' && !x.disabled) || filtrar
+      const antes = atrasados ? `${(document.body.innerText.match(/total de resultados:\s*\d+/i) || [''])[0]}|${lerTabela().map((l) => l.unidasId).join(',')}` : null
       b.click()
+      if (atrasados) {
+        // a lista padrão (últimos dias) já pode estar na tela: espera a tabela
+        // trocar pelo resultado dos atrasados antes de ler
+        await espera(2500)
+        await esperarEl(() => (`${(document.body.innerText.match(/total de resultados:\s*\d+/i) || [''])[0]}|${lerTabela().map((l) => l.unidasId).join(',')}` !== antes ? true : null), 10_000)
+        await espera(1500)
+      }
       n = await esperarEl(() => (total() !== null ? total() + 1 : null), 15_000) // +1 para o 0 contar como "carregou"
       if (n && (n - 1 > 0 || atrasados)) break
       await espera(5000) // 0 resultados logo de cara costuma ser filtro ainda incompleto: tenta de novo
