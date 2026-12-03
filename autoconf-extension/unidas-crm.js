@@ -363,20 +363,24 @@
   }
 
   let ultimoTotal = -1
+  let importando = false
   function telaGerenciar() {
     const total = totalDaLista()
     const visiveis = lerTabela().length
     ultimoTotal = total ?? visiveis
     const aviso = h('div', { class: 'msg' })
     const dizer = (m, cor) => { aviso.textContent = m; aviso.style.color = cor || '#5a6683' }
-    const btn = h('button', { class: 'pri', disabled: !visiveis, onclick: async () => {
+    const btn = h('button', { class: 'pri', onclick: async () => {
+      if (!lerTabela().length) return dizer('A lista está vazia. Clique em "Filtrar" na Unidas primeiro.', '#b0003a')
       btn.disabled = true
+      importando = true
       dizer('Lendo a lista...')
       const leads = await coletarTodas((n) => dizer(`Lendo a lista... ${n} lead${n === 1 ? '' : 's'}`))
-      if (!leads.length) { btn.disabled = false; return dizer('Nenhum lead encontrado na tabela.', '#b0003a') }
+      if (!leads.length) { btn.disabled = false; importando = false; return dizer('Nenhum lead encontrado na tabela.', '#b0003a') }
       dizer(`Enviando ${leads.length} leads para o AutoDrive...`)
       const r = await bg({ type: 'unidasImportar', leads })
       btn.disabled = false
+      importando = false
       if (!r.ok) return dizer(r.error || 'Falha ao importar.', '#b0003a')
       const partes = [`${r.created} novo${r.created === 1 ? '' : 's'}`, `${r.updated} atualizado${r.updated === 1 ? '' : 's'}`]
       if (r.failed && r.failed.length) partes.push(`${r.failed.length} com erro`)
@@ -462,8 +466,7 @@
   setInterval(() => {
     if (!viva() || !host || !/\/crm\/gerenciador-de-leads/.test(location.pathname)) return
     const t = totalDaLista() ?? lerTabela().length
-    const ocupado = root.querySelector('button.pri[disabled]') && t > 0
-    if (t !== ultimoTotal && !ocupado) telaGerenciar()
+    if (t !== ultimoTotal && !importando) telaGerenciar()
   }, 1500)
   // A agenda do board se atualiza sozinha a cada 5 minutos.
   setInterval(() => { if (viva() && host && !/\/crm\/(lead\/|gerenciador-de-leads)/.test(location.pathname) && /\/crm\//.test(location.pathname) && !document.hidden) telaAgenda() }, 5 * 60_000)
