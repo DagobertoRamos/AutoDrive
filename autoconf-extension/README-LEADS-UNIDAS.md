@@ -57,3 +57,14 @@ Botão **"Colocar leads atrasados em dia"** no painel da Ficha Única (telas Ger
 4. Depois de falar com o cliente, clique em **Feito** (na extensão ou no AutoDrive): sai da lista nos dois e fica uma nota no histórico do lead. O Feito não mexe na Ficha Única.
 
 Roda em segundo plano (pode fechar o popup); espera a importação automática terminar antes de começar. Leva cerca de 30 a 60 s por lead. Depois de cada passada relê os atrasados e trata os que faltaram (até 4 passadas).
+
+## Lead perdido no AutoDrive → finaliza na Ficha Única (0.39.0)
+
+Marcar um lead da Unidas como **perdido / desqualificado / reciclado** no AutoDrive entra na fila. Na rodada seguinte a extensão:
+1. dá 👎 "Insucesso" no agendamento pendente (se houver);
+2. Realizar Agendamento → **Resultado da Negociação → Motivos** (de-para abaixo) → **Enviar para fila de Resgate**;
+3. escreve o motivo na janela (sem citar o sistema) e clica em **CONFIRMAR**; confere que o lead ficou "Resgate".
+
+De-para: Sem resposta → Cliente parou de responder · Preço/Avaliação da troca/Financiamento/Entrada → Condição de pagamento não atende · Veículo vendido/indisponível → Estoque não atende · Número inválido → Telefone não existe · Teste/spam → Anúncio Falso · Reciclado/Compra futura → Vou fazer contato futuro · demais → Cliente parou de responder.
+
+A importação não reabre no AutoDrive um lead encerrado lá; etapa "…Resgate" na Unidas = perdido.

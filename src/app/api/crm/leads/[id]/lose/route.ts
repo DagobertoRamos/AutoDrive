@@ -12,6 +12,7 @@ import { canAccessModuleForUser } from '@/lib/tenant-modules'
 import { canAccessLeadByScope, resolveCrmScope } from '@/lib/crm/shared'
 import { fireAutomations } from '@/lib/crm/automations'
 import { rescueLostLeadToSdr } from '@/lib/crm/sdr-rescue'
+import { enfileirarEncerramento } from '@/lib/integrations/unidas-fila'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,6 +48,8 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
       await prisma.marketingLeadTask.create({ data: { tenantId, leadId: id, type: 'FOLLOW_UP', title: 'Retorno — cliente potencial para ciclo futuro', status: 'PENDING', dueAt: recycleAt, assignedToUserId: lead.assignedToUserId ?? undefined, createdById: user.id } }).catch(() => {})
     }
     if (lead.status !== outcome) await fireAutomations(tenantId, 'STAGE_ENTERED', id)
+    // lead da Unidas: finaliza também na Ficha Única (a extensão executa)
+    if (lead.status !== outcome) await enfileirarEncerramento(tenantId, id, { outcome, reason, note: [competitor ? `Concorrente: ${competitor}` : '', note ?? ''].filter(Boolean).join(' · ') || null })
     await createSafeAuditLog({ userId: user.id, tenantId, action: outcome, entity: 'MarketingLead', entityId: id, userName: user.name, userRole: user.role, afterData: { reason, competitor, recycleAt } })
     // Perdido + loja com Mesa SDR → volta para o resgate do SDR.
     const rescuedToSdr = outcome === 'LOST' && lead.status !== 'LOST'

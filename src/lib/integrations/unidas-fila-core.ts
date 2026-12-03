@@ -5,6 +5,8 @@
 //   1. 👍/👎 no agendamento pendente (contato SIM/NAO)
 //   2. novo agendamento (Ligação ou Visita, data e hora, descrição)
 //   3. ou só um comentário (anotação sem contato)
+//   4. lead marcado como perdido no AutoDrive: 👎 no pendente e "Resultado da
+//      Negociação" → Motivo + "Enviar para fila de Resgate" (finaliza lá)
 // Regras puras, sem banco.
 // =============================================================================
 
@@ -13,11 +15,13 @@ export type Forma = 'LIGACAO' | 'VISITA'
 export interface UnidasAcao {
   id: string
   criadoEm: string
-  origem: 'INTERACAO' | 'TAREFA' | 'VISITA'
+  origem: 'INTERACAO' | 'TAREFA' | 'VISITA' | 'ENCERRAMENTO'
   /** Resolve o agendamento pendente na Unidas: SIM = 👍, NAO = 👎. */
   contato: 'SIM' | 'NAO' | null
   agendar: { forma: Forma; quando: string; descricao: string } | null
   comentario: string | null
+  /** Finaliza o lead na Ficha Única (fila de Resgate) com o motivo da Unidas. */
+  finalizar?: { motivo: string; texto: string } | null
   tentativas: number
   ultimoErro: string | null
 }
@@ -80,6 +84,36 @@ export function acaoDeTarefa(t: { type?: string | null; title: string; notes?: s
 export function acaoDeVisita(v: { scheduledAt: Date; objective?: string | null; notes?: string | null; vehicleRef?: string | null }, now: Date): UnidasAcao {
   const descricao = limpa(['Visita agendada', v.vehicleRef ? `para ver ${v.vehicleRef}` : '', v.objective ? `– ${v.objective}` : '', v.notes ?? ''].filter(Boolean).join(' ')) + '.'
   return acao(now, { origem: 'VISITA', contato: 'SIM', comentario: null, agendar: { forma: 'VISITA', quando: quandoValido(v.scheduledAt, now).toISOString(), descricao } })
+}
+
+// ── Lead perdido no AutoDrive → motivo da Ficha Única ───────────────────────
+// Motivos da Unidas ("Resultado da Negociação"), de-para aprovado pelo Beto.
+export const MOTIVOS_UNIDAS = [
+  'Condição de pagamento não atende', 'Estoque não atende', 'Cliente parou de responder', 'Vou fazer contato futuro',
+  'Inatividade do vendedor', 'Anúncio Falso', 'Sem sucesso no contato após 3 dias', 'Telefone não existe',
+] as const
+const sem = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+export function motivoUnidas(outcome: string, reason: string | null | undefined): string {
+  if (String(outcome).toUpperCase() === 'RECYCLED') return 'Vou fazer contato futuro'
+  const r = sem(String(reason ?? ''))
+  if (/preco|avaliacao|troca|financiamento|entrada|pagamento/.test(r)) return 'Condição de pagamento não atende'
+  if (/vendido|indisponivel|estoque/.test(r)) return 'Estoque não atende'
+  if (/numero invalido|telefone|nao existe/.test(r)) return 'Telefone não existe'
+  if (/teste|spam|falso/.test(r)) return 'Anúncio Falso'
+  if (/compra futura|futur|aguardando/.test(r)) return 'Vou fazer contato futuro'
+  return 'Cliente parou de responder'
+}
+
+/** Lead perdido/desqualificado/reciclado no AutoDrive: 👎 no pendente e finaliza na Ficha Única. */
+export function acaoDeEncerramento(e: { outcome: string; reason?: string | null; note?: string | null }, now: Date): UnidasAcao | null {
+  const outcome = String(e.outcome || '').toUpperCase()
+  if (!['LOST', 'DISCARDED', 'RECYCLED'].includes(outcome)) return null
+  const motivo = motivoUnidas(outcome, e.reason)
+  // a Unidas exige um texto no envio para a fila de Resgate (não citar o sistema)
+  let texto = limpa([e.reason ? `Motivo: ${limpa(e.reason, 120)}.` : '', limpa(e.note, 300)].filter(Boolean).join(' '), 450)
+  if (texto.length < 30) texto = `${texto ? texto + ' ' : ''}Lead encerrado pelo consultor: ${motivo.toLowerCase()}.`.trim()
+  return acao(now, { origem: 'ENCERRAMENTO', contato: 'NAO', agendar: null, comentario: null, finalizar: { motivo, texto } })
 }
 
 /** Contato recente pelo tipo da última interação (para decidir 👍/👎 numa tarefa). */

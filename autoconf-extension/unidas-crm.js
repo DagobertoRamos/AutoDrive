@@ -753,6 +753,48 @@
       await espera(1200)
     }
 
+    // 2) lead encerrado no AutoDrive: finaliza na Ficha Única (Resultado da
+    //    Negociação → Motivo → "Enviar para fila de Resgate" → texto → CONFIRMAR)
+    if (acao.finalizar) {
+      const cabecalho = () => (document.body.innerText.match(/Lead nº\s*\d+\s*-\s*[^\n]+/) || [''])[0]
+      if (/resgate/i.test(cabecalho())) return { ok: true }
+      if (precisaResolver) {
+        await esperarEl(() => (avisoSucesso() ? null : true), 10_000)
+        await espera(2500)
+      }
+      const realizar = () => botaoPorTexto(/^Realizar Agendamento$/i)
+      const temMotivo = (f) => visivel(f) && f.querySelector('mat-select[formcontrolname="motivo"]')
+      let form = [...document.querySelectorAll('app-registro-contato')].find(temMotivo)
+      if (!form) {
+        const btn = await esperarEl(() => (realizar() && !realizar().disabled ? realizar() : null), 15_000)
+        if (!btn) return { ok: false, erro: '"Realizar Agendamento" continua bloqueado (ação pendente sem 👍/👎?)' }
+        btn.click()
+        form = await esperarEl(() => [...document.querySelectorAll('app-registro-contato')].find(temMotivo), 10_000)
+      }
+      if (!form) return { ok: false, erro: 'o campo "Motivos" (Resultado da Negociação) não apareceu' }
+      const sel = form.querySelector('mat-select[formcontrolname="motivo"]')
+      const alvo = semAcento(acao.finalizar.motivo)
+      if (semAcento(sel.innerText) !== alvo) {
+        ;(sel.querySelector('.mat-mdc-select-trigger, .mat-select-trigger') || sel).click()
+        const opc = await esperarEl(() => [...document.querySelectorAll('mat-option, .mat-mdc-option')].find((o) => visivel(o) && semAcento(o.innerText) === alvo))
+        if (!opc) { document.querySelector('.cdk-overlay-backdrop')?.click(); return { ok: false, erro: `motivo "${acao.finalizar.motivo}" não existe na Ficha Única` } }
+        opc.click()
+        await espera(600)
+      }
+      const enviar = await esperarEl(() => { const b = [...form.querySelectorAll('button')].find((x) => visivel(x) && /Enviar para fila de Resgate/i.test(x.innerText)); return b && !b.disabled ? b : null }, 8000)
+      if (!enviar) return { ok: false, erro: '"Enviar para fila de Resgate" não liberou' }
+      enviar.click()
+      const janela = await esperarEl(() => [...document.querySelectorAll('mat-dialog-container, .mat-mdc-dialog-container')].find((d) => visivel(d) && /fila de resgate/i.test(d.innerText) && d.querySelector('textarea, input[type="text"]')), 10_000)
+      if (!janela) return { ok: false, erro: 'a janela do motivo do Resgate não abriu' }
+      setValor(janela.querySelector('textarea') || janela.querySelector('input[type="text"]'), acao.finalizar.texto)
+      await espera(600)
+      const confirmar = await esperarEl(() => { const b = [...janela.querySelectorAll('button')].find((x) => /^confirmar$/i.test(x.innerText.trim())); return b && !b.disabled ? b : null }, 5000)
+      if (!confirmar) { [...janela.querySelectorAll('button')].find((x) => /^cancelar$/i.test(x.innerText.trim()))?.click(); return { ok: false, erro: 'a Unidas não liberou o CONFIRMAR do Resgate' } }
+      confirmar.click()
+      const foi = await esperarEl(() => (/resgate/i.test(cabecalho()) ? true : null), 20_000)
+      return foi ? { ok: true } : { ok: false, erro: 'a Unidas não mostrou o lead em Resgate depois de confirmar' }
+    }
+
     // 2) novo agendamento
     if (acao.agendar) {
       const quando = new Date(acao.agendar.quando)
