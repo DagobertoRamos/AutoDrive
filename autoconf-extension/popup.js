@@ -1061,13 +1061,30 @@ if (btnChecklist) {
 ;(() => {
   const KEY = 'unidasConfig'
   const ids = { token: 'unidasToken', sellerEmail: 'unidasEmail', vendedor: 'unidasVendedor', loja: 'unidasLoja' }
-  chrome.storage.local.get(KEY, (r) => {
+  const ESTADOS = { OK: 'funcionando', DESLOGADO: 'Ficha Única deslogada — entre de novo', ERRO: 'erro' }
+  const mostrarUltima = (u) => {
+    const el = $('unidasUltima')
+    if (!u) { el.textContent = 'Importação automática: ainda não rodou.'; return }
+    const quando = new Date(u.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    const nums = u.estado === 'OK' ? ` (${u.created || 0} novos, ${u.updated || 0} atualizados)` : (u.mensagem ? ` — ${u.mensagem}` : '')
+    el.textContent = `Última importação às ${quando}: ${ESTADOS[u.estado] || u.estado}${nums}`
+    el.style.color = u.estado === 'OK' ? '#047857' : '#b0003a'
+  }
+  chrome.storage.local.get([KEY, 'unidasAutoLastRun'], (r) => {
     const c = r[KEY] || {}
     for (const [k, id] of Object.entries(ids)) if (c[k]) $(id).value = c[k]
+    $('unidasAuto').checked = c.auto !== false
+    mostrarUltima(r.unidasAutoLastRun)
+  })
+  $('unidasAgora').addEventListener('click', () => {
+    const b = $('unidasAgora'); b.disabled = true
+    $('unidasUltima').textContent = 'Importando... (leva até 1 minuto)'
+    chrome.runtime.sendMessage({ type: 'unidasRodarAgora' }, (r) => { b.disabled = false; mostrarUltima(r && r.last) })
   })
   $('unidasSalvar').addEventListener('click', () => {
     const c = {}
     for (const [k, id] of Object.entries(ids)) c[k] = $(id).value.trim()
+    c.auto = $('unidasAuto').checked
     chrome.storage.local.set({ [KEY]: c }, () => {
       const st = $('unidasStatus')
       st.textContent = 'Salvo. Abra (ou recarregue) uma ficha de lead na Unidas.'

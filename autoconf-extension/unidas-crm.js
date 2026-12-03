@@ -242,7 +242,7 @@
     resultado.addEventListener('change', () => { visitaEmBox.style.display = resultado.value === 'VISITA_AGENDADA' ? '' : 'none' })
     const obs = h('input', { placeholder: 'Observação (opcional): o que o cliente disse' })
     const rec = h('div', { class: 'rec', style: 'display:none' })
-    const btnColar = h('button', { class: 'ok', style: 'display:none', onclick: () => colarNoCrm(rec.textContent, dizer) }, 'Colar no CRM')
+    const btnColar = h('button', { class: 'ok', style: 'display:none', title: 'Preenche o agendamento da Unidas: Ligação, amanhã, 23:00 e o resumo. Não salva.', onclick: () => colarNoCrm(rec.textContent, dizer) }, 'Colar no CRM')
     const btnCopRec = h('button', { style: 'display:none', onclick: () => copiar(rec.textContent, dizer, 'Registro copiado.') }, 'Copiar registro')
     const btnReg = h('button', { onclick: async () => {
       if (resultado.value === 'VISITA_AGENDADA' && !visitaEm.value) return dizer('Informe a data e hora da visita.', '#b0003a')
@@ -363,20 +363,24 @@
   }
 
   let ultimoTotal = -1
+  let importando = false
   function telaGerenciar() {
     const total = totalDaLista()
     const visiveis = lerTabela().length
     ultimoTotal = total ?? visiveis
     const aviso = h('div', { class: 'msg' })
     const dizer = (m, cor) => { aviso.textContent = m; aviso.style.color = cor || '#5a6683' }
-    const btn = h('button', { class: 'pri', disabled: !visiveis, onclick: async () => {
+    const btn = h('button', { class: 'pri', onclick: async () => {
+      if (!lerTabela().length) return dizer('A lista está vazia. Clique em "Filtrar" na Unidas primeiro.', '#b0003a')
       btn.disabled = true
+      importando = true
       dizer('Lendo a lista...')
       const leads = await coletarTodas((n) => dizer(`Lendo a lista... ${n} lead${n === 1 ? '' : 's'}`))
-      if (!leads.length) { btn.disabled = false; return dizer('Nenhum lead encontrado na tabela.', '#b0003a') }
+      if (!leads.length) { btn.disabled = false; importando = false; return dizer('Nenhum lead encontrado na tabela.', '#b0003a') }
       dizer(`Enviando ${leads.length} leads para o AutoDrive...`)
       const r = await bg({ type: 'unidasImportar', leads })
       btn.disabled = false
+      importando = false
       if (!r.ok) return dizer(r.error || 'Falha ao importar.', '#b0003a')
       const partes = [`${r.created} novo${r.created === 1 ? '' : 's'}`, `${r.updated} atualizado${r.updated === 1 ? '' : 's'}`]
       if (r.failed && r.failed.length) partes.push(`${r.failed.length} com erro`)
@@ -397,25 +401,120 @@
     try { await navigator.clipboard.writeText(t); dizer(ok, '#047857') } catch (e) { dizer('O navegador não deixou copiar. Selecione e use Ctrl+C.', '#b0003a') }
   }
 
-  /** Preenche a caixa de observação que estiver aberta na Unidas (sem salvar). */
-  function colarNoCrm(t, dizer) {
-    const visiveis = [...document.querySelectorAll('textarea, input[type="text"]')]
-      .filter((el) => el.offsetParent !== null && !host.contains(el))
-      .filter((el) => {
-        const ctx = ((el.placeholder || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.closest('mat-form-field, .mat-mdc-form-field, label, div')?.innerText || '')).toLowerCase()
-        return el.tagName === 'TEXTAREA' || /observa|coment|descri/.test(ctx)
-      })
-    const alvo = visiveis[visiveis.length - 1]
-    if (!alvo) {
-      copiar(t, dizer, 'Copiado. Abra "Realizar Agendamento" ou "Adicionar Comentário" na Unidas e clique em Colar no CRM de novo (ou cole com Ctrl+V).')
+  // ---- Preenchimento do agendamento da Unidas (sem salvar) ------------------
+  // Formulário "app-registro-contato": Tipo de contato (mat-select
+  // formControlName=formaContato), data (matDatepicker, readonly), hora
+  // (input type=time) e observação (textarea). Regra pedida pelo Beto:
+  // sempre Ligação, no dia seguinte, às 23:00. Nunca clica em Salvar/Agendar.
+  const visivel = (el) => !!el && el.offsetParent !== null && !host.contains(el)
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+
+  function setValor(el, v) {
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    el.dispatchEvent(new Event('change', { bubbles: true }))
+    el.dispatchEvent(new Event('blur', { bubbles: true }))
+  }
+
+  async function esperarEl(fn, ms = 3000) {
+    const fim = Date.now() + ms
+    while (Date.now() < fim) { const el = fn(); if (el) return el; await espera(100) }
+    return null
+  }
+
+  async function escolherLigacao(form) {
+    const sel = form.querySelector('mat-select[formcontrolname="formaContato"]')
+    if (!sel) return false
+    if (/liga/i.test(sel.innerText)) return true
+    ;(sel.querySelector('.mat-mdc-select-trigger, .mat-select-trigger') || sel).click()
+    const opc = await esperarEl(() => [...document.querySelectorAll('mat-option, .mat-mdc-option')].find((o) => visivel(o) && /liga/i.test(o.innerText)))
+    if (!opc) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return false }
+    opc.click()
+    await espera(200)
+    return /liga/i.test(sel.innerText)
+  }
+
+  async function escolherAmanha(form) {
+    const amanha = new Date(); amanha.setDate(amanha.getDate() + 1)
+    const input = form.querySelector('input[matdatepicker], input[ng-reflect-mat-datepicker], input[formcontrolname="dataLiberacao"]') ||
+      [...form.querySelectorAll('input')].find((i) => i.getAttribute('aria-haspopup') === 'dialog')
+    const toggle = form.querySelector('mat-datepicker-toggle button') || (input && input.closest('mat-form-field')?.querySelector('button'))
+    if (!toggle && !input) return false
+    ;(toggle || input).click()
+    // O rótulo acessível do dia depende do idioma do calendário (pt ou en).
+    const rotulos = [
+      `${amanha.getDate()} de ${MESES[amanha.getMonth()]} de ${amanha.getFullYear()}`,
+      amanha.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }),
+      amanha.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }),
+    ].map((r) => r.toLowerCase())
+    const nomesMes = [MESES[amanha.getMonth()], amanha.toLocaleDateString('en-US', { month: 'long' }).toLowerCase(), amanha.toLocaleDateString('en-US', { month: 'short' }).toLowerCase()]
+    const achar = () => {
+      const cells = [...document.querySelectorAll('.mat-calendar-body-cell')].filter(visivel)
+      const porRotulo = cells.find((c) => rotulos.includes((c.getAttribute('aria-label') || '').toLowerCase()))
+      if (porRotulo) return porRotulo
+      // reserva: o mês exibido é o de amanhã → procura o dia pelo número
+      const periodo = (document.querySelector('.mat-calendar-period-button')?.innerText || '').toLowerCase()
+      if (!nomesMes.some((m) => periodo.includes(m)) || !periodo.includes(String(amanha.getFullYear()))) return null
+      return cells.find((c) => (c.querySelector('.mat-calendar-body-cell-content')?.innerText || '').trim() === String(amanha.getDate())) || null
+    }
+    let cell = await esperarEl(achar)
+    if (!cell) {
+      // virada de mês: avança uma página do calendário e procura de novo
+      const prox = document.querySelector('.mat-calendar-next-button')
+      if (prox) { prox.click(); cell = await esperarEl(achar, 1500) }
+    }
+    if (!cell || cell.getAttribute('aria-disabled') === 'true') {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      return false
+    }
+    cell.click()
+    await espera(250)
+    // fecha o calendário se ele continuar aberto
+    if (document.querySelector('.mat-calendar')) { document.querySelector('.cdk-overlay-backdrop')?.click(); await espera(250) }
+    const z = (n) => String(n).padStart(2, '0')
+    return !input || input.value.includes(`${z(amanha.getDate())}/${z(amanha.getMonth() + 1)}`) || input.value.includes(String(amanha.getDate()))
+  }
+
+  /**
+   * Preenche o agendamento aberto na Unidas: Ligação, amanhã, 23:00 e o
+   * resumo na observação. Sem formulário de agendamento aberto, cai na
+   * caixa de comentário. Não salva nada.
+   */
+  async function colarNoCrm(t, dizer) {
+    const form = [...document.querySelectorAll('app-registro-contato')].find(visivel) ||
+      (document.querySelector('mat-select[formcontrolname="formaContato"]') || {}).closest?.('form')
+    if (form && visivel(form)) {
+      dizer('Preenchendo o agendamento...')
+      const ok = []
+      const falhou = []
+      ;(await escolherLigacao(form)) ? ok.push('Ligação') : falhou.push('tipo de contato')
+      ;(await escolherAmanha(form)) ? ok.push('amanhã') : falhou.push('data')
+      // "Eu sou o responsável": liga a chave (dispensa Tipo de Responsável/Responsável)
+      const chave = [...form.querySelectorAll('mat-slide-toggle [role="switch"], mat-slide-toggle input[type="checkbox"]')]
+        .find((b) => /eu sou o respons/i.test(b.closest('mat-slide-toggle')?.parentElement?.innerText || ''))
+      if (chave) {
+        if ((chave.getAttribute('aria-checked') ?? String(chave.checked)) !== 'true') { chave.click(); await espera(400) }
+        ;(chave.getAttribute('aria-checked') ?? String(chave.checked)) === 'true' ? ok.push('eu sou o responsável') : falhou.push('responsável')
+      }
+      const hora = [...form.querySelectorAll('input[type="time"]')].find(visivel)
+      if (hora) { setValor(hora, '23:00'); ok.push('23:00') } else falhou.push('hora')
+      const obs = form.querySelector('textarea[formcontrolname="observacao"]') || [...form.querySelectorAll('textarea')].find(visivel)
+      if (obs) { setValor(obs, t); ok.push('observação') } else falhou.push('observação')
+      dizer(falhou.length
+        ? `Preenchi: ${ok.join(', ') || 'nada'}. Confira manualmente: ${falhou.join(', ')}. Depois salve na Unidas.`
+        : `Agendamento preenchido: ${ok.join(', ')}. Confira e salve na Unidas.`, falhou.length ? '#8a4b00' : '#047857')
       return
     }
-    const proto = alvo.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
-    Object.getOwnPropertyDescriptor(proto, 'value').set.call(alvo, t)
-    alvo.dispatchEvent(new Event('input', { bubbles: true }))
-    alvo.dispatchEvent(new Event('change', { bubbles: true }))
+    const caixas = [...document.querySelectorAll('textarea')].filter(visivel)
+    const alvo = caixas[caixas.length - 1]
+    if (!alvo) {
+      copiar(t, dizer, 'Copiado. Na Unidas, marque 👍/👎 no agendamento pendente ou clique em "Realizar Agendamento" e depois em Colar no CRM de novo.')
+      return
+    }
+    setValor(alvo, t)
     alvo.focus()
-    dizer('Texto colocado na observação. Confira e salve na Unidas.', '#047857')
+    dizer('Resumo colocado no comentário. Para agendar (Ligação, amanhã 23:00), abra o agendamento na Unidas e clique em Colar no CRM de novo.', '#047857')
   }
 
   // ---------------------------------------------------------------------------
@@ -458,12 +557,32 @@
     } else if (host) root.replaceChildren()
   }
 
+  // Rodada automática (background → esta aba): filtra, lê todas as páginas e devolve os leads.
+  async function rodadaAutomatica() {
+    if (/\/login/.test(location.pathname)) return { deslogado: true }
+    if (!/\/crm\/gerenciador-de-leads/.test(location.pathname)) return { ok: false, motivo: 'fora da lista' }
+    const filtrar = await esperarEl(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Filtrar' && !b.disabled), 20_000)
+    if (!filtrar) return /\/login/.test(location.pathname) ? { deslogado: true } : { ok: false, motivo: 'botão Filtrar não apareceu' }
+    filtrar.click()
+    // espera a tabela (ou a lista vazia) aparecer
+    const pronto = await esperarEl(() => lerTabela().length || /nenhum (resultado|registro)|n[aã]o (h[aá]|foram encontrad)/i.test(document.body.innerText) ? true : null, 25_000)
+    if (!pronto) return { ok: true, leads: [] }
+    const leads = await coletarTodas(() => {})
+    return { ok: true, leads }
+  }
+  try {
+    chrome.runtime.onMessage.addListener((req, _s, responder) => {
+      if (!req || req.type !== 'unidasAutoImportar') return
+      rodadaAutomatica().then(responder).catch((e) => responder({ ok: false, final: true, motivo: String(e && e.message || e) }))
+      return true
+    })
+  } catch (e) { /* extensão recarregada */ }
+
   setInterval(() => { if (viva()) aoMudarDeTela() }, 800)
   setInterval(() => {
     if (!viva() || !host || !/\/crm\/gerenciador-de-leads/.test(location.pathname)) return
     const t = totalDaLista() ?? lerTabela().length
-    const ocupado = root.querySelector('button.pri[disabled]') && t > 0
-    if (t !== ultimoTotal && !ocupado) telaGerenciar()
+    if (t !== ultimoTotal && !importando) telaGerenciar()
   }, 1500)
   // A agenda do board se atualiza sozinha a cada 5 minutos.
   setInterval(() => { if (viva() && host && !/\/crm\/(lead\/|gerenciador-de-leads)/.test(location.pathname) && /\/crm\//.test(location.pathname) && !document.hidden) telaAgenda() }, 5 * 60_000)
