@@ -13,7 +13,7 @@
     },
     {
       "path": "/api/internal/site/unidas-import/run",
-      "schedule": "35 */6 * * *"
+      "schedule": "35 * * * *"
     },
     {
       "path": "/api/internal/site/feed-import/run",

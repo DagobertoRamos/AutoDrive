@@ -4,7 +4,9 @@
 //   GET https://seminovos.unidas.com.br/api/v1/site/VeiculosFiltros/buscar
 //       ?Estado=sp&Ordenacao=Destaques&Pagina=N&ItensPorPagina=100&Offset=0
 // Cada loja Unidas vira uma loja parceira (cidade/UF) — alimenta o filtro de
-// estado/cidade do site. Preço = preço da Unidas − desconto (padrão R$ 100).
+// estado/cidade do site. Preço no site = preço da Unidas + acréscimo por faixa
+// (padrão: até 99.999,99 → +2.500; 100.000 a 199.999,99 → +4.000; 200.000 ou
+// mais → +7.000). O cron relê o preço da Unidas e reajusta quando muda.
 // Config + vínculos em SystemSetting `t:<tenantId>:site:unidas:v1`.
 // =============================================================================
 
@@ -20,16 +22,51 @@ export const UNIDAS_MAX_PHOTOS = 20
 
 export const unidasStateKey = (tenantId: string) => `t:${tenantId}:site:unidas:v1`
 
-export interface UnidasConfig { enabled: boolean; estado: string; discount: number }
+/** Faixa de acréscimo: vale para preço da Unidas MENOR que `upTo` (null = sem teto). */
+export interface UnidasMarkupTier { upTo: number | null; add: number }
+
+/** Regra padrão do Beto (03/12/2026). */
+export const DEFAULT_UNIDAS_MARKUP: UnidasMarkupTier[] = [
+  { upTo: 100_000, add: 2_500 }, // até 99.999,99
+  { upTo: 200_000, add: 4_000 }, // 100.000,00 a 199.999,99
+  { upTo: null, add: 7_000 },    // 200.000,00 ou mais
+]
+
+export interface UnidasConfig { enabled: boolean; estado: string; markup: UnidasMarkupTier[] }
+
+function parseTiers(raw: unknown): UnidasMarkupTier[] | null {
+  if (!Array.isArray(raw) || !raw.length) return null
+  const tiers = raw.map((t) => ({
+    upTo: t?.upTo === null || t?.upTo === undefined ? null : Number(t.upTo),
+    add: Number(t?.add),
+  }))
+  if (tiers.some((t) => !Number.isFinite(t.add) || t.add < 0 || (t.upTo !== null && !(Number.isFinite(t.upTo) && t.upTo > 0)))) return null
+  // Ordena por teto; a faixa sem teto vai por último (e precisa existir).
+  tiers.sort((a, b) => (a.upTo ?? Infinity) - (b.upTo ?? Infinity))
+  return tiers[tiers.length - 1].upTo === null ? tiers : null
+}
 
 export function parseUnidasConfig(raw: unknown): UnidasConfig | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
   const estado = String(r.estado ?? '').trim().toLowerCase()
   if (!/^[a-z]{2}$/.test(estado)) return null
-  const discount = Number(r.discount ?? 100)
-  return { enabled: r.enabled === true, estado, discount: Number.isFinite(discount) && discount >= 0 ? discount : 100 }
+  // `discount` (regra antiga, preço − R$ 100) não vale mais: sem faixas salvas, usa o padrão.
+  return { enabled: r.enabled === true, estado, markup: parseTiers(r.markup) ?? DEFAULT_UNIDAS_MARKUP }
 }
+
+/** Acréscimo para um preço da Unidas. */
+export function unidasMarkup(valor: number, tiers: UnidasMarkupTier[] = DEFAULT_UNIDAS_MARKUP): number {
+  const t = tiers.find((x) => x.upTo === null || valor < x.upTo)
+  return t ? t.add : 0
+}
+
+/** Preço que vai para o site: preço da Unidas + acréscimo da faixa. */
+export const unidasSitePrice = (valor: number, tiers: UnidasMarkupTier[] = DEFAULT_UNIDAS_MARKUP) =>
+  Math.round(valor + unidasMarkup(valor, tiers))
+
+/** Identifica a regra na assinatura — mudar a regra reajusta todos os carros. */
+const markupSig = (tiers: UnidasMarkupTier[]) => tiers.map((t) => `${t.upTo ?? '∞'}:${t.add}`).join(',')
 
 /**
  * A API pagina pelo Offset (Pagina é ignorada com ItensPorPagina ≠ 23 e sempre
@@ -115,12 +152,12 @@ export function unidasPhotos(fotos: UnidasApiCar['fotos']): string[] {
 }
 
 /** Converte um carro da API; null quando falta o essencial (id, título, preço). */
-export function unidasItem(c: UnidasApiCar, discount: number): UnidasItem | null {
+export function unidasItem(c: UnidasApiCar, tiers: UnidasMarkupTier[] = DEFAULT_UNIDAS_MARKUP): UnidasItem | null {
   if (!c || !Number.isFinite(c.id) || !c.veiculo?.trim() || !c.valor || c.valor <= 0 || c.ativo === false) return null
   const { brand, model, version } = splitUnidasTitle(c.veiculo)
   const tail = slugTail(c.slug)
   const color = c.corVeiculo?.nome?.trim() || null
-  const price = Math.max(1, Math.round(c.valor - discount))
+  const price = unidasSitePrice(c.valor, tiers)
   const photos = unidasPhotos(c.fotos)
   const code = String(c.codigoLoja ?? '').trim() || 'SEM-LOJA'
   const title = [brand, model, version].filter(Boolean).join(' ')
@@ -146,7 +183,7 @@ export function unidasItem(c: UnidasApiCar, discount: number): UnidasItem | null
     store: { code, name: String(c.tituloLoja ?? '').trim() || code, city: c.cidadeLoja?.trim() || null, uf: c.ufEstadoLoja?.trim().toUpperCase() || null },
     unidasPrice: c.valor,
     sourceUrl,
-    sig: [c.updatedAt ?? '', c.valor, c.quilometragem ?? '', photos.length, code, discount].join('|'),
+    sig: [c.updatedAt ?? '', c.valor, c.quilometragem ?? '', photos.length, code, markupSig(tiers)].join('|'),
   }
 }
 

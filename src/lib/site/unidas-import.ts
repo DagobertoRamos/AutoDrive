@@ -1,6 +1,7 @@
 // =============================================================================
 // Unidas Seminovos → estoque (lado do banco). Ver unidas-core.ts.
-// Cron a cada 6 h (/api/internal/site/unidas-import/run). Por execução:
+// Cron a cada 1 h (/api/internal/site/unidas-import/run) — confere o preço da
+// Unidas e reajusta o do site (preço Unidas + acréscimo da faixa). Por execução:
 //   1. lê a API da Unidas (estado configurado, 100 por página);
 //   2. parceiro pausado (Site › Configurações) → tira todos do site e para;
 //   3. cria / atualiza (só o que mudou) / tira do site o que saiu da Unidas.
@@ -14,7 +15,7 @@ import { SITE_VISIBLE_STOCK } from './listing-core'
 import { isFeedPartnerBlocked } from './feed-import'
 import {
   dedupeUnidas, parseUnidasConfig, UNIDAS_PARTNER_NAME, UNIDAS_REF, UNIDAS_STORE_PREFIX, unidasItem, unidasSearchUrl, unidasStateKey, unidasStoreName,
-  type UnidasApiCar, type UnidasConfig, type UnidasItem, type UnidasStore,
+  type UnidasApiCar, type UnidasConfig, type UnidasItem, type UnidasMarkupTier, type UnidasStore,
 } from './unidas-core'
 
 // Status definidos no SaaS que a importação nunca mexe.
@@ -66,7 +67,7 @@ export async function unidasConfigFor(tenantId: string): Promise<UnidasConfig | 
 const PER_PAGE = 100
 
 /** Uma passada completa numa ordenação (pagina pelo Offset). */
-async function fetchPass(estado: string, discount: number, deadline: number, order: string): Promise<{ items: UnidasItem[]; total: number }> {
+async function fetchPass(estado: string, markup: UnidasMarkupTier[], deadline: number, order: string): Promise<{ items: UnidasItem[]; total: number }> {
   const out: UnidasItem[] = []
   let total = 0
   for (let offset = 0; offset < 20_000; offset += PER_PAGE) {
@@ -79,7 +80,7 @@ async function fetchPass(estado: string, discount: number, deadline: number, ord
     const j = await res.json() as { data?: { totalRegistros?: number; data?: UnidasApiCar[] } }
     total = Math.max(total, j.data?.totalRegistros ?? 0)
     const list = j.data?.data ?? []
-    for (const c of list) { const it = unidasItem(c, discount); if (it) out.push(it) }
+    for (const c of list) { const it = unidasItem(c, markup); if (it) out.push(it) }
     if (list.length < PER_PAGE || offset + PER_PAGE >= total + PER_PAGE) break
   }
   return { items: dedupeUnidas(out), total }
@@ -89,10 +90,10 @@ async function fetchPass(estado: string, discount: number, deadline: number, ord
  * Lê o estoque do estado. A ordenação "Destaques" pode mudar entre páginas e
  * pular carros: se faltar mais de 1%, completa com uma segunda passada por preço.
  */
-async function fetchUnidas(estado: string, discount: number, deadline: number): Promise<{ items: UnidasItem[]; total: number }> {
-  const a = await fetchPass(estado, discount, deadline, 'Destaques')
+async function fetchUnidas(estado: string, markup: UnidasMarkupTier[], deadline: number): Promise<{ items: UnidasItem[]; total: number }> {
+  const a = await fetchPass(estado, markup, deadline, 'Destaques')
   if (a.items.length >= a.total * 0.99) return a
-  const b = await fetchPass(estado, discount, deadline, 'MenorPreco')
+  const b = await fetchPass(estado, markup, deadline, 'MenorPreco')
   return { items: dedupeUnidas([...a.items, ...b.items]), total: Math.max(a.total, b.total) }
 }
 
@@ -148,7 +149,7 @@ export async function runUnidasImport(tenantId: string, opts: { deadlineMs?: num
       return result
     }
 
-    const fetched = await fetchUnidas(state.config.estado, state.config.discount, deadline)
+    const fetched = await fetchUnidas(state.config.estado, state.config.markup, deadline)
     const items = fetched.items
     // Leitura incompleta (API instável): não tira carro do site por engano.
     if (fetched.total && items.length < fetched.total * 0.9) {

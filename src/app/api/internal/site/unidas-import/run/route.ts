@@ -1,6 +1,6 @@
 // =============================================================================
 // GET|POST /api/internal/site/unidas-import/run
-// Cron (Vercel, a cada 6 h): importa o estoque da Unidas Seminovos das lojas
+// Cron (Vercel, a cada 1 h): importa o estoque da Unidas Seminovos das lojas
 // com a importação ligada (SystemSetting t:<tenantId>:site:unidas:v1).
 // Auth: Authorization: Bearer <CRON_SECRET> | x-cron-secret, ou sessão MASTER
 // (primeira carga / rodar agora: ?tenantId=<id>).

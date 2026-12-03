@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dedupeUnidas, parseUnidasConfig, splitUnidasTitle, unidasItem, unidasPhotos, unidasSearchUrl, type UnidasApiCar } from './unidas-core'
+import { DEFAULT_UNIDAS_MARKUP, dedupeUnidas, parseUnidasConfig, splitUnidasTitle, unidasItem, unidasMarkup, unidasPhotos, unidasSearchUrl, unidasSitePrice, type UnidasApiCar } from './unidas-core'
 
 const car: UnidasApiCar = {
   id: 343426, placa: 'GTN-6E46', veiculo: 'CHEVROLET ONIX 1.0 FLEX MANUAL', valor: 60990, ativo: true,
@@ -16,9 +16,14 @@ const car: UnidasApiCar = {
 
 describe('unidas-core', () => {
   it('config', () => {
-    expect(parseUnidasConfig({ enabled: true, estado: 'SP' })).toEqual({ enabled: true, estado: 'sp', discount: 100 })
+    expect(parseUnidasConfig({ enabled: true, estado: 'SP' })).toEqual({ enabled: true, estado: 'sp', markup: DEFAULT_UNIDAS_MARKUP })
     expect(parseUnidasConfig({ enabled: true, estado: 'sao paulo' })).toBeNull()
-    expect(parseUnidasConfig({ enabled: false, estado: 'sp', discount: 250 })?.discount).toBe(250)
+    // config antiga com desconto: passa a usar as faixas padrão
+    expect(parseUnidasConfig({ enabled: true, estado: 'sp', discount: 100 })?.markup).toEqual(DEFAULT_UNIDAS_MARKUP)
+    // faixas próprias (fora de ordem) são ordenadas; sem faixa aberta → padrão
+    expect(parseUnidasConfig({ enabled: true, estado: 'sp', markup: [{ upTo: null, add: 9000 }, { upTo: 50000, add: 1000 }] })?.markup)
+      .toEqual([{ upTo: 50000, add: 1000 }, { upTo: null, add: 9000 }])
+    expect(parseUnidasConfig({ enabled: true, estado: 'sp', markup: [{ upTo: 50000, add: 1000 }] })?.markup).toEqual(DEFAULT_UNIDAS_MARKUP)
   })
 
   it('url de busca por estado (pagina pelo Offset)', () => {
@@ -41,10 +46,22 @@ describe('unidas-core', () => {
     expect(unidasPhotos(car.fotos)).toEqual(['https://www.autocerto.com/fotos/1/1_a.jpg?u=1', 'https://www.autocerto.com/fotos/1/2_a.jpg?u=1'])
   })
 
-  it('carro completo com desconto', () => {
-    const i = unidasItem(car, 100)!
+  it('acréscimo por faixa (limites exatos)', () => {
+    expect(unidasMarkup(60990)).toBe(2500)
+    expect(unidasMarkup(99999.99)).toBe(2500)
+    expect(unidasMarkup(100000)).toBe(4000)
+    expect(unidasMarkup(199999.99)).toBe(4000)
+    expect(unidasMarkup(200000)).toBe(7000)
+    expect(unidasMarkup(450000)).toBe(7000)
+    expect(unidasSitePrice(99990)).toBe(102490)
+    expect(unidasSitePrice(159900)).toBe(163900)
+    expect(unidasSitePrice(219900)).toBe(226900)
+  })
+
+  it('carro completo com acréscimo', () => {
+    const i = unidasItem(car)!
     expect(i.extId).toBe('unidas:343426')
-    expect(i.price).toBe(60890)
+    expect(i.price).toBe(63490)
     expect(i.unidasPrice).toBe(60990)
     expect(i.plate).toBe('GTN6E46')
     expect(i.fuel).toBe('FLEX')
@@ -56,8 +73,8 @@ describe('unidas-core', () => {
   })
 
   it('descarta sem preço, sem título ou inativo', () => {
-    expect(unidasItem({ ...car, valor: 0 }, 100)).toBeNull()
-    expect(unidasItem({ ...car, veiculo: ' ' }, 100)).toBeNull()
-    expect(unidasItem({ ...car, ativo: false }, 100)).toBeNull()
+    expect(unidasItem({ ...car, valor: 0 })).toBeNull()
+    expect(unidasItem({ ...car, veiculo: ' ' })).toBeNull()
+    expect(unidasItem({ ...car, ativo: false })).toBeNull()
   })
 })
