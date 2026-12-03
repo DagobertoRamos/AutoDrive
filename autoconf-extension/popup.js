@@ -1092,3 +1092,50 @@ if (btnChecklist) {
     })
   })
 })()
+
+
+// ── Leads Unidas: colocar atrasados em dia + lista de acompanhamento ─────────
+;(() => {
+  const btn = $('unidasEmDia')
+  if (!btn) return
+  const fase = $('unidasEmDiaFase'), lista = $('unidasEmDiaLista')
+  const fmt = (iso) => { const d = new Date(iso); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }
+  const el = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, attrs); kids.flat().forEach((k) => k != null && n.append(k)); return n }
+  let timer = null
+  function atualizar() {
+    clearTimeout(timer)
+    chrome.runtime.sendMessage({ type: 'unidasEmDiaEstado' }, (r) => {
+      if (chrome.runtime.lastError || !r || !r.ok) { fase.textContent = (r && r.error) || 'Sem resposta da extensão.'; return }
+      const p = r.progresso
+      const rodando = !!(p && p.rodando && Date.now() - (p.at || 0) < 10 * 60_000)
+      btn.disabled = rodando
+      btn.textContent = rodando ? 'Colocando em dia...' : 'Colocar leads atrasados em dia'
+      fase.textContent = p && p.fase ? (rodando && p.total ? `[${(p.feitos || 0) + (p.falhas || 0)}/${p.total}] ` : '') + p.fase + (!rodando && p.erros && p.erros.length ? ' | ' + p.erros.slice(-5).join(' | ') : '') : ''
+      fase.style.color = p && !rodando && p.falhas ? '#b0003a' : '#374151'
+      const itens = r.lista || []
+      lista.replaceChildren(
+        el('div', { textContent: r.erroLista ? r.erroLista : `Acompanhar (${itens.length}):` + (itens.length ? '' : ' nenhum lead.'), style: 'font-weight:600' }),
+        ...itens.map((it) => {
+          const feito = el('button', { textContent: 'Feito', className: 'ghost', style: 'padding:2px 8px;font-size:11px' })
+          feito.addEventListener('click', () => {
+            feito.disabled = true
+            chrome.runtime.sendMessage({ type: 'unidasEmDiaConcluir', unidasId: it.unidasId, leadId: it.leadId }, (rr) => { if (!rr || !rr.ok) { feito.disabled = false; fase.textContent = (rr && rr.error) || 'Falha.' } else atualizar() })
+          })
+          const link = el('a', { textContent: it.cliente || ('Lead ' + it.unidasId), href: it.url || ('https://vendaseminovos.unidas.com.br/crm/lead/' + it.unidasId), target: '_blank' })
+          return el('div', { style: 'display:flex;gap:6px;align-items:center;padding:3px 0;border-bottom:1px solid #f1f5f9' },
+            el('div', { style: 'flex:1;min-width:0' }, link, el('div', { textContent: [it.telefone, it.agendadoPara ? 'Ligação ' + fmt(it.agendadoPara) : null].filter(Boolean).join(' · '), style: 'color:#6b7280' })),
+            feito)
+        }))
+      if (rodando) timer = setTimeout(atualizar, 3000)
+    })
+  }
+  btn.addEventListener('click', () => {
+    btn.disabled = true
+    fase.textContent = 'Iniciando... (pode fechar o popup; continua sozinho)'
+    chrome.runtime.sendMessage({ type: 'unidasEmDiaIniciar' }, (r) => {
+      if (!r || !r.ok) { btn.disabled = false; fase.textContent = (r && r.error) || 'Não consegui iniciar.'; fase.style.color = '#b0003a'; return }
+      atualizar()
+    })
+  })
+  atualizar()
+})()

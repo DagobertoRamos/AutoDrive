@@ -294,6 +294,18 @@ chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
     unidasRodadaAuto(true).then(() => getLocal(UNIDAS_LAST_KEY)).then((st) => sendResponse({ ok: true, last: st[UNIDAS_LAST_KEY] || null })).catch((e) => sendResponse({ ok: false, error: String(e) }))
     return true
   }
+  if (req?.type === 'unidasEmDiaIniciar') {
+    unidasEmDiaIniciar().then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
+    return true
+  }
+  if (req?.type === 'unidasEmDiaEstado') {
+    unidasEmDiaEstado().then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
+    return true
+  }
+  if (req?.type === 'unidasEmDiaConcluir') {
+    unidasEmDiaConcluir(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
+    return true
+  }
   if (req?.type === 'unidasAbrirWhatsapp') {
     unidasAbrirWhatsapp(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
     return true
@@ -737,3 +749,124 @@ chrome.runtime.onStartup.addListener(() => unidasConfigurarAlarme().catch(() => 
 chrome.runtime.onInstalled.addListener(() => unidasConfigurarAlarme().catch(() => {}))
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch[UNIDAS_CFG_KEY]) unidasConfigurarAlarme().catch(() => {}) })
 unidasConfigurarAlarme().catch(() => {})
+
+
+// =============================================================================
+// Leads Unidas — COLOCAR LEADS EM DIA (botão no painel da Ficha Única e no popup).
+// Filtra "Atrasados" na Ficha Única e, lead por lead: resolve a ação pendente
+// com 👎 (observação "Insucesso") e agenda Ligação para amanhã às 20:00, eu
+// sou o responsável, descrição "Lead em tratamento, nova tentativa realizada".
+// Cada lead resolvido vai para a lista de ACOMPANHAMENTO no AutoDrive
+// (/api/integrations/unidas/em-dia), que aparece aqui na extensão e no
+// AutoDrive até o vendedor fazer o contato e marcar "Feito".
+// =============================================================================
+const UNIDAS_EMDIA_KEY = 'unidasEmDiaProgresso'
+const EMDIA_DESCRICAO = 'Lead em tratamento, nova tentativa realizada'
+
+function amanhaAs20() {
+  const d = new Date()
+  d.setDate(d.getDate() + 1)
+  d.setHours(20, 0, 0, 0)
+  return d
+}
+
+async function emDiaProgresso(p) {
+  const st = await getLocal(UNIDAS_EMDIA_KEY)
+  const novo = { ...(st[UNIDAS_EMDIA_KEY] || {}), ...p, at: Date.now() }
+  await setLocal({ [UNIDAS_EMDIA_KEY]: novo })
+  return novo
+}
+
+async function unidasEmDiaIniciar() {
+  const cfg = await unidasCfg()
+  if (!cfg.token) return { ok: false, error: 'Falta o token do AutoDrive. Abra o popup da extensão → Leads Unidas.' }
+  const st = await getLocal(UNIDAS_EMDIA_KEY)
+  const p = st[UNIDAS_EMDIA_KEY]
+  if (p && p.rodando && Date.now() - (p.at || 0) < 10 * 60_000) return { ok: false, error: 'Já estou colocando os leads em dia. Acompanhe o andamento aqui.' }
+  await emDiaProgresso({ rodando: true, fase: 'Esperando a importação automática terminar...', total: 0, feitos: 0, falhas: 0, erros: [], inicio: Date.now(), fim: null })
+  unidasEmDiaRodar(cfg).catch(async (e) => { await emDiaProgresso({ rodando: false, fase: 'Erro: ' + String(e && e.message || e).slice(0, 200), fim: Date.now() }) })
+  return { ok: true }
+}
+
+async function unidasEmDiaRodar(cfg) {
+  // não disputa a aba com a importação automática
+  for (let i = 0; unidasRodando && i < 180; i++) await sleep(1000)
+  if (unidasRodando) return emDiaProgresso({ rodando: false, fase: 'A importação automática não terminou. Tente de novo em alguns minutos.', fim: Date.now() })
+  unidasRodando = true
+  try {
+    await emDiaProgresso({ fase: 'Procurando os leads atrasados na Ficha Única...' })
+    const tab = await unidasAbaAuto()
+    if (!tab || deslogadoUrl(tab.url)) return emDiaProgresso({ rodando: false, fase: 'A Ficha Única pediu login. Entre de novo e clique outra vez.', fim: Date.now() })
+    let r = null
+    for (let i = 0; i < 20; i++) {
+      r = await sendToTab(tab.id, { type: 'unidasListarAtrasados' })
+      if (r && (r.ok || r.deslogado || r.final)) break
+      await sleep(2000)
+    }
+    if (r && r.deslogado) return emDiaProgresso({ rodando: false, fase: 'A Ficha Única pediu login. Entre de novo e clique outra vez.', fim: Date.now() })
+    if (!r || !r.ok) return emDiaProgresso({ rodando: false, fase: 'Não consegui ler os atrasados: ' + ((r && (r.motivo || r.error)) || 'sem resposta da página'), fim: Date.now() })
+    const leads = r.leads || []
+    if (!leads.length) return emDiaProgresso({ rodando: false, total: 0, fase: 'Nenhum lead atrasado na Ficha Única. Tudo em dia!', fim: Date.now() })
+
+    const quando = amanhaAs20()
+    const z = (n) => String(n).padStart(2, '0')
+    const quandoTxt = `${z(quando.getDate())}/${z(quando.getMonth() + 1)} às 20:00`
+    let feitos = 0, falhas = 0
+    const erros = []
+    await emDiaProgresso({ total: leads.length, fase: `${leads.length} atrasados. Agendando Ligação para ${quandoTxt}...` })
+    for (const [i, lead] of leads.entries()) {
+      await emDiaProgresso({ atual: lead.nome, fase: `Lead ${i + 1} de ${leads.length}: ${lead.nome}` })
+      const acao = { id: `emdia-${Date.now()}-${lead.unidasId}`, contato: 'NAO', agendar: { forma: 'LIGACAO', quando: quando.toISOString(), descricao: EMDIA_DESCRICAO } }
+      let rr = null
+      try {
+        await chrome.tabs.update(tab.id, { url: `https://vendaseminovos.unidas.com.br/crm/lead/${lead.unidasId}` })
+        const t2 = await esperarCarregar(tab.id)
+        if (deslogadoUrl(t2 && t2.url)) { await emDiaProgresso({ rodando: false, feitos, falhas, erros, fase: `A Ficha Única pediu login no meio do caminho (${feitos} de ${leads.length} feitos). Entre de novo e clique outra vez.`, fim: Date.now() }); return }
+        for (let k = 0; k < 15; k++) {
+          rr = await sendToTab(tab.id, { type: 'unidasExecutarAcao', acao })
+          if (rr && (rr.final || rr.deslogado)) break
+          await sleep(2000)
+        }
+      } catch (e) { rr = { ok: false, erro: String(e && e.message || e) } }
+      if (rr && rr.ok) {
+        feitos++
+        await unidasPostar('/api/integrations/unidas/em-dia', { itens: [lead], agendadoPara: quando.toISOString(), sellerEmail: cfg.sellerEmail || null }, cfg)
+          .catch((e) => erros.push(`${lead.nome}: agendado na Ficha Única, mas não entrou na lista do AutoDrive (${e.message})`))
+      } else {
+        falhas++
+        erros.push(`${lead.nome} (${lead.unidasId}): ${(rr && (rr.erro || rr.motivo || rr.error)) || 'sem resposta da página'}`)
+      }
+      await emDiaProgresso({ feitos, falhas, erros: erros.slice(-20) })
+    }
+    await emDiaProgresso({ rodando: false, atual: null, fim: Date.now(),
+      fase: `Pronto: ${feitos} de ${leads.length} leads em dia (Ligação ${quandoTxt}).` + (falhas ? ` ${falhas} com erro: veja abaixo e faça à mão.` : '') })
+  } finally {
+    unidasRodando = false
+    // devolve a aba fixa para a lista
+    unidasAbaAuto().catch(() => {})
+  }
+}
+
+async function unidasEmDiaEstado() {
+  const cfg = await unidasCfg()
+  const st = await getLocal(UNIDAS_EMDIA_KEY)
+  let lista = null, erroLista = null
+  if (cfg.token) {
+    try {
+      const res = await fetch(`${AUTODRIVE}/api/integrations/unidas/em-dia`, { headers: { 'x-autoconf-token': cfg.token } })
+      const b = await res.json().catch(() => ({}))
+      if (res.ok && b.success) lista = b.data || []
+      else erroLista = b.error || `HTTP ${res.status}`
+    } catch (e) { erroLista = 'Sem conexão com o AutoDrive.' }
+  } else erroLista = 'Falta o token do AutoDrive.'
+  return { ok: true, progresso: st[UNIDAS_EMDIA_KEY] || null, lista, erroLista }
+}
+
+async function unidasEmDiaConcluir(req) {
+  const cfg = await unidasCfg()
+  if (!cfg.token) return { ok: false, error: 'Falta o token do AutoDrive.' }
+  try {
+    await unidasPostar('/api/integrations/unidas/em-dia', { concluir: { unidasId: req.unidasId || null, leadId: req.leadId || null }, observacao: req.observacao || null, vendedor: cfg.vendedor || null }, cfg)
+    return { ok: true }
+  } catch (e) { return { ok: false, error: String(e && e.message || e) } }
+}

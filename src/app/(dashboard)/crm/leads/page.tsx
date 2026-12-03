@@ -21,6 +21,7 @@ import { leadTypeOf, sourceLabelOf, temperatureOf } from '@/lib/crm/settings-cor
 import { cn } from '@/lib/utils'
 import { NewLeadModal } from '@/components/crm/NewLeadModal'
 import { WhatsAppPhone } from '@/components/crm/WhatsAppPhone'
+import { UnidasEmDiaCard } from '@/components/crm/UnidasEmDiaCard'
 import { DeleteLeadModal } from '@/components/crm/DeleteLeadModal'
 import { WithHint } from '@/components/ui/help-hint'
 import { opsText } from '@/lib/glossary-ops'
@@ -181,6 +182,8 @@ export default function CrmLeadsPage() {
           </button>
         </div>
       </div>
+
+      <UnidasEmDiaCard onChange={() => void load(page)} />
 
       {deleting && (
         <DeleteLeadModal
