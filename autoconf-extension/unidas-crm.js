@@ -586,6 +586,7 @@
     // espera a ficha montar (botões de interação)
     const realizar = () => botaoPorTexto(/^Realizar Agendamento$/i)
     if (!(await esperarEl(() => realizar() || botaoPorTexto(/^Adicionar Coment/i), 20_000))) return { ok: false, erro: 'a ficha do lead não carregou' }
+    await espera(3000) // histórico e 👍/👎 terminam de carregar depois dos botões
 
     // 1) 👍/👎 no agendamento pendente
     let { up, down } = thumbs()
@@ -651,10 +652,18 @@
     if (!/\/crm\/gerenciador-de-leads/.test(location.pathname)) return { ok: false, motivo: 'fora da lista' }
     const filtrar = await esperarEl(() => [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Filtrar' && !b.disabled), 20_000)
     if (!filtrar) return /\/login/.test(location.pathname) ? { deslogado: true } : { ok: false, motivo: 'botão Filtrar não apareceu' }
-    filtrar.click()
-    // espera a tabela (ou a lista vazia) aparecer
-    const pronto = await esperarEl(() => lerTabela().length || /nenhum (resultado|registro)|n[aã]o (h[aá]|foram encontrad)/i.test(document.body.innerText) ? true : null, 25_000)
-    if (!pronto) return { ok: true, leads: [] }
+    // os filtros (loja, vendedor, período) carregam depois do botão: espera
+    // o vendedor aparecer preenchido e mais um respiro antes de clicar
+    await esperarEl(() => /dagoberto|vendedor/i.test([...document.querySelectorAll('mat-select')].map((m) => m.innerText).join(' ')) ? true : null, 15_000)
+    await espera(3000)
+    const temResultado = () => lerTabela().length || /total de resultados:\s*0\b|nenhum (resultado|registro) (encontrad|para)/i.test(document.body.innerText) ? true : null
+    let pronto = null
+    for (let tentativa = 1; tentativa <= 3 && !pronto; tentativa++) {
+      const b = [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === 'Filtrar' && !x.disabled) || filtrar
+      b.click()
+      pronto = await esperarEl(temResultado, 15_000)
+    }
+    if (!pronto) return { ok: false, final: true, motivo: 'a lista não carregou depois de clicar em Filtrar (3 tentativas)' }
     const leads = await coletarTodas(() => {})
     return { ok: true, leads }
   }
