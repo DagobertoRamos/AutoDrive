@@ -595,7 +595,22 @@
       const alvo = (acao.contato || 'NAO') === 'SIM' ? up : down
       if (!alvo) return { ok: false, erro: 'botão 👍/👎 não encontrado' }
       alvo.click()
-      const resolvido = await esperarEl(() => (!thumbs().up && !thumbs().down) || avisoSucesso() || (realizar() && !realizar().disabled) ? true : null, 15_000)
+      // a Unidas abre uma janela ("Insucesso do Contato" / confirmação) pedindo observação
+      const janela = await esperarEl(() => [...document.querySelectorAll('.cdk-overlay-pane.mat-mdc-dialog-panel, mat-dialog-container, .mat-mdc-dialog-container')].find(visivel), 6000)
+      if (janela) {
+        const campo = janela.querySelector('[formcontrolname="observacao"], textarea, input:not([type="hidden"])')
+        if (campo) {
+          const motivo = (acao.contato || 'NAO') === 'SIM'
+            ? (acao.agendar?.descricao || acao.comentario || 'Contato realizado com o cliente.')
+            : 'Cliente não atendeu / sem retorno.'
+          setValor(campo, motivo.slice(0, 250))
+          await espera(400)
+        }
+        const ok = await esperarEl(() => [...janela.querySelectorAll('button')].find((b) => /^(Salvar|Confirmar|Sim|OK)$/i.test(b.innerText.trim()) && !b.disabled), 5000)
+        if (!ok) return { ok: false, erro: 'a janela do 👍/👎 não liberou o Salvar' }
+        ok.click()
+      }
+      const resolvido = await esperarEl(() => !/Pendente Resposta/i.test(document.body.innerText) || avisoSucesso() || (realizar() && !realizar().disabled) ? true : null, 15_000)
       if (!resolvido) return { ok: false, erro: 'a Unidas não confirmou o 👍/👎' }
       await espera(1200)
     }
@@ -654,16 +669,26 @@
     if (!filtrar) return /\/login/.test(location.pathname) ? { deslogado: true } : { ok: false, motivo: 'botão Filtrar não apareceu' }
     // os filtros (loja, vendedor, período) carregam depois do botão: espera
     // o vendedor aparecer preenchido e mais um respiro antes de clicar
-    await esperarEl(() => /dagoberto|vendedor/i.test([...document.querySelectorAll('mat-select')].map((m) => m.innerText).join(' ')) ? true : null, 15_000)
+    // os filtros carregam depois do botão: espera a loja e o nome do vendedor
+    // logado (canto superior) aparecerem preenchidos nos campos
+    const usuario = ((document.body.innerText.match(/^(.+?)\s*\|\s*VENDEDOR/m) || [])[1] || '').trim().split(/\s+/)[0]
+    await esperarEl(() => {
+      const txt = [...document.querySelectorAll('mat-select')].map((m) => m.innerText).join(' | ')
+      const lojaOk = [...document.querySelectorAll('mat-select')].some((m) => /loja/i.test(m.closest('mat-form-field')?.innerText || '') && /\S{3,}/.test(m.innerText.replace(/loja atual/i, '')))
+      return (!usuario || txt.toLowerCase().includes(usuario.toLowerCase())) && lojaOk ? true : null
+    }, 20_000)
     await espera(3000)
-    const temResultado = () => lerTabela().length || /total de resultados:\s*0\b|nenhum (resultado|registro) (encontrad|para)/i.test(document.body.innerText) ? true : null
-    let pronto = null
-    for (let tentativa = 1; tentativa <= 3 && !pronto; tentativa++) {
+    const total = () => { const m = /total de resultados:\s*(\d+)/i.exec(document.body.innerText); return m ? Number(m[1]) : (lerTabela().length ? lerTabela().length : null) }
+    let n = null
+    for (let tentativa = 1; tentativa <= 3; tentativa++) {
       const b = [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === 'Filtrar' && !x.disabled) || filtrar
       b.click()
-      pronto = await esperarEl(temResultado, 15_000)
+      n = await esperarEl(() => (total() !== null ? total() + 1 : null), 15_000) // +1 para o 0 contar como "carregou"
+      if (n && n - 1 > 0) break
+      await espera(5000) // 0 resultados logo de cara costuma ser filtro ainda incompleto: tenta de novo
     }
-    if (!pronto) return { ok: false, final: true, motivo: 'a lista não carregou depois de clicar em Filtrar (3 tentativas)' }
+    if (!n) return { ok: false, final: true, motivo: 'a lista não carregou depois de clicar em Filtrar (3 tentativas)' }
+    if (n - 1 === 0) return { ok: true, leads: [] }
     const leads = await coletarTodas(() => {})
     return { ok: true, leads }
   }
