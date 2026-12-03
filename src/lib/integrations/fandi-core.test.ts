@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fandiComplemento, fmtCep, fmtCpf, fmtData, fmtFone, fmtMoeda, parseFichaTexto, toFandiFicha } from './fandi-core'
+import { fandiComplemento, fandiDesde, fandiTipoImovel, fmtCep, fmtCpf, fmtData, fmtFone, fmtMoeda, parseFichaTexto, toFandiFicha } from './fandi-core'
 
 describe('fandi-core', () => {
   it('formatos', () => {
@@ -11,6 +11,19 @@ describe('fandi-core', () => {
     expect(fmtData('18/07/1977')).toBe('18/07/1977')
     expect(fmtMoeda(4500)).toBe('4.500,00')
     expect(fmtMoeda('4.500,50')).toBe('4.500,50')
+  })
+
+  it('listas do FANDI', () => {
+    const f = toFandiFicha({ escolaridade: 'SUPERIOR', estadoCivil: 'SEPARADO', tipoResidencia: 'ALUGADA', tempoResidenciaMeses: 30, nacionalidade: 'Brasileira', rgOrgao: 'SSP/SP' })
+    expect(f.escolaridade).toBe('ENSINO SUPERIOR COMPLETO')
+    expect(f.estadoCivil).toBe('SEPARADO JUDICIALMENTE')
+    expect(f.tipoResidencia).toBe('TERCEIROS')
+    expect(f.nacionalidade).toBe('Brasil')
+    expect(f.rgOrgao).toBe('SSP')
+    expect(f.padroes).not.toContain('tipo de residência (PRÓPRIA)')
+    expect(fandiDesde(30, new Date('2026-12-03T12:00:00Z'))).toBe('01/06/2024')
+    expect(fandiTipoImovel('BL 2 APTO 31')).toBe('APARTAMENTO')
+    expect(fandiTipoImovel('fundos')).toBe('CASA')
   })
 
   it('complemento obrigatório', () => {
@@ -28,15 +41,18 @@ describe('fandi-core', () => {
     expect(f).toMatchObject({
       cpf: '199.955.958-42', nascimento: '18/07/1977', celular: '(11) 93471-8276', email: 'betodavi@gmail.com', nome: 'SIDNEY RAMOS DA ROCHA',
       mae: 'DIVINA RAMOS DA ROCHA', pai: 'JOSE ADAO DA ROCHA', rg: '34003452', cep: '06420-130', numero: '2245', complemento: 'T5 APTO 145', sexo: 'Masculino',
-      tipoResidencia: 'PRÓPRIA', valorImovel: '600.000,00', residenteDesde: '01/01/2010',
+      tipoResidencia: 'PRÓPRIA', tipoImovel: 'APARTAMENTO', valorImovel: '600.000,00', residenteDesde: '01/01/2010', nacionalidade: 'Brasil',
     })
-    expect(f.faltando).toEqual(['estado civil', 'renda', 'ocupação'])
+    expect(f.faltando).toEqual(['escolaridade', 'cidade de nascimento', 'UF de nascimento', 'órgão emissor', 'UF do RG', 'emissão do RG', 'estado civil', 'renda', 'ocupação'])
+    expect(f.padroes).toEqual(['tipo de residência (PRÓPRIA)', 'no imóvel desde (01/01/2010)'])
   })
 
   it('proponente do Prisma', () => {
     const f = toFandiFicha({ nomeCompleto: 'Ana  Souza', cpf: '123', dataNascimento: new Date('1990-02-03T00:00:00Z'), estadoCivil: 'casada', occupation: 'CLT', renda: '3500', complemento: null, numero: '' }, 'FI-2026-000001')
     expect(f.codigo).toBe('FI-2026-000001')
-    expect(f.estadoCivil).toBe('CASADO')
+    expect(f.estadoCivil).toBe('CASADO(A)')
+    expect(f.tipoImovel).toBe('CASA')
+    expect(f.padroes).toContain('complemento (CS)')
     expect(f.ocupacao).toBe('ASSALARIADO')
     expect(f.renda).toBe('3.500,00')
     expect(f.complemento).toBe('CS')

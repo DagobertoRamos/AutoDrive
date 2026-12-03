@@ -3,8 +3,12 @@
 // =============================================================================
 // Simulador de financiamento do site (F&I) — formulário progressivo.
 //   1) Valor do veículo, entrada e prazo → parcela estimada (se a loja ativou).
-//   2) Nome, CPF, nascimento, celular e e-mail → ficha + lead no CRM + link
-//      para completar a ficha cadastral e acompanhar. Estimativa nunca é aprovação: quem aprova é o banco.
+//   2) Nome, CPF, nascimento, celular e e-mail + autorização de consulta ao SCR
+//      (obrigatória) e Cadastro Positivo → ficha + lead no CRM.
+//   3) Ficha cadastral completa ali mesmo (os obrigatórios do FANDI/bancos:
+//      documento, filiação, endereço, residência, ocupação e renda), salva no
+//      AutoDrive; a loja confere e dispara a análise no FANDI. Link seguro para
+//      continuar depois. Estimativa nunca é aprovação: quem aprova é o banco.
 // Visual do site da loja (SiteFormKit), sem iframe.
 // =============================================================================
 
@@ -12,6 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2, MessageCircle } from 'lucide-react'
 import { Chips, FormCard, Section, onMoney, onPhone } from './SiteFormKit'
 import { maskCPF } from '@/lib/masks'
+import { CadastroForm, portalEndpoints } from '@/components/fi/CadastroForm'
 
 export interface SiteSimResult { status: string; headline: string; detail: string; pending: number; quotes: { bank: string; installments: number; installmentValue: number; rateMonthly: number | null }[] }
 export interface SimVehicle { id: string; label: string; price: number | null; /** Marca, modelo, versão e ano — para a busca. */ search?: string }
@@ -39,7 +44,8 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
   const [note, setNote] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
-  const [done, setDone] = useState<{ protocol: string | null; code: string | null; portalUrl: string; simulation: SiteSimResult | null } | null>(null)
+  const [done, setDone] = useState<{ protocol: string | null; code: string | null; portalUrl: string; portalToken: string | null; simulation: SiteSimResult | null } | null>(null)
+  const [fichaOk, setFichaOk] = useState(false)
   const chosen = vehicles.find((v) => v.id === vehicleId) ?? null
 
   const values = useMemo(() => ({ vehicleId: vehicleId || undefined, vehicleValue: toNumber(value), downPayment: toNumber(down), installments: Number(term.replace('x', '')) }), [vehicleId, value, down, term])
@@ -66,9 +72,10 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
       const d = await post({
         step: 'identificacao', ...values, ...utm(),
         name: f.get('name'), cpf: f.get('cpf'), birthDate: f.get('birthDate'), phone: f.get('phone'), email: f.get('email'),
-        consent: f.get('consent') === 'yes', website: f.get('website') || undefined,
+        consent: f.get('consent') === 'yes', consentScr: f.get('consentScr') === 'yes', cadastroPositivo: f.get('cadastroPositivo') === 'yes',
+        website: f.get('website') || undefined,
       })
-      setDone({ protocol: d.protocol, code: d.code, portalUrl: d.portalUrl, simulation: d.simulation ?? null }); setStep(3)
+      setDone({ protocol: d.protocol, code: d.code, portalUrl: d.portalUrl, portalToken: d.portalToken ?? null, simulation: d.simulation ?? null }); setStep(3)
     } catch (err) { setError((err as Error).message) } finally { setSending(false) }
   }
 
@@ -89,9 +96,18 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
               ))}
             </ul>
           )}
-          <p>{done.simulation?.detail ?? 'Nossa equipe vai buscar as condições dos bancos.'} Complete sua ficha pelo link abaixo para agilizar a aprovação.</p>
+          {fichaOk
+            ? <p><b>Dados salvos.</b> Quando a ficha estiver completa, nossa equipe confere e envia para análise nos bancos. Você acompanha pelo link abaixo.</p>
+            : <p>{done.simulation?.detail ?? 'Nossa equipe vai buscar as condições dos bancos.'} <b>Para enviar aos bancos, complete sua ficha abaixo</b> — todos os campos marcados com * são exigidos na análise de crédito.</p>}
+        </div>
+        {done.portalToken && (
+          <div className="fin-cadastro" style={{ textAlign: 'left', marginTop: 12 }}>
+            <CadastroForm endpoints={portalEndpoints(done.portalToken)} mode="cliente" onSaved={() => setFichaOk(true)} />
+          </div>
+        )}
+        <div className="vlead-done">
           <div className="vlead-done-actions">
-            <a className="button" href={done.portalUrl}>Completar minha ficha</a>
+            <a className="button" href={done.portalUrl}>{fichaOk ? 'Acompanhar minha ficha' : 'Continuar depois (link seguro)'}</a>
             {wa && <a className="button button-outline" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={18} aria-hidden="true" />Falar no WhatsApp</a>}
           </div>
         </div>
@@ -122,6 +138,8 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
           </Section>
           <div style={{ position: 'absolute', left: '-9999px' }} aria-hidden="true"><label>Site<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
           <label className="consent vlead-full"><input name="consent" type="checkbox" value="yes" required /> <span>Autorizo o uso destes dados para a simulação e a análise de crédito pelos bancos parceiros e li a <a href={privacyHref} target="_blank" rel="noreferrer">Política de Privacidade</a>.</span></label>
+          <label className="consent vlead-full"><input name="consentScr" type="checkbox" value="yes" required /> <span>Autorizo a consulta de eventuais informações a meu respeito mantidas no Sistema de Informações de Crédito (SCR) organizado pelo Banco Central do Brasil. *</span></label>
+          <label className="consent vlead-full"><input name="cadastroPositivo" type="checkbox" value="yes" /> <span>Desejo aderir ao Cadastro Positivo.</span></label>
           <button className="button vlead-submit" disabled={sending}>{sending ? 'Enviando...' : 'Ver condições dos bancos'}</button>
           <button type="button" className="button button-outline vlead-submit" onClick={() => setStep(1)}>Voltar</button>
           {error && <p className="form-status error" role="alert">{error}</p>}

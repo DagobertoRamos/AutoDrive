@@ -26,7 +26,7 @@ export default async function SiteFinancing({ params, searchParams }: { params: 
       <section className="shell section content-grid">
         <div className="prose">
           <h2>Como funciona</h2>
-          <ul><li>Informe o valor, a entrada e o prazo.</li><li>Depois, só nome, CPF, nascimento e celular.</li><li>Acompanhe sua ficha e envie documentos por um link seguro.</li></ul>
+          <ul><li>Informe o valor, a entrada e o prazo.</li><li>Depois, nome, CPF, nascimento, celular e a autorização de consulta de crédito.</li><li>Complete a ficha cadastral (documento, endereço, renda): é o que os bancos exigem para analisar.</li><li>Acompanhe sua ficha e envie documentos por um link seguro.</li></ul>
           <div className="notice"><strong>Crédito responsável</strong><p>Valores estimados não são aprovação. As condições finais dependem da análise dos bancos.</p></div>
         </div>
         <SiteFinanceSimulator simulateUrl={`/api/site/${encodeURIComponent(site)}/fi/simulate`} vehicles={choices} preselected={sp.veiculo} privacyHref={ctx.href('/privacidade')} whatsappHref={ctx.whatsapp()} />

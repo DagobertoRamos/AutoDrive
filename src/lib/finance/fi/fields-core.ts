@@ -130,7 +130,7 @@ export const SIMULATION_REQUIRED: Record<PersonType, string[]> = {
 /** Base da ficha completa — exigida para enviar a QUALQUER banco. */
 export const COMMON_REQUIRED: Record<PersonType, string[]> = {
   PF: [
-    'nomeCompleto', 'cpf', 'dataNascimento', 'sexo', 'estadoCivil', 'nacionalidade', 'naturalidade', 'naturalidadeUf', 'pep',
+    'nomeCompleto', 'cpf', 'dataNascimento', 'sexo', 'estadoCivil', 'nacionalidade', 'naturalidade', 'naturalidadeUf', 'escolaridade', 'pep',
     'rg', 'rgOrgao', 'rgUf', 'rgDataEmissao', 'nomeMae', 'nomePai',
     'celular', 'email',
     'cep', 'logradouro', 'numero', 'bairro', 'cidade', 'estado', 'tipoResidencia', 'tempoResidenciaMeses',

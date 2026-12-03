@@ -4,6 +4,7 @@
 //   { step: 'valores', vehicleValue, downPayment, installments, vehicleId? }
 //       → estimativa (só se a loja configurou a taxa de referência). Sem dado pessoal.
 //   { step: 'identificacao', ...valores, name, cpf, birthDate, phone, email, consent: true,
+//     consentScr: true (obrigatório — o FANDI exige), cadastroPositivo?: boolean,
 //     pageUrl?, utmSource?, utmMedium?, utmCampaign? }
 //       → lead no CRM (origem SITE — SIMULAÇÃO DE FINANCIAMENTO) + ficha + link
 //         seguro para o cliente acompanhar e completar os dados + simulação
@@ -61,6 +62,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ site: s
 
   const id = parseIdentity(body)
   if (!id.ok) return NextResponse.json({ success: false, error: id.error }, { status: 422 })
+  // A ficha só segue para análise nos bancos (FANDI) com a autorização de consulta ao SCR.
+  if (body.consentScr !== true) return NextResponse.json({ success: false, error: 'Para a análise de crédito, autorize a consulta ao SCR do Banco Central.' }, { status: 422 })
+  const cadastroPositivo = body.cadastroPositivo === true
   const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'local'
   const ipHash = createHash('sha256').update(`${tenantId}:${ip}`).digest('hex').slice(0, 32)
   const recent = await prisma.financeProposal.count({ where: { tenantId, origin: 'SITE', createdAt: { gte: new Date(Date.now() - 600_000) }, originMeta: { path: ['ipHash'], equals: ipHash } } })
@@ -117,6 +121,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ site: s
           legalBasis: lgpd.legalBasis, privacyVersion: lgpd.privacyVersion,
         },
       })
+      const consentBase = { tenantId, proponentId: person.id, proposalId: p.id, granted: true, grantedAt: new Date(), ip: ip === 'local' ? null : ip, userAgent: req.headers.get('user-agent')?.slice(0, 300) ?? null, origin: 'SITE', legalBasis: lgpd.legalBasis, privacyVersion: lgpd.privacyVersion }
+      await tx.financeConsent.create({ data: { ...consentBase, type: 'CONSULTA_SCR', purpose: 'Autorizo a consulta de informações a meu respeito no Sistema de Informações de Crédito (SCR) do Banco Central, para análise de crédito.' } })
+      if (cadastroPositivo) await tx.financeConsent.create({ data: { ...consentBase, type: 'CADASTRO_POSITIVO', purpose: 'Desejo aderir ao Cadastro Positivo.' } })
       await addTimeline(tx, { tenantId, proposalId: p.id, type: 'SYSTEM', source: 'SITE', message: reuse ? 'Cliente refez a simulação pelo site.' : 'Simulação recebida pelo site.', data: { installments: v.installments } })
       return { ...p, reused: !!reuse }
     }, { timeout: 15_000 })
@@ -135,6 +142,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ site: s
         protocol: lead.leadNumber ? `#${lead.leadNumber}` : null, code: proposal.code, estimate: est,
         estimateNote: est ? 'Valores estimados. A aprovação e as condições finais são do banco.' : null,
         portalUrl: `${origin}/minha-ficha/${token}`,
+        portalToken: token,
         simulation: auto ? { status: auto.status, ...customerMessage(auto), quotes: auto.quotes.map((q) => ({ bank: q.bank, installments: q.installments, installmentValue: q.installmentValue, rateMonthly: q.rateMonthly })), pending: auto.pending.length } : null,
       },
     }, { status: 201 })

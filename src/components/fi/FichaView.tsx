@@ -20,6 +20,9 @@ import { PostApproval } from './PostApproval'
 import { DetailsPanel, DocumentsPanel, TechLogs, Timeline } from './FichaTabs'
 import { Modal } from './ui'
 
+/** FANDI da Unidas — a extensão do AutoDrive lê #autodrive=<id> e preenche a ficha. */
+const FANDI_URL = 'https://grupounidas.fandi.com.br/operacao/cadastrar/financiada?Cna_Codigo=5&embed=fandi-one'
+
 type Perms = Record<string, boolean>
 type ModalKind = null | 'send' | 'preanalysis' | 'adjust' | 'portal' | 'cancel' | 'complete' | { respond: string }
 type Tab = 'historico' | 'cadastro' | 'documentos' | 'detalhes' | 'logs'
@@ -130,6 +133,7 @@ export default function FichaView({ id }: { id: string }) {
         <Section title="Bancos" actions={<>
           {canSend && v.connections.some((c) => c.api?.preAnalyze) && <button className={btnSecondary} onClick={() => setModal('preanalysis')}><Search size={15} />Pré-análise</button>}
           {canSend && <button className={btnSecondary} onClick={() => setModal('send')}><Send size={15} />Enviar a bancos</button>}
+          {canSend && <a className={btnSecondary} href={`${FANDI_URL}#autodrive=${encodeURIComponent(v.id)}`} target="_blank" rel="noreferrer" title={v.missing.common.length ? `Faltam ${v.missing.common.length} informações na ficha — a extensão avisa no FANDI.` : 'Abre o FANDI e a extensão preenche e envia a ficha para análise.'} onClick={(e) => { if (v.missing.common.length && !confirm(`Faltam ${v.missing.common.length} informações na ficha. Disparar no FANDI mesmo assim?`)) e.preventDefault() }}><Send size={15} />Disparar análise no FANDI</a>}
           {canSend && hasAttempts && <button className={btnSecondary} onClick={() => setModal('adjust')}><SlidersHorizontal size={15} />Ajustar proposta</button>}
         </>}>
           {!hasAttempts ? <p className="text-sm text-gray-500">A ficha ainda não foi enviada a nenhum banco.</p> : (

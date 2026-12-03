@@ -15,7 +15,9 @@
 //      01/01/2010, Cadastro Positivo e aceite da consulta (opção do painel) →
 //      Próximo
 //   4. Renda e Referências → renda, ocupação, empresa, referências.
-// NUNCA clica no botão final de salvar/enviar: quem confere e salva é você.
+// Modo "teste" (painel, Colar dados): para antes de Finalizar — você confere.
+// Modo "análise" (botão "Disparar análise no FANDI" na ficha do AutoDrive,
+// #autodrive=<id>): ao fim clica em Finalizar e segue o envio para análise.
 // Só preenche campo vazio (não apaga o que o FANDI já trouxe do cadastro).
 // =============================================================================
 (() => {
@@ -91,8 +93,29 @@
     return null
   }
 
+  /** Container da seção cujo título é `titulo` (ex.: "Endereço"). */
+  function secao(titulo) {
+    const t = norm(titulo)
+    const tit = [...document.querySelectorAll('h1, h2, h3, h4, h5, .v-card-title, .v-expansion-panel-title, div, span')]
+      .find((x) => visivel(x) && x.children.length <= 2 && norm(x.innerText) === t)
+    let box = tit
+    for (let i = 0; i < 6 && box; i++) { box = box.parentElement; if (box && box.querySelectorAll(CAMPOS).length) return box }
+    return null
+  }
+  /** Igual a campo(), mas só dentro da seção. */
+  function campoEm(titulo, rotulos) {
+    const box = secao(titulo)
+    if (!box) return null
+    const alvos = rotulos.map(norm)
+    const rot = (e) => { const vi = e.closest('.v-input'); let n = vi || e; for (let i = 0; i < 4 && n; i++) { const p = n.previousElementSibling; if (p && norm(p.innerText) && p.innerText.length < 80) return p.innerText; n = n.parentElement } return rotuloDe(e) }
+    return [...box.querySelectorAll(CAMPOS)].filter((e) => visivel(e) || visivel(e.closest('.v-input') || e))
+      .find((e) => { const n = norm(rot(e)); return alvos.some((a) => n === a || n.startsWith(a)) }) || null
+  }
+
   const vazio = (el) => {
     if (!el) return false
+    const vs = el.closest && el.closest('.v-select, .v-autocomplete')
+    if (vs) { const t = vs.querySelector('.v-select__selection-text, .v-autocomplete__selection-text, .v-chip'); return !t || !norm(t.innerText) }
     if (el.tagName === 'SELECT') { const o = el.options[el.selectedIndex]; return !o || !o.value || /selecione/i.test(o.text) }
     if (el.getAttribute('role') === 'combobox' && el.tagName !== 'INPUT') return /selecione|^$/i.test(norm(el.innerText))
     return !String(el.value || '').trim()
@@ -144,6 +167,20 @@
       el.dispatchEvent(new Event('input', { bubbles: true }))
       // select2 / chosen por cima do select nativo
       if (window.jQuery) try { window.jQuery(el).val(o.value).trigger('change') } catch (e) {}
+      return true
+    }
+    const vs = el.closest('.v-select, .v-autocomplete')
+    if (vs) {
+      const fld = vs.querySelector('.v-field') || vs
+      fld.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); fld.click()
+      await sleep(500)
+      const inp = vs.querySelector('input:not([type=hidden])')
+      if (vs.classList.contains('v-autocomplete') && inp) { await digitar(inp, valor); await sleep(900) }
+      const lista = [...document.querySelectorAll('.v-overlay--active .v-list-item')].filter(visivel)
+      const o = escolherOpcao(lista, valor)
+      if (!o) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return false }
+      o.click()
+      await sleep(350)
       return true
     }
     const alvo = el.closest('.v-input, .v-select, .v-field, .select2, .select2-container, .mat-mdc-select, .ng-select, .dropdown, .form-group, .custom-select') || el
@@ -229,12 +266,12 @@
   const feitos = new Set()      // passos já executados neste frame
   let ocupado = false
 
-  async function preencher(rotulos, valor, nome, { select = false, mascara = false } = {}) {
+  async function preencher(rotulos, valor, nome, { select = false, mascara = false, em = null } = {}) {
     if (!valor) { return }
-    const el = campo(rotulos)
+    const el = em ? campoEm(em, rotulos) : campo(rotulos)
     if (!el) { await rel(`${nome}: campo não encontrado`, false); return }
     if (!vazio(el)) return // já veio preenchido
-    const ehSelect = select || el.tagName === 'SELECT' || el.getAttribute('role') === 'combobox' || el.readOnly
+    const ehSelect = select || el.tagName === 'SELECT' || el.getAttribute('role') === 'combobox' || el.readOnly || !!el.closest('.v-select, .v-autocomplete')
     let ok = true
     if (ehSelect) ok = await selecionar(el, valor)
     else if ((el.type || '') === 'date') { const [d, m, a] = valor.split('/'); setNativo(el, `${a}-${m}-${d}`); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })) }
@@ -242,6 +279,17 @@
     else { el.focus(); setNativo(el, valor); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.dispatchEvent(new Event('blur', { bubbles: true })) }
     await rel(ok ? `${nome} ✓` : `${nome}: opção "${valor}" não encontrada`, ok)
     await sleep(120)
+  }
+
+  const UF_NOME = { AC: 'ACRE', AL: 'ALAGOAS', AP: 'AMAPÁ', AM: 'AMAZONAS', BA: 'BAHIA', CE: 'CEARÁ', DF: 'DISTRITO FEDERAL', ES: 'ESPÍRITO SANTO', GO: 'GOIÁS', MA: 'MARANHÃO', MT: 'MATO GROSSO', MS: 'MATO GROSSO DO SUL', MG: 'MINAS GERAIS', PA: 'PARÁ', PB: 'PARAÍBA', PR: 'PARANÁ', PE: 'PERNAMBUCO', PI: 'PIAUÍ', RJ: 'RIO DE JANEIRO', RN: 'RIO GRANDE DO NORTE', RS: 'RIO GRANDE DO SUL', RO: 'RONDÔNIA', RR: 'RORAIMA', SC: 'SANTA CATARINA', SP: 'SÃO PAULO', SE: 'SERGIPE', TO: 'TOCANTINS' }
+  /** Lista de estado: tenta o nome por extenso e depois a sigla. */
+  async function preencherUf(uf, em, nome, rotulos = ['Estado']) {
+    if (!uf) return
+    const el = campoEm(em, rotulos)
+    if (!el) { await rel(`${nome}: campo não encontrado`, false); return }
+    if (!vazio(el)) return
+    const ok = (UF_NOME[uf] && await selecionar(el, UF_NOME[uf])) || await selecionar(el, uf)
+    await rel(ok ? `${nome} ✓` : `${nome}: "${uf}" não encontrado`, ok)
   }
 
   async function radio(grupo, valor, nome) {
@@ -322,42 +370,51 @@
         return
       }
       // 3/4. Cadastro do Cliente (modal ou página própria)
-      if (tela.includes('preencha os dados solicitados para cadastrar o cliente')) {
-        const naRenda = !campo(['Nome da mãe', 'Nome da mae']) && (tela.includes('renda') || tela.includes('referencia'))
+      if (tela.includes('preencha os dados solicitados para cadastrar o cliente') || (tela.includes('cadastro do cliente') && tela.includes('renda e referencias'))) {
+        const naRenda = !campo(['Nome da mãe', 'Nome da mae']) && !tela.includes('informacoes do imovel')
         if (!naRenda) {
           await passo('cliente', async () => {
             await sleep(1200)
-            await preencher(['Nome completo'], f.nome, 'Nome')
+            const P = 'Dados pessoais'
+            await preencher(['Nome completo'], f.nome, 'Nome', { em: P })
             await radio('Sexo', f.sexo, 'Sexo')
-            await preencher(['Data de nascimento'], f.nascimento, 'Nascimento', { mascara: true })
-            await preencher(['Escolaridade'], f.escolaridade, 'Escolaridade', { select: true })
-            await preencher(['Estado civil'], f.estadoCivil, 'Estado civil', { select: true })
-            await preencher(['Nome da mãe', 'Nome da mae'], f.mae, 'Mãe')
-            await preencher(['Nome do pai'], f.pai, 'Pai')
-            await preencher(['RG', 'Número do RG', 'Numero do documento', 'Documento', 'Nº do documento'], f.rg, 'RG')
-            await preencher(['Órgão emissor', 'Orgao emissor', 'Emissor'], f.rgOrgao, 'Órgão emissor', { select: true })
-            await preencher(['UF emissor', 'UF do documento', 'UF emissão'], f.rgUf, 'UF do RG', { select: true })
-            await preencher(['Data de emissão', 'Data emissão', 'Emissão'], f.rgEmissao, 'Emissão do RG', { mascara: true })
-            await preencher(['Nacionalidade'], f.nacionalidade, 'Nacionalidade', { select: true })
-            await preencher(['Naturalidade', 'Cidade de nascimento'], f.naturalidade, 'Naturalidade')
-            await preencher(['UF naturalidade', 'UF de nascimento'], f.naturalidadeUf, 'UF naturalidade', { select: true })
-            await preencher(['Celular'], f.celular, 'Celular', { mascara: true })
-            await preencher(['E-mail', 'Email'], f.email, 'E-mail')
-            await preencher(['CEP'], f.cep, 'CEP', { mascara: true })
-            await sleep(2500) // CEP preenche logradouro/bairro/cidade
-            await preencher(['Logradouro', 'Endereço', 'Endereco'], f.logradouro, 'Logradouro')
-            await preencher(['Número', 'Numero', 'Nº'], f.numero, 'Número')
-            await preencher(['Complemento'], f.complemento || 'CS', 'Complemento')
-            await preencher(['Bairro'], f.bairro, 'Bairro')
-            await preencher(['Tipo de residência', 'Tipo residência', 'Residência', 'Tipo de moradia', 'Moradia'], f.tipoResidencia, 'Residência', { select: true })
-            await preencher(['Valor do imóvel', 'Valor da residência', 'Valor do bem', 'Valor imóvel'], f.valorImovel, 'Valor do imóvel', { mascara: true })
-            await preencher(['Reside desde', 'Residente desde', 'Mora desde', 'Data de início na residência', 'Tempo de residência'], f.residenteDesde, 'Reside desde', { mascara: true })
+            await preencher(['Data de nascimento'], f.nascimento, 'Nascimento', { mascara: true, em: P })
+            await preencher(['Escolaridade'], f.escolaridade, 'Escolaridade', { select: true, em: P })
+            await preencher(['Estado civil'], f.estadoCivil, 'Estado civil', { select: true, em: P })
+            await preencher(['Nome da mãe', 'Nome da mae'], f.mae, 'Mãe', { em: P })
+            await preencher(['Nome do pai'], f.pai || 'NÃO DECLARADO', 'Pai', { em: P })
+            await preencher(['Nacionalidade'], f.nacionalidade || 'Brasil', 'Nacionalidade', { select: true, em: 'Nacionalidade' })
+            await sleep(500)
+            await preencherUf(f.naturalidadeUf, 'Nacionalidade', 'UF de nascimento')
+            await sleep(800)
+            await preencher(['Cidade'], f.naturalidade, 'Cidade de nascimento', { select: true, em: 'Nacionalidade' })
+            await preencher(['Órgão emissor', 'Orgao emissor'], f.rgOrgao || 'SSP', 'Órgão emissor', { select: true, em: 'Documento' })
+            await preencher(['N° do documento', 'Nº do documento', 'No do documento', 'Número do documento'], f.rg, 'RG', { em: 'Documento' })
+            await preencherUf(f.rgUf || f.naturalidadeUf, 'Documento', 'UF do RG', ['Estado de emissão'])
+            await preencher(['Data de emissão'], f.rgEmissao, 'Emissão do RG', { mascara: true, em: 'Documento' })
+            await radio('Possui CNH?', 'Sim', 'Possui CNH')
+            await preencher(['E-mail', 'Email'], f.email, 'E-mail', { em: 'Contato' })
+            await preencher(['Celular'], f.celular, 'Celular', { mascara: true, em: 'Contato' })
+            await preencher(['CEP'], f.cep, 'CEP', { mascara: true, em: 'Endereço' })
+            await sleep(2500) // CEP traz estado, cidade, bairro e logradouro
+            await preencherUf(f.uf, 'Endereço', 'UF do endereço')
+            await preencher(['Cidade'], f.cidade, 'Cidade', { select: true, em: 'Endereço' })
+            await preencher(['Bairro'], f.bairro, 'Bairro', { em: 'Endereço' })
+            await preencher(['Logradouro'], f.logradouro, 'Logradouro', { em: 'Endereço' })
+            await preencher(['Número', 'Numero'], f.numero, 'Número', { em: 'Endereço' })
+            await preencher(['Complemento'], f.complemento || 'CS', 'Complemento', { em: 'Endereço' })
+            await preencher(['Tipo de residência'], f.tipoResidencia, 'Tipo de residência', { select: true, em: 'Informações do imóvel' })
+            await preencher(['No imóvel desde'], f.residenteDesde, 'No imóvel desde', { mascara: true, em: 'Informações do imóvel' })
+            await preencher(['Tipo de imóvel'], f.tipoImovel || 'CASA', 'Tipo de imóvel', { select: true, em: 'Informações do imóvel' })
+            if (f.padroes && f.padroes.length) await rel(`Regra padrão usada (ficha sem o dado): ${f.padroes.join(', ')}`, false)
             if (cfg.marcarAceites !== false) {
-              await aceite(['cadastro positivo'], 'Cadastro Positivo')
-              await aceite(['autorizo a consulta', 'aceite', 'consulta', 'scr'], 'Aceite da consulta')
-            } else await rel('Aceites: desligados no painel — marque após confirmar com o cliente', false)
+              await aceite(['desejo aderir ao cadastro positivo'], 'Cadastro Positivo')
+              await aceite(['sistema de informacoes de credito'], 'Autorização SCR')
+            } else await rel('Aceites desligados no painel — marque após confirmar com o cliente', false)
             await sleep(400)
-            await clicar(['Próximo', 'Proximo', 'Próxima', 'Proxima', 'Avançar', 'Avancar'], 'Próximo (Renda e Referências)')
+            const erros = [...document.querySelectorAll('.v-messages__message, .v-input--error .v-messages')].filter(visivel).length
+            if (erros) { await rel(`${erros} campo(s) com erro na tela — confira antes de avançar`, false); return }
+            await clicar(['Próximo', 'Proximo'], 'Próximo (Renda e Referências)')
           })
         } else {
           await passo('renda', async () => {
@@ -373,7 +430,12 @@
               await preencher([`Nome da referência ${r.__i + 1}`, 'Nome da referência', 'Referência'], r.nome, `Referência ${r.__i + 1}`)
               await preencher([`Telefone da referência ${r.__i + 1}`, 'Telefone da referência'], r.telefone, `Tel. referência ${r.__i + 1}`, { mascara: true })
             }
-            await rel('Renda e Referências preenchida. Confira e salve no FANDI (a extensão não salva).')
+            if (ativo.modo === 'analise' && cfg.marcarAceites !== false) {
+              await sleep(500)
+              const erros = [...document.querySelectorAll('.v-messages__message')].filter(visivel).length
+              if (erros) { await rel(`${erros} campo(s) com erro — corrija e clique em Finalizar`, false); return }
+              await clicar(['Finalizar'], 'Finalizar cadastro (envio para análise)')
+            } else await rel('Renda e Referências preenchida. Confira e clique em Finalizar no FANDI.')
           })
         }
       }
@@ -442,9 +504,9 @@
     const f = {
       codigo: null, cpf: cpf.length === 11 ? `${cpf.slice(0, 3)}.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-${cpf.slice(9)}` : cpf, nome: up(d.nome), nascimento: (d.nasc || '').trim(), sexo,
       celular: tel.length === 11 ? `(${tel.slice(0, 2)}) ${tel.slice(2, 7)}-${tel.slice(7)}` : tel, email: String(d.email || '').trim().toLowerCase(), mae: up(d.mae), pai: up(d.pai), rg: dig(d.rg) || up(d.rg),
-      rgOrgao: '', rgUf: '', rgEmissao: '', estadoCivil: up(d.ec), escolaridade: up(d.esc), nacionalidade: 'BRASILEIRA', naturalidade: '', naturalidadeUf: '',
+      rgOrgao: '', rgUf: '', rgEmissao: '', estadoCivil: up(d.ec), escolaridade: up(d.esc), nacionalidade: 'Brasil', naturalidade: '', naturalidadeUf: '',
       cep: cep.length === 8 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep, logradouro: '', numero: up(d.num) || 'SN', complemento: up(d.comp) || 'CS', bairro: '', cidade: '', uf: '',
-      tipoResidencia: 'PRÓPRIA', valorImovel: '600.000,00', residenteDesde: '01/01/2010', ocupacao: up(d.ocup), profissao: up(d.prof), empresa: up(d.emp), empresaTelefone: '', admissao: '',
+      tipoResidencia: 'PRÓPRIA', tipoImovel: /\b(AP|APTO|APT|BL|BLOCO|TORRE|T\d+)\b/i.test(d.comp || '') ? 'APARTAMENTO' : 'CASA', valorImovel: '600.000,00', residenteDesde: '01/01/2010', padroes: ['tipo de residência (PRÓPRIA)', 'no imóvel desde (01/01/2010)'], ocupacao: up(d.ocup), profissao: up(d.prof), empresa: up(d.emp), empresaTelefone: '', admissao: '',
       renda: renda > 0 ? renda.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '', referencias: [],
     }
     f.faltando = [['cpf', 'CPF'], ['nome', 'nome'], ['nascimento', 'nascimento'], ['sexo', 'sexo'], ['celular', 'celular'], ['email', 'e-mail'], ['mae', 'nome da mãe'], ['rg', 'RG'], ['estadoCivil', 'estado civil'], ['cep', 'CEP'], ['renda', 'renda'], ['ocupacao', 'ocupação']].filter(([k]) => !f[k]).map(([, n]) => n)
@@ -462,7 +524,7 @@
     else { msg = 'Escolha uma ficha ou cole os dados.'; return desenhar() }
     if (!r.ok) { msg = r.error; return desenhar() }
     await set({ [K_REL]: [], [K_MAPA]: {} })
-    await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now() } })
+    await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'teste' } })
     msg = r.ficha.faltando?.length ? `Faltam na ficha: ${r.ficha.faltando.join(', ')}.` : ''
     desenhar()
   }
@@ -477,7 +539,7 @@
     const lista = fichas.filter((x) => !q || norm(`${x.nome} ${x.codigo} ${x.veiculo}`).includes(q))
     raiz.append(h('div', { class: 'box' },
       h('div', { class: 'hd' }, h('b', {}, 'AutoDrive · FANDI'), h('button', { class: 'sec', onclick: () => { aberto = false; desenhar() } }, '—')),
-      ligado ? h('div', { class: 'ok' }, `Preenchendo: ${ativo.ficha.nome || '(sem nome)'}${ativo.ficha.codigo ? ' · ' + ativo.ficha.codigo : ''}`) : null,
+      ligado ? h('div', { class: 'ok' }, `${ativo.modo === 'analise' ? 'Disparo para análise' : 'Teste'} — preenchendo: ${ativo.ficha.nome || '(sem nome)'}${ativo.ficha.codigo ? ' · ' + ativo.ficha.codigo : ''}`) : null,
       h('div', { class: 'row' },
         h('button', { class: modo === 'lista' ? '' : 'sec', onclick: () => { modo = 'lista'; desenhar() } }, 'Fichas do AutoDrive'),
         h('button', { class: modo === 'texto' ? '' : 'sec', onclick: () => { modo = 'texto'; desenhar() } }, 'Colar dados')),
@@ -500,4 +562,18 @@
 
   chrome.storage.onChanged.addListener((ch) => { if (ch[K_ATIVO] || ch[K_REL] || ch[K_MAPA]) desenhar() })
   carregar()
+
+  // Disparo pelo AutoDrive: .../financiada?...#autodrive=<id da ficha>
+  const m = /[#&]autodrive=([^&]+)/.exec(location.hash)
+  if (m) {
+    history.replaceState(null, '', location.pathname + location.search)
+    ;(async () => {
+      const r = await bg({ type: 'fandiApi', metodo: 'GET', caminho: `/api/integrations/fandi/ficha?id=${encodeURIComponent(decodeURIComponent(m[1]))}` })
+      if (!r.ok) { msg = `Não abri a ficha do AutoDrive: ${r.error}`; return desenhar() }
+      await set({ [K_REL]: [], [K_MAPA]: {} })
+      await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'analise' } })
+      msg = r.ficha.faltando?.length ? `Faltam na ficha: ${r.ficha.faltando.join(', ')}.` : ''
+      desenhar()
+    })()
+  }
 })()
