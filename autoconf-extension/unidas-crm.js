@@ -352,7 +352,7 @@
         ...(!rodando && p.erros && p.erros.length ? [h('ul', {}, p.erros.slice(-8).map((e) => h('li', { class: 'mut' }, e)))] : []),
       ] : []))
       const itens = r.lista || []
-      lista.replaceChildren(
+      lista.replaceChildren(...[
         h('label', {}, `Acompanhar: tirados do atraso pelo sistema (${r.lista ? itens.length : '?'})`),
         r.erroLista ? h('div', { class: 'warn' }, r.erroLista) : null,
         itens.length ? h('ul', {}, itens.map((it) => {
@@ -371,7 +371,7 @@
             h('div', {}, h('a', { href: it.url || (BASE + '/crm/lead/' + it.unidasId) }, it.cliente || ('Lead ' + it.unidasId)), ' ', h('span', { class: 'mut' }, [it.telefone, it.vezes > 1 ? `${it.vezes}ª vez` : null].filter(Boolean).join(' · '))),
             h('div', { class: 'mut' }, `Ligação na Ficha Única: ${it.agendadoPara ? fmt(it.agendadoPara) : '—'} · tirado do atraso em ${fmt(it.desde)}`),
             h('div', { class: 'row', style: 'margin-top:4px' }, bWa, bFeito))
-        })) : (r.lista ? h('div', { class: 'mut' }, 'Nenhum lead para acompanhar.') : null))
+        })) : (r.lista ? h('div', { class: 'mut' }, 'Nenhum lead para acompanhar.') : null)].filter(Boolean))
       if (rodando && caixa.isConnected) emDiaTimer = setTimeout(atualizar, 3000)
     }
     caixa.append(h('hr'), h('label', {}, 'Leads atrasados na Ficha Única'),
@@ -671,6 +671,36 @@
     return false
   }
 
+  async function agendarUmaVez(acao, quando) {
+    const realizar = () => botaoPorTexto(/^Realizar Agendamento$/i)
+    const btn = await esperarEl(() => (realizar() && !realizar().disabled ? realizar() : null), 15_000)
+    if (!btn) return { erro: '"Realizar Agendamento" continua bloqueado' }
+    const formOk = (f) => visivel(f) && f.querySelector('mat-select[formcontrolname="formaContato"]')
+    let form = [...document.querySelectorAll('app-registro-contato')].find(formOk)
+    if (!form) { btn.click(); form = await esperarEl(() => [...document.querySelectorAll('app-registro-contato')].find(formOk), 10_000) }
+    if (!form) return { erro: 'o formulário de agendamento não abriu' }
+    const re = acao.agendar.forma === 'VISITA' ? /visita/i : /liga/i
+    if (!(await escolherForma(form, re))) return { erro: `opção "${acao.agendar.forma === 'VISITA' ? 'Visita' : 'Ligação'}" não encontrada em Tipo de contato` }
+    if (!(await escolherData(form, quando))) return { erro: 'não consegui escolher a data no calendário' }
+    const hora = [...form.querySelectorAll('input[type="time"]')].find(visivel)
+    if (!hora) return { erro: 'campo de hora não encontrado' }
+    setValor(hora, `${String(quando.getHours()).padStart(2, '0')}:${String(quando.getMinutes()).padStart(2, '0')}`)
+    const chave = [...form.querySelectorAll('mat-slide-toggle [role="switch"], mat-slide-toggle input[type="checkbox"]')]
+      .find((b) => /eu sou o respons/i.test(b.closest('mat-slide-toggle')?.parentElement?.innerText || ''))
+    if (chave && (chave.getAttribute('aria-checked') ?? String(chave.checked)) !== 'true') { chave.click(); await espera(500) }
+    const obs = form.querySelector('textarea[formcontrolname="observacao"]') || [...form.querySelectorAll('textarea')].find(visivel)
+    if (!obs) return { erro: 'campo de descrição não encontrado' }
+    setValor(obs, acao.agendar.descricao)
+    await espera(400)
+    if (!form.isConnected) return { erro: 'a ficha recarregou durante o preenchimento' }
+    const salvar = [...form.querySelectorAll('button.btn-salvar, button.agendar')].find(visivel) || botaoPorTexto(/^(Agendar|Salvar)$/i, form)
+    if (!salvar) return { erro: 'botão de salvar não encontrado' }
+    if (salvar.disabled) return { erro: 'a Unidas não liberou o salvar (campo obrigatório vazio)' }
+    salvar.click()
+    await confirmarSim()
+    return {}
+  }
+
   async function executarAcao(acao) {
     if (/\/login/.test(location.pathname)) return { deslogado: true }
     const m = location.pathname.match(/\/crm\/lead\/(\d+)/)
@@ -720,36 +750,30 @@
 
     // 2) novo agendamento
     if (acao.agendar) {
-      const btn = await esperarEl(() => (realizar() && !realizar().disabled ? realizar() : null), 15_000)
-      if (!btn) return { ok: false, erro: '"Realizar Agendamento" continua bloqueado' }
-      let form = [...document.querySelectorAll('app-registro-contato')].find(visivel)
-      if (!form || !form.querySelector('mat-select[formcontrolname="formaContato"]')) { btn.click(); form = await esperarEl(() => [...document.querySelectorAll('app-registro-contato')].find((f) => visivel(f) && f.querySelector('mat-select[formcontrolname="formaContato"]')), 10_000) }
-      if (!form) return { ok: false, erro: 'o formulário de agendamento não abriu' }
       const quando = new Date(acao.agendar.quando)
-      const re = acao.agendar.forma === 'VISITA' ? /visita/i : /liga/i
-      if (!(await escolherForma(form, re))) return { ok: false, erro: `opção "${acao.agendar.forma === 'VISITA' ? 'Visita' : 'Ligação'}" não encontrada em Tipo de contato` }
-      if (!(await escolherData(form, quando))) return { ok: false, erro: 'não consegui escolher a data no calendário' }
-      const hora = [...form.querySelectorAll('input[type="time"]')].find(visivel)
-      if (!hora) return { ok: false, erro: 'campo de hora não encontrado' }
-      setValor(hora, `${String(quando.getHours()).padStart(2, '0')}:${String(quando.getMinutes()).padStart(2, '0')}`)
-      const chave = [...form.querySelectorAll('mat-slide-toggle [role="switch"], mat-slide-toggle input[type="checkbox"]')]
-        .find((b) => /eu sou o respons/i.test(b.closest('mat-slide-toggle')?.parentElement?.innerText || ''))
-      if (chave && (chave.getAttribute('aria-checked') ?? String(chave.checked)) !== 'true') { chave.click(); await espera(500) }
-      const obs = form.querySelector('textarea[formcontrolname="observacao"]') || [...form.querySelectorAll('textarea')].find(visivel)
-      if (!obs) return { ok: false, erro: 'campo de descrição não encontrado' }
-      setValor(obs, acao.agendar.descricao)
-      await espera(400)
-      const salvar = [...form.querySelectorAll('button.btn-salvar, button.agendar')].find(visivel) || botaoPorTexto(/^(Agendar|Salvar)$/i, form)
-      if (!salvar) return { ok: false, erro: 'botão de salvar não encontrado' }
-      if (salvar.disabled) return { ok: false, erro: 'a Unidas não liberou o salvar (campo obrigatório vazio)' }
-      salvar.click()
-      await confirmarSim()
-      // confere no histórico: agendamento novo com a data/hora escolhidas
       const z = (n) => String(n).padStart(2, '0')
       const alvoTxt = `${z(quando.getDate())}/${z(quando.getMonth() + 1)}/${quando.getFullYear()} ${z(quando.getHours())}:${z(quando.getMinutes())}`
-      const salvo = await esperarEl(() => (document.body.innerText.includes(`agendamento: ${alvoTxt}`) || avisoSucesso() ? true : null), 20_000)
-      if (!salvo) return { ok: false, erro: `a Unidas não mostrou o agendamento de ${alvoTxt} no histórico` }
-      return { ok: true }
+      const noHistorico = () => document.body.innerText.includes(`agendamento: ${alvoTxt}`)
+      const toastAgendou = () => [...document.querySelectorAll('mat-snack-bar-container, .mat-mdc-snack-bar-container, simple-snack-bar, .toast, .swal2-popup')]
+        .some((e) => /agendamento realizado/i.test(e.innerText || ''))
+      if (noHistorico()) return { ok: true }
+      if (precisaResolver) {
+        // depois do 👍/👎 a Unidas recarrega a ficha (e o formulário): espera o
+        // aviso sumir e a tela assentar, senão o preenchimento se perde
+        await esperarEl(() => (avisoSucesso() ? null : true), 10_000)
+        await espera(2500)
+      }
+      let ultimoErro = 'não consegui agendar'
+      for (let tentativa = 1; tentativa <= 2; tentativa++) {
+        if (noHistorico()) return { ok: true } // a 1ª tentativa salvou e só demorou a aparecer
+        const r = await agendarUmaVez(acao, quando)
+        if (r.erro) { ultimoErro = r.erro; await espera(2500); continue }
+        const salvo = await esperarEl(() => (noHistorico() || toastAgendou() ? true : null), 20_000)
+        if (salvo) return { ok: true }
+        ultimoErro = `a Unidas não mostrou o agendamento de ${alvoTxt} no histórico`
+        await espera(2500)
+      }
+      return { ok: false, erro: ultimoErro }
     }
 
     // 3) só comentário
