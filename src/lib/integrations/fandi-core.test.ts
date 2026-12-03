@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fandiRamo, fandiRelacao, fandiBanco, fandiDesdeTexto, fandiComplemento, fandiDesde, fandiTipoImovel, fmtCep, fmtCpf, fmtData, fmtFone, fmtMoeda, parseFichaTexto, toFandiFicha } from './fandi-core'
+import { toFandiVeiculo, fandiRamo, fandiRelacao, fandiBanco, fandiDesdeTexto, fandiComplemento, fandiDesde, fandiTipoImovel, fmtCep, fmtCpf, fmtData, fmtFone, fmtMoeda, parseFichaTexto, toFandiFicha } from './fandi-core'
 
 describe('fandi-core', () => {
   it('formatos', () => {
@@ -34,6 +34,12 @@ describe('fandi-core', () => {
     expect(fandiRelacao('amigo do trabalho')).toBe('AMIGO')
     expect(fandiRamo('locação de veículos')).toBe('PRESTAÇÃO DE SERVIÇOS')
     expect(fandiRamo('Loja de roupas')).toBe('COMÉRCIO')
+  })
+
+  it('veículo da ficha', () => {
+    const v = toFandiVeiculo({ vehicle: null, vehicleValue: '65190', downPayment: '20000' }, { brand: 'Fiat', model: 'Mobi', version: '1.0 Evo Flex Trekking Manual', year: 2025, modelYear: 2025, km: 50975, plate: 'tee-6c94', color: 'Branco' }, 'FLEET')
+    expect(v).toMatchObject({ estoque: 'ESTOQUE OURO VERDE', marca: 'FIAT', modelo: 'MOBI', valor: '65.190,00', entrada: '20.000,00', km: '50975', placa: 'TEE6C94', anoModelo: 2025, titulo: 'FIAT MOBI 1.0 EVO FLEX TREKKING MANUAL' })
+    expect(toFandiVeiculo({}, null, null).estoque).toBeNull()
   })
 
   it('complemento obrigatório', () => {

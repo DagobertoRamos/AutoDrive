@@ -62,6 +62,57 @@ export interface FandiFicha {
   bancos: { banco: string; tipoConta: string; agencia: string; agenciaDigito: string; conta: string; contaDigito: string; desde: string }[]
   /** Campos importantes que a ficha do AutoDrive ainda não tem. */
   faltando: string[]
+  /** Dados do veículo (tela 3 da operação). */
+  veiculo?: FandiVeiculo | null
+}
+
+export type FandiEstoque = 'RAC' | 'FLEET'
+/** Texto da opção "Estoque/Faturamento" no FANDI. */
+export const FANDI_ESTOQUE: Record<FandiEstoque, string> = { RAC: 'ESTOQUE UNIDAS', FLEET: 'ESTOQUE OURO VERDE' }
+
+export interface FandiVeiculo {
+  estoque: string | null   // ESTOQUE UNIDAS | ESTOQUE OURO VERDE (escolhido no disparo)
+  usado: boolean
+  anoFabricacao: number | null
+  anoModelo: number | null
+  marca: string
+  modelo: string
+  versao: string
+  titulo: string
+  valor: string            // 1.234,56 — valor da ficha (o que o cliente simulou)
+  entrada: string
+  km: string
+  placa: string
+  cor: string
+  chassi: string
+  renavam: string
+}
+
+/** Ficha (proposal) + veículo do AutoDrive → tela "Dados do veículo" do FANDI. */
+export function toFandiVeiculo(
+  proposal: { vehicle?: string | null; vehicleValue?: unknown; downPayment?: unknown },
+  v: { brand?: string | null; model?: string | null; version?: string | null; year?: number | null; modelYear?: number | null; km?: number | null; plate?: string | null; color?: string | null; chassi?: string | null; renavam?: string | null } | null,
+  estoque: FandiEstoque | null,
+): FandiVeiculo {
+  const titulo = clean(proposal.vehicle) || [v?.brand, v?.model, v?.version].filter(Boolean).join(' ')
+  const placa = clean(v?.plate).toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return {
+    estoque: estoque ? FANDI_ESTOQUE[estoque] : null,
+    usado: true,
+    anoFabricacao: v?.year ?? null,
+    anoModelo: v?.modelYear ?? v?.year ?? null,
+    marca: upper(v?.brand),
+    modelo: upper(v?.model),
+    versao: upper(v?.version),
+    titulo: upper(titulo),
+    valor: fmtMoeda(proposal.vehicleValue),
+    entrada: fmtMoeda(proposal.downPayment),
+    km: v?.km ? String(Math.round(v.km)) : '',
+    placa,
+    cor: upper(v?.color),
+    chassi: clean(v?.chassi).toUpperCase(),
+    renavam: digits(v?.renavam),
+  }
 }
 
 const digits = (s: unknown) => String(s ?? '').replace(/\D/g, '')
