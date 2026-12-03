@@ -797,49 +797,65 @@ async function unidasEmDiaRodar(cfg) {
     await emDiaProgresso({ fase: 'Procurando os leads atrasados na Ficha Única...' })
     const tab = await unidasAbaAuto()
     if (!tab || deslogadoUrl(tab.url)) return emDiaProgresso({ rodando: false, fase: 'A Ficha Única pediu login. Entre de novo e clique outra vez.', fim: Date.now() })
-    let r = null
-    for (let i = 0; i < 20; i++) {
-      r = await sendToTab(tab.id, { type: 'unidasListarAtrasados' })
-      if (r && (r.ok || r.deslogado || r.final)) break
-      await sleep(2000)
+    const listar = async () => {
+      let r = null
+      for (let i = 0; i < 20; i++) {
+        r = await sendToTab(tab.id, { type: 'unidasListarAtrasados' })
+        if (r && (r.ok || r.deslogado || r.final)) break
+        await sleep(2000)
+      }
+      return r
     }
-    if (r && r.deslogado) return emDiaProgresso({ rodando: false, fase: 'A Ficha Única pediu login. Entre de novo e clique outra vez.', fim: Date.now() })
-    if (!r || !r.ok) return emDiaProgresso({ rodando: false, fase: 'Não consegui ler os atrasados: ' + ((r && (r.motivo || r.error)) || 'sem resposta da página'), fim: Date.now() })
-    const leads = r.leads || []
-    if (!leads.length) return emDiaProgresso({ rodando: false, total: 0, fase: 'Nenhum lead atrasado na Ficha Única. Tudo em dia!', fim: Date.now() })
-
     const quando = amanhaAs20()
     const z = (n) => String(n).padStart(2, '0')
     const quandoTxt = `${z(quando.getDate())}/${z(quando.getMonth() + 1)} às 20:00`
-    let feitos = 0, falhas = 0
+    const tentados = new Set()
+    let feitos = 0, falhas = 0, total = 0
     const erros = []
-    await emDiaProgresso({ total: leads.length, fase: `${leads.length} atrasados. Agendando Ligação para ${quandoTxt}...` })
-    for (const [i, lead] of leads.entries()) {
-      await emDiaProgresso({ atual: lead.nome, fase: `Lead ${i + 1} de ${leads.length}: ${lead.nome}` })
-      const acao = { id: `emdia-${Date.now()}-${lead.unidasId}`, contato: 'NAO', agendar: { forma: 'LIGACAO', quando: quando.toISOString(), descricao: EMDIA_DESCRICAO } }
-      let rr = null
-      try {
-        await chrome.tabs.update(tab.id, { url: `https://vendaseminovos.unidas.com.br/crm/lead/${lead.unidasId}` })
-        const t2 = await esperarCarregar(tab.id)
-        if (deslogadoUrl(t2 && t2.url)) { await emDiaProgresso({ rodando: false, feitos, falhas, erros, fase: `A Ficha Única pediu login no meio do caminho (${feitos} de ${leads.length} feitos). Entre de novo e clique outra vez.`, fim: Date.now() }); return }
-        for (let k = 0; k < 15; k++) {
-          rr = await sendToTab(tab.id, { type: 'unidasExecutarAcao', acao })
-          if (rr && (rr.final || rr.deslogado)) break
-          await sleep(2000)
-        }
-      } catch (e) { rr = { ok: false, erro: String(e && e.message || e) } }
-      if (rr && rr.ok) {
-        feitos++
-        await unidasPostar('/api/integrations/unidas/em-dia', { itens: [lead], agendadoPara: quando.toISOString(), sellerEmail: cfg.sellerEmail || null }, cfg)
-          .catch((e) => erros.push(`${lead.nome}: agendado na Ficha Única, mas não entrou na lista do AutoDrive (${e.message})`))
-      } else {
-        falhas++
-        erros.push(`${lead.nome} (${lead.unidasId}): ${(rr && (rr.erro || rr.motivo || rr.error)) || 'sem resposta da página'}`)
+    // Várias passadas: depois de cada uma relê os atrasados (pega a 2ª página
+    // e o que sobrou) e trata só quem ainda não foi tentado.
+    for (let passada = 1; passada <= 4; passada++) {
+      await emDiaProgresso({ fase: passada === 1 ? 'Procurando os leads atrasados na Ficha Única...' : 'Conferindo se ainda há atrasados...' })
+      if (passada > 1) { await chrome.tabs.update(tab.id, { url: UNIDAS_LISTA }); await esperarCarregar(tab.id) }
+      const r = await listar()
+      if (r && r.deslogado) return emDiaProgresso({ rodando: false, feitos, falhas, erros, fase: 'A Ficha Única pediu login. Entre de novo e clique outra vez.', fim: Date.now() })
+      if (!r || !r.ok) {
+        if (passada === 1) return emDiaProgresso({ rodando: false, fase: 'Não consegui ler os atrasados: ' + ((r && (r.motivo || r.error)) || 'sem resposta da página'), fim: Date.now() })
+        break
       }
-      await emDiaProgresso({ feitos, falhas, erros: erros.slice(-20) })
+      const leads = (r.leads || []).filter((l) => !tentados.has(l.unidasId))
+      if (!leads.length) break
+      total += leads.length
+      await emDiaProgresso({ total, fase: `${total} atrasados. Agendando Ligação para ${quandoTxt}...` })
+      for (const lead of leads) {
+        tentados.add(lead.unidasId)
+        await emDiaProgresso({ atual: lead.nome, fase: `Lead ${feitos + falhas + 1} de ${total}: ${lead.nome}` })
+        const acao = { id: `emdia-${Date.now()}-${lead.unidasId}`, contato: 'NAO', agendar: { forma: 'LIGACAO', quando: quando.toISOString(), descricao: EMDIA_DESCRICAO } }
+        let rr = null
+        try {
+          await chrome.tabs.update(tab.id, { url: `https://vendaseminovos.unidas.com.br/crm/lead/${lead.unidasId}` })
+          const t2 = await esperarCarregar(tab.id)
+          if (deslogadoUrl(t2 && t2.url)) { await emDiaProgresso({ rodando: false, feitos, falhas, erros, fase: `A Ficha Única pediu login no meio do caminho (${feitos} feitos). Entre de novo e clique outra vez.`, fim: Date.now() }); return }
+          for (let k = 0; k < 15; k++) {
+            rr = await sendToTab(tab.id, { type: 'unidasExecutarAcao', acao })
+            if (rr && (rr.final || rr.deslogado)) break
+            await sleep(2000)
+          }
+        } catch (e) { rr = { ok: false, erro: String(e && e.message || e) } }
+        if (rr && rr.ok) {
+          feitos++
+          await unidasPostar('/api/integrations/unidas/em-dia', { itens: [lead], agendadoPara: quando.toISOString(), sellerEmail: cfg.sellerEmail || null }, cfg)
+            .catch((e) => erros.push(`${lead.nome}: agendado na Ficha Única, mas não entrou na lista do AutoDrive (${e.message})`))
+        } else {
+          falhas++
+          erros.push(`${lead.nome} (${lead.unidasId}): ${(rr && (rr.erro || rr.motivo || rr.error)) || 'sem resposta da página'}`)
+        }
+        await emDiaProgresso({ feitos, falhas, erros: erros.slice(-20) })
+      }
     }
+    if (!total) return emDiaProgresso({ rodando: false, total: 0, fase: 'Nenhum lead atrasado na Ficha Única. Tudo em dia!', fim: Date.now() })
     await emDiaProgresso({ rodando: false, atual: null, fim: Date.now(),
-      fase: `Pronto: ${feitos} de ${leads.length} leads em dia (Ligação ${quandoTxt}).` + (falhas ? ` ${falhas} com erro: veja abaixo e faça à mão.` : '') })
+      fase: `Pronto: ${feitos} de ${total} leads em dia (Ligação ${quandoTxt}).` + (falhas ? ` ${falhas} com erro: veja abaixo e faça à mão.` : '') })
   } finally {
     unidasRodando = false
     // devolve a aba fixa para a lista

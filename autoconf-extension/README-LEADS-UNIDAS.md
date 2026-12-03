@@ -56,4 +56,4 @@ Botão **"Colocar leads atrasados em dia"** no painel da Ficha Única (telas Ger
 3. Cada lead resolvido entra na lista **Acompanhar** (extensão e AutoDrive: card amarelo na tela Leads e aviso na ficha do lead).
 4. Depois de falar com o cliente, clique em **Feito** (na extensão ou no AutoDrive): sai da lista nos dois e fica uma nota no histórico do lead. O Feito não mexe na Ficha Única.
 
-Roda em segundo plano (pode fechar o popup); espera a importação automática terminar antes de começar. Leva cerca de 30 a 60 s por lead.
+Roda em segundo plano (pode fechar o popup); espera a importação automática terminar antes de começar. Leva cerca de 30 a 60 s por lead. Depois de cada passada relê os atrasados e trata os que faltaram (até 4 passadas).
