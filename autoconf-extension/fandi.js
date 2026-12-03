@@ -11,7 +11,7 @@
 //   2. Dados do cliente → CPF → Próxima → nome, nascimento, sexo, celular →
 //      "Completar cadastro"
 //   3. Cadastro do Cliente (1 Cliente) → dados pessoais, endereço (complemento
-//      sempre; "CS" sem complemento), residência PRÓPRIA, 600.000,00, desde
+//      sempre; "CS" sem complemento), residência PRÓPRIA, 700.000,00 (só com PRÓPRIA), tipo CASA, desde
 //      01/01/2010, Cadastro Positivo e aceite da consulta (opção do painel) →
 //      Próximo
 //   4. Renda e Referências → renda, ocupação, empresa, referências.
@@ -405,8 +405,10 @@
             await preencher(['Número', 'Numero'], f.numero, 'Número', { em: 'Endereço' })
             await preencher(['Complemento'], f.complemento || 'CS', 'Complemento', { em: 'Endereço' })
             await preencher(['Tipo de residência'], f.tipoResidencia, 'Tipo de residência', { select: true, em: 'Informações do imóvel' })
+            await sleep(700) // "Valor do imóvel" só aparece com residência PRÓPRIA
+            if (campoEm('Informações do imóvel', ['Valor do imóvel'])) await preencher(['Valor do imóvel'], f.valorImovel || '700.000,00', 'Valor do imóvel', { mascara: true, em: 'Informações do imóvel' })
             await preencher(['No imóvel desde'], f.residenteDesde, 'No imóvel desde', { mascara: true, em: 'Informações do imóvel' })
-            await preencher(['Tipo de imóvel'], f.tipoImovel || 'CASA', 'Tipo de imóvel', { select: true, em: 'Informações do imóvel' })
+            await preencher(['Tipo de imóvel'], 'CASA', 'Tipo de imóvel', { select: true, em: 'Informações do imóvel' })
             if (f.padroes && f.padroes.length) await rel(`Regra padrão usada (ficha sem o dado): ${f.padroes.join(', ')}`, false)
             if (cfg.marcarAceites !== false) {
               await aceite(['desejo aderir ao cadastro positivo'], 'Cadastro Positivo')
@@ -509,7 +511,7 @@
       celular: tel.length === 11 ? `(${tel.slice(0, 2)}) ${tel.slice(2, 7)}-${tel.slice(7)}` : tel, email: String(d.email || '').trim().toLowerCase(), mae: up(d.mae), pai: up(d.pai), rg: dig(d.rg) || up(d.rg),
       rgOrgao: '', rgUf: '', rgEmissao: '', estadoCivil: up(d.ec), escolaridade: up(d.esc), nacionalidade: 'Brasil', naturalidade: '', naturalidadeUf: '',
       cep: cep.length === 8 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep, logradouro: '', numero: up(d.num) || 'SN', complemento: up(d.comp) || 'CS', bairro: '', cidade: '', uf: '',
-      tipoResidencia: 'PRÓPRIA', tipoImovel: /\b(AP|APTO|APT|BL|BLOCO|TORRE|T\d+)\b/i.test(d.comp || '') ? 'APARTAMENTO' : 'CASA', valorImovel: '600.000,00', residenteDesde: '01/01/2010', padroes: ['tipo de residência (PRÓPRIA)', 'no imóvel desde (01/01/2010)'], ocupacao: up(d.ocup), profissao: up(d.prof), empresa: up(d.emp), empresaTelefone: '', admissao: '',
+      tipoResidencia: 'PRÓPRIA', tipoImovel: 'CASA', valorImovel: '700.000,00', residenteDesde: '01/01/2010', padroes: ['tipo de residência (PRÓPRIA)', 'no imóvel desde (01/01/2010)'], ocupacao: up(d.ocup), profissao: up(d.prof), empresa: up(d.emp), empresaTelefone: '', admissao: '',
       renda: renda > 0 ? renda.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '', referencias: [],
     }
     f.faltando = [['cpf', 'CPF'], ['nome', 'nome'], ['nascimento', 'nascimento'], ['sexo', 'sexo'], ['celular', 'celular'], ['email', 'e-mail'], ['mae', 'nome da mãe'], ['rg', 'RG'], ['estadoCivil', 'estado civil'], ['cep', 'CEP'], ['renda', 'renda'], ['ocupacao', 'ocupação']].filter(([k]) => !f[k]).map(([, n]) => n)

@@ -2,14 +2,14 @@
 // FANDI (grupounidas.fandi.com.br) — ficha do AutoDrive → valores do cadastro
 // do FANDI. PURO (testado). Quem preenche é a extensão (fandi.js), tela a tela.
 // Regras do Beto (03/12/2026): departamento sempre SEMINOVOS; residência
-// sempre própria, valor 600.000, reside desde 01/01/2010; complemento sempre
+// própria, valor 700.000, reside desde 01/01/2010, tipo CASA; complemento sempre
 // preenchido ("CS" quando não informado).
 // =============================================================================
 
 export const FANDI_DEFAULTS = {
   departamento: 'SEMINOVOS',
   tipoResidencia: 'PRÓPRIA',
-  valorImovel: '600.000,00',
+  valorImovel: '700.000,00',
   residenteDesde: '01/01/2010',
   complementoVazio: 'CS',
 } as const
@@ -167,7 +167,7 @@ export function toFandiFicha(p: Record<string, unknown>, codigo: string | null =
     uf: upper(p.estado ?? p.uf),
     // O que o cliente informou; a regra padrão só entra quando a ficha não tem o dado.
     tipoResidencia: RESIDENCIA[fold(clean(p.tipoResidencia))] ?? FANDI_DEFAULTS.tipoResidencia,
-    tipoImovel: fandiTipoImovel(p.complemento),
+    tipoImovel: 'CASA', // regra do Beto (03/12/2026)
     valorImovel: FANDI_DEFAULTS.valorImovel,
     residenteDesde: fmtData(p.residenteDesde) || fandiDesde(p.tempoResidenciaMeses) || FANDI_DEFAULTS.residenteDesde,
     padroes: [],

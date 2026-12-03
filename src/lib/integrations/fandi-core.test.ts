@@ -41,7 +41,7 @@ describe('fandi-core', () => {
     expect(f).toMatchObject({
       cpf: '199.955.958-42', nascimento: '18/07/1977', celular: '(11) 93471-8276', email: 'betodavi@gmail.com', nome: 'SIDNEY RAMOS DA ROCHA',
       mae: 'DIVINA RAMOS DA ROCHA', pai: 'JOSE ADAO DA ROCHA', rg: '34003452', cep: '06420-130', numero: '2245', complemento: 'T5 APTO 145', sexo: 'Masculino',
-      tipoResidencia: 'PRÓPRIA', tipoImovel: 'APARTAMENTO', valorImovel: '600.000,00', residenteDesde: '01/01/2010', nacionalidade: 'Brasil',
+      tipoResidencia: 'PRÓPRIA', tipoImovel: 'CASA', valorImovel: '700.000,00', residenteDesde: '01/01/2010', nacionalidade: 'Brasil',
     })
     expect(f.faltando).toEqual(['escolaridade', 'cidade de nascimento', 'UF de nascimento', 'órgão emissor', 'UF do RG', 'emissão do RG', 'estado civil', 'renda', 'ocupação'])
     expect(f.padroes).toEqual(['tipo de residência (PRÓPRIA)', 'no imóvel desde (01/01/2010)'])
