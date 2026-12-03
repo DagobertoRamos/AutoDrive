@@ -826,7 +826,15 @@
     let n = null
     for (let tentativa = 1; tentativa <= 3; tentativa++) {
       const b = [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === 'Filtrar' && !x.disabled) || filtrar
+      const antes = atrasados ? `${(document.body.innerText.match(/total de resultados:\s*\d+/i) || [''])[0]}|${lerTabela().map((l) => l.unidasId).join(',')}` : null
       b.click()
+      if (atrasados) {
+        // a lista padrão (últimos dias) já pode estar na tela: espera a tabela
+        // trocar pelo resultado dos atrasados antes de ler
+        await espera(2500)
+        await esperarEl(() => (`${(document.body.innerText.match(/total de resultados:\s*\d+/i) || [''])[0]}|${lerTabela().map((l) => l.unidasId).join(',')}` !== antes ? true : null), 10_000)
+        await espera(1500)
+      }
       n = await esperarEl(() => (total() !== null ? total() + 1 : null), 15_000) // +1 para o 0 contar como "carregou"
       if (n && (n - 1 > 0 || atrasados)) break
       await espera(5000) // 0 resultados logo de cara costuma ser filtro ainda incompleto: tenta de novo
