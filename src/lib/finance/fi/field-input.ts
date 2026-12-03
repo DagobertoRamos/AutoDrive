@@ -109,7 +109,12 @@ export const LIST_SHAPE: Record<string, { key: string; label: string; kind?: 'te
     { key: 'tipo', label: 'Tipo', kind: 'select', options: opts([['IMOVEL', 'Imóvel'], ['VEICULO', 'Veículo'], ['APLICACAO', 'Aplicação'], ['OUTRO', 'Outro']]) },
     { key: 'descricao', label: 'Descrição', wide: true }, { key: 'valor', label: 'Valor', kind: 'money' },
   ],
-  referenciasBancarias: [{ key: 'banco', label: 'Banco', wide: true }, { key: 'agencia', label: 'Agência' }, { key: 'conta', label: 'Conta' }, { key: 'desde', label: 'Cliente desde (ano)' }],
+  // Exigido pelo FANDI (Referências bancárias): banco, tipo de conta, agência, conta e cliente desde.
+  referenciasBancarias: [
+    { key: 'banco', label: 'Banco', wide: true },
+    { key: 'tipo', label: 'Tipo de conta', kind: 'select', options: opts([['CORRENTE', 'Conta corrente'], ['POUPANCA', 'Poupança'], ['SALARIO', 'Conta salário']]) },
+    { key: 'agencia', label: 'Agência (com dígito, se houver)' }, { key: 'conta', label: 'Conta (com dígito)' }, { key: 'desde', label: 'Cliente desde (mês/ano)' },
+  ],
   referenciasComerciais: [{ key: 'nome', label: 'Empresa', wide: true }, { key: 'cnpj', label: 'CNPJ', kind: 'doc' }, { key: 'telefone', label: 'Telefone', kind: 'phone' }],
 }
 

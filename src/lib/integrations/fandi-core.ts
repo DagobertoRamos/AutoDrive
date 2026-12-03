@@ -54,6 +54,8 @@ export interface FandiFicha {
   admissao: string
   renda: string          // 1.234,56
   referencias: { nome: string; telefone: string; relacao: string }[]
+  /** Referências bancárias (FANDI: banco, tipo de conta, agência + dígito, conta + dígito, cliente desde). */
+  bancos: { banco: string; tipoConta: string; agencia: string; agenciaDigito: string; conta: string; contaDigito: string; desde: string }[]
   /** Campos importantes que a ficha do AutoDrive ainda não tem. */
   faltando: string[]
 }
@@ -177,6 +179,7 @@ export function toFandiFicha(p: Record<string, unknown>, codigo: string | null =
     empresaTelefone: fmtFone(p.empresaTelefone),
     admissao: fmtData(p.dataAdmissao ?? p.admissao),
     renda: fmtMoeda(p.renda),
+    bancos: (Array.isArray(p.referenciasBancarias) ? (p.referenciasBancarias as Record<string, unknown>[]) : []).slice(0, 2).map(fandiBanco).filter((b) => b.banco),
     referencias: refs.slice(0, 3).map((r) => ({ nome: upper(r?.nome), telefone: fmtFone(r?.telefone), relacao: upper(r?.relacao) })).filter((r) => r.nome),
     faltando: [],
   }
@@ -187,11 +190,37 @@ export function toFandiFicha(p: Record<string, unknown>, codigo: string | null =
     ['renda', 'renda'], ['ocupacao', 'ocupação'],
   ]
   f.faltando = need.filter(([k]) => !f[k]).map(([, label]) => label)
+  if (!f.referencias.length) f.faltando.push('referência pessoal')
+  if (!f.bancos.length) f.faltando.push('referência bancária')
   if (!RESIDENCIA[fold(clean(p.tipoResidencia))]) f.padroes.push('tipo de residência (PRÓPRIA)')
   if (!fmtData(p.residenteDesde) && !fandiDesde(p.tempoResidenciaMeses)) f.padroes.push(`no imóvel desde (${FANDI_DEFAULTS.residenteDesde})`)
   if (!clean(p.complemento)) f.padroes.push('complemento (CS)')
   if (f.cpf.length !== 14) f.faltando = [...new Set(['CPF', ...f.faltando])]
   return f
+}
+
+const TIPO_CONTA: Record<string, string> = { CORRENTE: 'CORRENTE', POUPANCA: 'POUPANÇA', SALARIO: 'SALÁRIO' }
+
+/** "1234-5" → ["1234", "5"]; sem hífen, o dígito fica vazio. */
+function splitDigito(v: unknown): [string, string] {
+  const t = clean(v).replace(/\s/g, '')
+  const m = /^(\d+)[-.\/](\w)$/.exec(t)
+  return m ? [m[1], m[2].toUpperCase()] : [digits(t), '']
+}
+
+/** Data "cliente desde": aceita 2015, 01/2015 ou dd/mm/aaaa → dd/mm/aaaa. */
+export function fandiDesdeTexto(v: unknown): string {
+  const t = clean(v)
+  let m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t); if (m) return t
+  m = /^(\d{1,2})\/(\d{4})$/.exec(t); if (m) return `01/${m[1].padStart(2, '0')}/${m[2]}`
+  m = /^(\d{4})$/.exec(t); if (m) return `01/01/${m[1]}`
+  return fmtData(v)
+}
+
+export function fandiBanco(r: Record<string, unknown>) {
+  const [agencia, agenciaDigito] = splitDigito(r?.agencia)
+  const [conta, contaDigito] = splitDigito(r?.conta)
+  return { banco: upper(r?.banco), tipoConta: TIPO_CONTA[fold(clean(r?.tipo))] ?? 'CORRENTE', agencia, agenciaDigito, conta, contaDigito, desde: fandiDesdeTexto(r?.desde) }
 }
 
 /**

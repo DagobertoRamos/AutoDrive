@@ -229,6 +229,8 @@
     const alvos = textos.map(norm)
     return [...document.querySelectorAll('button, a, [role=button], input[type=button], input[type=submit], span.btn, div.btn')]
       .filter(visivel).find((b) => alvos.includes(norm(b.innerText || b.value)))
+      || [...document.querySelectorAll('button, a, [role=button], span, div')].filter((b) => visivel(b) && b.children.length <= 3 && norm(b.innerText).length < 40)
+        .find((b) => alvos.some((a) => a.length > 6 && norm(b.innerText).includes(a)))
   }
 
   // ---------------------------------------------------------------------------
@@ -291,6 +293,26 @@
     if (!vazio(el)) return
     const ok = (UF_NOME[uf] && await selecionar(el, UF_NOME[uf])) || await selecionar(el, uf)
     await rel(ok ? `${nome} ✓` : `${nome}: "${uf}" não encontrado`, ok)
+  }
+
+  /** Lista: tenta cada candidato até um existir. */
+  async function preencherOpcoes(rotulos, candidatos, nome, em) {
+    const el = campoEm(em, rotulos)
+    if (!el) { await rel(`${nome}: campo não encontrado`, false); return }
+    if (!vazio(el)) return
+    for (const c of candidatos.filter(Boolean)) if (await selecionar(el, c)) { await rel(`${nome} ✓ (${c})`); return }
+    await rel(`${nome}: nenhuma opção (${candidatos.filter(Boolean).join(' / ')})`, false)
+  }
+  /** N-ésimo campo com o mesmo rótulo na seção (ex.: os dois "Dígito"). */
+  async function preencherNth(em, rotulos, n, valor, nome) {
+    const box = secao(em)
+    const alvos = rotulos.map(norm)
+    const els = box ? [...box.querySelectorAll(CAMPOS)].filter((e) => { const vi = e.closest('.v-input'); let x = vi || e, t = ''; for (let i = 0; i < 4 && x && !t; i++) { const p = x.previousElementSibling; if (p && norm(p.innerText) && p.innerText.length < 80) t = p.innerText; x = x.parentElement } return alvos.includes(norm(t)) }) : []
+    const el = els[n]
+    if (!el) { await rel(`${nome}: campo não encontrado`, false); return }
+    if (!vazio(el)) return
+    await digitar(el, valor)
+    await rel(`${nome} ✓`)
   }
 
   async function radio(grupo, valor, nome) {
@@ -422,17 +444,34 @@
         } else {
           await passo('renda', async () => {
             await sleep(1200)
-            await preencher(['Ocupação', 'Ocupacao', 'Natureza da ocupação', 'Classe profissional', 'Tipo de renda'], f.ocupacao, 'Ocupação', { select: true })
-            await preencher(['Profissão', 'Profissao', 'Cargo'], f.profissao, 'Profissão', { select: true })
-            await preencher(['Empresa', 'Nome da empresa', 'Empregador'], f.empresa, 'Empresa')
-            await preencher(['Telefone da empresa', 'Telefone comercial'], f.empresaTelefone, 'Telefone da empresa', { mascara: true })
-            await preencher(['Data de admissão', 'Admissão', 'Admissao'], f.admissao, 'Admissão', { mascara: true })
-            await preencher(['Renda', 'Renda mensal', 'Salário', 'Salario', 'Renda bruta'], f.renda, 'Renda', { mascara: true })
-            ;(f.referencias || []).forEach((r, i) => { r.__i = i })
-            for (const r of (f.referencias || [])) {
-              await preencher([`Nome da referência ${r.__i + 1}`, 'Nome da referência', 'Referência'], r.nome, `Referência ${r.__i + 1}`)
-              await preencher([`Telefone da referência ${r.__i + 1}`, 'Telefone da referência'], r.telefone, `Tel. referência ${r.__i + 1}`, { mascara: true })
-            }
+            // Profissão — vínculo primeiro: os demais campos aparecem conforme a escolha.
+            const VINC = { ASSALARIADO: ['ASSALARIADO', 'CLT', 'EMPREGADO'], 'EMPRESÁRIO': ['EMPRESÁRIO', 'SÓCIO', 'PROPRIETÁRIO'], 'AUTÔNOMO': ['AUTÔNOMO', 'AUTONOMO'], APOSENTADO: ['APOSENTADO'], PENSIONISTA: ['PENSIONISTA'], 'FUNCIONÁRIO PÚBLICO': ['FUNCIONÁRIO PÚBLICO', 'SERVIDOR'], 'PROFISSIONAL LIBERAL': ['PROFISSIONAL LIBERAL', 'LIBERAL'] }
+            await preencherOpcoes(['Vínculo empregatício', 'Vinculo empregaticio'], VINC[f.ocupacao] || [f.ocupacao], 'Vínculo empregatício', 'Profissão')
+            await sleep(900)
+            await preencher(['Profissão', 'Profissao', 'Cargo', 'Ocupação'], f.profissao, 'Profissão', { select: !!campoEm('Profissão', ['Profissão'])?.closest('.v-autocomplete, .v-select'), em: 'Profissão' })
+            await preencher(['Renda', 'Renda mensal', 'Salário', 'Renda bruta', 'Valor da renda'], f.renda, 'Renda', { mascara: true, em: 'Profissão' })
+            await preencher(['Data de admissão', 'Admissão', 'Início', 'Desde'], f.admissao, 'Admissão', { mascara: true, em: 'Profissão' })
+            await preencher(['Nome da empresa', 'Empresa', 'Razão social'], f.empresa, 'Empresa', { em: 'Dados da empresa' })
+            await preencher(['Telefone', 'Telefone da empresa'], f.empresaTelefone, 'Telefone da empresa', { mascara: true, em: 'Dados da empresa' })
+            // Referências pessoais
+            const ref = (f.referencias || [])[0]
+            if (ref) {
+              await preencher(['Nome'], ref.nome, 'Referência — nome', { em: 'Referências pessoais' })
+              await preencherOpcoes(['Relação', 'Relacao', 'Grau de relacionamento'], [ref.relacao, 'AMIGO', 'OUTROS'], 'Referência — relação', 'Referências pessoais')
+              await preencher(['Telefone', 'Celular'], ref.telefone, 'Referência — telefone', { mascara: true, em: 'Referências pessoais' })
+            } else await rel('Referência pessoal: a ficha não tem', false)
+            // Referências bancárias
+            const bco = (f.bancos || [])[0]
+            if (bco) {
+              const B = 'Referências bancárias'
+              await preencher(['Banco'], bco.banco, 'Banco', { select: true, em: B })
+              await preencherOpcoes(['Tipo de conta'], [bco.tipoConta, 'CORRENTE'], 'Tipo de conta', B)
+              await preencher(['Agência', 'Agencia'], bco.agencia, 'Agência', { em: B })
+              await preencherNth(B, ['Dígito', 'Digito'], 0, bco.agenciaDigito || '0', 'Dígito da agência')
+              await preencher(['Conta'], bco.conta, 'Conta', { em: B })
+              await preencherNth(B, ['Dígito', 'Digito'], 1, bco.contaDigito || '0', 'Dígito da conta')
+              await preencher(['Cliente desde'], bco.desde, 'Cliente desde', { mascara: true, em: B })
+            } else await rel('Referência bancária: a ficha não tem', false)
             if (ativo.modo === 'analise' && cfg.marcarAceites !== false) {
               await sleep(500)
               const erros = [...document.querySelectorAll('.v-messages__message')].filter(visivel).length
@@ -486,7 +525,7 @@
   const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null) e.setAttribute(k, v) } kids.flat().forEach((c) => c != null && e.append(c)); return e }
   const bg = (msg) => new Promise((r) => chrome.runtime.sendMessage(msg, (resp) => r(resp || { ok: false, error: chrome.runtime.lastError?.message })))
 
-  const MODELO = 'cpf: \nnome: \nnasc: \nsexo: M\ntel: \nemail: \nmae: \npai: \nrg: \nestado civil: \ncep: \nnumero: \ncomplemento: \nrenda: \nocupacao: '
+  const MODELO = 'cpf: \nnome: \nnasc: \nsexo: M\ntel: \nemail: \nmae: \npai: \nrg: \nestado civil: \nescolaridade: \ncep: \nnumero: \ncomplemento: \nrenda: \nocupacao: \nprofissao: \nempresa: \nadmissao: \nreferencia nome: \nreferencia telefone: \nreferencia relacao: \nbanco: \ntipo conta: CORRENTE\nagencia: \nconta: \ncliente desde: '
   let aberto = true, fichas = [], escolhida = null, modo = 'lista', texto = MODELO, busca = '', msg = ''
 
   async function carregar() {
@@ -498,7 +537,7 @@
 
   /** Conversão local (mesmas regras de fandi-core.ts) — para quando a rota ainda não está no ar. */
   function fichaLocal(txt) {
-    const K = { cpf: 'cpf', nome: 'nome', nascimento: 'nasc', nasc: 'nasc', sexo: 'sexo', celular: 'tel', tel: 'tel', telefone: 'tel', email: 'email', 'e-mail': 'email', mae: 'mae', 'mãe': 'mae', pai: 'pai', rg: 'rg', 'estado civil': 'ec', escolaridade: 'esc', cep: 'cep', numero: 'num', 'número': 'num', complemento: 'comp', renda: 'renda', ocupacao: 'ocup', 'ocupação': 'ocup', profissao: 'prof', 'profissão': 'prof', empresa: 'emp' }
+    const K = { cpf: 'cpf', nome: 'nome', nascimento: 'nasc', nasc: 'nasc', sexo: 'sexo', celular: 'tel', tel: 'tel', telefone: 'tel', email: 'email', 'e-mail': 'email', mae: 'mae', 'mãe': 'mae', pai: 'pai', rg: 'rg', 'estado civil': 'ec', escolaridade: 'esc', cep: 'cep', numero: 'num', 'número': 'num', complemento: 'comp', renda: 'renda', ocupacao: 'ocup', 'ocupação': 'ocup', profissao: 'prof', 'profissão': 'prof', empresa: 'emp', 'referencia nome': 'rn', 'referência nome': 'rn', 'referencia telefone': 'rt', 'referência telefone': 'rt', 'referencia relacao': 'rr', 'referência relação': 'rr', banco: 'bco', 'tipo conta': 'btipo', agencia: 'bag', 'agência': 'bag', conta: 'bct', 'cliente desde': 'bdesde', admissao: 'adm', 'admissão': 'adm' }
     const d = {}
     for (const l of txt.split(/\r?\n/)) { const m = /^\s*([^:=]+?)\s*[:=]\s*(.*)$/.exec(l); if (m && K[m[1].toLowerCase()] && m[2].trim()) d[K[m[1].toLowerCase()]] = m[2].trim() }
     const dig = (v) => String(v || '').replace(/\D/g, '')
@@ -511,8 +550,10 @@
       celular: tel.length === 11 ? `(${tel.slice(0, 2)}) ${tel.slice(2, 7)}-${tel.slice(7)}` : tel, email: String(d.email || '').trim().toLowerCase(), mae: up(d.mae), pai: up(d.pai), rg: dig(d.rg) || up(d.rg),
       rgOrgao: '', rgUf: '', rgEmissao: '', estadoCivil: up(d.ec), escolaridade: up(d.esc), nacionalidade: 'Brasil', naturalidade: '', naturalidadeUf: '',
       cep: cep.length === 8 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep, logradouro: '', numero: up(d.num) || 'SN', complemento: up(d.comp) || 'CS', bairro: '', cidade: '', uf: '',
-      tipoResidencia: 'PRÓPRIA', tipoImovel: 'CASA', valorImovel: '700.000,00', residenteDesde: '01/01/2010', padroes: ['tipo de residência (PRÓPRIA)', 'no imóvel desde (01/01/2010)'], ocupacao: up(d.ocup), profissao: up(d.prof), empresa: up(d.emp), empresaTelefone: '', admissao: '',
-      renda: renda > 0 ? renda.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '', referencias: [],
+      tipoResidencia: 'PRÓPRIA', tipoImovel: 'CASA', valorImovel: '700.000,00', residenteDesde: '01/01/2010', padroes: ['tipo de residência (PRÓPRIA)', 'no imóvel desde (01/01/2010)'], ocupacao: up(d.ocup), profissao: up(d.prof), empresa: up(d.emp), empresaTelefone: '', admissao: (d.adm || '').trim(),
+      renda: renda > 0 ? renda.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '',
+      referencias: d.rn ? [{ nome: up(d.rn), telefone: (() => { const t = dig(d.rt); return t.length === 11 ? `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}` : t })(), relacao: up(d.rr) }] : [],
+      bancos: d.bco ? [(() => { const sp = (v) => { const m = /^(\d+)[-.\/](\w)$/.exec(String(v || '').replace(/\s/g, '')); return m ? [m[1], m[2]] : [dig(v), ''] }; const [ag, agd] = sp(d.bag), [ct, ctd] = sp(d.bct); const ds = String(d.bdesde || '').trim(); return { banco: up(d.bco), tipoConta: up(d.btipo) || 'CORRENTE', agencia: ag, agenciaDigito: agd, conta: ct, contaDigito: ctd, desde: /^\d{4}$/.test(ds) ? `01/01/${ds}` : /^\d{1,2}\/\d{4}$/.test(ds) ? `01/${ds.split('/')[0].padStart(2, '0')}/${ds.split('/')[1]}` : ds } })()] : [],
     }
     f.faltando = [['cpf', 'CPF'], ['nome', 'nome'], ['nascimento', 'nascimento'], ['sexo', 'sexo'], ['celular', 'celular'], ['email', 'e-mail'], ['mae', 'nome da mãe'], ['rg', 'RG'], ['estadoCivil', 'estado civil'], ['cep', 'CEP'], ['renda', 'renda'], ['ocupacao', 'ocupação']].filter(([k]) => !f[k]).map(([, n]) => n)
     return f

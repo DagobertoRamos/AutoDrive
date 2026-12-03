@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fandiComplemento, fandiDesde, fandiTipoImovel, fmtCep, fmtCpf, fmtData, fmtFone, fmtMoeda, parseFichaTexto, toFandiFicha } from './fandi-core'
+import { fandiBanco, fandiDesdeTexto, fandiComplemento, fandiDesde, fandiTipoImovel, fmtCep, fmtCpf, fmtData, fmtFone, fmtMoeda, parseFichaTexto, toFandiFicha } from './fandi-core'
 
 describe('fandi-core', () => {
   it('formatos', () => {
@@ -26,6 +26,12 @@ describe('fandi-core', () => {
     expect(fandiTipoImovel('fundos')).toBe('CASA')
   })
 
+  it('referência bancária', () => {
+    expect(fandiBanco({ banco: 'itaú', tipo: 'POUPANCA', agencia: '1234', conta: '12345-6', desde: '03/2015' }))
+      .toEqual({ banco: 'ITAÚ', tipoConta: 'POUPANÇA', agencia: '1234', agenciaDigito: '', conta: '12345', contaDigito: '6', desde: '01/03/2015' })
+    expect(fandiDesdeTexto('2012')).toBe('01/01/2012')
+  })
+
   it('complemento obrigatório', () => {
     expect(fandiComplemento('')).toBe('CS')
     expect(fandiComplemento(null)).toBe('CS')
@@ -43,7 +49,7 @@ describe('fandi-core', () => {
       mae: 'DIVINA RAMOS DA ROCHA', pai: 'JOSE ADAO DA ROCHA', rg: '34003452', cep: '06420-130', numero: '2245', complemento: 'T5 APTO 145', sexo: 'Masculino',
       tipoResidencia: 'PRÓPRIA', tipoImovel: 'CASA', valorImovel: '700.000,00', residenteDesde: '01/01/2010', nacionalidade: 'Brasil',
     })
-    expect(f.faltando).toEqual(['escolaridade', 'cidade de nascimento', 'UF de nascimento', 'órgão emissor', 'UF do RG', 'emissão do RG', 'estado civil', 'renda', 'ocupação'])
+    expect(f.faltando).toEqual(['escolaridade', 'cidade de nascimento', 'UF de nascimento', 'órgão emissor', 'UF do RG', 'emissão do RG', 'estado civil', 'renda', 'ocupação', 'referência pessoal', 'referência bancária'])
     expect(f.padroes).toEqual(['tipo de residência (PRÓPRIA)', 'no imóvel desde (01/01/2010)'])
   })
 

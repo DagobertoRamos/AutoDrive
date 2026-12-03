@@ -135,6 +135,8 @@ export const COMMON_REQUIRED: Record<PersonType, string[]> = {
     'celular', 'email',
     'cep', 'logradouro', 'numero', 'bairro', 'cidade', 'estado', 'tipoResidencia', 'tempoResidenciaMeses',
     'occupation', 'profissao', 'renda',
+    // Exigidos no FANDI (Renda e Referências).
+    'referencias', 'referenciasBancarias',
   ],
   PJ: [
     'razaoSocial', 'cnpj', 'dataFundacao', 'naturezaJuridica', 'atividade', 'faturamentoMensal', 'faturamentoAnual',
