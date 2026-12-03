@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildCrmRecord, intoBusinessHours, mapUnidasStage, nextStep, normalizeSnapshot, parseBrl,
-  phoneE164Digits, renderTemplate, sanitizeTemplates, DEFAULT_TEMPLATES, fmtSp,
+  phoneE164Digits, renderTemplate, sanitizeTemplates, DEFAULT_TEMPLATES, fmtSp, proximoContatoUnidas,
 } from '@/lib/integrations/unidas-crm-core'
 
 // 24/11/2026 é terça. 17:03 em SP = 20:03 UTC.
@@ -88,9 +88,13 @@ describe('cadência', () => {
 })
 
 describe('registro para o CRM', () => {
+  it('próximo contato na Unidas: dia seguinte às 23:00, inclusive virando o mês', () => {
+    expect(proximoContatoUnidas(new Date('2026-11-30T23:30:00Z'))).toBe('01/12 23:00') // 30/11 20:30 SP
+    expect(proximoContatoUnidas(new Date('2026-12-01T01:30:00Z'))).toBe('01/12 23:00') // ainda 30/11 22:30 em SP
+  })
   it('resume contato, interesse e próximo passo', () => {
     const next = nextStep('WHATSAPP_ENVIADO', 0, terca1703)
     const r = buildCrmRecord({ now: terca1703, result: 'WHATSAPP_ENVIADO', templateTitle: 'Carro já vendido', snapshot: { veiculo: 'Onix MT 1.0 4P', valorAnunciado: 61990, veiculoVendido: true }, observacao: 'prefere contato à noite', next })
-    expect(r).toBe('24/11 17:03 – WhatsApp enviado (Carro já vendido). Interesse: Onix MT 1.0 4P – R$ 61.990,00 (unidade vendida; oferecidas alternativas). Obs.: prefere contato à noite. Próximo passo: Nova tentativa (+2h) em 25/11 09:00.')
+    expect(r).toBe('24/11 17:03 – WhatsApp enviado (Carro já vendido). Interesse: Onix MT 1.0 4P – R$ 61.990,00 (unidade vendida; oferecidas alternativas). Obs.: prefere contato à noite. Próximo contato: Ligação em 25/11 23:00.')
   })
 })

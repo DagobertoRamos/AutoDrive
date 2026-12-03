@@ -282,6 +282,14 @@ export function nextStep(result: ContactResult, tentativasSemResposta: number, n
   }
 }
 
+/** Dia seguinte (fuso de SP) às 23:00, no formato dd/mm 23:00. */
+export function proximoContatoUnidas(now: Date): string {
+  const p = spParts(now)
+  const d = new Date(Date.UTC(p.y, p.m, p.d + 1))
+  const z = (n: number) => String(n).padStart(2, '0')
+  return `${z(d.getUTCDate())}/${z(d.getUTCMonth() + 1)} 23:00`
+}
+
 export function fmtSp(t: Date): string {
   const p = spParts(t)
   const z = (n: number) => String(n).padStart(2, '0')
@@ -306,6 +314,8 @@ export function buildCrmRecord(a: {
   }
   const obs = a.observacao?.replace(/\s+/g, ' ').trim()
   if (obs) parts.push(`Obs.: ${obs.slice(0, 400)}${/[.!?]$/.test(obs) ? '' : '.'}`)
-  parts.push(a.next ? `Próximo passo: ${a.next.title} em ${fmtSp(a.next.dueAt)}.` : (a.result === 'SEM_INTERESSE' ? 'Cliente sem interesse: encerrar.' : 'Cadência encerrada: mover para Stand By.'))
+  // Na Unidas o agendamento é sempre Ligação no dia seguinte às 23:00 (regra do
+  // vendedor); a cadência interna do AutoDrive segue nas tarefas.
+  parts.push(a.next ? `Próximo contato: Ligação em ${proximoContatoUnidas(a.now)}.` : (a.result === 'SEM_INTERESSE' ? 'Cliente sem interesse: encerrar.' : 'Cadência encerrada: mover para Stand By.'))
   return parts.join(' ')
 }
