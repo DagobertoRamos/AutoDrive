@@ -458,7 +458,8 @@
           if (v.estoque) await escolherNativo(campo(['Estoque/Faturamento', 'estoque/faturamento']), v.estoque, 'Estoque/Faturamento', { exata: true })
           else await rel('Estoque/Faturamento: escolha RAC (Unidas) ou FLEET (Ouro Verde)', false)
           const marcaSel = document.getElementById('opo_slctMarca') || campo(['Marca'])
-          if (await escolherNativo(marcaSel, v.marca, 'Marca', { exata: true })) {
+          const MARCA = { VW: 'VOLKSWAGEN', VOLKS: 'VOLKSWAGEN', GM: 'CHEVROLET', CHEVY: 'CHEVROLET', MERCEDES: 'MERCEDES-BENZ', 'MERCEDES BENZ': 'MERCEDES-BENZ', CHERY: 'CAOA CHERY' }
+          if (await escolherNativo(marcaSel, MARCA[v.marca] || v.marca, 'Marca', { exata: true })) {
             const modeloSel = document.getElementById('opo_slctModelo') || campo(['Modelo'])
             if (await escolherNativo(modeloSel, `${v.modelo} ${v.versao}`, 'Modelo')) {
               const versaoSel = document.getElementById('opo_slctVersao') || campo(['Versão', 'Versao'])
@@ -467,6 +468,7 @@
           }
           await preencher(['Valor do veículo', 'Valor do veiculo'], v.valor, 'Valor do veículo', { mascara: true })
           await preencher(['Valor da entrada (R$)', 'Valor da entrada'], v.entrada, 'Valor da entrada', { mascara: true })
+          if (v.entradaEnquadrada) await rel(`Entrada enquadrada em 20%: R$ ${v.entrada} (cliente informou ${v.entradaReal ? 'R$ ' + v.entradaReal : 'nada'})`, false)
           await preencher(['Quilometragem'], v.km, 'Quilometragem (km)', { mascara: true })
           await preencher(['Placa'], v.placa, 'Placa')
           await preencher(['Cor'], v.cor, 'Cor')
@@ -615,7 +617,7 @@
   const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null) e.setAttribute(k, v) } kids.flat().forEach((c) => c != null && e.append(c)); return e }
   const bg = (msg) => new Promise((r) => chrome.runtime.sendMessage(msg, (resp) => r(resp || { ok: false, error: chrome.runtime.lastError?.message })))
 
-  const MODELO = 'cpf: \nnome: \nnasc: \nsexo: M\ntel: \nemail: \nmae: \npai: \nrg: \nestado civil: \nescolaridade: \ncep: \nnumero: \ncomplemento: \nrenda: \nocupacao: \nprofissao: \nempresa: \ntelefone empresa: \nramo de atividade: \nadmissao: \nreferencia nome: \nreferencia telefone: \nreferencia relacao: \nbanco: \ntipo conta: CORRENTE\nagencia: \nconta: \ncliente desde: \nmarca: \nmodelo: \nversao: \nano: 2025/2025\nkm: \nplaca: \ncor: \nvalor do veiculo: \nentrada: '
+  const MODELO = 'cpf: \nnome: \nnasc: \nsexo: M\ntel: \nemail: \nmae: \npai: \nrg: \nestado civil: \nescolaridade: \ncep: \nnumero: \ncomplemento: \nrenda: \nocupacao: \nprofissao: \nempresa: \ntelefone empresa: \nramo de atividade: \nadmissao: \nreferencia nome: \nreferencia telefone: \nreferencia relacao: \nbanco: \ntipo conta: CORRENTE\nagencia: \nconta: \ncliente desde: \nmarca: \nmodelo: \nversao: \nano: 2025/2025\nkm: \nplaca: \ncor: \nvalor do veiculo: \nentrada (vazio = 20%): '
   let estoquePainel = 'RAC', aberto = true, fichas = [], escolhida = null, modo = 'lista', texto = MODELO, busca = '', msg = ''
 
   async function carregar() {
@@ -627,7 +629,7 @@
 
   /** Conversão local (mesmas regras de fandi-core.ts) — para quando a rota ainda não está no ar. */
   function fichaLocal(txt) {
-    const K = { cpf: 'cpf', nome: 'nome', nascimento: 'nasc', nasc: 'nasc', sexo: 'sexo', celular: 'tel', tel: 'tel', telefone: 'tel', email: 'email', 'e-mail': 'email', mae: 'mae', 'mãe': 'mae', pai: 'pai', rg: 'rg', 'estado civil': 'ec', escolaridade: 'esc', cep: 'cep', numero: 'num', 'número': 'num', complemento: 'comp', renda: 'renda', ocupacao: 'ocup', 'ocupação': 'ocup', profissao: 'prof', 'profissão': 'prof', empresa: 'emp', ramo: 'ramo', 'ramo de atividade': 'ramo', marca: 'vmarca', modelo: 'vmodelo', versao: 'vversao', 'versão': 'vversao', ano: 'vano', km: 'vkm', placa: 'vplaca', cor: 'vcor', 'valor do veiculo': 'vvalor', 'valor do veículo': 'vvalor', entrada: 'ventrada', 'telefone empresa': 'etel', 'telefone da empresa': 'etel', 'referencia nome': 'rn', 'referência nome': 'rn', 'referencia telefone': 'rt', 'referência telefone': 'rt', 'referencia relacao': 'rr', 'referência relação': 'rr', banco: 'bco', 'tipo conta': 'btipo', agencia: 'bag', 'agência': 'bag', conta: 'bct', 'cliente desde': 'bdesde', admissao: 'adm', 'admissão': 'adm' }
+    const K = { cpf: 'cpf', nome: 'nome', nascimento: 'nasc', nasc: 'nasc', sexo: 'sexo', celular: 'tel', tel: 'tel', telefone: 'tel', email: 'email', 'e-mail': 'email', mae: 'mae', 'mãe': 'mae', pai: 'pai', rg: 'rg', 'estado civil': 'ec', escolaridade: 'esc', cep: 'cep', numero: 'num', 'número': 'num', complemento: 'comp', renda: 'renda', ocupacao: 'ocup', 'ocupação': 'ocup', profissao: 'prof', 'profissão': 'prof', empresa: 'emp', ramo: 'ramo', 'ramo de atividade': 'ramo', marca: 'vmarca', modelo: 'vmodelo', versao: 'vversao', 'versão': 'vversao', ano: 'vano', km: 'vkm', placa: 'vplaca', cor: 'vcor', 'valor do veiculo': 'vvalor', 'valor do veículo': 'vvalor', entrada: 'ventrada', 'entrada (vazio = 20%)': 'ventrada', 'telefone empresa': 'etel', 'telefone da empresa': 'etel', 'referencia nome': 'rn', 'referência nome': 'rn', 'referencia telefone': 'rt', 'referência telefone': 'rt', 'referencia relacao': 'rr', 'referência relação': 'rr', banco: 'bco', 'tipo conta': 'btipo', agencia: 'bag', 'agência': 'bag', conta: 'bct', 'cliente desde': 'bdesde', admissao: 'adm', 'admissão': 'adm' }
     const d = {}
     for (const l of txt.split(/\r?\n/)) { const m = /^\s*([^:=]+?)\s*[:=]\s*(.*)$/.exec(l); if (m && K[m[1].toLowerCase()] && m[2].trim()) d[K[m[1].toLowerCase()]] = m[2].trim() }
     const dig = (v) => String(v || '').replace(/\D/g, '')
@@ -646,7 +648,13 @@
         anoFabricacao: Number(String(d.vano || '').split('/')[0]) || null, anoModelo: Number(String(d.vano || '').split('/')[1] || String(d.vano || '').split('/')[0]) || null,
         marca: up(d.vmarca), modelo: up(d.vmodelo), versao: up(d.vversao), titulo: up([d.vmarca, d.vmodelo, d.vversao].filter(Boolean).join(' ')),
         valor: (() => { const n = Number(String(d.vvalor || '').replace(/\./g, '').replace(',', '.')); return n > 0 ? n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '' })(),
-        entrada: (() => { const n = Number(String(d.ventrada || '').replace(/\./g, '').replace(',', '.')); return n > 0 ? n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '' })(),
+        ...(() => {
+          // Entrada: a real quando ≥ 20% do valor; menor ou vazia → 20% do valor (enquadramento).
+          const br = (n) => n > 0 ? n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''
+          const n = (x) => { const t = String(x || '').replace(/[^\d.,]/g, ''); return Number(t.replace(/\./g, '').replace(',', '.')) || 0 }
+          const v = n(d.vvalor), e = n(d.ventrada), min = Math.ceil(v * 0.2 * 100) / 100, enq = v > 0 && e < min
+          return { entrada: br(enq ? min : e), entradaReal: br(e), entradaEnquadrada: enq }
+        })(),
         km: dig(d.vkm), placa: up(d.vplaca).replace(/[^A-Z0-9]/g, ''), cor: up(d.vcor), chassi: '', renavam: '',
       } : null,
       renda: renda > 0 ? renda.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '',

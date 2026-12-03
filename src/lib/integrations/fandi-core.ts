@@ -80,12 +80,26 @@ export interface FandiVeiculo {
   versao: string
   titulo: string
   valor: string            // 1.234,56 — valor da ficha (o que o cliente simulou)
+  /** Entrada lançada no FANDI: a real quando ≥ 20% do valor; senão 20% do valor (regra do Beto, 03/12/2026). */
   entrada: string
+  /** Entrada que o cliente informou (para o relatório quando houve enquadramento). */
+  entradaReal: string
+  entradaEnquadrada: boolean
   km: string
   placa: string
   cor: string
   chassi: string
   renavam: string
+}
+
+const num = (v: unknown) => { const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\d.,-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0 }
+
+/** Entrada mínima de 20% do valor do veículo (enquadramento). */
+export function fandiEntrada(valor: unknown, entrada: unknown): { entrada: string; entradaReal: string; entradaEnquadrada: boolean } {
+  const v = num(valor), e = num(entrada)
+  const minimo = Math.ceil(v * 0.2 * 100) / 100
+  const enq = v > 0 && e < minimo
+  return { entrada: fmtMoeda(enq ? minimo : e), entradaReal: fmtMoeda(e), entradaEnquadrada: enq }
 }
 
 /** Ficha (proposal) + veículo do AutoDrive → tela "Dados do veículo" do FANDI. */
@@ -106,7 +120,7 @@ export function toFandiVeiculo(
     versao: upper(v?.version),
     titulo: upper(titulo),
     valor: fmtMoeda(proposal.vehicleValue),
-    entrada: fmtMoeda(proposal.downPayment),
+    ...fandiEntrada(proposal.vehicleValue, proposal.downPayment),
     km: v?.km ? String(Math.round(v.km)) : '',
     placa,
     cor: upper(v?.color),
