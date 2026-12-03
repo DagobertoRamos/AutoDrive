@@ -48,6 +48,10 @@ export interface FandiFicha {
   /** Campos em que a regra padrão do Beto foi usada porque a ficha não tinha o dado. */
   padroes: string[]
   ocupacao: string
+  /** Pessoa/parente politicamente exposto: 'SIM' | 'NAO'. */
+  pep: 'SIM' | 'NAO'
+  /** Ramo de atividade (FANDI): AGROPECUÁRIA | COMÉRCIO | INDÚSTRIA | PRESTAÇÃO DE SERVIÇOS. */
+  ramo: string
   profissao: string
   empresa: string
   empresaTelefone: string
@@ -130,8 +134,10 @@ export function fandiDesde(meses: unknown, hoje = new Date()): string {
   return `01/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`
 }
 
+// Vínculo empregatício do FANDI: APOSENTADO, ASSALARIADO, AUTÔNOMO, EMPRESÁRIO,
+// FUNCIONÁRIO PÚBLICO, PRODUTOR RURAL, PROFISSIONAL LIBERAL.
 const OCUPACAO: Record<string, string> = {
-  CLT: 'ASSALARIADO', ASSALARIADO: 'ASSALARIADO', EMPRESARIO: 'EMPRESÁRIO', AUTONOMO: 'AUTÔNOMO', APOSENTADO: 'APOSENTADO',
+  APOSENTADO_PENSIONISTA: 'APOSENTADO', CLT: 'ASSALARIADO', ASSALARIADO: 'ASSALARIADO', EMPRESARIO: 'EMPRESÁRIO', AUTONOMO: 'AUTÔNOMO', APOSENTADO: 'APOSENTADO',
   PENSIONISTA: 'PENSIONISTA', FUNCIONARIO_PUBLICO: 'FUNCIONÁRIO PÚBLICO', PROFISSIONAL_LIBERAL: 'PROFISSIONAL LIBERAL',
 }
 
@@ -174,20 +180,22 @@ export function toFandiFicha(p: Record<string, unknown>, codigo: string | null =
     residenteDesde: fmtData(p.residenteDesde) || fandiDesde(p.tempoResidenciaMeses) || FANDI_DEFAULTS.residenteDesde,
     padroes: [],
     ocupacao: OCUPACAO[fold(clean(p.occupation ?? p.ocupacao))] ?? upper(p.occupation ?? p.ocupacao),
+    ramo: fandiRamo(p.atividade),
+    pep: fold(clean(p.pep)) === 'SIM' ? 'SIM' : 'NAO',
     profissao: upper(p.profissao ?? p.cargo),
     empresa: upper(p.empresaNome ?? p.empresa),
     empresaTelefone: fmtFone(p.empresaTelefone),
     admissao: fmtData(p.dataAdmissao ?? p.admissao),
     renda: fmtMoeda(p.renda),
     bancos: (Array.isArray(p.referenciasBancarias) ? (p.referenciasBancarias as Record<string, unknown>[]) : []).slice(0, 2).map(fandiBanco).filter((b) => b.banco),
-    referencias: refs.slice(0, 3).map((r) => ({ nome: upper(r?.nome), telefone: fmtFone(r?.telefone), relacao: upper(r?.relacao) })).filter((r) => r.nome),
+    referencias: refs.slice(0, 3).map((r) => ({ nome: upper(r?.nome), telefone: fmtFone(r?.telefone), relacao: fandiRelacao(r?.relacao) })).filter((r) => r.nome),
     faltando: [],
   }
   const need: [keyof FandiFicha, string][] = [
     ['cpf', 'CPF'], ['nome', 'nome'], ['nascimento', 'nascimento'], ['sexo', 'sexo'], ['celular', 'celular'], ['email', 'e-mail'],
     ['mae', 'nome da mãe'], ['pai', 'nome do pai'], ['escolaridade', 'escolaridade'], ['naturalidade', 'cidade de nascimento'], ['naturalidadeUf', 'UF de nascimento'],
     ['rg', 'RG'], ['rgOrgao', 'órgão emissor'], ['rgUf', 'UF do RG'], ['rgEmissao', 'emissão do RG'], ['estadoCivil', 'estado civil'], ['cep', 'CEP'],
-    ['renda', 'renda'], ['ocupacao', 'ocupação'],
+    ['renda', 'renda'], ['ocupacao', 'ocupação'], ['ramo', 'ramo de atividade'],
   ]
   f.faltando = need.filter(([k]) => !f[k]).map(([, label]) => label)
   if (!f.referencias.length) f.faltando.push('referência pessoal')
@@ -199,7 +207,22 @@ export function toFandiFicha(p: Record<string, unknown>, codigo: string | null =
   return f
 }
 
-const TIPO_CONTA: Record<string, string> = { CORRENTE: 'CORRENTE', POUPANCA: 'POUPANÇA', SALARIO: 'SALÁRIO' }
+const TIPO_CONTA: Record<string, string> = { CORRENTE: 'Corrente', POUPANCA: 'Poupança', SALARIO: 'Salário' }
+
+/** Relação da referência pessoal (FANDI: AMIGO | PARENTE). */
+export function fandiRelacao(v: unknown): 'AMIGO' | 'PARENTE' {
+  return /(parent|m[aã]e|pai|irm|tio|tia|prim|filh|av[oóô]|esposa|esposo|marido|mulher|c[oô]njuge|sogr|cunhad|genro|nora|sobrinh|neto|neta)/i.test(String(v ?? '')) ? 'PARENTE' : 'AMIGO'
+}
+
+/** Ramo de atividade (FANDI) a partir do texto livre da ficha. */
+export function fandiRamo(v: unknown): string {
+  const t = fold(clean(v))
+  if (!t) return ''
+  if (/AGRO|RURAL|FAZENDA|PECUAR|AGRIC/.test(t)) return 'AGROPECUÁRIA'
+  if (/INDUST|FABRIC|MANUFAT|METALUR/.test(t)) return 'INDÚSTRIA'
+  if (/COMERC|LOJA|VAREJ|ATACAD|REVENDA|SUPERMERC|MERCADO/.test(t)) return 'COMÉRCIO'
+  return 'PRESTAÇÃO DE SERVIÇOS'
+}
 
 /** "1234-5" → ["1234", "5"]; sem hífen, o dígito fica vazio. */
 function splitDigito(v: unknown): [string, string] {

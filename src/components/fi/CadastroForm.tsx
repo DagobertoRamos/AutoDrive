@@ -60,7 +60,7 @@ const PF_LAYOUT: Layout[] = [
   { title: 'Filiação', keys: ['nomeMae', 'nomePai'], wide: ['nomeMae', 'nomePai'] },
   { title: 'Contato', keys: ['celular', 'email', 'telefoneFixo'] },
   { title: 'Endereço residencial', keys: ['cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'estado', 'tipoResidencia', 'tempoResidenciaMeses', 'valorAluguel'], wide: ['logradouro'] },
-  { title: 'Ocupação e renda', keys: ['occupation', 'profissao', 'renda', 'comprovanteRenda', 'numeroBeneficio', 'outrasRendas'] },
+  { title: 'Ocupação e renda', keys: ['occupation', 'profissao', 'atividade', 'renda', 'comprovanteRenda', 'numeroBeneficio', 'outrasRendas'] },
   { title: 'Empresa onde trabalha', keys: ['empresaCnpj', 'empresaNome', 'cargo', 'dataAdmissao', 'participacaoEmpresa', 'empresaTelefone', 'empresaCep', 'empresaLogradouro', 'empresaNumero', 'empresaComplemento', 'empresaBairro', 'empresaCidade', 'empresaEstado'], wide: ['empresaNome', 'empresaLogradouro'], show: (v) => ['CLT', 'EMPRESARIO', 'AUTONOMO'].includes(String(v.occupation ?? '')) },
   { title: 'Cônjuge', keys: ['conjugeNome', 'conjugeCpf', 'conjugeDataNascimento', 'conjugeOcupacao', 'conjugeRenda', 'conjugeCelular'], wide: ['conjugeNome'], show: (v) => COM_CONJUGE.includes(String(v.estadoCivil ?? '')) },
   { title: 'Patrimônio e referências', keys: ['patrimonio', 'referenciasBancarias', 'referencias'] },

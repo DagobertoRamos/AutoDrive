@@ -59,7 +59,7 @@ export const FIELDS: FieldDef[] = [
   { key: 'nomeFantasia', label: 'Nome fantasia', group: 'EMPRESA', for: 'PJ' },
   { key: 'dataFundacao', label: 'Data de constituição', group: 'EMPRESA', for: 'PJ' },
   { key: 'naturezaJuridica', label: 'Natureza jurídica', group: 'EMPRESA', for: 'PJ' },
-  { key: 'atividade', label: 'Ramo / atividade', group: 'EMPRESA', for: 'PJ' },
+  { key: 'atividade', label: 'Ramo / atividade', group: 'EMPRESA', for: 'AMBOS' }, // PF: ramo de atividade de onde trabalha (FANDI exige)
   { key: 'inscricaoEstadual', label: 'Inscrição estadual', group: 'EMPRESA', for: 'PJ' },
   { key: 'capitalSocial', label: 'Capital social', group: 'EMPRESA', for: 'PJ' },
   { key: 'faturamentoMensal', label: 'Faturamento médio mensal', group: 'EMPRESA', for: 'PJ', sensitive: true },
@@ -134,7 +134,7 @@ export const COMMON_REQUIRED: Record<PersonType, string[]> = {
     'rg', 'rgOrgao', 'rgUf', 'rgDataEmissao', 'nomeMae', 'nomePai',
     'celular', 'email',
     'cep', 'logradouro', 'numero', 'bairro', 'cidade', 'estado', 'tipoResidencia', 'tempoResidenciaMeses',
-    'occupation', 'profissao', 'renda',
+    'occupation', 'profissao', 'atividade', 'renda',
     // Exigidos no FANDI (Renda e Referências).
     'referencias', 'referenciasBancarias',
   ],

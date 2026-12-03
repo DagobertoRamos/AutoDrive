@@ -7,7 +7,7 @@ const pf = {
   nacionalidade: 'Brasileira', naturalidade: 'São Paulo', naturalidadeUf: 'SP', escolaridade: 'MEDIO', pep: 'NAO', rg: '123456789', rgOrgao: 'SSP', rgUf: 'SP',
   rgDataEmissao: new Date('2010-01-01'), nomeMae: 'Maria Silva', nomePai: 'NÃO DECLARADO', celular: '11999999999', email: 'joao@exemplo.com',
   cep: '06400000', logradouro: 'Rua A', numero: '10', bairro: 'Centro', cidade: 'Barueri', estado: 'SP', tipoResidencia: 'PROPRIA', tempoResidenciaMeses: 0,
-  occupation: 'APOSENTADO_PENSIONISTA', profissao: 'Aposentado', renda: '5000.00', numeroBeneficio: '1234567890',
+  occupation: 'APOSENTADO_PENSIONISTA', profissao: 'Aposentado', atividade: 'Serviços', renda: '5000.00', numeroBeneficio: '1234567890',
   referencias: [{ nome: 'Ana', telefone: '11988887777', relacao: 'Irmã' }], referenciasBancarias: [{ banco: 'Itaú', tipo: 'CORRENTE', agencia: '1234', conta: '12345-6', desde: '01/2015' }],
 }
 
