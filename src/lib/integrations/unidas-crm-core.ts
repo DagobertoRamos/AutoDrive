@@ -95,6 +95,7 @@ const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCas
 export function mapUnidasStage(etapa: string | null | undefined): LeadStatusCode {
   const s = sem(String(etapa ?? ''))
   if (!s) return 'ASSIGNED'
+  if (s.includes('resgate')) return 'LOST' // finalizado pelo vendedor: foi para a fila de Resgate
   if (s.includes('aguardando contato')) return 'ASSIGNED'
   if (s.includes('qualifica') || s.includes('atendimento')) return 'WORKING'
   if (s.includes('negocia')) return 'QUALIFIED'

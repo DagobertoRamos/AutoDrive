@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acaoDeInteracao, acaoDeTarefa, acaoDeVisita, amanha23h, aplicarResultado, quandoValido, MAX_TENTATIVAS } from '@/lib/integrations/unidas-fila-core'
+import { acaoDeEncerramento, motivoUnidas, acaoDeInteracao, acaoDeTarefa, acaoDeVisita, amanha23h, aplicarResultado, quandoValido, MAX_TENTATIVAS } from '@/lib/integrations/unidas-fila-core'
 
 const qua22h = new Date('2026-12-03T01:00:00Z') // 02/12 22:00 SP
 
@@ -54,5 +54,27 @@ describe('resultado', () => {
     for (let i = 0; i < MAX_TENTATIVAS; i++) ({ fila, desistiu } = aplicarResultado(fila, a.id, false, 'falhou'))
     expect(fila).toEqual([])
     expect(desistiu?.tentativas).toBe(MAX_TENTATIVAS)
+  })
+})
+
+
+describe('lead perdido no AutoDrive → finaliza na Ficha Única', () => {
+  it('de-para dos motivos', () => {
+    expect(motivoUnidas('LOST', 'Sem resposta')).toBe('Cliente parou de responder')
+    expect(motivoUnidas('LOST', 'Preço')).toBe('Condição de pagamento não atende')
+    expect(motivoUnidas('LOST', 'Financiamento não aprovado')).toBe('Condição de pagamento não atende')
+    expect(motivoUnidas('LOST', 'Veículo vendido')).toBe('Estoque não atende')
+    expect(motivoUnidas('DISCARDED', 'Número inválido')).toBe('Telefone não existe')
+    expect(motivoUnidas('DISCARDED', 'Teste / spam')).toBe('Anúncio Falso')
+    expect(motivoUnidas('RECYCLED', 'Aguardando crédito')).toBe('Vou fazer contato futuro')
+    expect(motivoUnidas('LOST', 'Outro')).toBe('Cliente parou de responder')
+  })
+  it('👎 no pendente + finalizar com texto mínimo e sem citar o sistema', () => {
+    const a = acaoDeEncerramento({ outcome: 'LOST', reason: 'Sem resposta' }, qua22h)!
+    expect(a).toMatchObject({ origem: 'ENCERRAMENTO', contato: 'NAO', agendar: null })
+    expect(a.finalizar!.motivo).toBe('Cliente parou de responder')
+    expect(a.finalizar!.texto.length).toBeGreaterThanOrEqual(30)
+    expect(a.finalizar!.texto).not.toMatch(/autodrive/i)
+    expect(acaoDeEncerramento({ outcome: 'CONVERTED' }, qua22h)).toBe(null)
   })
 })

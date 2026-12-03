@@ -9,7 +9,7 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { notify } from '@/services/notification.service'
 import {
-  type UnidasAcao, acaoDeInteracao, acaoDeTarefa, acaoDeVisita, aplicarResultado, contatoDoTipo, parseFila,
+  type UnidasAcao, acaoDeEncerramento, acaoDeInteracao, acaoDeTarefa, acaoDeVisita, aplicarResultado, contatoDoTipo, parseFila,
 } from '@/lib/integrations/unidas-fila-core'
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
@@ -45,6 +45,11 @@ export async function enfileirarTarefa(tenantId: string, leadId: string, t: { ty
 
 export async function enfileirarVisita(tenantId: string, leadId: string, v: { scheduledAt: Date; objective?: string | null; notes?: string | null; vehicleRef?: string | null }) {
   try { await empurrar(tenantId, leadId, acaoDeVisita(v, new Date())) } catch (e) { console.error('[unidas-fila] visita', e) }
+}
+
+/** Lead perdido/desqualificado/reciclado no AutoDrive → finaliza na Ficha Única. */
+export async function enfileirarEncerramento(tenantId: string, leadId: string, e: { outcome: string; reason?: string | null; note?: string | null }) {
+  try { await empurrar(tenantId, leadId, acaoDeEncerramento(e, new Date())) } catch (err) { console.error('[unidas-fila] encerramento', err) }
 }
 
 /** Para a extensão: todas as ações pendentes do tenant, mais antigas primeiro. */

@@ -1,3 +1,4 @@
+import { enfileirarEncerramento } from '@/lib/integrations/unidas-fila'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { ensureLeadOriginVehicle } from '@/lib/crm/lead-vehicles'
@@ -481,6 +482,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       }).catch(() => {})
     }
     await createSafeAuditLog({ userId: user.id, tenantId, action: 'UPDATE', entity: 'MarketingLead', entityId: updated.id, userName: user.name, userRole: user.role })
+    // lead da Unidas marcado como perdido/descartado/reciclado: finaliza também na Ficha Única
+    if (statusChanges && nextStatus && ['LOST', 'DISCARDED', 'RECYCLED'].includes(nextStatus)) {
+      await enfileirarEncerramento(tenantId, id, { outcome: nextStatus, reason: String(body.lostReason ?? '').trim() || null })
+    }
     // Perdido + loja com Mesa SDR → volta para o resgate do SDR.
     const rescuedToSdr = statusChanges && nextStatus === 'LOST'
       ? await rescueLostLeadToSdr({ tenantId, leadId: id, reason: String(body.lostReason ?? ''), actor: { id: user.id, name: user.name } })

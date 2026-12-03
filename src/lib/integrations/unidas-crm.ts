@@ -180,6 +180,10 @@ export async function upsertUnidasLead(tenantId: string, s: UnidasLeadSnapshot, 
   let created = false
   if (existing) {
     const meta = asObj(existing.metadata)
+    // encerrado no AutoDrive (perdido/ganho): a leitura da Ficha Única não reabre
+    // enquanto a Unidas ainda mostra uma etapa em andamento
+    const ENCERRADOS = ['LOST', 'DISCARDED', 'RECYCLED', 'CONVERTED']
+    if (base.status && ENCERRADOS.includes(existing.status) && !ENCERRADOS.includes(base.status)) delete base.status
     // a lista mostrou mudança de etapa: relê a ficha (histórico novo)
     const mudouEtapa = !!(opts.partial && s.etapa && meta.etapa && s.etapa !== meta.etapa)
     await prisma.marketingLead.update({
