@@ -9,6 +9,7 @@
 
 import { SiteLeadPhotos } from '@/components/crm/SiteLeadPhotos'
 import { LeadVehicleInterests } from '@/components/crm/LeadVehicleInterests'
+import { WhatsAppPhone } from '@/components/crm/WhatsAppPhone'
 import Link from 'next/link'
 import { use, useCallback, useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
@@ -288,7 +289,7 @@ function SummaryTab({ leadId, lead, workspace, tasks, interactions, timeline, re
           <h3 className="mb-3 text-sm font-semibold text-gray-900 dark:text-white">Dados do lead</h3>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[12px]">
             {[['Cliente', lead.name],['Telefone', lead.phone],['E-mail', lead.email],['Origem', sourceLabelOf(settings, lead.source)],['Criado em', fmtDT(lead.createdAt)],['Responsável', lead.assignedToUserName],['Unidade', lead.unitName],['Cliente vinculado', relations.customer?.name]].map(([k, v]) => (
-              <div key={String(k)}><dt className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">{k === 'Origem' ? <WithHint text={opsText('ORIGEM')}>{k}</WithHint> : k}</dt><dd className="text-gray-700 dark:text-gray-300 truncate">{v ?? '—'}</dd></div>
+              <div key={String(k)}><dt className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">{k === 'Origem' ? <WithHint text={opsText('ORIGEM')}>{k}</WithHint> : k}</dt><dd className="text-gray-700 dark:text-gray-300 truncate">{k === 'Telefone' ? <WhatsAppPhone phone={lead.phone} /> : (v ?? '—')}</dd></div>
             ))}
           </dl>
           {lead.notes && <div className="mt-3 rounded-lg bg-gray-50 p-3 text-[12px] text-gray-600 dark:bg-slate-800 dark:text-gray-300">{lead.notes}</div>}
