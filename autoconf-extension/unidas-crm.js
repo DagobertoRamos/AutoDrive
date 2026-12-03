@@ -579,6 +579,14 @@
   const avisoSucesso = () => [...document.querySelectorAll('mat-snack-bar-container, .mat-mdc-snack-bar-container, simple-snack-bar, .toast, .swal2-popup')]
     .map((e) => e.innerText || '').find((t) => /sucesso|registrad/i.test(t)) || null
 
+  /** Confirmação "Atenção – Deseja inserir uma ação? SIM / NÃO" que a Unidas abre ao salvar. */
+  async function confirmarSim(ms = 10_000) {
+    const sim = await esperarEl(() => [...document.querySelectorAll('.cdk-overlay-pane.mat-mdc-dialog-panel, mat-dialog-container')].filter(visivel)
+      .map((d) => [...d.querySelectorAll('button')].find((b) => /^(SIM|Confirmar|OK)$/i.test(b.innerText.trim()) && !b.disabled)).find(Boolean) || null, ms)
+    if (sim) { sim.click(); await espera(800); return true }
+    return false
+  }
+
   async function executarAcao(acao) {
     if (/\/login/.test(location.pathname)) return { deslogado: true }
     const m = location.pathname.match(/\/crm\/lead\/(\d+)/)
@@ -651,8 +659,12 @@
       if (!salvar) return { ok: false, erro: 'botão de salvar não encontrado' }
       if (salvar.disabled) return { ok: false, erro: 'a Unidas não liberou o salvar (campo obrigatório vazio)' }
       salvar.click()
-      const salvo = await esperarEl(() => avisoSucesso() || (![...document.querySelectorAll('app-registro-contato')].some((f) => visivel(f) && f.querySelector('mat-select[formcontrolname="formaContato"]')) ? true : null), 15_000)
-      if (!salvo) return { ok: false, erro: 'a Unidas não confirmou o agendamento' }
+      await confirmarSim()
+      // confere no histórico: agendamento novo com a data/hora escolhidas
+      const z = (n) => String(n).padStart(2, '0')
+      const alvoTxt = `${z(quando.getDate())}/${z(quando.getMonth() + 1)}/${quando.getFullYear()} ${z(quando.getHours())}:${z(quando.getMinutes())}`
+      const salvo = await esperarEl(() => (document.body.innerText.includes(`agendamento: ${alvoTxt}`) || avisoSucesso() ? true : null), 20_000)
+      if (!salvo) return { ok: false, erro: `a Unidas não mostrou o agendamento de ${alvoTxt} no histórico` }
       return { ok: true }
     }
 
@@ -666,7 +678,8 @@
       const comentar = botaoPorTexto(/^Comentar$/i)
       if (!comentar || comentar.disabled) return { ok: false, erro: 'botão "Comentar" indisponível' }
       comentar.click()
-      const salvo = await esperarEl(() => avisoSucesso() || (caixa.value === '' ? true : null), 12_000)
+      await confirmarSim(6000)
+      const salvo = await esperarEl(() => avisoSucesso() || (caixa.value === '' || document.body.innerText.includes(acao.comentario.slice(0, 40)) ? true : null), 15_000)
       return salvo ? { ok: true } : { ok: false, erro: 'a Unidas não confirmou o comentário' }
     }
     return { ok: true }
