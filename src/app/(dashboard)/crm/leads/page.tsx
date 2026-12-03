@@ -20,6 +20,7 @@ import { useCrmSettings } from '@/hooks/useCrmSettings'
 import { leadTypeOf, sourceLabelOf, temperatureOf } from '@/lib/crm/settings-core'
 import { cn } from '@/lib/utils'
 import { NewLeadModal } from '@/components/crm/NewLeadModal'
+import { WhatsAppPhone } from '@/components/crm/WhatsAppPhone'
 import { DeleteLeadModal } from '@/components/crm/DeleteLeadModal'
 import { WithHint } from '@/components/ui/help-hint'
 import { opsText } from '@/lib/glossary-ops'
@@ -445,8 +446,12 @@ export default function CrmLeadsPage() {
                       {/* Contato / Veículo */}
                       <td className="px-4 py-3">
                         {contactLine && (
-                          <p className="flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400">
-                            <Phone size={10} className="shrink-0" />{contactLine}
+                          <p className="flex flex-wrap items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400">
+                            {row.phone
+                              ? <WhatsAppPhone phone={row.phone} iconSize={11} className="text-[11px]" />
+                              : <Phone size={10} className="shrink-0" />}
+                            {row.phone && row.email ? <span>·</span> : null}
+                            {row.email ? <span className="truncate">{row.email}</span> : null}
                           </p>
                         )}
                         {row.vehicleLabel && (
