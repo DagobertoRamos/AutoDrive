@@ -60,6 +60,19 @@ export function phoneE164Digits(v: unknown): string | null {
   return d.length === 12 || d.length === 13 ? d : null
 }
 
+/**
+ * Nome do carro lido da ficha, ou null se não for um carro: a página da Unidas
+ * tem ícones (setas do carrossel) cujo texto é "keyboard_arrow_left" etc., que
+ * já foram lidos por engano quando a ficha ainda carregava.
+ */
+export function veiculoValido(v: unknown): string | null {
+  const t = String(v ?? '').replace(/\s+/g, ' ').trim()
+  if (t.length < 3) return null
+  if (/^[a-z0-9]+(_[a-z0-9]+)+$/.test(t)) return null // nome de ícone (keyboard_arrow_left, content_copy...)
+  if (/^(carro|indefinido|vendido|-+)$/i.test(t)) return null
+  return t
+}
+
 export function normalizeSnapshot(raw: unknown): { ok: true; data: UnidasLeadSnapshot } | { ok: false; error: string } {
   if (!raw || typeof raw !== 'object') return { ok: false, error: 'Retrato do lead ausente.' }
   const r = raw as Record<string, unknown>
@@ -76,7 +89,7 @@ export function normalizeSnapshot(raw: unknown): { ok: true; data: UnidasLeadSna
       telefone: txt(r.telefone, 40),
       email: txt(r.email, 180),
       midia: txt(r.midia, 80),
-      veiculo: txt(r.veiculo, 160),
+      veiculo: veiculoValido(txt(r.veiculo, 160)),
       valorAnunciado: parseBrl(r.valorAnunciado),
       veiculoVendido: r.veiculoVendido === true,
       etapa: txt(r.etapa, 60),
@@ -180,17 +193,26 @@ export interface TemplateVars {
   now?: Date
 }
 
+/** Frase do 1º contato quando não se sabe o carro: pergunta o tipo. */
+export const FRASE_SEM_VEICULO = 'Vi que você tem interesse em um seminovo da Unidas. Que tipo de carro você procura: hatch, sedã, SUV ou utilitário?'
+
 export function renderTemplate(body: string, v: TemplateVars): string {
+  const veiculo = veiculoValido(v.veiculo)
+  let texto = body
+  if (!veiculo) {
+    // sem carro: no 1º contato pergunta o tipo; nos demais fala só "carro" e sem preço
+    texto = texto.replace(/Vi seu interesse n[oa] \{veiculo\}\{preco\}\.(\s*Ele está disponível para você conhecer\.)?/g, FRASE_SEM_VEICULO)
+  }
   const map: Record<string, string> = {
     nome: firstName(v.nome) || 'tudo bem',
-    veiculo: v.veiculo?.trim() || 'carro',
-    preco: v.valor ? `, anunciado por R$ ${formatBrl(v.valor)}` : '',
+    veiculo: veiculo || 'carro',
+    preco: veiculo && v.valor ? `, anunciado por R$ ${formatBrl(v.valor)}` : '',
     vendedor: firstName(v.vendedor) || 'seu consultor',
     loja: v.loja?.trim() || 'nossa loja',
     visita: v.visita?.trim() || 'no horário combinado',
     saudacao: greeting(v.now ?? new Date()),
   }
-  return body.replace(/\{(\w+)\}/g, (m, k: string) => (k in map ? map[k] : m))
+  return texto.replace(/\{(\w+)\}/g, (m, k: string) => (k in map ? map[k] : m))
 }
 
 // ── Cadência ─────────────────────────────────────────────────────────────────

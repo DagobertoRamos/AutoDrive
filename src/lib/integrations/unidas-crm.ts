@@ -19,8 +19,7 @@ import {
 } from '@/lib/integrations/unidas-ficha-core'
 import {
   type ContactResult, type MessageTemplate, type NextStep, type UnidasLeadSnapshot,
-  buildCrmRecord, mapUnidasStage, nextStep, renderTemplate, sanitizeTemplates, CONTACT_RESULTS,
-} from '@/lib/integrations/unidas-crm-core'
+  buildCrmRecord, mapUnidasStage, nextStep, renderTemplate, sanitizeTemplates, CONTACT_RESULTS, veiculoValido } from '@/lib/integrations/unidas-crm-core'
 
 export const UNIDAS_SOURCE = 'UNIDAS'
 export const UNIDAS_AUTHOR_ID = 'integration:unidas'
@@ -81,6 +80,12 @@ async function aplicarFicha(tenantId: string, leadId: string, s: UnidasLeadSnaps
   const lead = await prisma.marketingLead.findUnique({ where: { id: leadId }, select: { vehicleId: true, metadata: true } })
   const meta = asObj(lead?.metadata)
   const agora = new Date()
+
+  // 0) carro gravado errado antes (nome de ícone da página)
+  await prisma.crmLeadVehicle.updateMany({
+    where: { tenantId, leadId, removedAt: null, model: { contains: '_' }, NOT: { model: { contains: ' ' } } },
+    data: { removedAt: agora },
+  }).catch(() => {})
 
   // 1) veículo de interesse
   const interesse = lerInteresse(s.veiculo ? `${s.veiculo}` : null)
@@ -182,6 +187,8 @@ export async function upsertUnidasLead(tenantId: string, s: UnidasLeadSnapshot, 
     const meta = asObj(existing.metadata)
     // encerrado no AutoDrive (perdido/ganho): a leitura da Ficha Única não reabre
     // enquanto a Unidas ainda mostra uma etapa em andamento
+    // carro lido errado antes (nome de ícone): some do metadata
+    if (!unidas.veiculo && typeof meta.veiculo === 'string' && !veiculoValido(meta.veiculo)) delete meta.veiculo
     const ENCERRADOS = ['LOST', 'DISCARDED', 'RECYCLED', 'CONVERTED']
     if (base.status && ENCERRADOS.includes(existing.status) && !ENCERRADOS.includes(base.status)) delete base.status
     // a lista mostrou mudança de etapa: relê a ficha (histórico novo)
