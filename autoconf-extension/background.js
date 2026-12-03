@@ -287,7 +287,7 @@ chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
     return true
   }
   if (req?.type === 'unidasRodarAgora') {
-    unidasRodadaAuto().then(() => getLocal(UNIDAS_LAST_KEY)).then((st) => sendResponse({ ok: true, last: st[UNIDAS_LAST_KEY] || null })).catch((e) => sendResponse({ ok: false, error: String(e) }))
+    unidasRodadaAuto(true).then(() => getLocal(UNIDAS_LAST_KEY)).then((st) => sendResponse({ ok: true, last: st[UNIDAS_LAST_KEY] || null })).catch((e) => sendResponse({ ok: false, error: String(e) }))
     return true
   }
   if (req?.type === 'unidasAbrirWhatsapp') {
@@ -644,12 +644,12 @@ async function unidasPostar(caminho, corpo, cfg) {
   return body
 }
 
-async function unidasRodadaAuto() {
+async function unidasRodadaAuto(manual = false) {
   if (unidasRodando) return
   const cfg = await unidasCfg()
-  if (cfg.auto === false || !cfg.token) return
+  if (!cfg.token || (!manual && cfg.auto === false)) return
   const h = new Date().getHours()
-  if (h < 7 || h >= 23) return // madrugada: não mexe na Ficha Única
+  if (!manual && (h < 7 || h >= 23)) return // madrugada: a rodada automática não mexe na Ficha Única
   unidasRodando = true
   const sinal = async (estado, extra = {}) => {
     await setLocal({ [UNIDAS_LAST_KEY]: { at: Date.now(), estado, ...extra } })
