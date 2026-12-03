@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildCrmRecord, intoBusinessHours, mapUnidasStage, nextStep, normalizeSnapshot, parseBrl,
-  phoneE164Digits, renderTemplate, sanitizeTemplates, DEFAULT_TEMPLATES, fmtSp, proximoContatoUnidas,
+  phoneE164Digits, renderTemplate, sanitizeTemplates, DEFAULT_TEMPLATES, fmtSp, proximoContatoUnidas, veiculoValido, FRASE_SEM_VEICULO,
 } from '@/lib/integrations/unidas-crm-core'
 
 // 24/11/2026 é terça. 17:03 em SP = 20:03 UTC.
@@ -53,6 +53,17 @@ describe('modelos', () => {
     expect(t).toContain('Aqui é o Dagoberto')
     expect(t).toContain('anunciado por R$ 99.990,00')
     expect(t).not.toMatch(/\{\w+\}/)
+  })
+  it('sem carro (ou nome de ícone lido da página): pergunta o tipo e não fala preço', () => {
+    for (const veiculo of [null, '', 'keyboard_arrow_left', 'content_copy']) {
+      const t = renderTemplate(DEFAULT_TEMPLATES[0].body, { nome: 'Arthur', veiculo, valor: 116990, vendedor: 'Dagoberto', now: terca1703 })
+      expect(t).toContain(FRASE_SEM_VEICULO)
+      expect(t).not.toMatch(/keyboard|anunciado por|\{\w+\}/)
+    }
+    const s = renderTemplate(DEFAULT_TEMPLATES[1].body, { nome: 'Arthur', veiculo: 'keyboard_arrow_left' })
+    expect(s).toContain('do carro')
+    expect(veiculoValido('T-Cross Highline 250 TSI AT 1.4 4P')).toBe('T-Cross Highline 250 TSI AT 1.4 4P')
+    expect(normalizeSnapshot({ unidasId: '1', nome: 'A', veiculo: 'keyboard_arrow_left' }).ok && (normalizeSnapshot({ unidasId: '1', nome: 'A', veiculo: 'keyboard_arrow_left' }) as { data: { veiculo: unknown } }).data.veiculo).toBe(null)
   })
   it('saudação pelo horário de SP', () => {
     expect(renderTemplate('{saudacao}', { now: new Date('2026-11-24T12:00:00Z') })).toBe('Bom dia')

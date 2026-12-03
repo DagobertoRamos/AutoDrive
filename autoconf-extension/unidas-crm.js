@@ -68,6 +68,12 @@
     return null
   }
 
+  function veiculoOk(v) {
+    const t = String(v || '').replace(/\s+/g, ' ').trim()
+    if (t.length < 3 || /^[a-z0-9]+(_[a-z0-9]+)+$/.test(t) || /^(carro|indefinido|vendido|-+)$/i.test(t)) return null
+    return t
+  }
+
   function lerFicha() {
     const m = location.pathname.match(/\/crm\/lead\/(\d+)/)
     if (!m) return null
@@ -77,9 +83,17 @@
     const iNasc = ls.findIndex((l) => l.startsWith('Data de Nascimento'))
     const nome = iNasc > 0 ? ls[iNasc - 1] : null
     const iVeic = ls.indexOf('Veículos de Interesse')
-    let veiculo = iVeic >= 0 ? depois(ls, 'Veículos de Interesse') : null
-    if (veiculo) veiculo = veiculo.replace(/\s*-\s*Ano:.*$/i, '').trim()
     const iValor = ls.indexOf('Valor Anunciado')
+    // carro de interesse: a linha "Modelo - Ano: 2424"; senão a linha antes da
+    // placa ("SYU-8H74 24/24 R$ ..."). Nunca os ícones do carrossel
+    // ("keyboard_arrow_left"), que aparecem quando a ficha ainda carrega.
+    let veiculo = null
+    if (iVeic >= 0) {
+      const bv = ls.slice(iVeic + 1, iValor > iVeic ? iValor : iVeic + 40)
+      veiculo = bv.find((l) => /\s-\s*Ano:/i.test(l)) || null
+      if (!veiculo) { const k = bv.findIndex((l) => /^[A-Z]{3}-?\d[A-Z0-9]\d{2}/.test(l)); if (k > 0) veiculo = bv[k - 1] }
+      veiculo = veiculoOk(veiculo ? veiculo.replace(/\s*-\s*Ano:.*$/i, '').trim() : null)
+    }
     // O selo "Vendido" aparece no bloco do veículo, entre o interesse e o valor.
     const bloco = iVeic >= 0 && iValor > iVeic ? ls.slice(iVeic, iValor) : []
     const usuario = (ls.find((l) => /\|\s*VENDEDOR/i.test(l)) || '').replace(/\|.*$/, '').trim()
@@ -128,13 +142,17 @@
   // ---------------------------------------------------------------------------
   const primeiroNome = (n) => { const p = String(n || '').trim().split(/\s+/)[0] || ''; return p ? p[0].toUpperCase() + p.slice(1).toLowerCase() : '' }
   const brl = (v) => { const s = String(v || '').replace(/[^\d,]/g, ''); return s ? s : '' }
+  const FRASE_SEM_VEICULO = 'Vi que você tem interesse em um seminovo da Unidas. Que tipo de carro você procura: hatch, sedã, SUV ou utilitário?'
   function render(body, f, extra) {
     const h = new Date().getHours()
     const valor = brl(f.valorAnunciado)
+    const veic = veiculoOk(f.veiculo)
+    // sem carro: no 1º contato pergunta o tipo; nos demais fala só "carro" e sem preço
+    if (!veic) body = body.replace(/Vi seu interesse n[oa] \{veiculo\}\{preco\}\.(\s*Ele está disponível para você conhecer\.)?/g, FRASE_SEM_VEICULO)
     const map = {
       nome: primeiroNome(f.nome) || 'tudo bem',
-      veiculo: f.veiculo || 'carro',
-      preco: valor ? `, anunciado por R$ ${f.valorAnunciado.replace(/^R\$\s*/, '')}` : '',
+      veiculo: veic || 'carro',
+      preco: veic && valor ? `, anunciado por R$ ${f.valorAnunciado.replace(/^R\$\s*/, '')}` : '',
       vendedor: primeiroNome(extra.vendedor) || 'seu consultor',
       loja: extra.loja || 'nossa loja',
       visita: extra.visita || 'no horário combinado',
@@ -287,7 +305,7 @@
 
     const corpo = [
       h('div', {}, h('b', {}, f.nome || 'Cliente'), ' ', h('span', { class: 'mut' }, `Unidas ${f.unidasId}${e.leadNumber ? ' · AutoDrive #' + e.leadNumber : ''}`)),
-      h('div', { class: 'mut' }, [f.telefone, f.veiculo, f.valorAnunciado].filter(Boolean).join(' · ') || 'Sem dados de contato'),
+      h('div', { class: 'mut' }, [f.telefone, veiculoOk(f.veiculo), f.valorAnunciado].filter(Boolean).join(' · ') || 'Sem dados de contato'),
       f.veiculoVendido ? h('div', { class: 'warn' }, 'O carro de interesse já está VENDIDO. Ofereça similares.') : null,
       task ? h('div', { class: atrasada(task.dueAt) ? 'late' : 'mut' }, `${atrasada(task.dueAt) ? 'Atrasado' : 'Próximo'}: ${task.title} — ${fmt(task.dueAt)}`) : null,
       e.tentativasSemResposta ? h('div', { class: 'mut' }, `Tentativas sem resposta: ${e.tentativasSemResposta} de 4`) : null,
