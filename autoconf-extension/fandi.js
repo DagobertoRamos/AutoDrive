@@ -518,11 +518,11 @@
     let r
     if (modo === 'texto') {
       r = await bg({ type: 'fandiApi', metodo: 'POST', caminho: '/api/integrations/fandi/ficha', corpo: { texto } })
-      if (!r.ok) r = { ok: true, ficha: fichaLocal(texto) }
+      if (!r.ok || !r.ficha) r = { ok: true, ficha: fichaLocal(texto) }
     }
     else if (escolhida) r = await bg({ type: 'fandiApi', metodo: 'GET', caminho: `/api/integrations/fandi/ficha?id=${encodeURIComponent(escolhida)}` })
     else { msg = 'Escolha uma ficha ou cole os dados.'; return desenhar() }
-    if (!r.ok) { msg = r.error; return desenhar() }
+    if (!r.ok || !r.ficha) { msg = r.error || 'Ficha não encontrada.'; return desenhar() }
     await set({ [K_REL]: [], [K_MAPA]: {} })
     await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'teste' } })
     msg = r.ficha.faltando?.length ? `Faltam na ficha: ${r.ficha.faltando.join(', ')}.` : ''
@@ -533,7 +533,7 @@
     raiz.textContent = ''
     if (!aberto) { raiz.append(h('div', { class: 'min', onclick: () => { aberto = true; desenhar() } }, 'AutoDrive · FANDI')); return }
     const [ativo, relat, mapa, cfg] = await Promise.all([get(K_ATIVO), get(K_REL), get(K_MAPA), get(K_CFG)])
-    const ligado = ativo && Date.now() - ativo.inicio < VALIDADE_MS
+    const ligado = !!(ativo && ativo.ficha && Date.now() - ativo.inicio < VALIDADE_MS)
     const marcar = (cfg || { marcarAceites: true }).marcarAceites !== false
     const q = norm(busca)
     const lista = fichas.filter((x) => !q || norm(`${x.nome} ${x.codigo} ${x.veiculo}`).includes(q))
@@ -569,7 +569,7 @@
     history.replaceState(null, '', location.pathname + location.search)
     ;(async () => {
       const r = await bg({ type: 'fandiApi', metodo: 'GET', caminho: `/api/integrations/fandi/ficha?id=${encodeURIComponent(decodeURIComponent(m[1]))}` })
-      if (!r.ok) { msg = `Não abri a ficha do AutoDrive: ${r.error}`; return desenhar() }
+      if (!r.ok || !r.ficha) { msg = `Não abri a ficha do AutoDrive: ${r.error || 'resposta vazia'}`; return desenhar() }
       await set({ [K_REL]: [], [K_MAPA]: {} })
       await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'analise' } })
       msg = r.ficha.faltando?.length ? `Faltam na ficha: ${r.ficha.faltando.join(', ')}.` : ''
