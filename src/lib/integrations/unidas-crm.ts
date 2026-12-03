@@ -15,7 +15,7 @@ import { assignLeadNumber } from '@/lib/crm/lead-number'
 import { closeOpenLeadSlas } from '@/lib/marketing/distribution'
 import { notify } from '@/services/notification.service'
 import {
-  interacaoDoHistorico, lerInteresse, lerLinhaVeiculo, marcaDoModelo, normalizarPlaca, separarHistorico,
+  interacaoDoHistorico, lerInteresse, lerLinhaVeiculo, marcaDoModelo, separarHistorico,
 } from '@/lib/integrations/unidas-ficha-core'
 import {
   type ContactResult, type MessageTemplate, type NextStep, type UnidasLeadSnapshot,
