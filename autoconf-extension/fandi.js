@@ -1,0 +1,503 @@
+// =============================================================================
+// fandi.js — preenchimento automático da ficha no FANDI (grupounidas.fandi.com.br)
+// a partir da ficha do AutoDrive. Roda em TODOS os frames do FANDI: a tela de
+// cadastro fica num iframe (fimanager-grupounidas.fandi.com.br).
+//
+// Painel (só no frame de cima): escolhe a ficha do AutoDrive (ou cola os dados
+// "campo: valor"), "Preencher no FANDI", "Parar" e "Mapear campos".
+//
+// Passos, cada frame reconhece a tela pelo texto visível e age uma vez:
+//   1. Local da venda → Departamento SEMINOVOS → Próxima
+//   2. Dados do cliente → CPF → Próxima → nome, nascimento, sexo, celular →
+//      "Completar cadastro"
+//   3. Cadastro do Cliente (1 Cliente) → dados pessoais, endereço (complemento
+//      sempre; "CS" sem complemento), residência PRÓPRIA, 600.000,00, desde
+//      01/01/2010, Cadastro Positivo e aceite da consulta (opção do painel) →
+//      Próximo
+//   4. Renda e Referências → renda, ocupação, empresa, referências.
+// NUNCA clica no botão final de salvar/enviar: quem confere e salva é você.
+// Só preenche campo vazio (não apaga o que o FANDI já trouxe do cadastro).
+// =============================================================================
+(() => {
+  'use strict'
+  if (window.__adFandiLoaded) return
+  window.__adFandiLoaded = true
+
+  const TOP = window === window.top
+  const K_ATIVO = 'fandiAtivo'       // { ficha, inicio }
+  const K_REL = 'fandiRelatorio'     // [{ t, frame, msg, ok }]
+  const K_MAPA = 'fandiMapa'         // { [frame]: { em, campos, botoes, textos } }
+  const K_CFG = 'fandiConfig'        // { marcarAceites }
+  const VALIDADE_MS = 20 * 60 * 1000
+  const FRAME = location.host.split('.')[0] + location.pathname.replace(/\.aspx$/i, '').slice(-40)
+
+  // ---------------------------------------------------------------------------
+  // Utilidades de DOM
+  // ---------------------------------------------------------------------------
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+  const norm = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').replace(/[*:]/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
+  const visivel = (el) => {
+    if (!el || !el.isConnected) return false
+    const r = el.getBoundingClientRect()
+    if (r.width < 2 || r.height < 2) return false
+    const cs = getComputedStyle(el)
+    return cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0'
+  }
+  const CAMPOS = 'input:not([type=hidden]):not([type=button]):not([type=submit]), select, textarea, [role=combobox]'
+  const ownText = (el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ')
+  const textoTela = () => norm(document.body ? document.body.innerText : '')
+
+  /** Texto do rótulo de um campo (para o mapa e para casar). */
+  function rotuloDe(el) {
+    if (el.id) { const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) return l.innerText }
+    const lab = el.closest('label'); if (lab && norm(lab.innerText)) return lab.innerText
+    const aria = el.getAttribute('aria-label') || (el.getAttribute('aria-labelledby') && document.getElementById(el.getAttribute('aria-labelledby'))?.innerText)
+    if (aria) return aria
+    // Sobe até achar um container com texto antes do campo.
+    let n = el
+    for (let i = 0; i < 4 && n; i++) {
+      n = n.parentElement
+      if (!n) break
+      const t = [...n.querySelectorAll('label, span, div, p, legend, strong, b, td, th')]
+        .filter((x) => x.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING && !x.contains(el) && norm(ownText(x)))
+        .map((x) => ownText(x))
+      if (t.length) return t[t.length - 1]
+    }
+    return el.getAttribute('placeholder') || el.name || el.id || ''
+  }
+
+  /** Acha o campo pelo rótulo (lista de sinônimos). */
+  function campo(rotulos, { tipo } = {}) {
+    const alvos = rotulos.map(norm)
+    const bate = (t) => { const n = norm(t); return n && alvos.some((a) => n === a || n.startsWith(a + ' ') || n === a + '?') }
+    const els = [...document.querySelectorAll(CAMPOS)].filter((e) => visivel(e) || (e.tagName === 'SELECT' && visivel(e.parentElement)))
+      .filter((e) => !tipo || (e.type || '').toLowerCase() === tipo)
+    // 1) rótulo do próprio campo
+    let achado = els.find((e) => bate(rotuloDe(e)))
+    if (achado) return achado
+    // 2) placeholder / name / aria
+    achado = els.find((e) => bate(e.getAttribute('placeholder')) || bate(e.name) || bate(e.getAttribute('aria-label')))
+    if (achado) return achado
+    // 3) texto solto que bate → primeiro campo depois dele no mesmo bloco
+    const textos = [...document.querySelectorAll('label, span, div, p, td, th, strong, legend')].filter((x) => visivel(x) && bate(ownText(x) || (x.children.length === 0 ? x.innerText : '')))
+    for (const t of textos) {
+      let box = t
+      for (let i = 0; i < 4 && box; i++) {
+        box = box.parentElement
+        const c = box && [...box.querySelectorAll(CAMPOS)].find((e) => els.includes(e) && (t.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING))
+        if (c) return c
+      }
+    }
+    return null
+  }
+
+  const vazio = (el) => {
+    if (!el) return false
+    if (el.tagName === 'SELECT') { const o = el.options[el.selectedIndex]; return !o || !o.value || /selecione/i.test(o.text) }
+    if (el.getAttribute('role') === 'combobox' && el.tagName !== 'INPUT') return /selecione|^$/i.test(norm(el.innerText))
+    return !String(el.value || '').trim()
+  }
+
+  function setNativo(el, v) {
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v)
+  }
+
+  /** Digita como gente (máscaras de CPF, data, telefone, CEP, valor). */
+  async function digitar(el, v) {
+    el.focus()
+    el.dispatchEvent(new Event('focus', { bubbles: true }))
+    setNativo(el, '')
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    for (const ch of String(v)) {
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true }))
+      setNativo(el, el.value + ch)
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, data: ch, inputType: 'insertText' }))
+      el.dispatchEvent(new KeyboardEvent('keyup', { key: ch, bubbles: true }))
+      await sleep(12)
+    }
+    el.dispatchEvent(new Event('change', { bubbles: true }))
+    el.dispatchEvent(new Event('blur', { bubbles: true }))
+    el.blur()
+    // Máscara que não aceitou digitação: grava direto.
+    if (norm(el.value).replace(/\D/g, '') !== norm(v).replace(/\D/g, '') && /\d/.test(v)) {
+      setNativo(el, v)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+  }
+
+  const opcoesVisiveis = () => [...document.querySelectorAll('[role=option], .v-list-item, .select2-results__option, .dropdown-item, .mat-option, .mat-mdc-option, li, .ng-option, .vs__dropdown-option, .multiselect__option')]
+    .filter((o) => visivel(o) && norm(o.innerText))
+
+  function escolherOpcao(lista, valor) {
+    const v = norm(valor)
+    return lista.find((o) => norm(o.innerText) === v) || lista.find((o) => norm(o.innerText).startsWith(v)) || lista.find((o) => norm(o.innerText).includes(v))
+  }
+
+  async function selecionar(el, valor) {
+    if (el.tagName === 'SELECT') {
+      const o = escolherOpcao([...el.options].map((op) => Object.assign(op, { innerText: op.text })), valor)
+      if (!o) return false
+      el.value = o.value
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+      // select2 / chosen por cima do select nativo
+      if (window.jQuery) try { window.jQuery(el).val(o.value).trigger('change') } catch (e) {}
+      return true
+    }
+    const alvo = el.closest('.v-input, .v-select, .v-field, .select2, .select2-container, .mat-mdc-select, .ng-select, .dropdown, .form-group, .custom-select') || el
+    alvo.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    alvo.click()
+    await sleep(450)
+    // Caixa de busca que abriu com a lista
+    const busca = [...document.querySelectorAll('input[type=search], input.select2-search__field, .v-overlay input, .dropdown-menu input')].find(visivel)
+    if (busca) { await digitar(busca, valor); await sleep(400) }
+    const o = escolherOpcao(opcoesVisiveis(), valor)
+    if (!o) { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return false }
+    o.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    o.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+    o.click()
+    await sleep(250)
+    return true
+  }
+
+  /** Opção de rádio/checkbox pelo texto ao lado (ex.: "Masculino"). */
+  function opcaoPorTexto(texto, tipo, perto) {
+    const t = norm(texto)
+    const base = perto ? (campoGrupo(perto) || document) : document
+    const inputs = [...base.querySelectorAll(`input[type=${tipo}], [role=${tipo}]`)]
+    return inputs.find((i) => norm(rotuloDe(i)) === t || norm(i.value) === t || norm(i.closest('label')?.innerText) === t)
+      || inputs.find((i) => norm(rotuloDe(i)).includes(t) || norm(i.closest('label, div')?.innerText).includes(t))
+  }
+  function campoGrupo(rotulo) {
+    const r = norm(rotulo)
+    const t = [...document.querySelectorAll('label, span, div, p, legend, strong')].find((x) => visivel(x) && norm(ownText(x)) === r)
+    let box = t
+    for (let i = 0; i < 4 && box; i++) { box = box.parentElement; if (box && box.querySelector('input[type=radio], [role=radio]')) return box }
+    return null
+  }
+  const marcado = (i) => i.checked === true || i.getAttribute('aria-checked') === 'true'
+  async function marcar(i) {
+    if (!i || marcado(i)) return !!i
+    const alvo = i.offsetParent ? i : (i.closest('label') || i.parentElement)
+    alvo.click()
+    await sleep(150)
+    if (!marcado(i)) { i.click(); await sleep(150) }
+    return marcado(i)
+  }
+
+  function botao(textos) {
+    const alvos = textos.map(norm)
+    return [...document.querySelectorAll('button, a, [role=button], input[type=button], input[type=submit], span.btn, div.btn')]
+      .filter(visivel).find((b) => alvos.includes(norm(b.innerText || b.value)))
+  }
+
+  // ---------------------------------------------------------------------------
+  // Relatório e mapa (chrome.storage)
+  // ---------------------------------------------------------------------------
+  const get = (k) => new Promise((r) => chrome.storage.local.get(k, (st) => r(st[k])))
+  const set = (o) => new Promise((r) => chrome.storage.local.set(o, r))
+  let filaRel = Promise.resolve()
+  function rel(msg, ok = true) {
+    filaRel = filaRel.then(async () => {
+      const l = (await get(K_REL)) || []
+      l.push({ t: Date.now(), frame: FRAME, msg, ok })
+      await set({ [K_REL]: l.slice(-80) })
+    })
+    return filaRel
+  }
+
+  /** Estrutura dos campos visíveis deste frame — sem os valores. */
+  async function mapear() {
+    const campos = [...document.querySelectorAll(CAMPOS)].filter((e) => visivel(e) || (e.tagName === 'SELECT' && visivel(e.parentElement))).slice(0, 150).map((e) => ({
+      rotulo: norm(rotuloDe(e)).slice(0, 60), tag: e.tagName.toLowerCase(), tipo: e.type || e.getAttribute('role') || '', id: e.id || '', nome: e.name || '',
+      ph: e.getAttribute('placeholder') || '', vazio: vazio(e),
+      opcoes: e.tagName === 'SELECT' ? [...e.options].map((o) => o.text).slice(0, 40) : undefined,
+      classe: String(e.className || '').slice(0, 60),
+    }))
+    const botoes = [...document.querySelectorAll('button, a, [role=button], input[type=button], input[type=submit]')].filter(visivel).map((b) => norm(b.innerText || b.value)).filter(Boolean).slice(0, 60)
+    const textos = [...document.querySelectorAll('h1, h2, h3, h4, legend, .title, .v-card-title')].filter(visivel).map((h) => norm(h.innerText).slice(0, 60)).slice(0, 30)
+    const mapa = (await get(K_MAPA)) || {}
+    mapa[FRAME] = { em: new Date().toLocaleTimeString('pt-BR'), campos, botoes, textos }
+    await set({ [K_MAPA]: mapa })
+  }
+
+  // ---------------------------------------------------------------------------
+  // Passos
+  // ---------------------------------------------------------------------------
+  const feitos = new Set()      // passos já executados neste frame
+  let ocupado = false
+
+  async function preencher(rotulos, valor, nome, { select = false, mascara = false } = {}) {
+    if (!valor) { return }
+    const el = campo(rotulos)
+    if (!el) { await rel(`${nome}: campo não encontrado`, false); return }
+    if (!vazio(el)) return // já veio preenchido
+    const ehSelect = select || el.tagName === 'SELECT' || el.getAttribute('role') === 'combobox' || el.readOnly
+    let ok = true
+    if (ehSelect) ok = await selecionar(el, valor)
+    else if ((el.type || '') === 'date') { const [d, m, a] = valor.split('/'); setNativo(el, `${a}-${m}-${d}`); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })) }
+    else if (mascara) await digitar(el, valor)
+    else { el.focus(); setNativo(el, valor); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.dispatchEvent(new Event('blur', { bubbles: true })) }
+    await rel(ok ? `${nome} ✓` : `${nome}: opção "${valor}" não encontrada`, ok)
+    await sleep(120)
+  }
+
+  async function radio(grupo, valor, nome) {
+    if (!valor) return
+    const r = opcaoPorTexto(valor, 'radio', grupo)
+    if (!r) { await rel(`${nome}: opção "${valor}" não encontrada`, false); return }
+    const ok = await marcar(r)
+    await rel(ok ? `${nome} ✓` : `${nome}: não marcou`, ok)
+  }
+
+  async function aceite(frases, nome) {
+    const els = [...document.querySelectorAll('label, span, div, p, td')].filter((x) => visivel(x) && frases.some((f) => norm(x.innerText).includes(norm(f))) && x.innerText.length < 400)
+    for (const t of els) {
+      let box = t
+      for (let i = 0; i < 4 && box; i++) {
+        const c = box.querySelector('input[type=checkbox], [role=checkbox]')
+        if (c) { const ok = await marcar(c); await rel(ok ? `${nome} ✓` : `${nome}: não marcou`, ok); return }
+        box = box.parentElement
+      }
+    }
+    await rel(`${nome}: caixa não encontrada`, false)
+  }
+
+  async function clicar(textos, nome) {
+    const b = botao(textos)
+    if (!b) { await rel(`${nome}: botão não encontrado`, false); return false }
+    b.click()
+    await rel(`${nome} ▶`)
+    return true
+  }
+
+  async function passo(id, fn) {
+    if (feitos.has(id)) return
+    feitos.add(id)
+    try { await fn() } catch (e) { await rel(`${id}: erro ${e && e.message || e}`, false) }
+    await mapear().catch(() => {})
+  }
+
+  async function tick() {
+    if (ocupado) return
+    const ativo = await get(K_ATIVO)
+    if (!ativo || !ativo.ficha || Date.now() - ativo.inicio > VALIDADE_MS) return
+    const f = ativo.ficha
+    const cfg = (await get(K_CFG)) || { marcarAceites: true }
+    const tela = textoTela()
+    ocupado = true
+    try {
+      // 1. Local da venda
+      if (tela.includes('informe onde o veiculo esta sendo vendido')) {
+        await passo('local', async () => {
+          const dep = campo(['Departamento'])
+          if (dep && vazio(dep)) await preencher(['Departamento'], 'SEMINOVOS', 'Departamento', { select: true })
+          await sleep(400)
+          await clicar(['Próxima', 'Proxima'], 'Próxima (local da venda)')
+        })
+        return
+      }
+      // 2. Dados do cliente (tela do CPF e, depois, dados básicos)
+      if (tela.includes('informe os dados basicos do cliente')) {
+        const nomeCampo = campo(['Nome Completo'])
+        if (!nomeCampo) {
+          await passo('cpf', async () => {
+            await preencher(['CPF ou CNPJ', 'CPF'], f.cpf, 'CPF', { mascara: true })
+            await sleep(500)
+            await clicar(['Próxima', 'Proxima'], 'Próxima (CPF)')
+          })
+        } else {
+          await passo('basicos', async () => {
+            await sleep(1500) // o FANDI busca o CPF e pode trazer dados
+            await preencher(['Nome Completo'], f.nome, 'Nome')
+            await preencher(['Data de Nascimento'], f.nascimento, 'Nascimento', { mascara: true })
+            await radio('Sexo', f.sexo, 'Sexo')
+            await preencher(['Celular'], f.celular, 'Celular', { mascara: true })
+            await sleep(300)
+            await clicar(['Completar cadastro'], 'Completar cadastro')
+          })
+        }
+        return
+      }
+      // 3/4. Cadastro do Cliente (modal ou página própria)
+      if (tela.includes('preencha os dados solicitados para cadastrar o cliente')) {
+        const naRenda = !campo(['Nome da mãe', 'Nome da mae']) && (tela.includes('renda') || tela.includes('referencia'))
+        if (!naRenda) {
+          await passo('cliente', async () => {
+            await sleep(1200)
+            await preencher(['Nome completo'], f.nome, 'Nome')
+            await radio('Sexo', f.sexo, 'Sexo')
+            await preencher(['Data de nascimento'], f.nascimento, 'Nascimento', { mascara: true })
+            await preencher(['Escolaridade'], f.escolaridade, 'Escolaridade', { select: true })
+            await preencher(['Estado civil'], f.estadoCivil, 'Estado civil', { select: true })
+            await preencher(['Nome da mãe', 'Nome da mae'], f.mae, 'Mãe')
+            await preencher(['Nome do pai'], f.pai, 'Pai')
+            await preencher(['RG', 'Número do RG', 'Numero do documento', 'Documento', 'Nº do documento'], f.rg, 'RG')
+            await preencher(['Órgão emissor', 'Orgao emissor', 'Emissor'], f.rgOrgao, 'Órgão emissor', { select: true })
+            await preencher(['UF emissor', 'UF do documento', 'UF emissão'], f.rgUf, 'UF do RG', { select: true })
+            await preencher(['Data de emissão', 'Data emissão', 'Emissão'], f.rgEmissao, 'Emissão do RG', { mascara: true })
+            await preencher(['Nacionalidade'], f.nacionalidade, 'Nacionalidade', { select: true })
+            await preencher(['Naturalidade', 'Cidade de nascimento'], f.naturalidade, 'Naturalidade')
+            await preencher(['UF naturalidade', 'UF de nascimento'], f.naturalidadeUf, 'UF naturalidade', { select: true })
+            await preencher(['Celular'], f.celular, 'Celular', { mascara: true })
+            await preencher(['E-mail', 'Email'], f.email, 'E-mail')
+            await preencher(['CEP'], f.cep, 'CEP', { mascara: true })
+            await sleep(2500) // CEP preenche logradouro/bairro/cidade
+            await preencher(['Logradouro', 'Endereço', 'Endereco'], f.logradouro, 'Logradouro')
+            await preencher(['Número', 'Numero', 'Nº'], f.numero, 'Número')
+            await preencher(['Complemento'], f.complemento || 'CS', 'Complemento')
+            await preencher(['Bairro'], f.bairro, 'Bairro')
+            await preencher(['Tipo de residência', 'Tipo residência', 'Residência', 'Tipo de moradia', 'Moradia'], f.tipoResidencia, 'Residência', { select: true })
+            await preencher(['Valor do imóvel', 'Valor da residência', 'Valor do bem', 'Valor imóvel'], f.valorImovel, 'Valor do imóvel', { mascara: true })
+            await preencher(['Reside desde', 'Residente desde', 'Mora desde', 'Data de início na residência', 'Tempo de residência'], f.residenteDesde, 'Reside desde', { mascara: true })
+            if (cfg.marcarAceites !== false) {
+              await aceite(['cadastro positivo'], 'Cadastro Positivo')
+              await aceite(['autorizo a consulta', 'aceite', 'consulta', 'scr'], 'Aceite da consulta')
+            } else await rel('Aceites: desligados no painel — marque após confirmar com o cliente', false)
+            await sleep(400)
+            await clicar(['Próximo', 'Proximo', 'Próxima', 'Proxima', 'Avançar', 'Avancar'], 'Próximo (Renda e Referências)')
+          })
+        } else {
+          await passo('renda', async () => {
+            await sleep(1200)
+            await preencher(['Ocupação', 'Ocupacao', 'Natureza da ocupação', 'Classe profissional', 'Tipo de renda'], f.ocupacao, 'Ocupação', { select: true })
+            await preencher(['Profissão', 'Profissao', 'Cargo'], f.profissao, 'Profissão', { select: true })
+            await preencher(['Empresa', 'Nome da empresa', 'Empregador'], f.empresa, 'Empresa')
+            await preencher(['Telefone da empresa', 'Telefone comercial'], f.empresaTelefone, 'Telefone da empresa', { mascara: true })
+            await preencher(['Data de admissão', 'Admissão', 'Admissao'], f.admissao, 'Admissão', { mascara: true })
+            await preencher(['Renda', 'Renda mensal', 'Salário', 'Salario', 'Renda bruta'], f.renda, 'Renda', { mascara: true })
+            ;(f.referencias || []).forEach((r, i) => { r.__i = i })
+            for (const r of (f.referencias || [])) {
+              await preencher([`Nome da referência ${r.__i + 1}`, 'Nome da referência', 'Referência'], r.nome, `Referência ${r.__i + 1}`)
+              await preencher([`Telefone da referência ${r.__i + 1}`, 'Telefone da referência'], r.telefone, `Tel. referência ${r.__i + 1}`, { mascara: true })
+            }
+            await rel('Renda e Referências preenchida. Confira e salve no FANDI (a extensão não salva).')
+          })
+        }
+      }
+    } finally { ocupado = false }
+  }
+
+  // Liga o ciclo em todo frame do FANDI.
+  let espera = null
+  const agendar = () => { clearTimeout(espera); espera = setTimeout(() => tick().catch(() => {}), 500) }
+  new MutationObserver(agendar).observe(document.documentElement, { childList: true, subtree: true })
+  setInterval(agendar, 2000)
+  chrome.storage.onChanged.addListener((ch) => {
+    if (ch[K_ATIVO]) { feitos.clear(); agendar() }
+    if (ch.fandiPedirMapa) mapear().catch(() => {})
+  })
+  agendar()
+
+  if (!TOP) return
+
+  // ---------------------------------------------------------------------------
+  // Painel (frame de cima)
+  // ---------------------------------------------------------------------------
+  const host = document.createElement('div')
+  host.id = 'ad-fandi-host'
+  host.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483646'
+  const sh = host.attachShadow({ mode: 'open' })
+  sh.innerHTML = `<style>
+    :host{all:initial} *{box-sizing:border-box;font-family:Inter,Segoe UI,Arial,sans-serif}
+    .box{width:340px;max-height:78vh;overflow:auto;background:#0b1220;color:#e6edf7;border:1px solid #1f6f78;border-radius:14px;box-shadow:0 12px 40px #0008;padding:12px;font-size:12.5px}
+    .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.hd b{color:#2dd4bf;font-size:13.5px}
+    button{background:#0d9488;color:#fff;border:0;border-radius:8px;padding:7px 10px;font-weight:600;cursor:pointer;font-size:12px}
+    button.sec{background:#1e293b;color:#cbd5e1}button.red{background:#b91c1c}
+    input,textarea{width:100%;background:#111a2e;color:#e6edf7;border:1px solid #23314f;border-radius:8px;padding:7px;font-size:12px}
+    textarea{height:150px;font-family:Consolas,monospace}
+    .row{display:flex;gap:6px;margin:6px 0;flex-wrap:wrap}.mut{color:#8aa0bf}.ok{color:#34d399}.no{color:#fbbf24}
+    ul{list-style:none;padding:0;margin:6px 0;max-height:170px;overflow:auto}li{padding:6px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+    li:hover,li.sel{border-color:#2dd4bf;background:#0f1d33}.rel div{padding:2px 0;border-bottom:1px dashed #1e293b}
+    .min{background:#0d9488;color:#fff;border-radius:999px;padding:9px 14px;font-weight:700;cursor:pointer;box-shadow:0 6px 20px #0007}
+    pre{white-space:pre-wrap;font-size:10.5px;max-height:160px;overflow:auto;background:#0f172a;padding:6px;border-radius:8px}
+  </style><div id="raiz"></div>`
+  document.documentElement.appendChild(host)
+  const raiz = sh.getElementById('raiz')
+  const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null) e.setAttribute(k, v) } kids.flat().forEach((c) => c != null && e.append(c)); return e }
+  const bg = (msg) => new Promise((r) => chrome.runtime.sendMessage(msg, (resp) => r(resp || { ok: false, error: chrome.runtime.lastError?.message })))
+
+  const MODELO = 'cpf: \nnome: \nnasc: \nsexo: M\ntel: \nemail: \nmae: \npai: \nrg: \nestado civil: \ncep: \nnumero: \ncomplemento: \nrenda: \nocupacao: '
+  let aberto = true, fichas = [], escolhida = null, modo = 'lista', texto = MODELO, busca = '', msg = ''
+
+  async function carregar() {
+    const r = await bg({ type: 'fandiApi', metodo: 'GET', caminho: '/api/integrations/fandi/ficha' })
+    if (r.ok) fichas = r.fichas || []
+    else { msg = (r.error || 'Sem conexão com o AutoDrive.') + ' Use "Colar dados".'; modo = 'texto' }
+    desenhar()
+  }
+
+  /** Conversão local (mesmas regras de fandi-core.ts) — para quando a rota ainda não está no ar. */
+  function fichaLocal(txt) {
+    const K = { cpf: 'cpf', nome: 'nome', nascimento: 'nasc', nasc: 'nasc', sexo: 'sexo', celular: 'tel', tel: 'tel', telefone: 'tel', email: 'email', 'e-mail': 'email', mae: 'mae', 'mãe': 'mae', pai: 'pai', rg: 'rg', 'estado civil': 'ec', escolaridade: 'esc', cep: 'cep', numero: 'num', 'número': 'num', complemento: 'comp', renda: 'renda', ocupacao: 'ocup', 'ocupação': 'ocup', profissao: 'prof', 'profissão': 'prof', empresa: 'emp' }
+    const d = {}
+    for (const l of txt.split(/\r?\n/)) { const m = /^\s*([^:=]+?)\s*[:=]\s*(.*)$/.exec(l); if (m && K[m[1].toLowerCase()] && m[2].trim()) d[K[m[1].toLowerCase()]] = m[2].trim() }
+    const dig = (v) => String(v || '').replace(/\D/g, '')
+    const up = (v) => String(v || '').replace(/\s+/g, ' ').trim().toLocaleUpperCase('pt-BR')
+    const cpf = dig(d.cpf), cep = dig(d.cep); let tel = dig(d.tel); if (tel.length > 11 && tel.startsWith('55')) tel = tel.slice(2)
+    const sexo = { M: 'Masculino', MASCULINO: 'Masculino', F: 'Feminino', FEMININO: 'Feminino' }[up(d.sexo)] || ''
+    const renda = Number(String(d.renda || '').replace(/\./g, '').replace(',', '.'))
+    const f = {
+      codigo: null, cpf: cpf.length === 11 ? `${cpf.slice(0, 3)}.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-${cpf.slice(9)}` : cpf, nome: up(d.nome), nascimento: (d.nasc || '').trim(), sexo,
+      celular: tel.length === 11 ? `(${tel.slice(0, 2)}) ${tel.slice(2, 7)}-${tel.slice(7)}` : tel, email: String(d.email || '').trim().toLowerCase(), mae: up(d.mae), pai: up(d.pai), rg: dig(d.rg) || up(d.rg),
+      rgOrgao: '', rgUf: '', rgEmissao: '', estadoCivil: up(d.ec), escolaridade: up(d.esc), nacionalidade: 'BRASILEIRA', naturalidade: '', naturalidadeUf: '',
+      cep: cep.length === 8 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep, logradouro: '', numero: up(d.num) || 'SN', complemento: up(d.comp) || 'CS', bairro: '', cidade: '', uf: '',
+      tipoResidencia: 'PRÓPRIA', valorImovel: '600.000,00', residenteDesde: '01/01/2010', ocupacao: up(d.ocup), profissao: up(d.prof), empresa: up(d.emp), empresaTelefone: '', admissao: '',
+      renda: renda > 0 ? renda.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '', referencias: [],
+    }
+    f.faltando = [['cpf', 'CPF'], ['nome', 'nome'], ['nascimento', 'nascimento'], ['sexo', 'sexo'], ['celular', 'celular'], ['email', 'e-mail'], ['mae', 'nome da mãe'], ['rg', 'RG'], ['estadoCivil', 'estado civil'], ['cep', 'CEP'], ['renda', 'renda'], ['ocupacao', 'ocupação']].filter(([k]) => !f[k]).map(([, n]) => n)
+    return f
+  }
+
+  async function iniciar() {
+    msg = ''
+    let r
+    if (modo === 'texto') {
+      r = await bg({ type: 'fandiApi', metodo: 'POST', caminho: '/api/integrations/fandi/ficha', corpo: { texto } })
+      if (!r.ok) r = { ok: true, ficha: fichaLocal(texto) }
+    }
+    else if (escolhida) r = await bg({ type: 'fandiApi', metodo: 'GET', caminho: `/api/integrations/fandi/ficha?id=${encodeURIComponent(escolhida)}` })
+    else { msg = 'Escolha uma ficha ou cole os dados.'; return desenhar() }
+    if (!r.ok) { msg = r.error; return desenhar() }
+    await set({ [K_REL]: [], [K_MAPA]: {} })
+    await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now() } })
+    msg = r.ficha.faltando?.length ? `Faltam na ficha: ${r.ficha.faltando.join(', ')}.` : ''
+    desenhar()
+  }
+
+  async function desenhar() {
+    raiz.textContent = ''
+    if (!aberto) { raiz.append(h('div', { class: 'min', onclick: () => { aberto = true; desenhar() } }, 'AutoDrive · FANDI')); return }
+    const [ativo, relat, mapa, cfg] = await Promise.all([get(K_ATIVO), get(K_REL), get(K_MAPA), get(K_CFG)])
+    const ligado = ativo && Date.now() - ativo.inicio < VALIDADE_MS
+    const marcar = (cfg || { marcarAceites: true }).marcarAceites !== false
+    const q = norm(busca)
+    const lista = fichas.filter((x) => !q || norm(`${x.nome} ${x.codigo} ${x.veiculo}`).includes(q))
+    raiz.append(h('div', { class: 'box' },
+      h('div', { class: 'hd' }, h('b', {}, 'AutoDrive · FANDI'), h('button', { class: 'sec', onclick: () => { aberto = false; desenhar() } }, '—')),
+      ligado ? h('div', { class: 'ok' }, `Preenchendo: ${ativo.ficha.nome || '(sem nome)'}${ativo.ficha.codigo ? ' · ' + ativo.ficha.codigo : ''}`) : null,
+      h('div', { class: 'row' },
+        h('button', { class: modo === 'lista' ? '' : 'sec', onclick: () => { modo = 'lista'; desenhar() } }, 'Fichas do AutoDrive'),
+        h('button', { class: modo === 'texto' ? '' : 'sec', onclick: () => { modo = 'texto'; desenhar() } }, 'Colar dados')),
+      modo === 'lista'
+        ? [h('input', { placeholder: 'Buscar nome ou FI-…', value: busca, oninput: (e) => { busca = e.target.value; desenhar().then(() => { const i = sh.querySelector('input'); i.focus(); i.setSelectionRange(busca.length, busca.length) }) } }),
+           h('ul', {}, lista.length ? lista.map((x) => h('li', { class: x.id === escolhida ? 'sel' : '', onclick: () => { escolhida = x.id; desenhar() } },
+             h('div', {}, h('b', {}, x.nome || '—'), ' ', h('span', { class: 'mut' }, x.codigo || '')),
+             h('div', { class: 'mut' }, [x.veiculo, new Date(x.criada).toLocaleDateString('pt-BR')].filter(Boolean).join(' · ')))) : h('li', { class: 'mut' }, 'Nenhuma ficha.'))]
+        : h('textarea', { oninput: (e) => { texto = e.target.value } }, texto),
+      h('label', { class: 'row mut' }, h('input', { type: 'checkbox', style: 'width:auto', ...(marcar ? { checked: '' } : {}), onchange: (e) => set({ [K_CFG]: { marcarAceites: e.target.checked } }) }), ' Marcar Cadastro Positivo e aceite da consulta (com autorização do cliente)'),
+      h('div', { class: 'row' },
+        h('button', { onclick: iniciar }, 'Preencher no FANDI'),
+        ligado ? h('button', { class: 'red', onclick: async () => { await set({ [K_ATIVO]: null }); desenhar() } }, 'Parar') : null,
+        h('button', { class: 'sec', onclick: async () => { await set({ fandiPedirMapa: Date.now() }); setTimeout(desenhar, 1200) } }, 'Mapear campos')),
+      msg ? h('div', { class: 'no' }, msg) : null,
+      relat?.length ? h('div', { class: 'rel' }, h('div', { class: 'mut' }, 'Relatório'), relat.slice(-25).map((r) => h('div', { class: r.ok ? 'ok' : 'no' }, r.msg))) : null,
+      mapa && Object.keys(mapa).length ? [h('div', { class: 'mut' }, `Mapa (${Object.keys(mapa).length} frame)`), h('pre', { id: 'mapa' }, JSON.stringify(mapa))] : null,
+    ))
+  }
+
+  chrome.storage.onChanged.addListener((ch) => { if (ch[K_ATIVO] || ch[K_REL] || ch[K_MAPA]) desenhar() })
+  carregar()
+})()
