@@ -286,6 +286,10 @@ chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
     unidasApi(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
     return true
   }
+  if (req?.type === 'unidasRodarAgora') {
+    unidasRodadaAuto().then(() => getLocal(UNIDAS_LAST_KEY)).then((st) => sendResponse({ ok: true, last: st[UNIDAS_LAST_KEY] || null })).catch((e) => sendResponse({ ok: false, error: String(e) }))
+    return true
+  }
   if (req?.type === 'unidasAbrirWhatsapp') {
     unidasAbrirWhatsapp(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
     return true
@@ -580,3 +584,106 @@ async function unidasAbrirWhatsapp(req) {
   }
   return { ok: false, error: 'O WhatsApp Web não respondeu. Confira se ele está conectado (QR code) e tente de novo.' }
 }
+
+
+// =============================================================================
+// Leads Unidas — IMPORTAÇÃO AUTOMÁTICA a cada 5 min (este PC).
+// Mantém uma aba fixada (pinned, em segundo plano) na tela Gerenciar Leads da
+// Ficha Única; a cada rodada recarrega, clica em Filtrar, lê todas as páginas
+// e importa no AutoDrive. Depois manda o sinal de vida (OK / DESLOGADO / ERRO)
+// — o AutoDrive avisa o vendedor pelo sino/app/push quando a Ficha Única
+// desloga, falha ou o PC para de mandar sinal.
+// Liga/desliga: popup → Leads Unidas → "Importar automaticamente".
+// =============================================================================
+const UNIDAS_ALARM = 'unidasAutoImport'
+const UNIDAS_TAB_KEY = 'unidasAutoTabId'
+const UNIDAS_LAST_KEY = 'unidasAutoLastRun'
+const UNIDAS_LISTA = 'https://vendaseminovos.unidas.com.br/crm/gerenciador-de-leads'
+let unidasRodando = false
+
+async function unidasConfigurarAlarme() {
+  const cfg = await unidasCfg()
+  await chrome.alarms.clear(UNIDAS_ALARM)
+  if (cfg.auto !== false && cfg.token) chrome.alarms.create(UNIDAS_ALARM, { periodInMinutes: 5, delayInMinutes: 1 })
+}
+
+function esperarCarregar(tabId, ms = 45_000) {
+  return new Promise((resolve) => {
+    let fim = null
+    const ouvir = (id, info, tab) => {
+      if (id !== tabId || info.status !== 'complete') return
+      chrome.tabs.onUpdated.removeListener(ouvir); clearTimeout(fim); resolve(tab)
+    }
+    chrome.tabs.onUpdated.addListener(ouvir)
+    fim = setTimeout(() => { chrome.tabs.onUpdated.removeListener(ouvir); chrome.tabs.get(tabId).then(resolve, () => resolve(null)) }, ms)
+  })
+}
+
+async function unidasAbaAuto() {
+  const st = await getLocal(UNIDAS_TAB_KEY)
+  const id = st[UNIDAS_TAB_KEY]
+  if (id) {
+    try {
+      const t = await chrome.tabs.get(id)
+      if (t) { await chrome.tabs.update(id, { url: UNIDAS_LISTA }); return await esperarCarregar(id) }
+    } catch (e) { /* aba fechada: cria outra */ }
+  }
+  const t = await chrome.tabs.create({ url: UNIDAS_LISTA, active: false, pinned: true })
+  await setLocal({ [UNIDAS_TAB_KEY]: t.id })
+  return await esperarCarregar(t.id)
+}
+
+const deslogadoUrl = (u) => /login\.microsoftonline\.com|login\.live\.com/.test(u || '') || /vendaseminovos\.unidas\.com\.br\/login/.test(u || '')
+
+async function unidasPostar(caminho, corpo, cfg) {
+  const res = await fetch(`${AUTODRIVE}${caminho}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-autoconf-token': cfg.token }, body: JSON.stringify(corpo),
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok || body.success === false) throw new Error(body.error || `HTTP ${res.status}`)
+  return body
+}
+
+async function unidasRodadaAuto() {
+  if (unidasRodando) return
+  const cfg = await unidasCfg()
+  if (cfg.auto === false || !cfg.token) return
+  const h = new Date().getHours()
+  if (h < 7 || h >= 23) return // madrugada: não mexe na Ficha Única
+  unidasRodando = true
+  const sinal = async (estado, extra = {}) => {
+    await setLocal({ [UNIDAS_LAST_KEY]: { at: Date.now(), estado, ...extra } })
+    try { await unidasPostar('/api/integrations/unidas/status', { estado, sellerEmail: cfg.sellerEmail || null, ...extra }, cfg) } catch (e) { /* sem internet: o watchdog do AutoDrive percebe */ }
+  }
+  try {
+    const tab = await unidasAbaAuto()
+    if (!tab) return await sinal('ERRO', { mensagem: 'A aba da Ficha Única não abriu.' })
+    if (deslogadoUrl(tab.url)) return await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' })
+    // o script da página demora a subir; tenta por até ~40 s
+    let r = null
+    for (let i = 0; i < 20; i++) {
+      r = await sendToTab(tab.id, { type: 'unidasAutoImportar' })
+      if (r && (r.ok || r.deslogado || r.final)) break
+      await sleep(2000)
+    }
+    const atual = await chrome.tabs.get(tab.id).catch(() => null)
+    if ((r && r.deslogado) || deslogadoUrl(atual && atual.url)) return await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' })
+    if (!r || !r.ok) return await sinal('ERRO', { mensagem: (r && (r.motivo || r.error)) || 'Não consegui ler a lista de leads.' })
+    let created = 0, updated = 0
+    if (r.leads.length) {
+      const imp = await unidasPostar('/api/integrations/unidas/leads', { leads: r.leads, sellerEmail: cfg.sellerEmail || null }, cfg)
+      created = imp.created || 0; updated = imp.updated || 0
+    }
+    await sinal('OK', { created, updated, mensagem: `${r.leads.length} leads lidos` })
+  } catch (e) {
+    await sinal('ERRO', { mensagem: String(e && e.message || e).slice(0, 200) })
+  } finally {
+    unidasRodando = false
+  }
+}
+
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === UNIDAS_ALARM) unidasRodadaAuto() })
+chrome.runtime.onStartup.addListener(() => unidasConfigurarAlarme().catch(() => {}))
+chrome.runtime.onInstalled.addListener(() => unidasConfigurarAlarme().catch(() => {}))
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch[UNIDAS_CFG_KEY]) unidasConfigurarAlarme().catch(() => {}) })
+unidasConfigurarAlarme().catch(() => {})
