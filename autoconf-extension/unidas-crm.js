@@ -470,6 +470,8 @@
     }
     cell.click()
     await espera(250)
+    // fecha o calendário se ele continuar aberto
+    if (document.querySelector('.mat-calendar')) { document.querySelector('.cdk-overlay-backdrop')?.click(); await espera(250) }
     const z = (n) => String(n).padStart(2, '0')
     return !input || input.value.includes(`${z(amanha.getDate())}/${z(amanha.getMonth() + 1)}`) || input.value.includes(String(amanha.getDate()))
   }
@@ -488,6 +490,13 @@
       const falhou = []
       ;(await escolherLigacao(form)) ? ok.push('Ligação') : falhou.push('tipo de contato')
       ;(await escolherAmanha(form)) ? ok.push('amanhã') : falhou.push('data')
+      // "Eu sou o responsável": liga a chave (dispensa Tipo de Responsável/Responsável)
+      const chave = [...form.querySelectorAll('mat-slide-toggle [role="switch"], mat-slide-toggle input[type="checkbox"]')]
+        .find((b) => /eu sou o respons/i.test(b.closest('mat-slide-toggle')?.parentElement?.innerText || ''))
+      if (chave) {
+        if ((chave.getAttribute('aria-checked') ?? String(chave.checked)) !== 'true') { chave.click(); await espera(400) }
+        ;(chave.getAttribute('aria-checked') ?? String(chave.checked)) === 'true' ? ok.push('eu sou o responsável') : falhou.push('responsável')
+      }
       const hora = [...form.querySelectorAll('input[type="time"]')].find(visivel)
       if (hora) { setValor(hora, '23:00'); ok.push('23:00') } else falhou.push('hora')
       const obs = form.querySelector('textarea[formcontrolname="observacao"]') || [...form.querySelectorAll('textarea')].find(visivel)
