@@ -13,7 +13,7 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { addTimeline } from './events'
+import { addTimeline, notifyWatchers, reflectOnCrm } from './events'
 import { FiError, sendToBanks, type Actor } from './orchestrator'
 
 export const FANDI_BANK_CODE = 'FANDI'
@@ -129,10 +129,13 @@ export async function recordFandiResult(tenantId: string, d: { tentativa: string
       tenantId, proposalId: sub.proposalId, submissionId: sub.id, type: 'STATUS_CHANGE', status: sub.status, source: 'SISTEMA',
       message: `Ficha enviada para análise no FANDI${d.parcelas ? ` — ${d.parcelas}x${d.valorParcela ? ` de ${brl(d.valorParcela)}` : ''}` : ''}. Registre a resposta quando o FANDI responder.`,
     })
+    await reflectOnCrm(sub.proposalId, 'ANALISE_FANDI', d.parcelas ? `${d.parcelas}x${d.valorParcela ? ` de ${brl(d.valorParcela)}` : ''}` : null)
   } else {
     const motivo = (d.motivo ?? 'A extensão não concluiu o envio.').slice(0, 280)
     await prisma.financeProposalSubmission.update({ where: { id: sub.id }, data: { terms: terms as Prisma.InputJsonValue, status: 'FALHA_ENVIO', errorMessage: motivo, statusReason: motivo } })
     await addTimeline(prisma, { tenantId, proposalId: sub.proposalId, submissionId: sub.id, type: 'STATUS_CHANGE', status: 'FALHA_ENVIO', source: 'SISTEMA', message: `FANDI: ficha NÃO enviada — ${motivo}` })
+    await reflectOnCrm(sub.proposalId, 'FALHA_ENVIO', `FANDI: ${motivo}`)
+    await notifyWatchers(sub.proposalId, 'Ficha não foi enviada ao FANDI', motivo)
   }
   return { ok: true }
 }

@@ -10,7 +10,7 @@ import { createSafeAuditLog } from '@/lib/auth-guards'
 import { updateProposalSchema } from '@/lib/validators/financing'
 import { num } from '@/lib/finance/finance-service'
 import { tenantRefError } from '@/lib/finance/tenant-refs'
-import { addTimeline } from '@/lib/finance/fi/events'
+import { addTimeline, reflectOnCrm } from '@/lib/finance/fi/events'
 import { parseCnh, withCnh } from '@/lib/finance/fi/cnh'
 import { fiAuth, fiErrorResponse, findScopedProposal, notFoundFicha } from '@/lib/finance/fi/route'
 
@@ -42,6 +42,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
       const cur = await prisma.financeProposal.findUniqueOrThrow({ where: { id }, select: { originMeta: true } })
       await prisma.financeProposal.update({ where: { id }, data: { originMeta: withCnh(cur.originMeta, cnh), revision: { increment: 1 } } })
       await addTimeline(prisma, { tenantId: auth.tenantId, proposalId: id, type: 'NOTE', source: 'MANUAL', actorId: auth.user.id, message: `Possui CNH: ${cnh === 'SIM' ? 'Sim' : 'Não'}.` })
+      await reflectOnCrm(id, 'FI_ATUALIZACAO', `Possui CNH: ${cnh === 'SIM' ? 'Sim' : 'Não'}`)
       delete body.possuiCnh
       if (body.revision != null) body.revision = Number(body.revision) + 1
       if (Object.keys(body).filter((k) => k !== 'revision').length === 0) return NextResponse.json({ success: true })
@@ -72,6 +73,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const what = [...new Set(Object.keys(data).map((k) => LABEL[k]).filter(Boolean))]
     const msg = `Operação alterada${what.length ? ` (${what.join(', ')})` : ''}.${touchesTerms && sent ? ' As análises já enviadas continuam com as condições antigas; dispare uma nova análise para usar as novas.' : ''}`
     await addTimeline(prisma, { tenantId: auth.tenantId, proposalId: id, type: 'NOTE', source: 'MANUAL', actorId: auth.user.id, message: msg })
+    if (what.length) await reflectOnCrm(id, 'OPERACAO_ALTERADA', what.join(', '))
     await createSafeAuditLog({ userId: auth.user.id, tenantId: auth.tenantId, action: 'UPDATE', entity: 'FinanceProposal', entityId: id, userName: auth.user.name, userRole: auth.user.role, afterData: Object.keys(data) })
     return NextResponse.json({ success: true })
   } catch (err) { return fiErrorResponse(err) }

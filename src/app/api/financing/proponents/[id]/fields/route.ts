@@ -13,7 +13,7 @@ import { createSafeAuditLog } from '@/lib/auth-guards'
 import { identityLockError } from '@/lib/identity-lock'
 import { FIELDS, FIELD_BY_KEY } from '@/lib/finance/fi/fields-core'
 import { monthsSince, normalizeField } from '@/lib/finance/fi/field-input'
-import { addTimeline } from '@/lib/finance/fi/events'
+import { addTimeline, reflectOnCrm } from '@/lib/finance/fi/events'
 import { fiAuth, fiErrorResponse } from '@/lib/finance/fi/route'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -69,6 +69,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const changedMsg = labels.length > 6 ? `Cadastro do cliente atualizado (${labels.length} campos).` : `Cadastro do cliente atualizado: ${labels.join(', ')}.`
     for (const p of open) {
       await addTimeline(prisma, { tenantId: auth.tenantId, proposalId: p.id, type: 'NOTE', source: 'MANUAL', actorId: auth.user.id, message: changedMsg })
+      await reflectOnCrm(p.id, 'FI_ATUALIZACAO', changedMsg)
       await prisma.financeProposal.updateMany({ where: { id: p.id, status: 'SIMULACAO' }, data: { status: 'PREENCHENDO' } })
     }
     await createSafeAuditLog({ userId: auth.user.id, tenantId: auth.tenantId, action: 'UPDATE', entity: 'FinanceProponent', entityId: id, userName: auth.user.name, userRole: auth.user.role, afterData: Object.keys(data) })

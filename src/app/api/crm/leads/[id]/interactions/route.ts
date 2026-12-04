@@ -13,6 +13,7 @@ import { handlePrismaError } from '@/lib/prisma-errors'
 import { canAccessModuleForUser } from '@/lib/tenant-modules'
 import { canAccessLeadByScope, resolveCrmScope } from '@/lib/crm/shared'
 import { closeOpenLeadSlas } from '@/lib/marketing/distribution'
+import { claimLeadIfUnassigned } from '@/lib/crm/lead-claim'
 
 export const dynamic = 'force-dynamic'
 
@@ -68,6 +69,7 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
     // Houve contato: cumpre o SLA aberto do lead (não estoura/recicla depois).
     if (type !== 'NO_CONTACT') await closeOpenLeadSlas(prisma, id).catch(() => {})
     await enfileirarInteracao(tenantId, id, { type, summary, nextAction: interaction.nextAction, nextActionAt })
+    await claimLeadIfUnassigned({ tenantId, leadId: id, user, via: 'INTERACAO' }).catch(() => {})
     return NextResponse.json({ success: true, data: interaction }, { status: 201 })
   } catch (err) { return handlePrismaError(err) }
 }

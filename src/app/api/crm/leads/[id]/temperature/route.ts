@@ -13,6 +13,7 @@ import { canAccessModuleForUser } from '@/lib/tenant-modules'
 import { resolveCrmScope, canAccessLeadByScope } from '@/lib/crm/shared'
 import { isValidTemperature } from '@/lib/crm/config'
 import type { Prisma } from '@prisma/client'
+import { claimLeadIfUnassigned } from '@/lib/crm/lead-claim'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,6 +38,7 @@ export async function PATCH(req: Request, ctxArg: { params: { id: string } | Pro
     const meta = (lead.metadata && typeof lead.metadata === 'object' && !Array.isArray(lead.metadata) ? lead.metadata : {}) as Record<string, unknown>
     const nextMeta = { ...meta, temperature, temperatureSetAt: new Date().toISOString(), temperatureSetBy: user.id }
     await prisma.marketingLead.update({ where: { id }, data: { metadata: nextMeta as Prisma.InputJsonValue } })
+    await claimLeadIfUnassigned({ tenantId, leadId: id, user, via: 'INTERACAO' }).catch(() => {})
     return NextResponse.json({ success: true, data: { temperature } })
   } catch (err) {
     return handlePrismaError(err)

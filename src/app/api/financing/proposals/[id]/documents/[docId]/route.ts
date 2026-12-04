@@ -9,7 +9,7 @@ import { prisma } from '@/lib/prisma'
 import { createSafeAuditLog } from '@/lib/auth-guards'
 import { updateDocumentSchema } from '@/lib/validators/financing'
 import { DOC_STATUS_META, removeDocumentFile } from '@/lib/finance/fi/documents'
-import { addTimeline } from '@/lib/finance/fi/events'
+import { addTimeline, reflectOnCrm } from '@/lib/finance/fi/events'
 import { fiAuth, fiErrorResponse, findScopedProposal } from '@/lib/finance/fi/route'
 
 type Ctx = { params: Promise<{ id: string; docId: string }> }
@@ -32,6 +32,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     await prisma.financeProposalDocument.update({ where: { id: docId }, data })
     if (d.status && d.status !== doc.status) {
       await addTimeline(prisma, { tenantId: auth.tenantId, proposalId: id, type: 'DOCUMENT', source: 'MANUAL', actorId: auth.user.id, message: `${doc.type}: ${DOC_STATUS_META[d.status]?.label ?? d.status}.` })
+      await reflectOnCrm(id, 'FI_ATUALIZACAO', `Documento ${doc.type}: ${DOC_STATUS_META[d.status]?.label ?? d.status}`)
     }
     await createSafeAuditLog({ userId: auth.user.id, tenantId: auth.tenantId, action: 'UPDATE', entity: 'FinanceProposalDocument', entityId: docId, userName: auth.user.name, userRole: auth.user.role, afterData: data })
     return NextResponse.json({ success: true })

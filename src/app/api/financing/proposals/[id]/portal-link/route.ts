@@ -7,7 +7,7 @@ import { prisma } from '@/lib/prisma'
 import { getTenantWhatsappConfig } from '@/lib/whatsapp/credentials'
 import { getWhatsappAdapter } from '@/lib/whatsapp/registry'
 import { issuePortalLink } from '@/lib/finance/fi/orchestrator'
-import { addTimeline } from '@/lib/finance/fi/events'
+import { addTimeline, reflectOnCrm } from '@/lib/finance/fi/events'
 import { fiAuth, fiErrorResponse, findScopedProposal, notFoundFicha } from '@/lib/finance/fi/route'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -47,6 +47,7 @@ export async function POST(req: Request, { params }: Ctx) {
           await adapter.sendText({ to: phone.startsWith('55') ? phone : `55${phone}`, text: message }, cfg.creds)
           sent = { ok: true }
           await addTimeline(prisma, { tenantId: auth.tenantId, proposalId: id, type: 'PORTAL', source: 'MANUAL', actorId: auth.actor.id, message: 'Link enviado ao cliente pelo WhatsApp da loja.' })
+          await reflectOnCrm(id, 'FI_ATUALIZACAO', 'Link da ficha enviado ao cliente pelo WhatsApp')
         } catch (e) {
           console.error('[fi/portal] WhatsApp', e instanceof Error ? e.message : e)
           sent = { ok: false, error: 'O WhatsApp não aceitou o envio agora. Copie o link e envie pelo seu WhatsApp.' }

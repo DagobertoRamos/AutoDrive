@@ -7,6 +7,7 @@ import { resolveActingTenant, actingTenantError } from '@/lib/acting-tenant'
 import { handlePrismaError } from '@/lib/prisma-errors'
 import { assertModuleEnabled, canAccessModuleForUser } from '@/lib/tenant-modules'
 import { canAccessLeadByScope, resolveCrmScope } from '@/lib/crm/shared'
+import { claimLeadIfUnassigned } from '@/lib/crm/lead-claim'
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser()
@@ -89,6 +90,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     await createSafeAuditLog({ userId: user.id, tenantId, action: 'CREATE_TASK', entity: 'MarketingLeadTask', entityId: task.id, userName: user.name, userRole: user.role })
     await enfileirarTarefa(tenantId, id, { type: task.type, title: task.title, notes: task.notes, dueAt: task.dueAt })
+    await claimLeadIfUnassigned({ tenantId, leadId: id, user, via: 'INTERACAO' }).catch(() => {})
     return NextResponse.json({ success: true, data: task }, { status: 201 })
   } catch (err) {
     return handlePrismaError(err)

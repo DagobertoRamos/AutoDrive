@@ -41,6 +41,7 @@ export async function addTimeline(tx: Tx, e: TimelineInput) {
 export type CrmMilestone =
   | 'SIMULACAO_INICIADA' | 'SIMULACAO_CONCLUIDA' | 'PRE_ANALISE_INICIADA' | 'FICHA_PREENCHIDA' | 'PROPOSTA_ENVIADA'
   | 'PRE_APROVADA' | 'APROVADA' | 'RECUSADA' | 'DOCUMENTACAO_PENDENTE' | 'DOCUMENTO_RECEBIDO' | 'CONTRATO_ASSINADO' | 'BANCO_PAGOU' | 'CANCELADA'
+  | 'FALHA_ENVIO' | 'DADOS_CORRIGIR' | 'FI_ATUALIZACAO' | 'ANALISE_FANDI' | 'OPERACAO_ALTERADA'
 
 export const CRM_MILESTONE_LABEL: Record<CrmMilestone, string> = {
   SIMULACAO_INICIADA: 'Simulação de financiamento iniciada',
@@ -55,6 +56,11 @@ export const CRM_MILESTONE_LABEL: Record<CrmMilestone, string> = {
   DOCUMENTO_RECEBIDO: 'Cliente enviou documento',
   CONTRATO_ASSINADO: 'Contrato de financiamento assinado',
   BANCO_PAGOU: 'Banco pagou o financiamento',
+  FALHA_ENVIO: 'Falha no envio da ficha',
+  DADOS_CORRIGIR: 'Ficha com dados para corrigir',
+  FI_ATUALIZACAO: 'Atualização da ficha',
+  ANALISE_FANDI: 'Ficha enviada para análise no FANDI',
+  OPERACAO_ALTERADA: 'Operação da ficha alterada',
   CANCELADA: 'Ficha de financiamento cancelada',
 }
 

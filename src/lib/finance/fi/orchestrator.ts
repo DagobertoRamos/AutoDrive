@@ -439,7 +439,7 @@ export async function applyDecision(submissionId: string, decision: BankDecision
 
   if (out.applied && isAttemptStatus(out.status)) {
     const m = MILESTONE_BY_STATUS[out.status]
-    if (m) await reflectOnCrm(head.proposalId, m, out.bank)
+    if (m) await reflectOnCrm(head.proposalId, m, [out.bank, decision.reason].filter(Boolean).join(' — '))
     if (out.status === 'APROVADA') await notifyWatchers(head.proposalId, 'Crédito aprovado', `${out.bank} aprovou o financiamento.`)
     else if (out.status === 'PRE_APROVADA') await notifyWatchers(head.proposalId, 'Crédito pré-aprovado', `${out.bank} pré-aprovou o financiamento.`)
     else if (out.status === 'RECUSADA') await notifyWatchers(head.proposalId, 'Crédito recusado', `${out.bank} recusou a proposta.`)
