@@ -827,14 +827,20 @@ export async function issuePortalLink(proposalId: string, actor: Actor, days = 7
   return { token, expiresAt }
 }
 
-export async function findByPortalToken(token: string) {
+/** `acompanhar`: aceita também o acesso curto do site (só andamento, documentos e mensagens). */
+export async function findByPortalToken(token: string, opts: { acompanhar?: boolean } = {}) {
   if (typeof token !== 'string' || token.length < 20 || token.length > 100) return null
   const hash = hashPortalToken(token)
   // Link anterior da mesma ficha (cliente refez a simulação no site) continua valendo.
   const p = await prisma.financeProposal.findUnique({ where: { portalTokenHash: hash } })
     ?? await prisma.financeProposal.findFirst({ where: { originMeta: { path: ['portalTokenHashes'], array_contains: [hash] } } })
-  if (!p || !p.portalTokenExpiresAt || p.portalTokenExpiresAt.getTime() < Date.now() || p.status === 'CANCELADA') return null
-  return p
+  if (p && p.portalTokenExpiresAt && p.portalTokenExpiresAt.getTime() >= Date.now() && p.status !== 'CANCELADA') return p
+  if (!opts.acompanhar) return null
+  // Acesso curto do "Acompanhe seu financiamento" (CPF + nascimento no site).
+  const a = await prisma.financeProposal.findFirst({ where: { originMeta: { path: ['acompanhar', 'hash'], equals: hash } } })
+  const exp = a?.originMeta && typeof a.originMeta === 'object' ? ((a.originMeta as Record<string, unknown>).acompanhar as { exp?: string } | undefined)?.exp : undefined
+  if (!a || !exp || new Date(exp).getTime() < Date.now() || a.status === 'CANCELADA') return null
+  return a
 }
 
 export { COMMON_REQUIRED }

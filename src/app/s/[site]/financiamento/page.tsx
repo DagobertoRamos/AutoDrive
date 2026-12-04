@@ -22,7 +22,7 @@ export default async function SiteFinancing({ params, searchParams }: { params: 
   }
   return (
     <>
-      <section className="page-hero"><div className="shell"><p className="eyebrow">Crédito facilitado</p><h1>Financiamento</h1><p>Simule em poucos segundos. Depois, nossa equipe busca as condições dos bancos parceiros para você.</p></div></section>
+      <section className="page-hero"><div className="shell"><p className="eyebrow">Crédito facilitado</p><h1>Financiamento</h1><p>Simule em poucos segundos. Depois, nossa equipe busca as condições dos bancos parceiros para você.</p><p className="acp-cta-row"><a className="button button-outline acp-cta" href={ctx.href('/financiamento/acompanhar')}>Já fez a ficha? Acompanhe seu financiamento →</a></p></div></section>
       <section className="shell section fin-layout">
         <aside className="fin-aside">
           <h2>Como funciona</h2>
@@ -33,6 +33,7 @@ export default async function SiteFinancing({ params, searchParams }: { params: 
             <li><b>Análise nos bancos</b><span>Nossa equipe confere e envia. Você recebe o retorno pelo WhatsApp.</span></li>
           </ol>
           <div className="notice"><strong>Crédito responsável</strong><p>Valores estimados não são aprovação. As condições finais dependem da análise dos bancos.</p></div>
+          <a className="button acp-aside-btn" href={ctx.href('/financiamento/acompanhar')}>Acompanhe seu financiamento</a>
           <p className="fin-aside-safe">Dados protegidos pela LGPD e usados só para a sua análise de crédito.</p>
         </aside>
         <SiteFinanceSimulator simulateUrl={`/api/site/${encodeURIComponent(site)}/fi/simulate`} vehicles={choices} preselected={sp.veiculo} privacyHref={ctx.href('/privacidade')} whatsappHref={ctx.whatsapp()} />
