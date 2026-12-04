@@ -1,6 +1,6 @@
 // "Possui CNH?" — pergunta do FANDI. Fica no originMeta da ficha (sem coluna nova):
-//   SIM | NAO | null (não respondido). O FANDI recebe o que o cliente respondeu;
-//   sem resposta, a extensão usa "Sim" (regra do Beto).
+//   SIM | NAO | null (não respondido) — resposta do cliente, mostrada no AutoDrive.
+//   Para o FANDI vai SEMPRE "Sim" (regra do Beto, 04/12/2026).
 import type { Prisma } from '@prisma/client'
 
 export type PossuiCnh = 'SIM' | 'NAO'
