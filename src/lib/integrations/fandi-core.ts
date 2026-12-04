@@ -58,6 +58,8 @@ export interface FandiFicha {
   empresaCep: string
   empresaNumero: string
   empresaComplemento: string
+  /** CNPJ da empresa (empresário/sócio): 00.000.000/0000-00. */
+  empresaCnpj: string
   admissao: string
   renda: string          // 1.234,56
   referencias: { nome: string; telefone: string; relacao: string }[]
@@ -259,6 +261,7 @@ export function toFandiFicha(p: Record<string, unknown>, codigo: string | null =
     empresaCep: fmtCep(p.empresaCep),
     empresaNumero: clean(p.empresaNumero).toUpperCase(),
     empresaComplemento: upper(p.empresaComplemento),
+    empresaCnpj: fmtCnpj(p.empresaCnpj),
     admissao: fmtData(p.dataAdmissao ?? p.admissao),
     renda: fmtMoeda(p.renda),
     bancos: (Array.isArray(p.referenciasBancarias) ? (p.referenciasBancarias as Record<string, unknown>[]) : []).slice(0, 2).map(fandiBanco).filter((b) => b.banco),
@@ -272,6 +275,7 @@ export function toFandiFicha(p: Record<string, unknown>, codigo: string | null =
     ['renda', 'renda'], ['ocupacao', 'ocupação'], ['ramo', 'ramo de atividade'],
   ]
   f.faltando = need.filter(([k]) => !f[k]).map(([, label]) => label)
+  if (f.ocupacao === 'EMPRESÁRIO') { if (!f.empresaCnpj) f.faltando.push('CNPJ da empresa'); if (!f.admissao) f.faltando.push('sócio desde') }
   if (!f.referencias.length) f.faltando.push('referência pessoal')
   if (!f.bancos.length) f.faltando.push('referência bancária')
   if (!RESIDENCIA[fold(clean(p.tipoResidencia))]) f.padroes.push('tipo de residência (PRÓPRIA)')
@@ -289,6 +293,12 @@ export function fandiRelacao(v: unknown): 'AMIGO' | 'PARENTE' {
 }
 
 /** Ramo de atividade (FANDI) a partir do texto livre da ficha. */
+/** 00.000.000/0000-00 (vazio se não tiver 14 dígitos). */
+export function fmtCnpj(v: unknown): string {
+  const d = String(v ?? '').replace(/\D/g, '')
+  return d.length === 14 ? `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}` : ''
+}
+
 export function fandiRamo(v: unknown): string {
   const t = fold(clean(v))
   if (!t) return ''

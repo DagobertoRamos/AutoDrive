@@ -94,7 +94,7 @@ export const FIELDS: FieldDef[] = [
   { key: 'empresaNome', label: 'Empresa onde trabalha', group: 'EMPRESA_TRABALHO', for: 'PF' },
   { key: 'empresaCnpj', label: 'CNPJ da empresa', group: 'EMPRESA_TRABALHO', for: 'PF' },
   { key: 'cargo', label: 'Cargo / função', group: 'EMPRESA_TRABALHO', for: 'PF' },
-  { key: 'dataAdmissao', label: 'Data de admissão', group: 'EMPRESA_TRABALHO', for: 'PF' },
+  { key: 'dataAdmissao', label: 'Data de admissão / sócio desde', group: 'EMPRESA_TRABALHO', for: 'PF' },
   { key: 'tempoEmpregoMeses', label: 'Tempo no emprego', group: 'EMPRESA_TRABALHO', for: 'PF' },
   { key: 'participacaoEmpresa', label: 'Participação na empresa (%)', group: 'EMPRESA_TRABALHO', for: 'PF' },
   { key: 'empresaTelefone', label: 'Telefone da empresa', group: 'EMPRESA_TRABALHO', for: 'PF' },
@@ -155,7 +155,7 @@ export function conditionalRequired(person: Record<string, unknown>, type: Perso
   const out: string[] = []
   const occ = String(person.occupation ?? '')
   if (occ === 'CLT') out.push('empresaNome', 'empresaTelefone', 'cargo', 'dataAdmissao', ...EMPRESA_ENDERECO)
-  if (occ === 'EMPRESARIO') out.push('empresaNome', 'empresaCnpj', 'empresaTelefone', 'participacaoEmpresa', ...EMPRESA_ENDERECO)
+  if (occ === 'EMPRESARIO') out.push('empresaNome', 'empresaCnpj', 'empresaTelefone', 'participacaoEmpresa', 'dataAdmissao', ...EMPRESA_ENDERECO)
   if (occ === 'AUTONOMO') out.push('cargo')
   if (occ === 'APOSENTADO_PENSIONISTA') out.push('numeroBeneficio')
   if (COM_CONJUGE.includes(String(person.estadoCivil ?? ''))) out.push('conjugeNome', 'conjugeCpf', 'conjugeDataNascimento')
