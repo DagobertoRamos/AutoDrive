@@ -404,11 +404,18 @@
     const alvo = String(numero)
     // Pode haver mais de um rótulo igual (ex.: "Parcelas" no quadro-resumo da direita): tenta cada um,
     // começando pelos que não são do resumo.
-    const labs = [...document.querySelectorAll('label, span, div, p, strong, b, h5, h6, legend')]
+    const labs = [...document.querySelectorAll('label, span, div, p, strong, b, h1, h2, h3, h4, h5, h6, legend, .title')]
       .filter((x) => visivel(x) && x.children.length <= 2 && norm(x.innerText) === norm(rotulo))
       .sort((a, b) => (a.closest('.resumo-item, [class*=resumo]') ? 1 : 0) - (b.closest('.resumo-item, [class*=resumo]') ? 1 : 0))
     if (!labs.length) { await rel(`${nome}: rótulo não encontrado`, false); return false }
     for (const lab of labs) if (await escolherBotaoNumEm(lab, alvo, nome)) return true
+    // Último recurso: o número dentro de um grupo de números (12 · 24 · 36 · 48 · 60…), em qualquer lugar da tela.
+    const emGrupo = [...document.querySelectorAll('button, a, label, span, div, li, td')]
+      .filter((x) => visivel(x) && textoProprio(x) === alvo && [...x.children].every((c) => textoProprio(c) !== alvo) && !x.closest('.resumo-item, [class*=resumo]'))
+      .find((x) => { const irmaos = [...(x.parentElement?.parentElement || x.parentElement).querySelectorAll('*')].filter((y) => /^\d{1,3}$/.test(textoProprio(y)) && !y.children.length); return new Set(irmaos.map(textoProprio)).size >= 3 })
+    if (emGrupo) { await clicarReal(emGrupo.closest('button, a, label, li, [role=button], [role=option]') || emGrupo); await sleep(900); await rel(`${nome} ✓ (${alvo}, grupo)`); return true }
+    const grupoHtml = [...document.querySelectorAll('*')].find((x) => visivel(x) && x.children.length >= 3 && [...x.children].filter((c) => /^\d{1,3}$/.test(textoProprio(c))).length >= 3)
+    await rel(`${nome}: mapa dos números: ${grupoHtml ? htmlPerto(grupoHtml, 2, 1200) : '(nenhum grupo de números na tela)'}`, false)
     await rel(`${nome}: ${alvo} não encontrado — mapa: ${htmlPerto(labs[0])}`, false)
     return false
   }
