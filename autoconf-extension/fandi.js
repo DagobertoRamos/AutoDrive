@@ -26,6 +26,8 @@
   window.__adFandiLoaded = true
 
   const TOP = window === window.top
+  // Fala com o background (API do AutoDrive). Definido aqui no topo: os iframes do FANDI também usam.
+  const bg = (msg) => new Promise((r) => chrome.runtime.sendMessage(msg, (resp) => r(resp || { ok: false, error: chrome.runtime.lastError?.message })))
   const K_ATIVO = 'fandiAtivo'       // { ficha, inicio }
   const K_REL = 'fandiRelatorio'     // [{ t, frame, msg, ok }]
   const K_MAPA = 'fandiMapa'         // { [frame]: { em, campos, botoes, textos } }
@@ -266,8 +268,11 @@
 
   /** Falhas desta ficha (todas as telas/frames) que impedem o envio automático. */
   async function falhasCriticas(ativo) {
+    // Só o que de fato impede o envio. Campo "não encontrado" no cadastro não conta:
+    // quem valida é o próprio FANDI no Finalizar (se ele recusar, aparece "não aceitou").
     const desde = (ativo && ativo.inicio) || 0
-    const l = ((await get(K_REL)) || []).filter((x) => !x.ok && x.t >= desde && !/^Entrada enquadrada|^Parcelas/.test(x.msg))
+    const CRITICA = /não aceitou|não avançou|falta escolher|campo\(s\) obrigatório|aviso\(s\) na tela|ficha não tem o carro|Versão: nenhuma|estoque/i
+    const l = ((await get(K_REL)) || []).filter((x) => !x.ok && x.t >= desde && CRITICA.test(String(x.msg)) && !/^NÃO ENVIEI|^Entrada enquadrada|^Parcelas/.test(x.msg))
     return [...new Set(l.map((x) => String(x.msg).replace(/ — mapa:.*$/s, '').slice(0, 90)))].slice(0, 5)
   }
 
@@ -598,6 +603,7 @@
             await preencher(['Nome Completo'], f.nome, 'Nome')
             await preencher(['Data de Nascimento'], f.nascimento, 'Nascimento', { mascara: true })
             await radio('Sexo', f.sexo, 'Sexo')
+            await radio('Possui CNH?', 'Sim', 'Possui CNH') // regra do Beto: sempre "Sim"
             await preencher(['Celular'], f.celular, 'Celular', { mascara: true })
             await sleep(300)
             // Cliente que já existe: a tela mostra "Alterar cadastro" (o cadastro já foi completado na tela do cliente) → segue.
@@ -856,7 +862,6 @@
   document.documentElement.appendChild(host)
   const raiz = sh.getElementById('raiz')
   const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null) e.setAttribute(k, v) } kids.flat().forEach((c) => c != null && e.append(c)); return e }
-  const bg = (msg) => new Promise((r) => chrome.runtime.sendMessage(msg, (resp) => r(resp || { ok: false, error: chrome.runtime.lastError?.message })))
 
   const MODELO = 'cpf: \nnome: \nnasc: \nsexo: M\ntel: \nemail: \nmae: \npai: \nrg: \nestado civil: \nescolaridade: \ncep: \nnumero: \ncomplemento: \nrenda: \nocupacao: \nprofissao: \nempresa: \ntelefone empresa: \ncep empresa: \nnumero empresa: \ncnpj empresa: \nramo de atividade: \nadmissao: \nreferencia nome: \nreferencia telefone: \nreferencia relacao: \nbanco: \ntipo conta: CORRENTE\nagencia: \nconta: \ncliente desde: \nmarca: \nmodelo: \nversao: \nano: 2025/2025\nkm: \nplaca: \ncor: \nvalor do veiculo: \nentrada (vazio = 20%): \nparcelas: 48'
   let estoquePainel = 'RAC', aberto = true, fichas = [], escolhida = null, modo = 'lista', texto = MODELO, busca = '', msg = ''
