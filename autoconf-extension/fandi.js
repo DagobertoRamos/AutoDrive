@@ -257,6 +257,13 @@
     return filaRel
   }
 
+  /** Falhas desta ficha (todas as telas/frames) que impedem o envio automático. */
+  async function falhasCriticas(ativo) {
+    const desde = (ativo && ativo.inicio) || 0
+    const l = ((await get(K_REL)) || []).filter((x) => !x.ok && x.t >= desde && !/^Entrada enquadrada|^Parcelas/.test(x.msg))
+    return [...new Set(l.map((x) => String(x.msg).replace(/ — mapa:.*$/s, '').slice(0, 90)))].slice(0, 5)
+  }
+
   /** Estrutura dos campos visíveis deste frame — sem os valores. */
   async function mapear() {
     const campos = [...document.querySelectorAll(CAMPOS)].filter((e) => visivel(e) || (e.tagName === 'SELECT' && visivel(e.parentElement))).slice(0, 150).map((e) => ({
@@ -395,8 +402,18 @@
    */
   async function escolherBotaoNum(rotulo, numero, nome) {
     const alvo = String(numero)
-    const lab = [...document.querySelectorAll('label, span, div, p, strong, b, h5, h6, legend')].find((x) => visivel(x) && x.children.length <= 2 && norm(x.innerText) === norm(rotulo))
-    if (!lab) { await rel(`${nome}: rótulo não encontrado`, false); return false }
+    // Pode haver mais de um rótulo igual (ex.: "Parcelas" no quadro-resumo da direita): tenta cada um,
+    // começando pelos que não são do resumo.
+    const labs = [...document.querySelectorAll('label, span, div, p, strong, b, h5, h6, legend')]
+      .filter((x) => visivel(x) && x.children.length <= 2 && norm(x.innerText) === norm(rotulo))
+      .sort((a, b) => (a.closest('.resumo-item, [class*=resumo]') ? 1 : 0) - (b.closest('.resumo-item, [class*=resumo]') ? 1 : 0))
+    if (!labs.length) { await rel(`${nome}: rótulo não encontrado`, false); return false }
+    for (const lab of labs) if (await escolherBotaoNumEm(lab, alvo, nome)) return true
+    await rel(`${nome}: ${alvo} não encontrado — mapa: ${htmlPerto(labs[0])}`, false)
+    return false
+  }
+
+  async function escolherBotaoNumEm(lab, alvo, nome) {
     const L = lab.getBoundingClientRect()
     // Próximo rótulo abaixo (limita a área deste campo).
     const proxTop = [...document.querySelectorAll('label, strong, h5, h6, legend')]
@@ -439,7 +456,6 @@
       else await clicarReal(b.closest('button, a, label, li, [role=button], [role=option]') || b)
       await sleep(900); await rel(`${nome} ✓ (${alvo})`); return true
     }
-    await rel(`${nome}: ${alvo} não encontrado — mapa: ${htmlPerto(lab)}`, false)
     return false
   }
   const escolherAno = (rotulo, ano) => ano ? escolherBotaoNum(rotulo, ano, rotulo) : rel(`${rotulo}: a ficha não tem`, false)
@@ -546,19 +562,24 @@
         await passo('condicoes', async () => {
           await sleep(2000)
           const pz = f.veiculo && f.veiculo.parcelas
+          let prazoOk = !pz
           if (pz) {
             // Escolhe o prazo e confere no quadro da direita ("48 parcelas de R$ …"); tenta de novo se não recalculou.
             for (let t = 0; t < 3; t++) {
               await escolherBotaoNum('Parcelas', pz, 'Parcelas')
               await sleep(1500)
               const quadro = norm(document.body.innerText).match(/(\d+) parcelas de r\$ ?([\d.,]+)/)
-              if (quadro && quadro[1] === String(pz)) { await rel(`Quadro recalculado: ${pz}x de R$ ${quadro[2]}`); break }
+              if (quadro && quadro[1] === String(pz)) { prazoOk = true; await rel(`Quadro recalculado: ${pz}x de R$ ${quadro[2]}`); break }
               if (t === 2) await rel(`Parcelas: o quadro não mudou para ${pz}x — clique em ${pz} no FANDI`, false)
             }
           }
           else await rel('Parcelas: a ficha não tem o prazo — escolha no FANDI', false)
           await sleep(1500)
           if (ativo.modo === 'analise') {
+            // Nunca envia com prazo errado ou com algo que falhou antes nesta ficha.
+            if (!prazoOk) { await rel(`NÃO ENVIEI: o prazo não ficou em ${pz}x. Escolha ${pz} parcelas, confira o quadro e clique em Enviar.`, false); return }
+            const falhas = await falhasCriticas(ativo)
+            if (falhas.length) { await rel(`NÃO ENVIEI: confira antes — ${falhas.join(' · ')}. Depois clique em Enviar.`, false); return }
             const erros = [...document.querySelectorAll('.field-validation-error, .text-danger, .error, .invalid-feedback')].filter((e) => visivel(e) && norm(e.innerText)).length
             if (erros) { await rel(`${erros} aviso(s) na tela — confira e clique em Enviar`, false); return }
             await clicar(['Enviar'], 'Enviar (análise)')
