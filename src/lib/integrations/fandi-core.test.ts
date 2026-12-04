@@ -40,9 +40,9 @@ describe('fandi-core', () => {
     const v = toFandiVeiculo({ vehicle: null, vehicleValue: '65190', downPayment: '20000' }, { brand: 'Fiat', model: 'Mobi', version: '1.0 Evo Flex Trekking Manual', year: 2025, modelYear: 2025, km: 50975, plate: 'tee-6c94', color: 'Branco' }, 'FLEET')
     expect(v).toMatchObject({ estoque: 'ESTOQUE OURO VERDE', marca: 'FIAT', modelo: 'MOBI', valor: '65.190,00', entrada: '20.000,00', entradaEnquadrada: false, km: '50975', placa: 'TEE6C94', anoModelo: 2025, titulo: 'FIAT MOBI 1.0 EVO FLEX TREKKING MANUAL' })
     expect(toFandiVeiculo({}, null, null).estoque).toBeNull()
-    expect(fandiEntrada(65900, 5000)).toEqual({ entrada: '13.180,00', entradaReal: '5.000,00', entradaEnquadrada: true })
+    expect(fandiEntrada(65900, 5000)).toEqual({ entrada: '13.180,00', entradaReal: '5.000,00', entradaEnquadrada: true, manterEntrada: false })
     expect(fandiEntrada(65900, null)).toMatchObject({ entrada: '13.180,00', entradaEnquadrada: true })
-    expect(fandiEntrada(65900, 30000)).toEqual({ entrada: '30.000,00', entradaReal: '30.000,00', entradaEnquadrada: false })
+    expect(fandiEntrada(65900, 30000)).toEqual({ entrada: '30.000,00', entradaReal: '30.000,00', entradaEnquadrada: false, manterEntrada: false })
   })
 
   it('complemento obrigatório', () => {
@@ -77,5 +77,17 @@ describe('fandi-core', () => {
     expect(f.complemento).toBe('CS')
     expect(f.numero).toBe('SN')
     expect(f.faltando[0]).toBe('CPF')
+  })
+})
+
+describe('Manter valor de entrada', () => {
+  it('abaixo de 20% sobe para 20% por padrão', () => {
+    expect(fandiEntrada('100000', '10000')).toMatchObject({ entrada: '20.000,00', entradaEnquadrada: true, manterEntrada: false })
+  })
+  it('com "manter", vai a entrada do campo', () => {
+    expect(fandiEntrada('100000', '10000', true)).toMatchObject({ entrada: '10.000,00', entradaEnquadrada: false, manterEntrada: true })
+  })
+  it('"manter" sem entrada informada continua enquadrando em 20%', () => {
+    expect(fandiEntrada('100000', '0', true)).toMatchObject({ entrada: '20.000,00', entradaEnquadrada: true })
   })
 })

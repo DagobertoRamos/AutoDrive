@@ -14,6 +14,7 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { addTimeline, notifyWatchers, reflectOnCrm } from './events'
+import { manterEntradaOf, withManterEntrada } from './cnh'
 import { FiError, sendToBanks, type Actor } from './orchestrator'
 
 export const FANDI_BANK_CODE = 'FANDI'
@@ -44,6 +45,8 @@ export interface FandiDispatchInput {
   idempotencyKey: string
   actor: Actor
   consent: { confirmed: boolean; ip?: string | null; userAgent?: string | null }
+  /** "Manter valor de entrada" (abaixo de 20%). undefined = mantém o que está na ficha. */
+  manterEntrada?: boolean
 }
 
 /**
@@ -55,13 +58,19 @@ export async function dispatchFandi(input: FandiDispatchInput): Promise<{ submis
   const bank = await ensureFandiBank(input.tenantId)
   const p = await prisma.financeProposal.findFirst({
     where: { id: input.proposalId, tenantId: input.tenantId },
-    select: { id: true, status: true, selectedSubmissionId: true, vehicle: true, vehicleId: true, installments: true },
+    select: { id: true, status: true, selectedSubmissionId: true, vehicle: true, vehicleId: true, installments: true, originMeta: true },
   })
   if (!p) throw new FiError('Ficha não encontrada.', 404)
   if (p.status === 'CANCELADA' || p.status === 'EXPIRADA') throw new FiError('Esta ficha está encerrada. Crie uma nova ficha.', 409)
   if (p.selectedSubmissionId) throw new FiError('Já existe uma proposta escolhida para esta ficha. Desfaça a escolha para abrir outra análise.', 409)
   if (!p.vehicle && !p.vehicleId) throw new FiError('Escolha o carro da ficha (Editar operação) antes de disparar no FANDI.', 422)
   if (!p.installments) throw new FiError('Informe o prazo (parcelas) da ficha antes de disparar no FANDI.', 422)
+
+  // Escolha da loja no disparo: manter (ou não) a entrada abaixo de 20%.
+  if (input.manterEntrada !== undefined && input.manterEntrada !== manterEntradaOf(p.originMeta)) {
+    await prisma.financeProposal.update({ where: { id: p.id }, data: { originMeta: withManterEntrada(p.originMeta, input.manterEntrada) } })
+  }
+  const manter = input.manterEntrada ?? manterEntradaOf(p.originMeta)
 
   // 1) Análise FANDI em aberto → substituída (fica no histórico).
   const open = await prisma.financeProposalSubmission.findMany({
@@ -96,7 +105,7 @@ export async function dispatchFandi(input: FandiDispatchInput): Promise<{ submis
 
   // 3) Retrato do disparo (estoque e carro) na tentativa.
   const sub = await prisma.financeProposalSubmission.findUniqueOrThrow({ where: { id: att.id }, select: { terms: true, requestPayload: true, attemptVersion: true } })
-  const terms = { ...((sub.terms as Record<string, unknown>) ?? {}), estoque: input.estoque, estoqueLabel: ESTOQUE_LABEL[input.estoque], vehicleId: p.vehicleId }
+  const terms = { ...((sub.terms as Record<string, unknown>) ?? {}), estoque: input.estoque, estoqueLabel: ESTOQUE_LABEL[input.estoque], vehicleId: p.vehicleId, manterEntrada: manter }
   const payload = { ...((sub.requestPayload as Record<string, unknown>) ?? {}), canal: 'FANDI', estoque: input.estoque }
   await prisma.financeProposalSubmission.update({ where: { id: att.id }, data: { terms: terms as Prisma.InputJsonValue, requestPayload: payload as Prisma.InputJsonValue } })
   if (!att.duplicate) {

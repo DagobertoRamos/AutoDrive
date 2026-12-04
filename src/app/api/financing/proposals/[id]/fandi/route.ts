@@ -12,6 +12,7 @@ const schema = z.object({
   estoque: z.enum(['RAC', 'FLEET']),
   idempotencyKey: z.string().min(8).max(100),
   consent: z.boolean(),
+  manterEntrada: z.boolean().optional(),
 })
 
 export async function POST(req: Request, { params }: Ctx) {
@@ -22,7 +23,7 @@ export async function POST(req: Request, { params }: Ctx) {
     if (!(await findScopedProposal(auth, id))) return notFoundFicha()
     const d = schema.parse(await req.json())
     const data = await dispatchFandi({
-      proposalId: id, tenantId: auth.tenantId, estoque: d.estoque, idempotencyKey: d.idempotencyKey, actor: auth.actor,
+      proposalId: id, tenantId: auth.tenantId, estoque: d.estoque, idempotencyKey: d.idempotencyKey, actor: auth.actor, manterEntrada: d.manterEntrada,
       consent: { confirmed: d.consent, ip: clientIp(req), userAgent: req.headers.get('user-agent') },
     })
     return NextResponse.json({ success: true, data })

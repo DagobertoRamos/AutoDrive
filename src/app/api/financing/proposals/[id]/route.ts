@@ -11,7 +11,7 @@ import { updateProposalSchema } from '@/lib/validators/financing'
 import { num } from '@/lib/finance/finance-service'
 import { tenantRefError } from '@/lib/finance/tenant-refs'
 import { addTimeline, reflectOnCrm } from '@/lib/finance/fi/events'
-import { parseCnh, withCnh } from '@/lib/finance/fi/cnh'
+import { parseCnh, withCnh, withManterEntrada } from '@/lib/finance/fi/cnh'
 import { fiAuth, fiErrorResponse, findScopedProposal, notFoundFicha } from '@/lib/finance/fi/route'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -44,6 +44,16 @@ export async function PATCH(req: Request, { params }: Ctx) {
       await addTimeline(prisma, { tenantId: auth.tenantId, proposalId: id, type: 'NOTE', source: 'MANUAL', actorId: auth.user.id, message: `Possui CNH: ${cnh === 'SIM' ? 'Sim' : 'Não'}.` })
       await reflectOnCrm(id, 'FI_ATUALIZACAO', `Possui CNH: ${cnh === 'SIM' ? 'Sim' : 'Não'}`)
       delete body.possuiCnh
+      if (body.revision != null) body.revision = Number(body.revision) + 1
+      if (Object.keys(body).filter((k) => k !== 'revision').length === 0) return NextResponse.json({ success: true })
+    }
+    // "Manter valor de entrada" (abaixo de 20%): vai ao FANDI a entrada do campo.
+    if ('manterEntrada' in body) {
+      const manter = body.manterEntrada === true
+      const cur = await prisma.financeProposal.findUniqueOrThrow({ where: { id }, select: { originMeta: true } })
+      await prisma.financeProposal.update({ where: { id }, data: { originMeta: withManterEntrada(cur.originMeta, manter), revision: { increment: 1 } } })
+      await addTimeline(prisma, { tenantId: auth.tenantId, proposalId: id, type: 'NOTE', source: 'MANUAL', actorId: auth.user.id, message: manter ? 'Manter valor de entrada: ligado (vai ao FANDI a entrada do campo, mesmo abaixo de 20%).' : 'Manter valor de entrada: desligado (entrada abaixo de 20% é enquadrada em 20%).' })
+      delete body.manterEntrada
       if (body.revision != null) body.revision = Number(body.revision) + 1
       if (Object.keys(body).filter((k) => k !== 'revision').length === 0) return NextResponse.json({ success: true })
     }

@@ -29,6 +29,7 @@ export function EditOperationModal({ view, onClose, onDone }: { view: ProposalVi
   const [value, setValue] = useState(moneyIn(view.terms.vehicleValue))
   const [down, setDown] = useState(moneyIn(view.terms.downPayment))
   const [inst, setInst] = useState<number>(view.terms.installments ?? 48)
+  const [manter, setManter] = useState<boolean>(!!view.manterEntrada)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -57,7 +58,7 @@ export function EditOperationModal({ view, onClose, onDone }: { view: ProposalVi
     setSaving(true)
     const r = await api(`/api/financing/proposals/${view.id}`, {
       method: 'PATCH',
-      body: { vehicleId: car.id, vehicle: car.title, vehicleValue: vv, downPayment: dp, amountRequested: financed, installments: inst, revision: view.revision },
+      body: { vehicleId: car.id, vehicle: car.title, vehicleValue: vv, downPayment: dp, amountRequested: financed, installments: inst, ...(manter !== !!view.manterEntrada ? { manterEntrada: manter } : {}), revision: view.revision },
     })
     setSaving(false)
     if (!r.ok) { setError(r.error); return }
@@ -89,7 +90,7 @@ export function EditOperationModal({ view, onClose, onDone }: { view: ProposalVi
                     const t = carTitle(c)
                     setCar({ id: c.id, title: t }); setQ(''); setResults([])
                     const price = c.salePrice != null ? Number(c.salePrice) : null
-                    if (price) { setValue(moneyIn(price)); if (!down || toNum(down) < price * 0.2) setDown(moneyIn(Math.ceil(price * 0.2))) }
+                    if (price) { setValue(moneyIn(price)); if (!manter && (!down || toNum(down) < price * 0.2)) setDown(moneyIn(Math.ceil(price * 0.2))) }
                   }}>
                     <span className="min-w-0">
                       <span className="block truncate font-medium text-gray-900">{carTitle(c)}</span>
@@ -112,7 +113,8 @@ export function EditOperationModal({ view, onClose, onDone }: { view: ProposalVi
             </select>
           </label>
         </div>
-        <p className="text-xs text-gray-600">Valor financiado: <b>{brlOrDash(financed)}</b>{pct < 20 && vv > 0 ? ' · no FANDI a entrada é enquadrada em 20% quando for menor.' : ''}</p>
+        <p className="text-xs text-gray-600">Valor financiado: <b>{brlOrDash(financed)}</b>{pct < 20 && vv > 0 && !manter ? ' · no FANDI a entrada é enquadrada em 20% quando for menor.' : ''}</p>
+        {pct < 20 && vv > 0 && dp > 0 && <ManterEntradaBox checked={manter} onChange={setManter} entrada={dp} pct={pct} />}
         {view.banks.length > 0 && <Alert tone="info">As análises já enviadas ficam no histórico com as condições antigas. Para analisar com as novas, use <b>Disparar análise no FANDI</b> — abre uma análise nova.</Alert>}
         {error && <Alert tone="danger">{error}</Alert>}
       </div>
@@ -124,6 +126,9 @@ export function EditOperationModal({ view, onClose, onDone }: { view: ProposalVi
 export function FandiDispatchModal({ view, onClose, onDone }: { view: ProposalView; onClose: () => void; onDone: () => void }) {
   const [estoque, setEstoque] = useState<'RAC' | 'FLEET'>('RAC')
   const [consent, setConsent] = useState(false)
+  const [manter, setManter] = useState<boolean>(!!view.manterEntrada)
+  const vv0 = view.terms.vehicleValue ?? 0, dp0 = view.terms.downPayment ?? 0
+  const pct0 = vv0 > 0 ? Math.round((dp0 / vv0) * 100) : 0
   const [error, setError] = useState<string | null>(null)
   const [missing, setMissing] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -136,7 +141,7 @@ export function FandiDispatchModal({ view, onClose, onDone }: { view: ProposalVi
     // Abre a aba já no clique (o navegador bloqueia janelas abertas depois de uma espera).
     const win = window.open('about:blank', '_blank')
     setBusy(true)
-    const r = await api<{ url: string; version: number; replaced: number }>(`/api/financing/proposals/${view.id}/fandi`, { method: 'POST', body: { estoque, idempotencyKey: key, consent } })
+    const r = await api<{ url: string; version: number; replaced: number }>(`/api/financing/proposals/${view.id}/fandi`, { method: 'POST', body: { estoque, idempotencyKey: key, consent, manterEntrada: manter } })
     setBusy(false)
     if (!r.ok || !r.data) {
       win?.close()
@@ -171,6 +176,7 @@ export function FandiDispatchModal({ view, onClose, onDone }: { view: ProposalVi
             ))}
           </div>
         </div>
+        {vv0 > 0 && dp0 > 0 && pct0 < 20 && <ManterEntradaBox checked={manter} onChange={setManter} entrada={dp0} pct={pct0} />}
         {openFandi && <Alert tone="warning">Já existe uma análise no FANDI ({openFandi.current.meta.label.toLowerCase()}). Ao continuar, ela fica no histórico como substituída e o FANDI recebe uma análise <b>nova</b> com as condições atuais.</Alert>}
         <label className="flex items-start gap-2 text-xs text-gray-700">
           <input type="checkbox" className="mt-0.5" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
@@ -180,5 +186,15 @@ export function FandiDispatchModal({ view, onClose, onDone }: { view: ProposalVi
         {error && <Alert tone="danger">{error}{missing.length ? <><br />Faltam: {missing.join(', ')}.</> : null}</Alert>}
       </div>
     </Modal>
+  )
+}
+
+/** "Manter valor de entrada": entrada abaixo de 20% vai ao FANDI como está no campo. */
+function ManterEntradaBox({ checked, onChange, entrada, pct }: { checked: boolean; onChange: (v: boolean) => void; entrada: number; pct: number }) {
+  return (
+    <label className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2.5 text-xs ${checked ? 'border-amber-500 bg-amber-50 text-amber-900' : 'border-gray-200 bg-white text-gray-700'}`}>
+      <input type="checkbox" className="mt-0.5" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span><b>Manter valor de entrada</b> — enviar ao FANDI a entrada de <b>{brlOrDash(entrada)}</b> ({pct}%), sem subir para 20%.</span>
+    </label>
   )
 }
