@@ -16,7 +16,9 @@ export interface PortalView {
   detail: string | null
   /** Link do banco para enviar documentos e assinar (formalização digital), quando gerado. */
   signUrl: string | null
-  step: 'PREPARANDO' | 'ANALISE' | 'DOCUMENTOS' | 'APROVADO' | 'ASSINATURA' | 'CONTRATO_ASSINADO' | 'CONCLUIDO' | 'ENCERRADO'
+  step: 'PREPARANDO' | 'ANALISE' | 'DOCUMENTOS' | 'PRE_APROVADO' | 'APROVADO' | 'ASSINATURA' | 'CONTRATO_ASSINADO' | 'CONCLUIDO' | 'ENCERRADO'
+  /** Linha do tempo do cliente: 0 Análise · 1 Pré-aprovado · 2 Aprovação · 3 Contrato · 4 Finalizado. `reached` = última etapa concluída (-1 nenhuma); `current` = etapa em andamento (null = nada em andamento). */
+  progress: { reached: number; current: number | null }
   documents: { id: string; type: string; status: string; label: string; canUpload: boolean }[]
   offer: null | { bank: string; amount: number | null; downPayment: number | null; installments: number | null; installmentValue: number | null; rateMonthly: number | null; cetMonthly: number | null; cetYearly: number | null; total: number | null }
   expiresAt: string | null
@@ -61,15 +63,25 @@ export async function buildPortalView(proposalId: string): Promise<PortalView> {
   else if (p.formalizationStatus === 'AGUARDANDO_ASSINATURA') { step = 'ASSINATURA'; headline = 'Falta a sua assinatura no contrato.'; detail = signLink ? 'Assine pelo botão abaixo, no ambiente seguro do banco.' : 'A loja vai orientar como assinar.' }
   else if (pendingDocs.length) { step = 'DOCUMENTOS'; headline = pendingDocs.length === 1 ? 'Precisamos de 1 documento.' : `Precisamos de ${pendingDocs.length} documentos.`; detail = 'Envie por aqui mesmo, com foto ou PDF.' }
   else if (p.status === 'APROVADA') { step = 'APROVADO'; headline = 'Crédito aprovado!'; detail = 'A loja vai seguir com o contrato.' }
-  else if (p.status === 'PRE_APROVADA') { step = 'ANALISE'; headline = 'Crédito pré-aprovado.'; detail = 'O banco ainda está concluindo a análise.' }
+  else if (p.status === 'PRE_APROVADA') { step = 'PRE_APROVADO'; headline = 'Crédito pré-aprovado!'; detail = 'O banco está concluindo a aprovação. Avisamos assim que sair.' }
   else if (p.status === 'RECUSADA') { step = 'ENCERRADO'; headline = 'Não foi possível aprovar agora.'; detail = 'A loja vai entrar em contato com outras opções.' }
   else if (active.length) { step = 'ANALISE'; headline = 'Sua ficha está em análise.'; detail = 'Avisamos assim que houver resposta.' }
   else { const sim = readResult(p.simulationResult); if (sim) { const m = customerMessage(sim); headline = m.headline; detail = m.detail } }
 
+  // Etapas que o cliente vê (independe de documento pendente, que aparece à parte).
+  const signed = p.formalizationStatus === 'ASSINADA' || p.formalizationStatus === 'CONCLUIDA'
+  let reached = -1
+  if (p.fundingStatus === 'PAGO') reached = 4
+  else if (signed) reached = 3
+  else if (p.status === 'APROVADA') reached = 2
+  else if (p.status === 'PRE_APROVADA') reached = 1
+  const analysing = active.length > 0 || ['ENVIADA', 'EM_ANALISE', 'PRE_APROVADA', 'APROVADA'].includes(p.status) || reached >= 0
+  const progress = step === 'ENCERRADO' ? { reached, current: null } : { reached, current: reached >= 4 ? null : analysing ? reached + 1 : null }
+
   const bank = selected?.bankId ? await prisma.financeBank.findUnique({ where: { id: selected.bankId }, select: { name: true } }) : null
   return {
     store: tenant?.name ?? 'Loja', code: p.code, customerFirstName: name.split(' ')[0] ?? '', vehicle: p.vehicle,
-    headline, detail, step, signUrl: step === 'ASSINATURA' ? signLink?.url ?? null : null,
+    headline, detail, step, progress, signUrl: step === 'ASSINATURA' ? signLink?.url ?? null : null,
     documents: docs.map((d) => ({ id: d.id, type: d.type, status: d.status, label: CUSTOMER_DOC_LABEL[d.status] ?? d.status, canUpload: step !== 'ENCERRADO' && step !== 'CONCLUIDO' && (d.status === 'PENDENTE' || d.status === 'REPROVADO') })),
     offer: selected ? {
       bank: bank?.name ?? 'Banco', amount: num(selected.approvedAmount ?? p.approvedValue), downPayment: num(selected.offerDownPayment ?? p.downPayment),
