@@ -511,6 +511,33 @@
     await rel(ok ? `${nome} ✓` : `${nome}: não marcou`, ok)
   }
 
+  /** A opção do grupo está marcada? */
+  function radioMarcado(grupo, valor) {
+    const r = opcaoPorTexto(valor, 'radio', grupo)
+    return !!(r && marcado(r))
+  }
+  /** Marca e confere (até 4 vezes, com espera): o FANDI às vezes redesenha e desmarca. */
+  async function garantirRadio(grupo, valor, nome) {
+    if (!valor) return false
+    for (let i = 0; i < 4; i++) {
+      const r = opcaoPorTexto(valor, 'radio', grupo)
+      if (r) { await marcar(r); await sleep(400); const de = opcaoPorTexto(valor, 'radio', grupo); if (de && marcado(de)) { await rel(`${nome} ✓`); return true } }
+      await sleep(700)
+    }
+    await rel(`${nome}: não consegui marcar "${valor}"`, false)
+    return false
+  }
+  /** Espera a tela parar de mudar (busca do CPF no FANDI). */
+  async function esperarAssentar(maxMs) {
+    const ini = Date.now(); let antes = textoTela(); let estavel = 0
+    await sleep(1200)
+    while (Date.now() - ini < maxMs) {
+      await sleep(500)
+      const agora = textoTela()
+      if (agora === antes) { if (++estavel >= 3) return } else { estavel = 0; antes = agora }
+    }
+  }
+
   /** Marca a caixa cujo PRÓPRIO rótulo contém a frase (não a primeira caixa do bloco). */
   async function aceite(frases, nome) {
     const alvos = frases.map(norm)
@@ -599,16 +626,31 @@
           })
         } else {
           await passo('basicos', async () => {
-            await sleep(1500) // o FANDI busca o CPF e pode trazer dados
-            await preencher(['Nome Completo'], f.nome, 'Nome')
-            await preencher(['Data de Nascimento'], f.nascimento, 'Nascimento', { mascara: true })
-            await radio('Sexo', f.sexo, 'Sexo')
-            await radio('Possui CNH?', f.possuiCnh === 'NAO' ? 'Não' : 'Sim', 'Possui CNH') // resposta do cliente; sem resposta = Sim (regra do Beto)
-            await preencher(['Celular'], f.celular, 'Celular', { mascara: true })
-            await sleep(300)
-            // Cliente que já existe: a tela mostra "Alterar cadastro" (o cadastro já foi completado na tela do cliente) → segue.
-            if (textoTela().includes('alterar cadastro') && !textoTela().includes('completar cadastro')) await clicar(['Próxima', 'Proxima'], 'Próxima (cliente já cadastrado)')
-            else await clicar(['Completar cadastro'], 'Completar cadastro')
+            // O FANDI busca o CPF e redesenha a tela com os dados do cliente: espera assentar
+            // (senão a marcação de Sexo/CNH é apagada pelo redesenho — causa do "travou sem CNH").
+            await esperarAssentar(6000)
+            const cnhAlvo = f.possuiCnh === 'NAO' ? 'Não' : 'Sim' // resposta do cliente; sem resposta = Sim (regra do Beto)
+            for (let t = 1; t <= 3; t++) {
+              await preencher(['Nome Completo'], f.nome, 'Nome')
+              await preencher(['Data de Nascimento'], f.nascimento, 'Nascimento', { mascara: true })
+              await garantirRadio('Sexo', f.sexo, 'Sexo')
+              await garantirRadio('Possui CNH?', cnhAlvo, 'Possui CNH')
+              await preencher(['Celular'], f.celular, 'Celular', { mascara: true })
+              await sleep(600)
+              // Última conferência: o redesenho pode ter limpado a CNH depois do Celular.
+              if (!radioMarcado('Possui CNH?', cnhAlvo)) await garantirRadio('Possui CNH?', cnhAlvo, 'Possui CNH (de novo)')
+              // Cliente que já existe: a tela mostra "Alterar cadastro" (o cadastro já foi completado na tela do cliente) → segue.
+              const jaCadastrado = textoTela().includes('alterar cadastro') && !textoTela().includes('completar cadastro')
+              if (jaCadastrado) await clicar(['Próxima', 'Proxima'], `Próxima (cliente já cadastrado)${t > 1 ? ` — tentativa ${t}` : ''}`)
+              else await clicar(['Completar cadastro'], `Completar cadastro${t > 1 ? ` — tentativa ${t}` : ''}`)
+              await sleep(4500)
+              // Avançou? (saiu da tela de dados básicos)
+              if (!(textoTela().includes('informe os dados basicos do cliente') && campo(['Nome Completo']))) return
+              const erros = [...document.querySelectorAll('.v-messages__message, .v-input--error .v-messages')].filter(visivel).map((e) => (e.innerText || '').trim()).filter(Boolean)
+              await rel(`Dados do cliente: o FANDI não avançou (tentativa ${t}/3)${erros.length ? ` — ${erros.slice(0, 3).join('; ')}` : ''}`, false)
+              if (t < 3) await sleep(1500)
+            }
+            await rel('Dados do cliente: não consegui avançar. Confira Sexo / Possui CNH / Celular e clique em Próxima — eu continuo das próximas telas.', false)
           })
         }
         return
@@ -728,7 +770,7 @@
             await preencher(['N° do documento', 'Nº do documento', 'No do documento', 'Número do documento'], f.rg, 'RG', { em: 'Documento' })
             await preencherUf(f.rgUf || f.naturalidadeUf, 'Documento', 'UF do RG', ['Estado de emissão'])
             await preencher(['Data de emissão'], f.rgEmissao, 'Emissão do RG', { mascara: true, em: 'Documento' })
-            await radio('Possui CNH?', f.possuiCnh === 'NAO' ? 'Não' : 'Sim', 'Possui CNH')
+            await garantirRadio('Possui CNH?', f.possuiCnh === 'NAO' ? 'Não' : 'Sim', 'Possui CNH')
             await preencher(['E-mail', 'Email'], f.email, 'E-mail', { em: 'Contato' })
             await preencher(['Celular'], f.celular, 'Celular', { mascara: true, em: 'Contato' })
             await preencher(['CEP'], f.cep, 'CEP', { mascara: true, em: 'Endereço' })
