@@ -312,7 +312,7 @@
     for (const o of opts) {
       if (!norm(o.text) || /selecione|^laga$/i.test(norm(o.text))) continue
       const ot = tokens(o.text)
-      const extra = ot.filter((t) => /^(blindad|pcd|taxi|ambulanc)/.test(t) && !at.has(t)).length
+      const extra = ot.filter((t) => /^(blindad|pcd|taxi|ambulanc|basico)/.test(t) && !at.has(t)).length
       const sc = ot.filter((t) => at.has(t)).length + (norm(o.text) === norm(alvo) ? 5 : 0) - ot.length * 0.01 - extra * 2
       if (sc > score) { score = sc; best = o }
     }
@@ -348,23 +348,27 @@
     el.dispatchEvent(new MouseEvent('click', o))
   }
 
-  /** Botão numérico perto de um rótulo (anos, parcelas); abre o ▼ quando o número está escondido. */
+  /**
+   * Botão numérico logo abaixo de um rótulo (anos, parcelas), achado pela POSIÇÃO na tela:
+   * mesma coluna do rótulo, até ~140 px abaixo. Se o número está escondido, abre a ▼ ao lado.
+   */
   async function escolherBotaoNum(rotulo, numero, nome) {
     const alvo = String(numero)
-    const lab = [...document.querySelectorAll('label, span, div, p, strong')].find((x) => visivel(x) && norm(ownText(x)) === norm(rotulo))
-    let box = lab
-    for (let i = 0; i < 4 && box; i++) {
-      box = box.parentElement
-      if (!box) break
-      const achar = () => [...box.querySelectorAll('button, a, label, span, div, li')].find((x) => x.children.length === 0 && norm(x.innerText) === alvo && visivel(x))
-      let b = achar()
-      if (!b) {
-        // ▼: primeiro botão sem número no bloco
-        const seta = [...box.querySelectorAll('button, a, .dropdown-toggle, [data-toggle], span, div')].find((x) => visivel(x) && !/\d/.test(x.innerText || '') && (x.tagName === 'BUTTON' || /dropdown|toggle|caret|arrow/i.test(x.className || '')))
-        if (seta) { seta.click(); await sleep(600); b = achar() }
-      }
-      if (b) { await clicarReal(b.closest('button, a, label, [role=button]') || b); await sleep(900); await rel(`${nome} ✓ (${alvo})`); return true }
+    const lab = [...document.querySelectorAll('label, span, div, p, strong, h5, h6')].find((x) => visivel(x) && x.children.length <= 1 && norm(x.innerText) === norm(rotulo))
+    if (!lab) { await rel(`${nome}: rótulo não encontrado`, false); return false }
+    const L = lab.getBoundingClientRect()
+    const perto = (r) => r.top >= L.top + 4 && r.top <= L.bottom + 140 && r.left >= L.left - 20 && r.left <= L.left + 225
+    const achar = () => [...document.querySelectorAll('button, a, label, span, div, li')]
+      .filter((x) => visivel(x) && norm(x.innerText) === alvo && [...x.children].every((c) => norm(c.innerText) !== alvo) && perto(x.getBoundingClientRect()))[0]
+    let b = achar()
+    if (!b) {
+      // ▼: elemento visível, sem texto, à esquerda dos números
+      const seta = [...document.querySelectorAll('button, a, span, div, i')]
+        .filter((x) => visivel(x) && !norm(x.innerText) && perto(x.getBoundingClientRect()) && x.getBoundingClientRect().width < 80 && x.getBoundingClientRect().width > 10)
+        .sort((x, y) => x.getBoundingClientRect().left - y.getBoundingClientRect().left)[0]
+      if (seta) { await clicarReal(seta.closest('button, a, [role=button]') || seta); await sleep(700); b = achar() }
     }
+    if (b) { await clicarReal(b.closest('button, a, label, [role=button]') || b); await sleep(900); await rel(`${nome} ✓ (${alvo})`); return true }
     await rel(`${nome}: ${alvo} não encontrado`, false)
     return false
   }
@@ -515,7 +519,8 @@
             if (await escolherNativo(modeloSel, v.modelo, 'Modelo', { exata: true }) || await escolherNativo(modeloSel, `${v.modelo} ${v.versao}`, 'Modelo (parecido)')) {
               await sleep(900)
               const versaoSel = document.getElementById('opo_slctVersao') || campo(['Versão', 'Versao'])
-              await escolherNativo(versaoSel, `${v.modelo} ${v.versao} ${v.titulo}`, 'Versão')
+              // Versão: sempre a COMPLETO (regra do Beto); entre as completas, a mais parecida.
+              await escolherNativo(versaoSel, `${v.versao} COMPLETO`, 'Versão')
             }
           }
           await preencher(['Valor do veículo', 'Valor do veiculo'], v.valor, 'Valor do veículo', { mascara: true })
