@@ -41,6 +41,7 @@ const TIPO_CONTA = opt([['CORRENTE', 'Corrente'], ['POUPANCA', 'Poupança'], ['S
 export const FICHA_STEPS = ['Dados pessoais', 'Endereço', 'Ocupação e renda', 'Referências'] as const
 
 const digits = (s: string) => s.replace(/\D/g, '')
+const maskCnpj = (s: string) => { const d = digits(s).slice(0, 14); return d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2') }
 const toNumber = (s: string) => Number(s.replace(/[^\d,]/g, '').replace(',', '.')) || 0
 /** "2019-05" (input month) → meses até hoje. */
 function monthsSince(ym: string): number | null {
@@ -72,7 +73,7 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState('')
-  const [cepBusy, setCepBusy] = useState<string | null>(null)
+  const [cepBusy, setCepBusy] = useState<string | null>(null) // 'res' | 'emp' | 'cnpj'
   const [done, setDone] = useState(false)
 
   useEffect(() => {
@@ -109,16 +110,32 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
     setV((cur) => ({ ...cur, ...Object.fromEntries(Object.entries(p).filter(([k, x]) => x && !locked.has(k))) }))
   }
 
+  /** Empresário: CNPJ na Receita → nome, telefone, endereço da empresa e "sócio desde" (abertura), só no que está vazio. */
+  const lookupCnpj = async (raw: string) => {
+    const cnpj = digits(raw); if (cnpj.length !== 14) return
+    setCepBusy('cnpj')
+    const r = await call(api, undefined, `?cnpj=${cnpj}`)
+    setCepBusy(null)
+    const d = r.ok ? r.json?.data : null
+    if (!d) { setErrors((e) => ({ ...e, empresaCnpj: 'CNPJ não encontrado na Receita. Preencha os dados da empresa.' })); return }
+    const p: Record<string, string | null | undefined> = {
+      empresaNome: d.razaoSocial || d.nomeFantasia, empresaTelefone: d.telefone ? String(d.telefone).replace(/\D/g, '').slice(0, 11) : null,
+      empresaCep: d.cep, empresaLogradouro: d.logradouro, empresaNumero: d.numero, empresaComplemento: d.complemento,
+      empresaBairro: d.bairro, empresaCidade: d.cidade, empresaEstado: d.estado, dataAdmissao: d.dataAbertura ? String(d.dataAbertura).slice(0, 10) : null,
+    }
+    setV((cur) => ({ ...cur, ...Object.fromEntries(Object.entries(p).filter(([k, x]) => x && !locked.has(k) && !String(cur[k] ?? '').trim()) as [string, string][]) }))
+  }
+
   // ── O que cada etapa exige (o mesmo que o FANDI) ─────────────────────────────
   const required = (i: number): string[] => {
-    if (i === 0) return ['sexo', 'estadoCivil', 'escolaridade', 'naturalidade', 'naturalidadeUf', 'rg', 'rgOrgao', 'rgUf', 'rgDataEmissao', 'nomeMae', 'nomePai', ...(casado ? ['conjugeNome', 'conjugeCpf', 'conjugeDataNascimento'] : [])]
+    if (i === 0) return ['sexo', 'possuiCnh', 'estadoCivil', 'escolaridade', 'naturalidade', 'naturalidadeUf', 'rg', 'rgOrgao', 'rgUf', 'rgDataEmissao', 'nomeMae', 'nomePai', ...(casado ? ['conjugeNome', 'conjugeCpf', 'conjugeDataNascimento'] : [])]
     if (i === 1) return ['cep', 'logradouro', 'numero', 'bairro', 'cidade', 'estado', 'tipoResidencia', 'moraDesde', ...(['ALUGADA', 'FINANCIADA'].includes(v.tipoResidencia ?? '') ? ['valorAluguel'] : [])]
     if (i === 2) {
       const base = ['occupation', 'profissao', 'atividade', 'renda']
       if (occ === 'APOSENTADO_PENSIONISTA') base.push('numeroBeneficio')
       if (comEmpresa) base.push('empresaNome', 'empresaTelefone', 'empresaCep', 'empresaLogradouro', 'empresaNumero', 'empresaBairro', 'empresaCidade', 'empresaEstado')
       if (occ === 'CLT') base.push('dataAdmissao')
-      if (occ === 'EMPRESARIO') base.push('empresaCnpj', 'participacaoEmpresa')
+      if (occ === 'EMPRESARIO') base.push('empresaCnpj', 'participacaoEmpresa', 'dataAdmissao')
       return base
     }
     return [
@@ -153,6 +170,7 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
     const out: Record<string, unknown> = {}
     const put = (k: string, x: unknown) => { if (!locked.has(k) && x !== '' && x != null) out[k] = x }
     if (i === 0) {
+      put('possuiCnh', v.possuiCnh)
       for (const k of ['sexo', 'estadoCivil', 'escolaridade', 'naturalidade', 'naturalidadeUf', 'pep', 'rgOrgao', 'rgUf', 'rgDataEmissao', 'nomeMae', 'nomePai']) put(k, v[k]?.trim())
       put('nacionalidade', v.nacionalidade?.trim() || 'Brasileira')
       put('rg', v.rg?.trim().toUpperCase())
@@ -242,6 +260,7 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
       <>
         <fieldset><legend>Sobre você</legend>
           <Field {...fp('sexo')} label="Sexo">{chips('sexo', SEXO)}</Field>
+          <Field {...fp('possuiCnh')} label="Possui CNH (carteira de motorista)?">{chips('possuiCnh', opt([['SIM', 'Sim'], ['NAO', 'Não']]))}</Field>
           <Field {...fp('estadoCivil')} label="Estado civil">{sel('estadoCivil', ESTADO_CIVIL)}</Field>
           <Field {...fp('escolaridade')} label="Escolaridade">{sel('escolaridade', ESCOLARIDADE)}</Field>
           <Field {...fp('nacionalidade')} label="Nacionalidade">{txt('nacionalidade')}</Field>
@@ -300,11 +319,11 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
         </fieldset>
         {comEmpresa && (
           <fieldset><legend>{occ === 'EMPRESARIO' ? 'Sua empresa' : 'Empresa onde trabalha'}</legend>
-            <Field {...fp('empresaNome')} label="Nome da empresa" full>{txt('empresaNome')}</Field>
-            {occ === 'EMPRESARIO' && <Field {...fp('empresaCnpj')} label="CNPJ">{<input inputMode="numeric" placeholder="00.000.000/0000-00" value={v.empresaCnpj ?? ''} onChange={(e) => set('empresaCnpj', digits(e.target.value).slice(0, 14))} />}</Field>}
+            {occ === 'EMPRESARIO' && <Field {...fp('empresaCnpj')} label="CNPJ da empresa" hint="Buscamos os dados da empresa na Receita.">{<span className="fin-cep"><input inputMode="numeric" placeholder="00.000.000/0000-00" value={maskCnpj(v.empresaCnpj ?? '')} onChange={(e) => { const d = digits(e.target.value).slice(0, 14); set('empresaCnpj', d); if (d.length === 14) void lookupCnpj(d) }} />{cepBusy === 'cnpj' && <Loader2 size={16} className="spin" aria-hidden="true" />}</span>}</Field>}
+            <Field {...fp('empresaNome')} label={occ === 'EMPRESARIO' ? 'Razão social' : 'Nome da empresa'} full>{txt('empresaNome')}</Field>
             {occ === 'EMPRESARIO' && <Field {...fp('participacaoEmpresa')} label="Participação (%)">{txt('participacaoEmpresa', { inputMode: 'decimal', maxLength: 6, placeholder: '100' })}</Field>}
             <Field {...fp('empresaTelefone')} label="Telefone da empresa">{phone('empresaTelefone')}</Field>
-            <Field {...fp('dataAdmissao')} label={occ === 'EMPRESARIO' ? 'Na empresa desde' : 'Data de admissão'}>{txt('dataAdmissao', { type: 'date', max: today() })}</Field>
+            <Field {...fp('dataAdmissao')} label={occ === 'EMPRESARIO' ? 'Sócio desde' : 'Data de admissão'} hint={occ === 'EMPRESARIO' ? 'Data em que entrou na sociedade (vem a abertura da empresa).' : undefined}>{txt('dataAdmissao', { type: 'date', max: today() })}</Field>
             <Field {...fp('empresaCep')} label="CEP da empresa">{cepInput('empresaCep', 'emp')}</Field>
             <Field {...fp('empresaNumero')} label="Número">{txt('empresaNumero', { maxLength: 12 })}</Field>
             <Field {...fp('empresaLogradouro')} label="Rua / avenida" full>{txt('empresaLogradouro')}</Field>

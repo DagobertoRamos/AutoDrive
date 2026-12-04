@@ -102,6 +102,7 @@ export default function FichaView({ id }: { id: string }) {
           <p className="text-sm text-gray-600">{[v.vehicle.description, v.terms.amount != null ? `${brlOrDash(v.terms.amount)} financiados` : null, v.terms.installments ? `${v.terms.installments}x` : null].filter(Boolean).join(' · ')}</p>
         </div>
         <div className="flex items-center gap-2">
+          <CnhBadge value={v.possuiCnh} canEdit={canEditOp} onSet={async (x) => { const r = await api(`/api/financing/proposals/${v.id}`, { method: 'PATCH', body: { possuiCnh: x } }); if (!r.ok) setActionError(r.error); load() }} />
           <StatusBadge meta={v.statusMeta} size="md" />
           {canEditOp && <button className={btnSecondary} onClick={() => setModal('operacao')}><Pencil size={15} />Editar operação</button>}
           <div className="relative">
@@ -285,5 +286,26 @@ function CadastroTab({ view, role, onSaved }: { view: ProposalView; role: string
       )}
       <CadastroPane proponentId={id} role={role} onSaved={onSaved} highlight={who === 'cliente'} />
     </div>
+  )
+}
+
+/** Possui CNH? — verde (sim), vermelho (não), âmbar (não informado). Clica para mudar. */
+function CnhBadge({ value, canEdit, onSet }: { value: 'SIM' | 'NAO' | null; canEdit: boolean; onSet: (v: 'SIM' | 'NAO') => void }) {
+  const [open, setOpen] = useState(false)
+  const cls = value === 'SIM' ? 'border-green-200 bg-green-50 text-green-700' : value === 'NAO' ? 'border-red-200 bg-red-50 text-red-700' : 'border-amber-200 bg-amber-50 text-amber-800'
+  const label = value === 'SIM' ? 'Possui CNH' : value === 'NAO' ? 'Sem CNH' : 'CNH não informada'
+  return (
+    <span className="relative inline-flex">
+      <button type="button" disabled={!canEdit} onClick={() => setOpen((x) => !x)} title={canEdit ? 'Alterar: possui CNH?' : undefined} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${cls} ${canEdit ? 'hover:brightness-95' : 'cursor-default'}`}>
+        <span className={`h-2 w-2 rounded-full ${value === 'SIM' ? 'bg-green-600' : value === 'NAO' ? 'bg-red-600' : 'bg-amber-500'}`} />{label}
+      </button>
+      {open && (
+        <span className="absolute right-0 top-full z-20 mt-1 flex w-40 flex-col rounded-lg border border-gray-200 bg-white p-1 text-sm shadow-lg" onMouseLeave={() => setOpen(false)}>
+          <span className="px-2 py-1 text-xs text-gray-500">Possui CNH?</span>
+          <button className="rounded px-2 py-1.5 text-left hover:bg-green-50" onClick={() => { setOpen(false); onSet('SIM') }}>Sim</button>
+          <button className="rounded px-2 py-1.5 text-left hover:bg-red-50" onClick={() => { setOpen(false); onSet('NAO') }}>Não</button>
+        </span>
+      )}
+    </span>
   )
 }

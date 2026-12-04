@@ -26,6 +26,8 @@
   window.__adFandiLoaded = true
 
   const TOP = window === window.top
+  // Fala com o background (API do AutoDrive). Definido aqui no topo: os iframes do FANDI também usam.
+  const bg = (msg) => new Promise((r) => chrome.runtime.sendMessage(msg, (resp) => r(resp || { ok: false, error: chrome.runtime.lastError?.message })))
   const K_ATIVO = 'fandiAtivo'       // { ficha, inicio }
   const K_REL = 'fandiRelatorio'     // [{ t, frame, msg, ok }]
   const K_MAPA = 'fandiMapa'         // { [frame]: { em, campos, botoes, textos } }
@@ -266,8 +268,11 @@
 
   /** Falhas desta ficha (todas as telas/frames) que impedem o envio automático. */
   async function falhasCriticas(ativo) {
+    // Só o que de fato impede o envio. Campo "não encontrado" no cadastro não conta:
+    // quem valida é o próprio FANDI no Finalizar (se ele recusar, aparece "não aceitou").
     const desde = (ativo && ativo.inicio) || 0
-    const l = ((await get(K_REL)) || []).filter((x) => !x.ok && x.t >= desde && !/^Entrada enquadrada|^Parcelas/.test(x.msg))
+    const CRITICA = /não aceitou|não avançou|falta escolher|campo\(s\) obrigatório|aviso\(s\) na tela|ficha não tem o carro|Versão: nenhuma|estoque/i
+    const l = ((await get(K_REL)) || []).filter((x) => !x.ok && x.t >= desde && CRITICA.test(String(x.msg)) && !/^NÃO ENVIEI|^Entrada enquadrada|^Parcelas/.test(x.msg))
     return [...new Set(l.map((x) => String(x.msg).replace(/ — mapa:.*$/s, '').slice(0, 90)))].slice(0, 5)
   }
 
@@ -598,6 +603,7 @@
             await preencher(['Nome Completo'], f.nome, 'Nome')
             await preencher(['Data de Nascimento'], f.nascimento, 'Nascimento', { mascara: true })
             await radio('Sexo', f.sexo, 'Sexo')
+            await radio('Possui CNH?', f.possuiCnh === 'NAO' ? 'Não' : 'Sim', 'Possui CNH') // resposta do cliente; sem resposta = Sim (regra do Beto)
             await preencher(['Celular'], f.celular, 'Celular', { mascara: true })
             await sleep(300)
             // Cliente que já existe: a tela mostra "Alterar cadastro" (o cadastro já foi completado na tela do cliente) → segue.
@@ -722,7 +728,7 @@
             await preencher(['N° do documento', 'Nº do documento', 'No do documento', 'Número do documento'], f.rg, 'RG', { em: 'Documento' })
             await preencherUf(f.rgUf || f.naturalidadeUf, 'Documento', 'UF do RG', ['Estado de emissão'])
             await preencher(['Data de emissão'], f.rgEmissao, 'Emissão do RG', { mascara: true, em: 'Documento' })
-            await radio('Possui CNH?', 'Sim', 'Possui CNH')
+            await radio('Possui CNH?', f.possuiCnh === 'NAO' ? 'Não' : 'Sim', 'Possui CNH')
             await preencher(['E-mail', 'Email'], f.email, 'E-mail', { em: 'Contato' })
             await preencher(['Celular'], f.celular, 'Celular', { mascara: true, em: 'Contato' })
             await preencher(['CEP'], f.cep, 'CEP', { mascara: true, em: 'Endereço' })
@@ -758,8 +764,15 @@
             const P = 'Profissão', E = 'Dados da empresa'
             if (campoEm(P, ['Cargo'])) await preencher(['Cargo'], f.profissao, 'Cargo', { select: true, em: P })
             await preencher(['Valor da renda', 'Renda'], f.renda, 'Valor da renda', { mascara: true, em: P })
-            await preencher(['Data de início', 'Data de inicio', 'Data de admissão'], f.admissao, 'Data de início', { mascara: true, em: P })
-            await preencher(['Nome da empresa'], f.empresa, 'Nome da empresa', { em: E })
+            // Assalariado: "Data de início"; empresário: "Sócio desde" (sem data na ficha, o AutoDrive manda a abertura da empresa).
+            if (campoEm(P, ['Sócio desde', 'Socio desde'])) await preencher(['Sócio desde', 'Socio desde'], f.admissao, 'Sócio desde', { mascara: true, em: P })
+            else await preencher(['Data de início', 'Data de inicio', 'Data de admissão'], f.admissao, 'Data de início', { mascara: true, em: P })
+            // Empresário: CNPJ da empresa (o nome/telefone/endereço vêm da Receita pelo AutoDrive quando faltam).
+            if (campoEm(E, ['CNPJ'])) {
+              if (f.empresaCnpj) { await preencher(['CNPJ'], f.empresaCnpj, 'CNPJ da empresa', { mascara: true, em: E }); await sleep(1500) }
+              else await rel('CNPJ da empresa: a ficha não tem — informe no F&I (Cadastro › Empresa)', false)
+            }
+            await preencher(['Nome da empresa', 'Razão social', 'Razao social'], f.empresa, 'Nome da empresa', { em: E })
             if (campoEm(E, ['Fonte de renda'])) await preencherOpcoes(['Fonte de renda'], [f.ocupacao === 'FUNCIONÁRIO PÚBLICO' ? 'GOVERNO' : 'EMPRESA PRIVADA'], 'Fonte de renda', E)
             if (campoEm(E, ['Ramo de atividade'])) await preencherOpcoes(['Ramo de atividade'], [f.ramo || 'PRESTAÇÃO DE SERVIÇOS'], 'Ramo de atividade', E)
             await preencher(['Telefone'], f.empresaTelefone, 'Telefone da empresa', { mascara: true, em: E })
@@ -849,9 +862,8 @@
   document.documentElement.appendChild(host)
   const raiz = sh.getElementById('raiz')
   const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null) e.setAttribute(k, v) } kids.flat().forEach((c) => c != null && e.append(c)); return e }
-  const bg = (msg) => new Promise((r) => chrome.runtime.sendMessage(msg, (resp) => r(resp || { ok: false, error: chrome.runtime.lastError?.message })))
 
-  const MODELO = 'cpf: \nnome: \nnasc: \nsexo: M\ntel: \nemail: \nmae: \npai: \nrg: \nestado civil: \nescolaridade: \ncep: \nnumero: \ncomplemento: \nrenda: \nocupacao: \nprofissao: \nempresa: \ntelefone empresa: \ncep empresa: \nnumero empresa: \nramo de atividade: \nadmissao: \nreferencia nome: \nreferencia telefone: \nreferencia relacao: \nbanco: \ntipo conta: CORRENTE\nagencia: \nconta: \ncliente desde: \nmarca: \nmodelo: \nversao: \nano: 2025/2025\nkm: \nplaca: \ncor: \nvalor do veiculo: \nentrada (vazio = 20%): \nparcelas: 48'
+  const MODELO = 'cpf: \nnome: \nnasc: \nsexo: M\ntel: \nemail: \nmae: \npai: \nrg: \nestado civil: \nescolaridade: \ncep: \nnumero: \ncomplemento: \nrenda: \nocupacao: \nprofissao: \nempresa: \ntelefone empresa: \ncep empresa: \nnumero empresa: \ncnpj empresa: \nramo de atividade: \nadmissao: \nreferencia nome: \nreferencia telefone: \nreferencia relacao: \nbanco: \ntipo conta: CORRENTE\nagencia: \nconta: \ncliente desde: \nmarca: \nmodelo: \nversao: \nano: 2025/2025\nkm: \nplaca: \ncor: \nvalor do veiculo: \nentrada (vazio = 20%): \nparcelas: 48'
   let estoquePainel = 'RAC', aberto = true, fichas = [], escolhida = null, modo = 'lista', texto = MODELO, busca = '', msg = ''
 
   async function carregar() {
@@ -863,7 +875,7 @@
 
   /** Conversão local (mesmas regras de fandi-core.ts) — para quando a rota ainda não está no ar. */
   function fichaLocal(txt) {
-    const K = { cpf: 'cpf', nome: 'nome', nascimento: 'nasc', nasc: 'nasc', sexo: 'sexo', celular: 'tel', tel: 'tel', telefone: 'tel', email: 'email', 'e-mail': 'email', mae: 'mae', 'mãe': 'mae', pai: 'pai', rg: 'rg', 'estado civil': 'ec', escolaridade: 'esc', cep: 'cep', numero: 'num', 'número': 'num', complemento: 'comp', renda: 'renda', ocupacao: 'ocup', 'ocupação': 'ocup', profissao: 'prof', 'profissão': 'prof', empresa: 'emp', ramo: 'ramo', 'ramo de atividade': 'ramo', 'cep empresa': 'ecep', 'cep da empresa': 'ecep', 'numero empresa': 'enum', 'número empresa': 'enum', marca: 'vmarca', modelo: 'vmodelo', versao: 'vversao', 'versão': 'vversao', ano: 'vano', km: 'vkm', placa: 'vplaca', cor: 'vcor', 'valor do veiculo': 'vvalor', parcelas: 'vparc', prazo: 'vparc', 'valor do veículo': 'vvalor', entrada: 'ventrada', 'entrada (vazio = 20%)': 'ventrada', 'telefone empresa': 'etel', 'telefone da empresa': 'etel', 'referencia nome': 'rn', 'referência nome': 'rn', 'referencia telefone': 'rt', 'referência telefone': 'rt', 'referencia relacao': 'rr', 'referência relação': 'rr', banco: 'bco', 'tipo conta': 'btipo', agencia: 'bag', 'agência': 'bag', conta: 'bct', 'cliente desde': 'bdesde', admissao: 'adm', 'admissão': 'adm' }
+    const K = { cpf: 'cpf', nome: 'nome', nascimento: 'nasc', nasc: 'nasc', sexo: 'sexo', celular: 'tel', tel: 'tel', telefone: 'tel', email: 'email', 'e-mail': 'email', mae: 'mae', 'mãe': 'mae', pai: 'pai', rg: 'rg', 'estado civil': 'ec', escolaridade: 'esc', cep: 'cep', numero: 'num', 'número': 'num', complemento: 'comp', renda: 'renda', ocupacao: 'ocup', 'ocupação': 'ocup', profissao: 'prof', 'profissão': 'prof', empresa: 'emp', ramo: 'ramo', 'ramo de atividade': 'ramo', 'cep empresa': 'ecep', 'cep da empresa': 'ecep', 'numero empresa': 'enum', 'número empresa': 'enum', marca: 'vmarca', modelo: 'vmodelo', versao: 'vversao', 'versão': 'vversao', ano: 'vano', km: 'vkm', placa: 'vplaca', cor: 'vcor', 'valor do veiculo': 'vvalor', parcelas: 'vparc', prazo: 'vparc', 'valor do veículo': 'vvalor', entrada: 'ventrada', 'entrada (vazio = 20%)': 'ventrada', 'telefone empresa': 'etel', 'telefone da empresa': 'etel', 'referencia nome': 'rn', 'referência nome': 'rn', 'referencia telefone': 'rt', 'referência telefone': 'rt', 'referencia relacao': 'rr', 'referência relação': 'rr', banco: 'bco', 'tipo conta': 'btipo', agencia: 'bag', 'agência': 'bag', conta: 'bct', 'cliente desde': 'bdesde', admissao: 'adm', 'admissão': 'adm', 'socio desde': 'adm', 'sócio desde': 'adm', cnpj: 'ecnpj', 'cnpj empresa': 'ecnpj', 'cnpj da empresa': 'ecnpj' }
     const d = {}
     for (const l of txt.split(/\r?\n/)) { const m = /^\s*([^:=]+?)\s*[:=]\s*(.*)$/.exec(l); if (m && K[m[1].toLowerCase()] && m[2].trim()) d[K[m[1].toLowerCase()]] = m[2].trim() }
     const dig = (v) => String(v || '').replace(/\D/g, '')
@@ -876,7 +888,7 @@
       celular: tel.length === 11 ? `(${tel.slice(0, 2)}) ${tel.slice(2, 7)}-${tel.slice(7)}` : tel, email: String(d.email || '').trim().toLowerCase(), mae: up(d.mae), pai: up(d.pai), rg: dig(d.rg) || up(d.rg),
       rgOrgao: '', rgUf: '', rgEmissao: '', estadoCivil: up(d.ec), escolaridade: up(d.esc), nacionalidade: 'Brasil', naturalidade: '', naturalidadeUf: '',
       cep: cep.length === 8 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep, logradouro: '', numero: up(d.num) || 'SN', complemento: up(d.comp) || 'CS', bairro: '', cidade: '', uf: '',
-      tipoResidencia: 'PRÓPRIA', tipoImovel: 'CASA', valorImovel: '700.000,00', residenteDesde: '01/01/2010', padroes: ['tipo de residência (PRÓPRIA)', 'no imóvel desde (01/01/2010)'], ocupacao: ({ CLT: 'ASSALARIADO', ASSALARIADO: 'ASSALARIADO', AUTONOMO: 'AUTÔNOMO', 'AUTÔNOMO': 'AUTÔNOMO', EMPRESARIO: 'EMPRESÁRIO', 'EMPRESÁRIO': 'EMPRESÁRIO', APOSENTADO: 'APOSENTADO' })[up(d.ocup)] || up(d.ocup), pep: 'NAO', ramo: (() => { const t = up(d.ramo).normalize('NFD').replace(/\p{M}/gu, ''); if (!t) return ''; if (/AGRO|RURAL/.test(t)) return 'AGROPECUÁRIA'; if (/INDUST|FABRIC/.test(t)) return 'INDÚSTRIA'; if (/COMERC|LOJA|VAREJ/.test(t)) return 'COMÉRCIO'; return 'PRESTAÇÃO DE SERVIÇOS' })(), profissao: up(d.prof), empresa: up(d.emp), empresaCep: (() => { const c = dig(d.ecep); return c.length === 8 ? `${c.slice(0, 5)}-${c.slice(5)}` : c })(), empresaNumero: up(d.enum), empresaComplemento: '', empresaTelefone: (() => { const t = dig(d.etel); return t.length === 11 ? `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}` : t.length === 10 ? `(${t.slice(0, 2)}) ${t.slice(2, 6)}-${t.slice(6)}` : t })(), admissao: (d.adm || '').trim(),
+      tipoResidencia: 'PRÓPRIA', tipoImovel: 'CASA', valorImovel: '700.000,00', residenteDesde: '01/01/2010', padroes: ['tipo de residência (PRÓPRIA)', 'no imóvel desde (01/01/2010)'], ocupacao: ({ CLT: 'ASSALARIADO', ASSALARIADO: 'ASSALARIADO', AUTONOMO: 'AUTÔNOMO', 'AUTÔNOMO': 'AUTÔNOMO', EMPRESARIO: 'EMPRESÁRIO', 'EMPRESÁRIO': 'EMPRESÁRIO', APOSENTADO: 'APOSENTADO' })[up(d.ocup)] || up(d.ocup), pep: 'NAO', ramo: (() => { const t = up(d.ramo).normalize('NFD').replace(/\p{M}/gu, ''); if (!t) return ''; if (/AGRO|RURAL/.test(t)) return 'AGROPECUÁRIA'; if (/INDUST|FABRIC/.test(t)) return 'INDÚSTRIA'; if (/COMERC|LOJA|VAREJ/.test(t)) return 'COMÉRCIO'; return 'PRESTAÇÃO DE SERVIÇOS' })(), profissao: up(d.prof), empresa: up(d.emp), empresaCep: (() => { const c = dig(d.ecep); return c.length === 8 ? `${c.slice(0, 5)}-${c.slice(5)}` : c })(), empresaNumero: up(d.enum), empresaComplemento: '', empresaCnpj: (() => { const c = dig(d.ecnpj); return c.length === 14 ? `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}` : '' })(), empresaTelefone: (() => { const t = dig(d.etel); return t.length === 11 ? `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}` : t.length === 10 ? `(${t.slice(0, 2)}) ${t.slice(2, 6)}-${t.slice(6)}` : t })(), admissao: (d.adm || '').trim(),
       veiculo: (d.vmarca || d.vmodelo) ? {
         estoque: estoquePainel === 'FLEET' ? 'ESTOQUE OURO VERDE' : 'ESTOQUE UNIDAS', usado: true,
         anoFabricacao: Number(String(d.vano || '').split('/')[0]) || null, anoModelo: Number(String(d.vano || '').split('/')[1] || String(d.vano || '').split('/')[0]) || null,

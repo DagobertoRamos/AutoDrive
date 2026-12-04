@@ -141,7 +141,7 @@ export function CadastroForm({ endpoints, mode = 'interno', onSaved, highlight }
     setLooking(null)
     if (!d) return
     if (which === 'emp') {
-      fillEmpty({ empresaNome: d.razaoSocial || d.nomeFantasia, empresaTelefone: d.telefone, empresaCep: digits(d.cep), empresaLogradouro: d.logradouro, empresaNumero: d.numero, empresaComplemento: d.complemento, empresaBairro: d.bairro, empresaCidade: d.cidade, empresaEstado: d.estado })
+      fillEmpty({ empresaNome: d.razaoSocial || d.nomeFantasia, empresaTelefone: d.telefone, empresaCep: digits(d.cep), empresaLogradouro: d.logradouro, empresaNumero: d.numero, empresaComplemento: d.complemento, empresaBairro: d.bairro, empresaCidade: d.cidade, empresaEstado: d.estado, ...(draft.occupation === 'EMPRESARIO' ? { dataAdmissao: d.dataAbertura?.slice(0, 10) } : {}) })
       return
     }
     fillEmpty({

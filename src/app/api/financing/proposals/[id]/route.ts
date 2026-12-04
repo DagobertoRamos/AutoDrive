@@ -11,6 +11,7 @@ import { updateProposalSchema } from '@/lib/validators/financing'
 import { num } from '@/lib/finance/finance-service'
 import { tenantRefError } from '@/lib/finance/tenant-refs'
 import { addTimeline } from '@/lib/finance/fi/events'
+import { parseCnh, withCnh } from '@/lib/finance/fi/cnh'
 import { fiAuth, fiErrorResponse, findScopedProposal, notFoundFicha } from '@/lib/finance/fi/route'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -34,6 +35,17 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const existing = await findScopedProposal(auth, id)
     if (!existing) return notFoundFicha()
     const body = (await req.json()) as Record<string, unknown>
+    // "Possui CNH?" (fica na ficha). Pode vir sozinho ou junto com os dados da operação.
+    if ('possuiCnh' in body) {
+      const cnh = parseCnh(body.possuiCnh)
+      if (!cnh) return NextResponse.json({ success: false, error: 'Informe se o cliente possui CNH (Sim ou Não).' }, { status: 400 })
+      const cur = await prisma.financeProposal.findUniqueOrThrow({ where: { id }, select: { originMeta: true } })
+      await prisma.financeProposal.update({ where: { id }, data: { originMeta: withCnh(cur.originMeta, cnh), revision: { increment: 1 } } })
+      await addTimeline(prisma, { tenantId: auth.tenantId, proposalId: id, type: 'NOTE', source: 'MANUAL', actorId: auth.user.id, message: `Possui CNH: ${cnh === 'SIM' ? 'Sim' : 'Não'}.` })
+      delete body.possuiCnh
+      if (body.revision != null) body.revision = Number(body.revision) + 1
+      if (Object.keys(body).filter((k) => k !== 'revision').length === 0) return NextResponse.json({ success: true })
+    }
     if ('status' in body) return NextResponse.json({ success: false, error: 'A situação da ficha muda pelas ações da ficha (enviar, registrar resposta, cancelar).' }, { status: 400 })
     const d = updateProposalSchema.parse(body)
     const refErr = await tenantRefError(auth.tenantId, d)
