@@ -785,6 +785,7 @@
           await preencher(['Valor do veículo', 'Valor do veiculo'], v.valor, 'Valor do veículo', { mascara: true })
           await preencher(['Valor da entrada (R$)', 'Valor da entrada'], v.entrada, 'Valor da entrada', { mascara: true })
           if (v.entradaEnquadrada) await rel(`Entrada enquadrada em 20%: R$ ${v.entrada} (cliente informou ${v.entradaReal ? 'R$ ' + v.entradaReal : 'nada'})`, false)
+          else if (v.manterEntrada) await rel(`Entrada mantida abaixo de 20% (Manter valor de entrada): R$ ${v.entrada}`)
           await preencher(['Quilometragem'], v.km, 'Quilometragem (km)', { mascara: true })
           await preencher(['Placa'], v.placa, 'Placa')
           await preencher(['Cor'], v.cor, 'Cor')
@@ -962,6 +963,7 @@
   const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null) e.setAttribute(k, v) } kids.flat().forEach((c) => c != null && e.append(c)); return e }
 
   const MODELO = 'cpf: \nnome: \nnasc: \nsexo: M\ntel: \nemail: \nmae: \npai: \nrg: \nestado civil: \nescolaridade: \ncep: \nnumero: \ncomplemento: \nrenda: \nocupacao: \nprofissao: \nempresa: \ntelefone empresa: \ncep empresa: \nnumero empresa: \ncnpj empresa: \nramo de atividade: \nadmissao: \nreferencia nome: \nreferencia telefone: \nreferencia relacao: \nbanco: \ntipo conta: CORRENTE\nagencia: \nconta: \ncliente desde: \nmarca: \nmodelo: \nversao: \nano: 2025/2025\nkm: \nplaca: \ncor: \nvalor do veiculo: \nentrada (vazio = 20%): \nparcelas: 48'
+  let manterPainel = false // "Manter valor de entrada" (vale para o próximo preenchimento)
   let estoquePainel = 'RAC', aberto = true, fichas = [], escolhida = null, modo = 'lista', texto = MODELO, busca = '', msg = ''
 
   async function carregar() {
@@ -1021,6 +1023,12 @@
     if (!r.ok || !r.ficha) { msg = r.error || 'Ficha não encontrada.'; return desenhar() }
     // Estoque escolhido no painel (vale para ficha da lista e para dados colados).
     if (r.ficha.veiculo) r.ficha.veiculo.estoque = estoquePainel === 'FLEET' ? 'ESTOQUE OURO VERDE' : 'ESTOQUE UNIDAS'
+    // "Manter valor de entrada": vai a entrada do campo, mesmo abaixo de 20%.
+    if (manterPainel && r.ficha.veiculo && r.ficha.veiculo.entradaReal) {
+      const ve = r.ficha.veiculo
+      if (ve.entradaEnquadrada) Object.assign(ve, { entrada: ve.entradaReal, entradaEnquadrada: false, manterEntrada: true })
+    }
+    manterPainel = false
     await set({ [K_REL]: [], [K_MAPA]: {} })
     await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'teste', fase: 'buscar' } })
     msg = r.ficha.faltando?.length ? `Faltam na ficha: ${r.ficha.faltando.join(', ')}.` : ''
@@ -1056,6 +1064,7 @@
         h('button', { class: estoquePainel === 'RAC' ? '' : 'sec', onclick: () => { estoquePainel = 'RAC'; desenhar() } }, 'Unidas (RAC)'),
         h('button', { class: estoquePainel === 'FLEET' ? '' : 'sec', onclick: () => { estoquePainel = 'FLEET'; desenhar() } }, 'Ouro Verde (FLEET)')),
       h('label', { class: 'row mut' }, h('input', { type: 'checkbox', style: 'width:auto', ...(marcar ? { checked: '' } : {}), onchange: (e) => set({ [K_CFG]: { marcarAceites: e.target.checked } }) }), ' Marcar Cadastro Positivo e aceite da consulta (com autorização do cliente)'),
+      h('label', { class: 'row mut' }, h('input', { type: 'checkbox', style: 'width:auto', ...(manterPainel ? { checked: '' } : {}), onchange: (e) => { manterPainel = e.target.checked } }), ' Manter valor de entrada (abaixo de 20%: envia a entrada do campo)'),
       h('div', { class: 'row' },
         h('button', { onclick: iniciar }, 'Preencher no FANDI'),
         ligado ? h('button', { class: 'red', onclick: async () => { await set({ [K_ATIVO]: null }); desenhar() } }, 'Parar') : null,

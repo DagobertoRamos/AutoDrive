@@ -11,6 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { parseFichaTexto, toFandiFicha, toFandiVeiculo, type FandiEstoque } from '@/lib/integrations/fandi-core'
 import { getCnpj } from '@/lib/brasilapi/service'
 import { tenantFromRequest } from '../../unidas/_auth'
+import { manterEntradaOf } from '@/lib/finance/fi/cnh'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,7 +37,7 @@ export async function GET(req: Request) {
     // A resposta do cliente continua guardada na ficha (selo verde/vermelho no AutoDrive).
     ficha.possuiCnh = 'SIM'
     await completarEmpresaPelaReceita(ficha, row.proponentId, row.proponent as unknown as Record<string, unknown>)
-    ficha.veiculo = toFandiVeiculo({ vehicle: row.vehicle, vehicleValue: row.vehicleValue?.toString(), downPayment: row.downPayment?.toString(), installments: row.installments }, v, estoque)
+    ficha.veiculo = toFandiVeiculo({ vehicle: row.vehicle, vehicleValue: row.vehicleValue?.toString(), downPayment: row.downPayment?.toString(), installments: row.installments, manterEntrada: manterEntradaOf(row.originMeta) }, v, estoque)
     return NextResponse.json({ success: true, ficha })
   }
   const rows = await prisma.financeProposal.findMany({

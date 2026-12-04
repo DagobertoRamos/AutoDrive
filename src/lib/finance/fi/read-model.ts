@@ -4,7 +4,7 @@
 // quem tem a capacidade correspondente. Payload/IDs externos ficam nos Logs.
 // =============================================================================
 
-import { cnhOf } from './cnh'
+import { cnhOf, manterEntradaOf } from './cnh'
 import { prisma } from '@/lib/prisma'
 import type { FiCapability } from '@/lib/finance/fi-permissions'
 import { CHARGEBACK_SOURCE_PREFIX } from '@/lib/finance/fi-chargeback'
@@ -164,6 +164,7 @@ export async function buildProposalView(proposalId: string, perms: Perms) {
     coBuyer: p.coProponent ? { id: p.coProponent.id, name: p.coProponent.personType === 'PJ' ? (p.coProponent.razaoSocial ?? p.coProponent.nomeCompleto) : p.coProponent.nomeCompleto } : null,
     vehicle: { description: p.vehicle, vehicleId: p.vehicleId },
     possuiCnh: cnhOf(p.originMeta),
+    manterEntrada: manterEntradaOf(p.originMeta),
     terms: { vehicleValue: num(p.vehicleValue), downPayment: num(p.downPayment), amount, installments: p.installments },
     deal: p.deal ? { id: p.deal.id, number: p.deal.dealNumber, status: p.deal.status } : null,
     leadId: p.leadId,

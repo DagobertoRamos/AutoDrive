@@ -92,6 +92,8 @@ export interface FandiVeiculo {
   /** Entrada que o cliente informou (para o relatório quando houve enquadramento). */
   entradaReal: string
   entradaEnquadrada: boolean
+  /** Loja pediu para manter a entrada abaixo de 20% (vai a entrada do campo). */
+  manterEntrada: boolean
   /** Prazo em meses (ficha.installments). */
   parcelas: number | null
   km: string
@@ -104,16 +106,18 @@ export interface FandiVeiculo {
 const num = (v: unknown) => { const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\d.,-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0 }
 
 /** Entrada mínima de 20% do valor do veículo (enquadramento). */
-export function fandiEntrada(valor: unknown, entrada: unknown): { entrada: string; entradaReal: string; entradaEnquadrada: boolean } {
+export function fandiEntrada(valor: unknown, entrada: unknown, manter = false): { entrada: string; entradaReal: string; entradaEnquadrada: boolean; manterEntrada: boolean } {
   const v = num(valor), e = num(entrada)
   const minimo = Math.ceil(v * 0.2 * 100) / 100
+  // "Manter valor de entrada": vai a entrada do campo, mesmo abaixo de 20% (precisa ter entrada).
+  if (manter && e > 0) return { entrada: fmtMoeda(e), entradaReal: fmtMoeda(e), entradaEnquadrada: false, manterEntrada: e < minimo }
   const enq = v > 0 && e < minimo
-  return { entrada: fmtMoeda(enq ? minimo : e), entradaReal: fmtMoeda(e), entradaEnquadrada: enq }
+  return { entrada: fmtMoeda(enq ? minimo : e), entradaReal: fmtMoeda(e), entradaEnquadrada: enq, manterEntrada: false }
 }
 
 /** Ficha (proposal) + veículo do AutoDrive → tela "Dados do veículo" do FANDI. */
 export function toFandiVeiculo(
-  proposal: { vehicle?: string | null; vehicleValue?: unknown; downPayment?: unknown; installments?: number | null },
+  proposal: { vehicle?: string | null; vehicleValue?: unknown; downPayment?: unknown; installments?: number | null; manterEntrada?: boolean },
   v: { brand?: string | null; model?: string | null; version?: string | null; year?: number | null; modelYear?: number | null; km?: number | null; plate?: string | null; color?: string | null; chassi?: string | null; renavam?: string | null } | null,
   estoque: FandiEstoque | null,
 ): FandiVeiculo {
@@ -129,7 +133,7 @@ export function toFandiVeiculo(
     versao: upper(v?.version),
     titulo: upper(titulo),
     valor: fmtMoeda(proposal.vehicleValue),
-    ...fandiEntrada(proposal.vehicleValue, proposal.downPayment),
+    ...fandiEntrada(proposal.vehicleValue, proposal.downPayment, !!proposal.manterEntrada),
     parcelas: proposal.installments ?? null,
     km: v?.km ? String(Math.round(v.km)) : '',
     placa,

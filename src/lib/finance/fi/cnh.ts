@@ -18,3 +18,12 @@ export function withCnh(meta: unknown, v: PossuiCnh): Prisma.InputJsonValue {
   const base = meta && typeof meta === 'object' && !Array.isArray(meta) ? (meta as Record<string, unknown>) : {}
   return { ...base, possuiCnh: v } as Prisma.InputJsonValue
 }
+
+/** "Manter valor de entrada" (abaixo de 20%) — também no originMeta da ficha. */
+export function manterEntradaOf(meta: unknown): boolean {
+  return !!(meta && typeof meta === 'object' && (meta as Record<string, unknown>).manterEntrada === true)
+}
+export function withManterEntrada(meta: unknown, v: boolean): Prisma.InputJsonValue {
+  const base = meta && typeof meta === 'object' && !Array.isArray(meta) ? (meta as Record<string, unknown>) : {}
+  return { ...base, manterEntrada: v } as Prisma.InputJsonValue
+}
