@@ -257,6 +257,13 @@
     return filaRel
   }
 
+  /** Falhas desta ficha (todas as telas/frames) que impedem o envio automático. */
+  async function falhasCriticas(ativo) {
+    const desde = (ativo && ativo.inicio) || 0
+    const l = ((await get(K_REL)) || []).filter((x) => !x.ok && x.t >= desde && !/^Entrada enquadrada|^Parcelas/.test(x.msg))
+    return [...new Set(l.map((x) => String(x.msg).replace(/ — mapa:.*$/s, '').slice(0, 90)))].slice(0, 5)
+  }
+
   /** Estrutura dos campos visíveis deste frame — sem os valores. */
   async function mapear() {
     const campos = [...document.querySelectorAll(CAMPOS)].filter((e) => visivel(e) || (e.tagName === 'SELECT' && visivel(e.parentElement))).slice(0, 150).map((e) => ({
@@ -384,6 +391,8 @@
     return n.outerHTML.replace(/\s(style|data-v-[\w-]*|aria-[\w-]+|tabindex)="[^"]*"/g, '').replace(/<svg[\s\S]*?<\/svg>/g, '<svg/>').replace(/\s+/g, ' ').slice(0, max)
   }
   const textoProprio = (x) => norm(x.innerText || x.value || '')
+  /** "48", "48x", "48 x", "48 vezes", "48 meses" valem como 48. */
+  const ehNum = (t, alvo) => t === alvo || new RegExp(`^${alvo}\\s*(x|vezes|meses)$`).test(t)
 
   /**
    * Botão/opção numérica de um rótulo (anos, parcelas). Procura, em ordem:
@@ -393,10 +402,27 @@
    *  4. abre a ▼ / "mais" e procura de novo em qualquer lugar da tela (as listas abrem flutuando).
    * Se não achar, grava no relatório o HTML da área (mapeamento).
    */
-  async function escolherBotaoNum(rotulo, numero, nome) {
+  async function escolherBotaoNum(rotulo, numero, nome, { soClique = false } = {}) {
     const alvo = String(numero)
-    const lab = [...document.querySelectorAll('label, span, div, p, strong, b, h5, h6, legend')].find((x) => visivel(x) && x.children.length <= 2 && norm(x.innerText) === norm(rotulo))
-    if (!lab) { await rel(`${nome}: rótulo não encontrado`, false); return false }
+    // Pode haver mais de um rótulo igual (ex.: "Parcelas" no quadro-resumo da direita): tenta cada um,
+    // começando pelos que não são do resumo.
+    const labs = [...document.querySelectorAll('label, span, div, p, strong, b, h1, h2, h3, h4, h5, h6, legend, .title')]
+      .filter((x) => visivel(x) && x.children.length <= 2 && norm(x.innerText) === norm(rotulo))
+      .sort((a, b) => (a.closest('.resumo-item, [class*=resumo]') ? 1 : 0) - (b.closest('.resumo-item, [class*=resumo]') ? 1 : 0))
+    if (!labs.length) { await rel(`${nome}: rótulo não encontrado`, false); return false }
+    for (const lab of labs) if (await escolherBotaoNumEm(lab, alvo, nome, soClique)) return true
+    // Último recurso: o número dentro de um grupo de números (12 · 24 · 36 · 48 · 60…), em qualquer lugar da tela.
+    const emGrupo = [...document.querySelectorAll('button, a, label, span, div, li, td')]
+      .filter((x) => visivel(x) && ehNum(textoProprio(x), alvo) && [...x.children].every((c) => !ehNum(textoProprio(c), alvo)) && !x.closest('.resumo-item, [class*=resumo]'))
+      .find((x) => { const irmaos = [...(x.parentElement?.parentElement || x.parentElement).querySelectorAll('*')].filter((y) => /^\d{1,3}\s*(x|vezes|meses)?$/.test(textoProprio(y)) && !y.children.length); return new Set(irmaos.map(textoProprio)).size >= 3 })
+    if (emGrupo) { await clicarReal(emGrupo.closest('button, a, label, li, [role=button], [role=option]') || emGrupo); await sleep(900); await rel(`${nome} ✓ (${alvo}, grupo)`); return true }
+    const grupoHtml = [...document.querySelectorAll('*')].find((x) => visivel(x) && x.children.length >= 3 && [...x.children].filter((c) => /^\d{1,3}\s*(x|vezes|meses)?$/.test(textoProprio(c))).length >= 3)
+    await rel(`${nome}: mapa dos números: ${grupoHtml ? htmlPerto(grupoHtml, 2, 1200) : '(nenhum grupo de números na tela)'}`, false)
+    await rel(`${nome}: ${alvo} não encontrado — mapa: ${htmlPerto(labs[0])}`, false)
+    return false
+  }
+
+  async function escolherBotaoNumEm(lab, alvo, nome, soClique = false) {
     const L = lab.getBoundingClientRect()
     // Próximo rótulo abaixo (limita a área deste campo).
     const proxTop = [...document.querySelectorAll('label, strong, h5, h6, legend')]
@@ -404,21 +430,23 @@
       .map((x) => x.getBoundingClientRect().top).sort((a, b) => a - b)[0] || L.bottom + 260
     // 1. select
     const cont = lab.closest('.form-group, .row, .col, [class*=col-], fieldset') || lab.parentElement
-    const sel = [...(cont ? cont.querySelectorAll('select') : [])].find((x) => [...x.options].some((o) => norm(o.text) === alvo || o.value === alvo))
+    // Só lista que aparece na tela (ou com select2 visível ao lado) — nunca um <select> escondido qualquer.
+    const selVisivel = (x) => visivel(x) || (x.nextElementSibling && x.nextElementSibling.classList && x.nextElementSibling.classList.contains('select2') && visivel(x.nextElementSibling))
+    const sel = soClique ? null : [...(cont ? cont.querySelectorAll('select') : [])].find((x) => selVisivel(x) && [...x.options].some((o) => norm(o.text) === alvo || o.value === alvo))
     if (sel) {
       const o = [...sel.options].find((o) => norm(o.text) === alvo || o.value === alvo)
       sel.selectedIndex = o.index; sel.dispatchEvent(new Event('change', { bubbles: true })); sel.dispatchEvent(new Event('input', { bubbles: true }))
       await sleep(900); await rel(`${nome} ✓ (${alvo}, lista)`); return true
     }
     // 2. radio
-    const rad = [...(cont ? cont.querySelectorAll('input[type=radio]') : [])].find((x) => x.value === alvo)
+    const rad = soClique ? null : [...(cont ? cont.querySelectorAll('input[type=radio]') : [])].find((x) => x.value === alvo)
     if (rad) {
       const alvoClique = (rad.id && document.querySelector(`label[for="${CSS.escape(rad.id)}"]`)) || rad.closest('label') || rad
       await clicarReal(alvoClique); rad.checked = true; rad.dispatchEvent(new Event('change', { bubbles: true }))
       await sleep(900); await rel(`${nome} ✓ (${alvo}, opção)`); return true
     }
     const candidatos = (todaTela) => [...document.querySelectorAll('button, a, label, span, div, li, td, option')]
-      .filter((x) => visivel(x) && textoProprio(x) === alvo && [...x.children].every((c) => textoProprio(c) !== alvo))
+      .filter((x) => visivel(x) && ehNum(textoProprio(x), alvo) && [...x.children].every((c) => !ehNum(textoProprio(c), alvo)))
       .filter((x) => { const r = x.getBoundingClientRect(); return todaTela || (r.top >= L.top + 4 && r.top < proxTop && Math.abs(r.left - L.left) < 700) })
       .sort((x, y) => { const a = x.getBoundingClientRect(), b = y.getBoundingClientRect(); return (Math.abs(a.top - L.bottom) + Math.abs(a.left - L.left) * 0.3) - (Math.abs(b.top - L.bottom) + Math.abs(b.left - L.left) * 0.3) })
     let b = candidatos(false)[0]
@@ -439,7 +467,6 @@
       else await clicarReal(b.closest('button, a, label, li, [role=button], [role=option]') || b)
       await sleep(900); await rel(`${nome} ✓ (${alvo})`); return true
     }
-    await rel(`${nome}: ${alvo} não encontrado — mapa: ${htmlPerto(lab)}`, false)
     return false
   }
   const escolherAno = (rotulo, ano) => ano ? escolherBotaoNum(rotulo, ano, rotulo) : rel(`${rotulo}: a ficha não tem`, false)
@@ -509,6 +536,36 @@
     const tela = textoTela()
     ocupado = true
     try {
+      // 0. Antes da operação: o cliente já existe no FANDI? Se sim, completa o cadastro dele
+      //    (a operação pula a ficha do cliente que já existe e a proposta fica em RASCUNHO).
+      if (ativo.fase === 'buscar') {
+        if (!TOP) return
+        if (!/\/cliente\/list/.test(location.pathname)) { location.href = '/cliente/list'; return }
+        await passo('buscar', async () => {
+          await sleep(1500)
+          const caixa = [...document.querySelectorAll('input')].find((i) => visivel(i) && /cpf ?\/ ?nome/i.test(i.getAttribute('placeholder') || rotuloDe(i)))
+          if (!caixa || !f.cpf) { await set({ [K_ATIVO]: { ...ativo, fase: 'operacao' } }); location.href = FANDI_URL; return }
+          await digitar(caixa, f.cpf.replace(/\D/g, ''))
+          caixa.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }))
+          let link = null
+          for (let i = 0; i < 16 && !link; i++) {
+            await sleep(500)
+            const linha = [...document.querySelectorAll('tr')].find((tr) => visivel(tr) && tr.innerText.includes(f.cpf))
+            link = linha && (linha.querySelector('a') || [...linha.querySelectorAll('td')][1])
+          }
+          if (link) {
+            await set({ [K_ATIVO]: { ...ativo, fase: 'cadastro' } })
+            await rel('Cliente já cadastrado no FANDI — completando o cadastro antes da operação.')
+            await clicarReal(link)
+          } else {
+            await set({ [K_ATIVO]: { ...ativo, fase: 'operacao' } })
+            await rel('Cliente novo no FANDI — o cadastro é feito dentro da operação.')
+            location.href = FANDI_URL
+          }
+        })
+        return
+      }
+      if (ativo.fase === 'cadastro' && !/\/cliente\/view/.test(location.pathname) && TOP && /\/cliente\/list/.test(location.pathname)) return
       // 1. Local da venda
       if (tela.includes('informe onde o veiculo esta sendo vendido')) {
         await passo('local', async () => {
@@ -536,7 +593,9 @@
             await radio('Sexo', f.sexo, 'Sexo')
             await preencher(['Celular'], f.celular, 'Celular', { mascara: true })
             await sleep(300)
-            await clicar(['Completar cadastro'], 'Completar cadastro')
+            // Cliente que já existe: a tela mostra "Alterar cadastro" (o cadastro já foi completado na tela do cliente) → segue.
+            if (textoTela().includes('alterar cadastro') && !textoTela().includes('completar cadastro')) await clicar(['Próxima', 'Proxima'], 'Próxima (cliente já cadastrado)')
+            else await clicar(['Completar cadastro'], 'Completar cadastro')
           })
         }
         return
@@ -546,19 +605,28 @@
         await passo('condicoes', async () => {
           await sleep(2000)
           const pz = f.veiculo && f.veiculo.parcelas
+          let prazoOk = !pz
           if (pz) {
             // Escolhe o prazo e confere no quadro da direita ("48 parcelas de R$ …"); tenta de novo se não recalculou.
             for (let t = 0; t < 3; t++) {
-              await escolherBotaoNum('Parcelas', pz, 'Parcelas')
+              // 1ª tentativa: qualquer jeito; depois, só clicando no número visível (lista/opção não recalculou).
+              await escolherBotaoNum('Parcelas', pz, 'Parcelas', { soClique: t > 0 })
               await sleep(1500)
               const quadro = norm(document.body.innerText).match(/(\d+) parcelas de r\$ ?([\d.,]+)/)
-              if (quadro && quadro[1] === String(pz)) { await rel(`Quadro recalculado: ${pz}x de R$ ${quadro[2]}`); break }
-              if (t === 2) await rel(`Parcelas: o quadro não mudou para ${pz}x — clique em ${pz} no FANDI`, false)
+              if (quadro && quadro[1] === String(pz)) { prazoOk = true; await rel(`Quadro recalculado: ${pz}x de R$ ${quadro[2]}`); break }
+              if (t === 2) {
+                const tit = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6, .title, label, strong')].find((x) => visivel(x) && norm(x.innerText) === 'parcelas' && !x.closest('.resumo-item, [class*=resumo]'))
+                await rel(`Parcelas: o quadro não mudou para ${pz}x — mapa: ${tit ? htmlPerto(tit, 3, 2500) : '(título Parcelas não achado)'}`, false)
+              }
             }
           }
           else await rel('Parcelas: a ficha não tem o prazo — escolha no FANDI', false)
           await sleep(1500)
           if (ativo.modo === 'analise') {
+            // Nunca envia com prazo errado ou com algo que falhou antes nesta ficha.
+            if (!prazoOk) { await rel(`NÃO ENVIEI: o prazo não ficou em ${pz}x. Escolha ${pz} parcelas, confira o quadro e clique em Enviar.`, false); return }
+            const falhas = await falhasCriticas(ativo)
+            if (falhas.length) { await rel(`NÃO ENVIEI: confira antes — ${falhas.join(' · ')}. Depois clique em Enviar.`, false); return }
             const erros = [...document.querySelectorAll('.field-validation-error, .text-danger, .error, .invalid-feedback')].filter((e) => visivel(e) && norm(e.innerText)).length
             if (erros) { await rel(`${erros} aviso(s) na tela — confira e clique em Enviar`, false); return }
             await clicar(['Enviar'], 'Enviar (análise)')
@@ -574,7 +642,8 @@
           await sleep(1200)
           const usado = opcaoPorTexto(v.usado === false ? 'Novo' : 'Usado', 'radio')
           if (usado) await marcar(usado)
-          if (v.estoque) await escolherNativo(campo(['Estoque/Faturamento', 'estoque/faturamento']), v.estoque, 'Estoque/Faturamento', { exata: true })
+          let estoqueOk = false
+          if (v.estoque) estoqueOk = await escolherNativo(campo(['Estoque/Faturamento', 'estoque/faturamento']), v.estoque, 'Estoque/Faturamento', { exata: true })
           else await rel('Estoque/Faturamento: escolha RAC (Unidas) ou FLEET (Ouro Verde)', false)
           // Ordem do FANDI: ano de fabricação → ano do modelo → marca → modelo → versão (escolher o ano limpa marca/modelo).
           let versaoOk = false
@@ -603,7 +672,7 @@
           if (v.chassi) await preencher(['Chassi'], v.chassi, 'Chassi')
           if (v.renavam) await preencher(['Renavam'], v.renavam, 'Renavam')
           await sleep(500)
-          const faltam = [!anoFabOk && 'ano de fabricação', !anoModOk && 'ano do modelo', !versaoOk && 'versão'].filter(Boolean)
+          const faltam = [!estoqueOk && 'estoque (RAC/FLEET)', !anoFabOk && 'ano de fabricação', !anoModOk && 'ano do modelo', !versaoOk && 'versão'].filter(Boolean)
           if (faltam.length) { await rel(`Falta escolher: ${faltam.join(', ')}. Escolha na tela e clique em Próxima — o resto segue sozinho.`, false); return }
           await rel('Dados do veículo preenchidos.')
           await clicar(['Próxima', 'Proxima'], 'Próxima (condições da venda)')
@@ -685,7 +754,7 @@
               await preencher(['CEP'], f.empresaCep, 'CEP da empresa', { mascara: true, em: EP })
               await sleep(2500)
               await preencher(['Número', 'Numero'], f.empresaNumero || 'SN', 'Número da empresa', { em: EP })
-              if (f.empresaComplemento) await preencher(['Complemento'], f.empresaComplemento, 'Complemento da empresa', { em: EP })
+              if (f.empresaComplemento && campoEm(EP, ['Complemento'])) await preencher(['Complemento'], f.empresaComplemento, 'Complemento da empresa', { em: EP })
             } else if (secao('Endereço profissional')) await rel('Endereço profissional: a ficha não tem o CEP da empresa', false)
             await radio('Parente politicamente exposto', f.pep === 'SIM' ? 'Sim' : 'Não', 'Parente politicamente exposto')
             // Referências pessoais
@@ -711,6 +780,15 @@
             const erros = [...document.querySelectorAll('.v-messages__message, .v-input--error')].filter(visivel)
             if (erros.length) { await rel(`${erros.length} campo(s) obrigatório(s) vazio(s) ou com erro — complete e clique em Finalizar`, false); erros[0].scrollIntoView({ block: 'center' }); return }
             await clicar(['Finalizar'], 'Finalizar cadastro do cliente')
+            // Cliente que já existia no FANDI: cadastro atualizado na tela do cliente → agora a operação.
+            if (ativo.fase === 'cadastro' && /\/cliente\/view/.test(location.pathname)) {
+              await sleep(3500)
+              const ainda = [...document.querySelectorAll('.v-messages__message, .v-input--error')].filter(visivel)
+              if (ainda.length) { await rel('O FANDI não aceitou o cadastro — confira os campos em vermelho e clique em Finalizar.', false); return }
+              await set({ [K_ATIVO]: { ...ativo, fase: 'operacao' } })
+              await rel('Cadastro do cliente atualizado. Abrindo a operação…')
+              location.href = FANDI_URL
+            }
           })
         }
       }
@@ -813,15 +891,17 @@
       r = await bg({ type: 'fandiApi', metodo: 'POST', caminho: '/api/integrations/fandi/ficha', corpo: { texto } })
       if (!r.ok || !r.ficha) r = { ok: true, ficha: fichaLocal(texto) }
     }
-    else if (escolhida) r = await bg({ type: 'fandiApi', metodo: 'GET', caminho: `/api/integrations/fandi/ficha?id=${encodeURIComponent(escolhida)}` })
+    else if (escolhida) r = await bg({ type: 'fandiApi', metodo: 'GET', caminho: `/api/integrations/fandi/ficha?id=${encodeURIComponent(escolhida)}&estoque=${estoquePainel}` })
     else { msg = 'Escolha uma ficha ou cole os dados.'; return desenhar() }
     if (!r.ok || !r.ficha) { msg = r.error || 'Ficha não encontrada.'; return desenhar() }
+    // Estoque escolhido no painel (vale para ficha da lista e para dados colados).
+    if (r.ficha.veiculo) r.ficha.veiculo.estoque = estoquePainel === 'FLEET' ? 'ESTOQUE OURO VERDE' : 'ESTOQUE UNIDAS'
     await set({ [K_REL]: [], [K_MAPA]: {} })
-    await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'teste' } })
+    await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'teste', fase: 'buscar' } })
     msg = r.ficha.faltando?.length ? `Faltam na ficha: ${r.ficha.faltando.join(', ')}.` : ''
     desenhar()
-    // Fora da tela de cadastro (monitor, clientes…): abre a operação financiada.
-    if (!/\/operacao\/cadastrar\/financiada/.test(location.pathname)) location.href = FANDI_URL
+    // Primeiro procura o cliente no FANDI (Clientes); depois abre a operação financiada.
+    if (!/\/cliente\/list/.test(location.pathname)) location.href = '/cliente/list'
   }
 
   let geracao = 0
@@ -847,9 +927,9 @@
              h('div', {}, h('b', {}, x.nome || '—'), ' ', h('span', { class: 'mut' }, x.codigo || '')),
              h('div', { class: 'mut' }, [x.veiculo, new Date(x.criada).toLocaleDateString('pt-BR')].filter(Boolean).join(' · ')))) : h('li', { class: 'mut' }, 'Nenhuma ficha.'))]
         : h('textarea', { oninput: (e) => { texto = e.target.value } }, texto),
-      modo === 'texto' ? h('div', { class: 'row' }, h('span', { class: 'mut' }, 'Estoque:'),
+      h('div', { class: 'row' }, h('span', { class: 'mut' }, 'Estoque:'),
         h('button', { class: estoquePainel === 'RAC' ? '' : 'sec', onclick: () => { estoquePainel = 'RAC'; desenhar() } }, 'Unidas (RAC)'),
-        h('button', { class: estoquePainel === 'FLEET' ? '' : 'sec', onclick: () => { estoquePainel = 'FLEET'; desenhar() } }, 'Ouro Verde (FLEET)')) : null,
+        h('button', { class: estoquePainel === 'FLEET' ? '' : 'sec', onclick: () => { estoquePainel = 'FLEET'; desenhar() } }, 'Ouro Verde (FLEET)')),
       h('label', { class: 'row mut' }, h('input', { type: 'checkbox', style: 'width:auto', ...(marcar ? { checked: '' } : {}), onchange: (e) => set({ [K_CFG]: { marcarAceites: e.target.checked } }) }), ' Marcar Cadastro Positivo e aceite da consulta (com autorização do cliente)'),
       h('div', { class: 'row' },
         h('button', { onclick: iniciar }, 'Preencher no FANDI'),
@@ -873,9 +953,10 @@
       const r = await bg({ type: 'fandiApi', metodo: 'GET', caminho: `/api/integrations/fandi/ficha?id=${encodeURIComponent(decodeURIComponent(m[1]))}${mEst ? '&estoque=' + mEst[1] : ''}` })
       if (!r.ok || !r.ficha) { msg = `Não abri a ficha do AutoDrive: ${r.error || 'resposta vazia'}`; return desenhar() }
       await set({ [K_REL]: [], [K_MAPA]: {} })
-      await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'analise' } })
+      await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'analise', fase: 'buscar' } })
       msg = r.ficha.faltando?.length ? `Faltam na ficha: ${r.ficha.faltando.join(', ')}.` : ''
       desenhar()
+      location.href = '/cliente/list'
     })()
   }
 })()
