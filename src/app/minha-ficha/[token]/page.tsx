@@ -13,7 +13,7 @@ import { CadastroForm, portalEndpoints } from '@/components/fi/CadastroForm'
 interface Doc { id: string; type: string; status: string; label: string; canUpload: boolean }
 interface View {
   store: string; code: string | null; customerFirstName: string; vehicle: string | null; headline: string; detail: string | null; signUrl?: string | null
-  step: string; documents: Doc[]; expiresAt: string | null
+  step: string; progress?: { reached: number; current: number | null }; documents: Doc[]; expiresAt: string | null
   simulation: null | { status: string; headline: string; detail: string; at: string; pending: number; quotes: { bank: string; installments: number; installmentValue: number; rateMonthly: number | null }[] }
   banks: { bank: string; status: string; label: string; installments: number | null; installmentValue: number | null }[]
   history: { at: string; code: string | null; vehicle: string | null; vehicleValue: number; downPayment: number; installments: number; bestInstallment: number | null; current: boolean }[]
@@ -22,8 +22,7 @@ interface View {
 
 const brl = (n: number | null) => (n == null ? '—' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }))
 const pct = (n: number | null) => (n == null ? '—' : `${n.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`)
-const STEPS = ['ANALISE', 'APROVADO', 'CONTRATO', 'CONCLUIDO']
-const STEP_LABEL: Record<string, string> = { ANALISE: 'Análise', APROVADO: 'Aprovação', CONTRATO: 'Contrato', CONCLUIDO: 'Concluído' }
+const STEPS = ['Análise', 'Pré-aprovado', 'Aprovação', 'Contrato', 'Finalizado']
 
 export default function MinhaFichaPage() {
   const { token } = useParams<{ token: string }>()
@@ -59,8 +58,8 @@ export default function MinhaFichaPage() {
   if (error) return <Shell><p className="rounded-xl bg-white p-6 text-center text-gray-700 shadow-sm">{error}</p></Shell>
   if (!view) return <Shell><div className="h-40 animate-pulse rounded-xl bg-white" /></Shell>
 
-  // Passos concluídos: análise → aprovação → contrato → concluído.
-  const idx = ({ PREPARANDO: -1, DOCUMENTOS: 0, ANALISE: 0, APROVADO: 1, ASSINATURA: 1, CONTRATO_ASSINADO: 2, CONCLUIDO: 3 } as Record<string, number>)[view.step] ?? -1
+  // Etapas: análise → pré-aprovado → aprovação → contrato → finalizado (concluídas com ✓, a atual em destaque).
+  const prog = view.progress ?? { reached: -1, current: null }
   return (
     <Shell store={view.store}>
       <section className="rounded-2xl bg-white p-5 shadow-sm">
@@ -69,13 +68,23 @@ export default function MinhaFichaPage() {
         {view.detail && <p className="mt-1 text-sm text-gray-600">{view.detail}</p>}
         {view.signUrl && <a href={view.signUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center justify-center rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700">Assinar o contrato</a>}
         {view.step !== 'ENCERRADO' && (
-          <ol className="mt-4 flex items-center gap-2 text-[11px] text-gray-500">
-            {STEPS.map((s, i) => (
-              <li key={s} className="flex flex-1 flex-col items-center gap-1">
-                {i <= idx ? <CheckCircle2 size={18} className="text-green-600" aria-hidden /> : <Circle size={18} className="text-gray-300" aria-hidden />}
-                <span className={i <= idx ? 'font-medium text-gray-800' : ''}>{STEP_LABEL[s]}</span>
-              </li>
-            ))}
+          <ol className="mt-5 flex items-start" aria-label="Etapas do financiamento">
+            {STEPS.map((label, i) => {
+              const done = i <= prog.reached
+              const current = prog.current === i
+              return (
+                <li key={label} className="relative flex flex-1 flex-col items-center gap-1.5 text-center" aria-current={current ? 'step' : undefined}>
+                  {i > 0 && <span className={`absolute top-[11px] h-0.5 ${i <= prog.reached || current ? 'bg-green-500' : 'bg-gray-200'}`} style={{ right: 'calc(50% + 14px)', width: 'calc(100% - 28px)' }} aria-hidden />}
+                  {done
+                    ? <CheckCircle2 size={24} className="relative z-10 rounded-full bg-white text-green-600" aria-hidden />
+                    : current
+                      ? <span className="relative z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-green-600 bg-white"><span className="h-2.5 w-2.5 animate-pulse rounded-full bg-green-600" /></span>
+                      : <Circle size={24} className="relative z-10 rounded-full bg-white text-gray-300" aria-hidden />}
+                  <span className={`text-[11px] leading-tight ${done ? 'font-medium text-gray-800' : current ? 'font-semibold text-green-700' : 'text-gray-400'}`}>{label}</span>
+                  {current && <span className="text-[10px] text-green-700">em andamento</span>}
+                </li>
+              )
+            })}
           </ol>
         )}
       </section>
