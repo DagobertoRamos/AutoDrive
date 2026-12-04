@@ -10,7 +10,6 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { parseFichaTexto, toFandiFicha, toFandiVeiculo, type FandiEstoque } from '@/lib/integrations/fandi-core'
 import { getCnpj } from '@/lib/brasilapi/service'
-import { cnhOf } from '@/lib/finance/fi/cnh'
 import { tenantFromRequest } from '../../unidas/_auth'
 
 export const dynamic = 'force-dynamic'
@@ -33,7 +32,9 @@ export async function GET(req: Request) {
          select: { brand: true, model: true, version: true, year: true, modelYear: true, km: true, plate: true, color: true, chassi: true, renavam: true } })
       : null
     const ficha = toFandiFicha(row.proponent as unknown as Record<string, unknown>, row.code)
-    ficha.possuiCnh = cnhOf(row.originMeta)
+    // Regra do Beto (04/12/2026): toda ficha vai ao FANDI com "Possui CNH = Sim".
+    // A resposta do cliente continua guardada na ficha (selo verde/vermelho no AutoDrive).
+    ficha.possuiCnh = 'SIM'
     await completarEmpresaPelaReceita(ficha, row.proponentId, row.proponent as unknown as Record<string, unknown>)
     ficha.veiculo = toFandiVeiculo({ vehicle: row.vehicle, vehicleValue: row.vehicleValue?.toString(), downPayment: row.downPayment?.toString(), installments: row.installments }, v, estoque)
     return NextResponse.json({ success: true, ficha })

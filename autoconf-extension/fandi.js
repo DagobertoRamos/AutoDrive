@@ -511,20 +511,76 @@
     await rel(ok ? `${nome} ✓` : `${nome}: não marcou`, ok)
   }
 
+  /** Rótulos visíveis que abrem a pergunta (ex.: "Possui CNH?"). */
+  function rotulosDoGrupo(grupo) {
+    const g = norm(grupo)
+    return [...document.querySelectorAll('label, span, div, p, legend, strong, h4, h5, h6')]
+      .filter((x) => visivel(x) && x.children.length <= 2)
+      .filter((x) => { const t = norm(ownText(x) || x.innerText); return t === g || (t.startsWith(g) && t.length <= g.length + 3) })
+  }
+  /** Todas as opções de rádio da pergunta, por 3 caminhos (grupo, ancestrais, proximidade na tela). */
+  function radiosDoGrupo(grupo) {
+    const out = new Set()
+    const box = campoGrupo(grupo)
+    if (box) box.querySelectorAll('input[type=radio], [role=radio]').forEach((r) => out.add(r))
+    for (const l of rotulosDoGrupo(grupo)) {
+      let a = l
+      for (let i = 0; i < 6 && a; i++) {
+        a = a.parentElement
+        if (!a) break
+        const rs = a.querySelectorAll('input[type=radio], [role=radio]')
+        if (rs.length >= 2 && rs.length <= 4) { rs.forEach((r) => out.add(r)); break }
+      }
+    }
+    return [...out]
+  }
+  const textoOpcao = (r) => norm(rotuloDe(r) || r.value || r.closest('label')?.innerText || r.parentElement?.nextElementSibling?.innerText || r.parentElement?.parentElement?.innerText)
+  function opcaoDoGrupo(grupo, valor) {
+    const v = norm(valor)
+    const rs = radiosDoGrupo(grupo)
+    return rs.find((r) => textoOpcao(r) === v) || rs.find((r) => norm(r.value) === v || norm(r.value) === (v === 'sim' ? 'true' : v === 'nao' ? 'false' : v) || norm(r.value) === (v === 'sim' ? 's' : v === 'nao' ? 'n' : v))
+      || opcaoPorTexto(valor, 'radio', grupo)
+  }
+  /** O resumo lateral do FANDI mostra "Possui CNH: Sim" — confere por ele também. */
+  function resumoDiz(grupo, valor) {
+    const g = norm(grupo), v = norm(valor)
+    return [...document.querySelectorAll('div, span, p, li')].some((x) => x.children.length <= 2 && norm(x.innerText) === `${g} ${v}`)
+  }
   /** A opção do grupo está marcada? */
   function radioMarcado(grupo, valor) {
-    const r = opcaoPorTexto(valor, 'radio', grupo)
+    const r = opcaoDoGrupo(grupo, valor)
     return !!(r && marcado(r))
+  }
+  /** Clica no texto "Sim"/"Não" visível mais perto da pergunta (último recurso). */
+  async function clicarTextoPerto(grupo, valor) {
+    const l = rotulosDoGrupo(grupo)[0]
+    if (!l) return false
+    const lb = l.getBoundingClientRect(), v = norm(valor)
+    const alvos = [...document.querySelectorAll('label, span, div')].filter((x) => visivel(x) && x.children.length === 0 && norm(x.innerText) === v)
+      .map((x) => { const b = x.getBoundingClientRect(); return { x, d: Math.hypot(b.left - lb.left, b.top - lb.bottom), abaixo: b.top >= lb.top - 4 } })
+      .filter((o) => o.abaixo && o.d < 260).sort((a, b) => a.d - b.d)
+    if (!alvos.length) return false
+    const el = alvos[0].x
+    const r = el.closest('label, .v-radio, .v-selection-control, .radio, div')?.querySelector('input[type=radio], [role=radio]')
+    ;(r && !r.offsetParent ? el : (r || el)).click()
+    await sleep(400)
+    return true
   }
   /** Marca e confere (até 4 vezes, com espera): o FANDI às vezes redesenha e desmarca. */
   async function garantirRadio(grupo, valor, nome) {
     if (!valor) return false
-    for (let i = 0; i < 4; i++) {
-      const r = opcaoPorTexto(valor, 'radio', grupo)
-      if (r) { await marcar(r); await sleep(400); const de = opcaoPorTexto(valor, 'radio', grupo); if (de && marcado(de)) { await rel(`${nome} ✓`); return true } }
-      await sleep(700)
+    for (let i = 0; i < 5; i++) {
+      const r = opcaoDoGrupo(grupo, valor)
+      if (r) {
+        await marcar(r)
+        if (!marcado(r)) { r.dispatchEvent(new MouseEvent('click', { bubbles: true })); r.checked = true; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })) }
+      } else await clicarTextoPerto(grupo, valor)
+      await sleep(500)
+      if (radioMarcado(grupo, valor) || resumoDiz(grupo, valor)) { await rel(`${nome}: ${valor} ✓`); return true }
+      await sleep(600)
     }
-    await rel(`${nome}: não consegui marcar "${valor}"`, false)
+    const achados = radiosDoGrupo(grupo).map((r) => `${textoOpcao(r) || '?'}${marcado(r) ? '*' : ''}`).join(', ')
+    await rel(`${nome}: não consegui marcar "${valor}" (opções vistas: ${achados || 'nenhuma'})`, false)
     return false
   }
   /** Espera a tela parar de mudar (busca do CPF no FANDI). */
@@ -629,7 +685,7 @@
             // O FANDI busca o CPF e redesenha a tela com os dados do cliente: espera assentar
             // (senão a marcação de Sexo/CNH é apagada pelo redesenho — causa do "travou sem CNH").
             await esperarAssentar(6000)
-            const cnhAlvo = f.possuiCnh === 'NAO' ? 'Não' : 'Sim' // resposta do cliente; sem resposta = Sim (regra do Beto)
+            const cnhAlvo = 'Sim' // regra do Beto: toda ficha vai ao FANDI com CNH = Sim
             for (let t = 1; t <= 3; t++) {
               await preencher(['Nome Completo'], f.nome, 'Nome')
               await preencher(['Data de Nascimento'], f.nascimento, 'Nascimento', { mascara: true })
@@ -770,7 +826,7 @@
             await preencher(['N° do documento', 'Nº do documento', 'No do documento', 'Número do documento'], f.rg, 'RG', { em: 'Documento' })
             await preencherUf(f.rgUf || f.naturalidadeUf, 'Documento', 'UF do RG', ['Estado de emissão'])
             await preencher(['Data de emissão'], f.rgEmissao, 'Emissão do RG', { mascara: true, em: 'Documento' })
-            await garantirRadio('Possui CNH?', f.possuiCnh === 'NAO' ? 'Não' : 'Sim', 'Possui CNH')
+            await garantirRadio('Possui CNH?', 'Sim', 'Possui CNH') // regra do Beto: sempre Sim
             await preencher(['E-mail', 'Email'], f.email, 'E-mail', { em: 'Contato' })
             await preencher(['Celular'], f.celular, 'Celular', { mascara: true, em: 'Contato' })
             await preencher(['CEP'], f.cep, 'CEP', { mascara: true, em: 'Endereço' })
