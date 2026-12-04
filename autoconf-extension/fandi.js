@@ -262,7 +262,7 @@
     const campos = [...document.querySelectorAll(CAMPOS)].filter((e) => visivel(e) || (e.tagName === 'SELECT' && visivel(e.parentElement))).slice(0, 150).map((e) => ({
       rotulo: norm(rotuloDe(e)).slice(0, 60), tag: e.tagName.toLowerCase(), tipo: e.type || e.getAttribute('role') || '', id: e.id || '', nome: e.name || '',
       ph: e.getAttribute('placeholder') || '', vazio: vazio(e),
-      opcoes: e.tagName === 'SELECT' ? [...e.options].map((o) => o.text).slice(0, 40) : undefined,
+      opcoes: e.tagName === 'SELECT' ? [...e.options].map((o) => o.text).slice(0, 300) : undefined,
       classe: String(e.className || '').slice(0, 60),
     }))
     const botoes = [...document.querySelectorAll('button, a, [role=button], input[type=button], input[type=submit]')].filter(visivel).map((b) => norm(b.innerText || b.value)).filter(Boolean).slice(0, 60)
@@ -313,10 +313,12 @@
       if (!norm(o.text) || /selecione|^laga$/i.test(norm(o.text))) continue
       const ot = tokens(o.text)
       const extra = ot.filter((t) => /^(blindad|pcd|taxi|ambulanc|basico)/.test(t) && !at.has(t)).length
-      const sc = ot.filter((t) => at.has(t)).length + (norm(o.text) === norm(alvo) ? 5 : 0) - ot.length * 0.01 - extra * 2
-      if (sc > score) { score = sc; best = o }
+      const comuns = ot.filter((t) => at.has(t)).length
+      if (comuns < min) continue
+      const sc = comuns + (norm(o.text) === norm(alvo) ? 5 : 0) - ot.length * 0.01 - extra * 2
+      if (best === null || sc > score) { score = sc; best = o }
     }
-    return score >= min ? best : null
+    return best
   }
   /** Espera um <select> ter opções (listas que carregam depois da anterior). */
   async function esperarOpcoes(sel, ms = 9000) {
@@ -339,6 +341,33 @@
     return true
   }
 
+  /** Versão do FANDI: "1.0 12V 4P MAN. COMPLETO (2017/2022)". Filtra pela faixa de anos, prefere COMPLETO e as palavras da ficha. */
+  async function escolherVersao(sel, v) {
+    if (!sel) { await rel('Versão: campo não encontrado', false); return false }
+    await esperarOpcoes(sel)
+    const ano = Number(v.anoModelo || v.anoFabricacao) || 0
+    const faixa = (t) => { const m = String(t).match(/\((\d{4})\s*\/\s*(\d{4})\)\s*$/); return m ? [Number(m[1]), Number(m[2])] : null }
+    const opts = [...sel.options].filter((o) => norm(o.text) && !/selecione|^laga$/.test(norm(o.text)))
+    const noAno = ano ? opts.filter((o) => { const f = faixa(o.text); return !f || (ano >= f[0] && ano <= f[1] + 1) }) : opts
+    const base = noAno.length ? noAno : opts
+    const ruim = /blindad|pcd|taxi|ambulanc|basico/
+    const completas = base.filter((o) => /completo/.test(norm(o.text)) && !/blindad|pcd|taxi|ambulanc/.test(norm(o.text)))
+    const lista = completas.length ? completas : base.filter((o) => !ruim.test(norm(o.text)))
+    // Palavras da ficha que identificam a versão (tira marca/modelo/genéricas).
+    const fora = new Set([...tokens(v.marca || ''), ...tokens(v.modelo || ''), 'volks', 'vw', 'completo', 'flex', 'manual', 'automatico'])
+    const chave = [...new Set(tokens(`${v.versao || ''} ${v.titulo || ''}`).filter((t) => !fora.has(t)))]
+    const nota = (o) => { const ot = new Set(tokens(o.text.replace(/\(\d{4}\/\d{4}\)/, ''))); return chave.filter((t) => ot.has(t)).length }
+    const ordenadas = lista.map((o) => ({ o, n: nota(o) })).sort((a, b) => b.n - a.n || a.o.text.length - b.o.text.length)
+    const pick = ordenadas[0]
+    if (!pick) { await rel(`Versão: nenhuma opção para ${ano || 'o ano'} (${opts.length} no total) — mapa: ${opts.slice(0, 80).map((o) => o.text.trim()).join(' | ')}`, false); return false }
+    sel.selectedIndex = pick.o.index
+    sel.dispatchEvent(new Event('change', { bubbles: true })); sel.dispatchEvent(new Event('input', { bubbles: true }))
+    const seguro = pick.n > 0 || lista.length === 1
+    await rel(`Versão ${seguro ? '✓' : '(confira)'} (${pick.o.text.trim()})${seguro ? '' : ` — nenhuma bate com "${chave.join(' ')}"; opções do ano: ${lista.map((o) => o.text.trim()).join(' | ')}`}`, seguro)
+    await sleep(600)
+    return true
+  }
+
   /** Clique como o de uma pessoa (mousedown → mouseup → click): o FANDI recalcula no evento real. */
   async function clicarReal(el) {
     const r = el.getBoundingClientRect()
@@ -348,28 +377,69 @@
     el.dispatchEvent(new MouseEvent('click', o))
   }
 
+  /** HTML enxuto perto de um elemento (vai para o relatório quando algo não é achado: é o mapa da tela). */
+  function htmlPerto(el, niveis = 3, max = 1400) {
+    let n = el
+    for (let i = 0; i < niveis && n.parentElement && n.parentElement !== document.body; i++) n = n.parentElement
+    return n.outerHTML.replace(/\s(style|data-v-[\w-]*|aria-[\w-]+|tabindex)="[^"]*"/g, '').replace(/<svg[\s\S]*?<\/svg>/g, '<svg/>').replace(/\s+/g, ' ').slice(0, max)
+  }
+  const textoProprio = (x) => norm(x.innerText || x.value || '')
+
   /**
-   * Botão numérico logo abaixo de um rótulo (anos, parcelas), achado pela POSIÇÃO na tela:
-   * mesma coluna do rótulo, até ~140 px abaixo. Se o número está escondido, abre a ▼ ao lado.
+   * Botão/opção numérica de um rótulo (anos, parcelas). Procura, em ordem:
+   *  1. <select> logo depois do rótulo com essa opção;
+   *  2. radio com esse value;
+   *  3. elemento visível com o número, abaixo do rótulo e antes do próximo rótulo;
+   *  4. abre a ▼ / "mais" e procura de novo em qualquer lugar da tela (as listas abrem flutuando).
+   * Se não achar, grava no relatório o HTML da área (mapeamento).
    */
   async function escolherBotaoNum(rotulo, numero, nome) {
     const alvo = String(numero)
-    const lab = [...document.querySelectorAll('label, span, div, p, strong, h5, h6')].find((x) => visivel(x) && x.children.length <= 1 && norm(x.innerText) === norm(rotulo))
+    const lab = [...document.querySelectorAll('label, span, div, p, strong, b, h5, h6, legend')].find((x) => visivel(x) && x.children.length <= 2 && norm(x.innerText) === norm(rotulo))
     if (!lab) { await rel(`${nome}: rótulo não encontrado`, false); return false }
     const L = lab.getBoundingClientRect()
-    const perto = (r) => r.top >= L.top + 4 && r.top <= L.bottom + 140 && r.left >= L.left - 20 && r.left <= L.left + 225
-    const achar = () => [...document.querySelectorAll('button, a, label, span, div, li')]
-      .filter((x) => visivel(x) && norm(x.innerText) === alvo && [...x.children].every((c) => norm(c.innerText) !== alvo) && perto(x.getBoundingClientRect()))[0]
-    let b = achar()
-    if (!b) {
-      // ▼: elemento visível, sem texto, à esquerda dos números
-      const seta = [...document.querySelectorAll('button, a, span, div, i')]
-        .filter((x) => visivel(x) && !norm(x.innerText) && perto(x.getBoundingClientRect()) && x.getBoundingClientRect().width < 80 && x.getBoundingClientRect().width > 10)
-        .sort((x, y) => x.getBoundingClientRect().left - y.getBoundingClientRect().left)[0]
-      if (seta) { await clicarReal(seta.closest('button, a, [role=button]') || seta); await sleep(700); b = achar() }
+    // Próximo rótulo abaixo (limita a área deste campo).
+    const proxTop = [...document.querySelectorAll('label, strong, h5, h6, legend')]
+      .filter((x) => visivel(x) && x !== lab && !/^\d+$/.test(textoProprio(x)) && textoProprio(x).length > 2 && x.getBoundingClientRect().top > L.bottom + 8)
+      .map((x) => x.getBoundingClientRect().top).sort((a, b) => a - b)[0] || L.bottom + 260
+    // 1. select
+    const cont = lab.closest('.form-group, .row, .col, [class*=col-], fieldset') || lab.parentElement
+    const sel = [...(cont ? cont.querySelectorAll('select') : [])].find((x) => [...x.options].some((o) => norm(o.text) === alvo || o.value === alvo))
+    if (sel) {
+      const o = [...sel.options].find((o) => norm(o.text) === alvo || o.value === alvo)
+      sel.selectedIndex = o.index; sel.dispatchEvent(new Event('change', { bubbles: true })); sel.dispatchEvent(new Event('input', { bubbles: true }))
+      await sleep(900); await rel(`${nome} ✓ (${alvo}, lista)`); return true
     }
-    if (b) { await clicarReal(b.closest('button, a, label, [role=button]') || b); await sleep(900); await rel(`${nome} ✓ (${alvo})`); return true }
-    await rel(`${nome}: ${alvo} não encontrado`, false)
+    // 2. radio
+    const rad = [...(cont ? cont.querySelectorAll('input[type=radio]') : [])].find((x) => x.value === alvo)
+    if (rad) {
+      const alvoClique = (rad.id && document.querySelector(`label[for="${CSS.escape(rad.id)}"]`)) || rad.closest('label') || rad
+      await clicarReal(alvoClique); rad.checked = true; rad.dispatchEvent(new Event('change', { bubbles: true }))
+      await sleep(900); await rel(`${nome} ✓ (${alvo}, opção)`); return true
+    }
+    const candidatos = (todaTela) => [...document.querySelectorAll('button, a, label, span, div, li, td, option')]
+      .filter((x) => visivel(x) && textoProprio(x) === alvo && [...x.children].every((c) => textoProprio(c) !== alvo))
+      .filter((x) => { const r = x.getBoundingClientRect(); return todaTela || (r.top >= L.top + 4 && r.top < proxTop && Math.abs(r.left - L.left) < 700) })
+      .sort((x, y) => { const a = x.getBoundingClientRect(), b = y.getBoundingClientRect(); return (Math.abs(a.top - L.bottom) + Math.abs(a.left - L.left) * 0.3) - (Math.abs(b.top - L.bottom) + Math.abs(b.left - L.left) * 0.3) })
+    let b = candidatos(false)[0]
+    if (!b) {
+      // 4. ▼ / "mais": elementos clicáveis sem número na área do campo; tenta um por um.
+      const antes = new Set(candidatos(true))
+      const setas = [...document.querySelectorAll('button, a, span, i, div, [role=button]')]
+        .filter((x) => { if (!visivel(x)) return false; const r = x.getBoundingClientRect(); const t = textoProprio(x); return r.top >= L.top - 4 && r.top < proxTop && r.width < 90 && r.width > 8 && r.height < 70 && (!t || /^(mais|outros|\+|▼|›|>|\.\.\.)$/.test(t) || /caret|arrow|chevron|dropdown|toggle|expand|more/i.test(String(x.className))) })
+        .sort((x, y) => x.getBoundingClientRect().left - y.getBoundingClientRect().left)
+      for (const seta of setas.slice(0, 6)) {
+        await clicarReal(seta.closest('button, a, [role=button]') || seta); await sleep(700)
+        b = candidatos(false)[0] || candidatos(true).find((x) => !antes.has(x))
+        if (b) break
+      }
+    }
+    if (b) {
+      if (b.tagName === 'OPTION') { const s2 = b.closest('select'); s2.selectedIndex = b.index; s2.dispatchEvent(new Event('change', { bubbles: true })) }
+      else await clicarReal(b.closest('button, a, label, li, [role=button], [role=option]') || b)
+      await sleep(900); await rel(`${nome} ✓ (${alvo})`); return true
+    }
+    await rel(`${nome}: ${alvo} não encontrado — mapa: ${htmlPerto(lab)}`, false)
     return false
   }
   const escolherAno = (rotulo, ano) => ano ? escolherBotaoNum(rotulo, ano, rotulo) : rel(`${rotulo}: a ficha não tem`, false)
@@ -507,9 +577,10 @@
           if (v.estoque) await escolherNativo(campo(['Estoque/Faturamento', 'estoque/faturamento']), v.estoque, 'Estoque/Faturamento', { exata: true })
           else await rel('Estoque/Faturamento: escolha RAC (Unidas) ou FLEET (Ouro Verde)', false)
           // Ordem do FANDI: ano de fabricação → ano do modelo → marca → modelo → versão (escolher o ano limpa marca/modelo).
-          await escolherAno('Ano de fabricação', v.anoFabricacao)
+          let versaoOk = false
+          const anoFabOk = await escolherAno('Ano de fabricação', v.anoFabricacao)
           await sleep(900)
-          await escolherAno('Ano do modelo', v.anoModelo)
+          const anoModOk = await escolherAno('Ano do modelo', v.anoModelo)
           await sleep(1200)
           const MARCA = { VW: 'VOLKSWAGEN', VOLKS: 'VOLKSWAGEN', GM: 'CHEVROLET', CHEVY: 'CHEVROLET', MERCEDES: 'MERCEDES-BENZ', 'MERCEDES BENZ': 'MERCEDES-BENZ', CHERY: 'CAOA CHERY' }
           const marcaSel = document.getElementById('opo_slctMarca') || campo(['Marca'])
@@ -519,8 +590,8 @@
             if (await escolherNativo(modeloSel, v.modelo, 'Modelo', { exata: true }) || await escolherNativo(modeloSel, `${v.modelo} ${v.versao}`, 'Modelo (parecido)')) {
               await sleep(900)
               const versaoSel = document.getElementById('opo_slctVersao') || campo(['Versão', 'Versao'])
-              // Versão: sempre a COMPLETO (regra do Beto); entre as completas, a mais parecida.
-              await escolherNativo(versaoSel, `${v.versao} COMPLETO`, 'Versão')
+              // Versão: dentro da faixa de anos "(2023/2025)", sempre COMPLETO (regra do Beto), a mais parecida.
+              versaoOk = await escolherVersao(versaoSel, v)
             }
           }
           await preencher(['Valor do veículo', 'Valor do veiculo'], v.valor, 'Valor do veículo', { mascara: true })
@@ -532,8 +603,15 @@
           if (v.chassi) await preencher(['Chassi'], v.chassi, 'Chassi')
           if (v.renavam) await preencher(['Renavam'], v.renavam, 'Renavam')
           await sleep(500)
-          await rel('Dados do veículo preenchidos. Confira a versão.')
+          const faltam = [!anoFabOk && 'ano de fabricação', !anoModOk && 'ano do modelo', !versaoOk && 'versão'].filter(Boolean)
+          if (faltam.length) { await rel(`Falta escolher: ${faltam.join(', ')}. Escolha na tela e clique em Próxima — o resto segue sozinho.`, false); return }
+          await rel('Dados do veículo preenchidos.')
           await clicar(['Próxima', 'Proxima'], 'Próxima (condições da venda)')
+          await sleep(3500)
+          if (textoTela().includes('informe os dados do veiculo')) {
+            const avisos = [...document.querySelectorAll('.field-validation-error, .text-danger, .error, .invalid-feedback, .select2-selection--error, .has-error')].filter((e) => visivel(e) && norm(e.innerText)).map((e) => e.innerText.trim()).slice(0, 5)
+            await rel(`O FANDI não avançou${avisos.length ? ': ' + avisos.join(' · ') : ''}. Confira os campos e clique em Próxima.`, false)
+          }
         })
         return
       }
