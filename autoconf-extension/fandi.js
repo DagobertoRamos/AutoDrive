@@ -391,6 +391,8 @@
     return n.outerHTML.replace(/\s(style|data-v-[\w-]*|aria-[\w-]+|tabindex)="[^"]*"/g, '').replace(/<svg[\s\S]*?<\/svg>/g, '<svg/>').replace(/\s+/g, ' ').slice(0, max)
   }
   const textoProprio = (x) => norm(x.innerText || x.value || '')
+  /** "48", "48x", "48 x", "48 vezes", "48 meses" valem como 48. */
+  const ehNum = (t, alvo) => t === alvo || new RegExp(`^${alvo}\\s*(x|vezes|meses)$`).test(t)
 
   /**
    * Botão/opção numérica de um rótulo (anos, parcelas). Procura, em ordem:
@@ -400,7 +402,7 @@
    *  4. abre a ▼ / "mais" e procura de novo em qualquer lugar da tela (as listas abrem flutuando).
    * Se não achar, grava no relatório o HTML da área (mapeamento).
    */
-  async function escolherBotaoNum(rotulo, numero, nome) {
+  async function escolherBotaoNum(rotulo, numero, nome, { soClique = false } = {}) {
     const alvo = String(numero)
     // Pode haver mais de um rótulo igual (ex.: "Parcelas" no quadro-resumo da direita): tenta cada um,
     // começando pelos que não são do resumo.
@@ -408,19 +410,19 @@
       .filter((x) => visivel(x) && x.children.length <= 2 && norm(x.innerText) === norm(rotulo))
       .sort((a, b) => (a.closest('.resumo-item, [class*=resumo]') ? 1 : 0) - (b.closest('.resumo-item, [class*=resumo]') ? 1 : 0))
     if (!labs.length) { await rel(`${nome}: rótulo não encontrado`, false); return false }
-    for (const lab of labs) if (await escolherBotaoNumEm(lab, alvo, nome)) return true
+    for (const lab of labs) if (await escolherBotaoNumEm(lab, alvo, nome, soClique)) return true
     // Último recurso: o número dentro de um grupo de números (12 · 24 · 36 · 48 · 60…), em qualquer lugar da tela.
     const emGrupo = [...document.querySelectorAll('button, a, label, span, div, li, td')]
-      .filter((x) => visivel(x) && textoProprio(x) === alvo && [...x.children].every((c) => textoProprio(c) !== alvo) && !x.closest('.resumo-item, [class*=resumo]'))
-      .find((x) => { const irmaos = [...(x.parentElement?.parentElement || x.parentElement).querySelectorAll('*')].filter((y) => /^\d{1,3}$/.test(textoProprio(y)) && !y.children.length); return new Set(irmaos.map(textoProprio)).size >= 3 })
+      .filter((x) => visivel(x) && ehNum(textoProprio(x), alvo) && [...x.children].every((c) => !ehNum(textoProprio(c), alvo)) && !x.closest('.resumo-item, [class*=resumo]'))
+      .find((x) => { const irmaos = [...(x.parentElement?.parentElement || x.parentElement).querySelectorAll('*')].filter((y) => /^\d{1,3}\s*(x|vezes|meses)?$/.test(textoProprio(y)) && !y.children.length); return new Set(irmaos.map(textoProprio)).size >= 3 })
     if (emGrupo) { await clicarReal(emGrupo.closest('button, a, label, li, [role=button], [role=option]') || emGrupo); await sleep(900); await rel(`${nome} ✓ (${alvo}, grupo)`); return true }
-    const grupoHtml = [...document.querySelectorAll('*')].find((x) => visivel(x) && x.children.length >= 3 && [...x.children].filter((c) => /^\d{1,3}$/.test(textoProprio(c))).length >= 3)
+    const grupoHtml = [...document.querySelectorAll('*')].find((x) => visivel(x) && x.children.length >= 3 && [...x.children].filter((c) => /^\d{1,3}\s*(x|vezes|meses)?$/.test(textoProprio(c))).length >= 3)
     await rel(`${nome}: mapa dos números: ${grupoHtml ? htmlPerto(grupoHtml, 2, 1200) : '(nenhum grupo de números na tela)'}`, false)
     await rel(`${nome}: ${alvo} não encontrado — mapa: ${htmlPerto(labs[0])}`, false)
     return false
   }
 
-  async function escolherBotaoNumEm(lab, alvo, nome) {
+  async function escolherBotaoNumEm(lab, alvo, nome, soClique = false) {
     const L = lab.getBoundingClientRect()
     // Próximo rótulo abaixo (limita a área deste campo).
     const proxTop = [...document.querySelectorAll('label, strong, h5, h6, legend')]
@@ -428,21 +430,23 @@
       .map((x) => x.getBoundingClientRect().top).sort((a, b) => a - b)[0] || L.bottom + 260
     // 1. select
     const cont = lab.closest('.form-group, .row, .col, [class*=col-], fieldset') || lab.parentElement
-    const sel = [...(cont ? cont.querySelectorAll('select') : [])].find((x) => [...x.options].some((o) => norm(o.text) === alvo || o.value === alvo))
+    // Só lista que aparece na tela (ou com select2 visível ao lado) — nunca um <select> escondido qualquer.
+    const selVisivel = (x) => visivel(x) || (x.nextElementSibling && x.nextElementSibling.classList && x.nextElementSibling.classList.contains('select2') && visivel(x.nextElementSibling))
+    const sel = soClique ? null : [...(cont ? cont.querySelectorAll('select') : [])].find((x) => selVisivel(x) && [...x.options].some((o) => norm(o.text) === alvo || o.value === alvo))
     if (sel) {
       const o = [...sel.options].find((o) => norm(o.text) === alvo || o.value === alvo)
       sel.selectedIndex = o.index; sel.dispatchEvent(new Event('change', { bubbles: true })); sel.dispatchEvent(new Event('input', { bubbles: true }))
       await sleep(900); await rel(`${nome} ✓ (${alvo}, lista)`); return true
     }
     // 2. radio
-    const rad = [...(cont ? cont.querySelectorAll('input[type=radio]') : [])].find((x) => x.value === alvo)
+    const rad = soClique ? null : [...(cont ? cont.querySelectorAll('input[type=radio]') : [])].find((x) => x.value === alvo)
     if (rad) {
       const alvoClique = (rad.id && document.querySelector(`label[for="${CSS.escape(rad.id)}"]`)) || rad.closest('label') || rad
       await clicarReal(alvoClique); rad.checked = true; rad.dispatchEvent(new Event('change', { bubbles: true }))
       await sleep(900); await rel(`${nome} ✓ (${alvo}, opção)`); return true
     }
     const candidatos = (todaTela) => [...document.querySelectorAll('button, a, label, span, div, li, td, option')]
-      .filter((x) => visivel(x) && textoProprio(x) === alvo && [...x.children].every((c) => textoProprio(c) !== alvo))
+      .filter((x) => visivel(x) && ehNum(textoProprio(x), alvo) && [...x.children].every((c) => !ehNum(textoProprio(c), alvo)))
       .filter((x) => { const r = x.getBoundingClientRect(); return todaTela || (r.top >= L.top + 4 && r.top < proxTop && Math.abs(r.left - L.left) < 700) })
       .sort((x, y) => { const a = x.getBoundingClientRect(), b = y.getBoundingClientRect(); return (Math.abs(a.top - L.bottom) + Math.abs(a.left - L.left) * 0.3) - (Math.abs(b.top - L.bottom) + Math.abs(b.left - L.left) * 0.3) })
     let b = candidatos(false)[0]
@@ -603,11 +607,15 @@
           if (pz) {
             // Escolhe o prazo e confere no quadro da direita ("48 parcelas de R$ …"); tenta de novo se não recalculou.
             for (let t = 0; t < 3; t++) {
-              await escolherBotaoNum('Parcelas', pz, 'Parcelas')
+              // 1ª tentativa: qualquer jeito; depois, só clicando no número visível (lista/opção não recalculou).
+              await escolherBotaoNum('Parcelas', pz, 'Parcelas', { soClique: t > 0 })
               await sleep(1500)
               const quadro = norm(document.body.innerText).match(/(\d+) parcelas de r\$ ?([\d.,]+)/)
               if (quadro && quadro[1] === String(pz)) { prazoOk = true; await rel(`Quadro recalculado: ${pz}x de R$ ${quadro[2]}`); break }
-              if (t === 2) await rel(`Parcelas: o quadro não mudou para ${pz}x — clique em ${pz} no FANDI`, false)
+              if (t === 2) {
+                const tit = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6, .title, label, strong')].find((x) => visivel(x) && norm(x.innerText) === 'parcelas' && !x.closest('.resumo-item, [class*=resumo]'))
+                await rel(`Parcelas: o quadro não mudou para ${pz}x — mapa: ${tit ? htmlPerto(tit, 3, 2500) : '(título Parcelas não achado)'}`, false)
+              }
             }
           }
           else await rel('Parcelas: a ficha não tem o prazo — escolha no FANDI', false)
