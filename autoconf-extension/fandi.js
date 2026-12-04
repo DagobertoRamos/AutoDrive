@@ -640,7 +640,8 @@
           await sleep(1200)
           const usado = opcaoPorTexto(v.usado === false ? 'Novo' : 'Usado', 'radio')
           if (usado) await marcar(usado)
-          if (v.estoque) await escolherNativo(campo(['Estoque/Faturamento', 'estoque/faturamento']), v.estoque, 'Estoque/Faturamento', { exata: true })
+          let estoqueOk = false
+          if (v.estoque) estoqueOk = await escolherNativo(campo(['Estoque/Faturamento', 'estoque/faturamento']), v.estoque, 'Estoque/Faturamento', { exata: true })
           else await rel('Estoque/Faturamento: escolha RAC (Unidas) ou FLEET (Ouro Verde)', false)
           // Ordem do FANDI: ano de fabricação → ano do modelo → marca → modelo → versão (escolher o ano limpa marca/modelo).
           let versaoOk = false
@@ -669,7 +670,7 @@
           if (v.chassi) await preencher(['Chassi'], v.chassi, 'Chassi')
           if (v.renavam) await preencher(['Renavam'], v.renavam, 'Renavam')
           await sleep(500)
-          const faltam = [!anoFabOk && 'ano de fabricação', !anoModOk && 'ano do modelo', !versaoOk && 'versão'].filter(Boolean)
+          const faltam = [!estoqueOk && 'estoque (RAC/FLEET)', !anoFabOk && 'ano de fabricação', !anoModOk && 'ano do modelo', !versaoOk && 'versão'].filter(Boolean)
           if (faltam.length) { await rel(`Falta escolher: ${faltam.join(', ')}. Escolha na tela e clique em Próxima — o resto segue sozinho.`, false); return }
           await rel('Dados do veículo preenchidos.')
           await clicar(['Próxima', 'Proxima'], 'Próxima (condições da venda)')
@@ -751,7 +752,7 @@
               await preencher(['CEP'], f.empresaCep, 'CEP da empresa', { mascara: true, em: EP })
               await sleep(2500)
               await preencher(['Número', 'Numero'], f.empresaNumero || 'SN', 'Número da empresa', { em: EP })
-              if (f.empresaComplemento) await preencher(['Complemento'], f.empresaComplemento, 'Complemento da empresa', { em: EP })
+              if (f.empresaComplemento && campoEm(EP, ['Complemento'])) await preencher(['Complemento'], f.empresaComplemento, 'Complemento da empresa', { em: EP })
             } else if (secao('Endereço profissional')) await rel('Endereço profissional: a ficha não tem o CEP da empresa', false)
             await radio('Parente politicamente exposto', f.pep === 'SIM' ? 'Sim' : 'Não', 'Parente politicamente exposto')
             // Referências pessoais
@@ -888,9 +889,11 @@
       r = await bg({ type: 'fandiApi', metodo: 'POST', caminho: '/api/integrations/fandi/ficha', corpo: { texto } })
       if (!r.ok || !r.ficha) r = { ok: true, ficha: fichaLocal(texto) }
     }
-    else if (escolhida) r = await bg({ type: 'fandiApi', metodo: 'GET', caminho: `/api/integrations/fandi/ficha?id=${encodeURIComponent(escolhida)}` })
+    else if (escolhida) r = await bg({ type: 'fandiApi', metodo: 'GET', caminho: `/api/integrations/fandi/ficha?id=${encodeURIComponent(escolhida)}&estoque=${estoquePainel}` })
     else { msg = 'Escolha uma ficha ou cole os dados.'; return desenhar() }
     if (!r.ok || !r.ficha) { msg = r.error || 'Ficha não encontrada.'; return desenhar() }
+    // Estoque escolhido no painel (vale para ficha da lista e para dados colados).
+    if (r.ficha.veiculo) r.ficha.veiculo.estoque = estoquePainel === 'FLEET' ? 'ESTOQUE OURO VERDE' : 'ESTOQUE UNIDAS'
     await set({ [K_REL]: [], [K_MAPA]: {} })
     await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'teste', fase: 'buscar' } })
     msg = r.ficha.faltando?.length ? `Faltam na ficha: ${r.ficha.faltando.join(', ')}.` : ''
@@ -922,9 +925,9 @@
              h('div', {}, h('b', {}, x.nome || '—'), ' ', h('span', { class: 'mut' }, x.codigo || '')),
              h('div', { class: 'mut' }, [x.veiculo, new Date(x.criada).toLocaleDateString('pt-BR')].filter(Boolean).join(' · ')))) : h('li', { class: 'mut' }, 'Nenhuma ficha.'))]
         : h('textarea', { oninput: (e) => { texto = e.target.value } }, texto),
-      modo === 'texto' ? h('div', { class: 'row' }, h('span', { class: 'mut' }, 'Estoque:'),
+      h('div', { class: 'row' }, h('span', { class: 'mut' }, 'Estoque:'),
         h('button', { class: estoquePainel === 'RAC' ? '' : 'sec', onclick: () => { estoquePainel = 'RAC'; desenhar() } }, 'Unidas (RAC)'),
-        h('button', { class: estoquePainel === 'FLEET' ? '' : 'sec', onclick: () => { estoquePainel = 'FLEET'; desenhar() } }, 'Ouro Verde (FLEET)')) : null,
+        h('button', { class: estoquePainel === 'FLEET' ? '' : 'sec', onclick: () => { estoquePainel = 'FLEET'; desenhar() } }, 'Ouro Verde (FLEET)')),
       h('label', { class: 'row mut' }, h('input', { type: 'checkbox', style: 'width:auto', ...(marcar ? { checked: '' } : {}), onchange: (e) => set({ [K_CFG]: { marcarAceites: e.target.checked } }) }), ' Marcar Cadastro Positivo e aceite da consulta (com autorização do cliente)'),
       h('div', { class: 'row' },
         h('button', { onclick: iniciar }, 'Preencher no FANDI'),
