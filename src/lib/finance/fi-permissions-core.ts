@@ -11,7 +11,7 @@
 import { FI_ROLES } from './settings'
 
 export type FiCapability =
-  | 'criarFicha' | 'editarFicha' | 'enviarFicha' | 'aprovar' | 'verResultado'
+  | 'criarFicha' | 'editarFicha' | 'enviarFicha' | 'aprovar' | 'atualizarStatus' | 'verResultado'
   | 'verRetorno' | 'verComissao' | 'alterarRetorno' | 'acessarDocumentos'
   | 'formalizar' | 'cancelarProposta' | 'verLogsTecnicos' | 'configurarBancos'
 
@@ -23,6 +23,7 @@ export const FI_CAPABILITIES: { key: FiCapability; label: string; hint: string; 
   { key: 'editarFicha', label: 'Editar ficha', hint: 'Alterar dados do cliente e da operação.', defaults: ALL },
   { key: 'enviarFicha', label: 'Enviar ao banco', hint: 'Enviar a ficha aos bancos e ajustar a proposta.', defaults: null },
   { key: 'aprovar', label: 'Registrar resposta do banco', hint: 'Registrar aprovação, recusa ou pendência informada pelo banco.', defaults: null },
+  { key: 'atualizarStatus', label: 'Atualizar status da ficha', hint: 'Botão "Atualizar status": aprovado, reprovado, pendente, falha, dados incompletos/inválidos, outros.', defaults: ALL },
   { key: 'verResultado', label: 'Ver resultado', hint: 'Ver a resposta dos bancos (parcela, taxa, CET).', defaults: ALL },
   { key: 'verRetorno', label: 'Ver retorno', hint: 'Ver o retorno previsto para a loja em cada proposta.', defaults: MANAGERS },
   { key: 'verComissao', label: 'Ver comissão', hint: 'Ver valores de comissão ligados ao financiamento.', defaults: MANAGERS },

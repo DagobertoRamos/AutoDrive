@@ -1,7 +1,7 @@
 // POST /api/financing/proposals/[id]/atualizar-status — botão "Atualizar status"
 // da ficha: Aprovado, Reprovado, Pré-aprovado, Pendente, Falha, Dados incompletos,
 // Dados inválidos, Outros (+ campos errados e observação). Vai para a linha do
-// tempo da ficha e para o lead no CRM. Exige "Registrar resposta do banco".
+// tempo da ficha e para o lead no CRM. Permissão: "Atualizar status da ficha" (todos, por padrão).
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { isFiAllowed } from '@/lib/finance/fi-permissions'
@@ -27,8 +27,9 @@ export async function POST(req: Request, { params }: Ctx) {
   try {
     if (!(await findScopedProposal(auth, id))) return notFoundFicha()
     const d = schema.parse(await req.json())
-    if (d.status !== 'OUTROS' && !(await isFiAllowed(auth.tenantId, 'aprovar', auth.user.role))) {
-      throw new FiError('Seu perfil não pode atualizar o status da análise. Use "Outros" para registrar uma observação.', 403)
+    // Permissão própria (padrão: todos, inclusive vendedor). Ajustável em Configurações › F&I › Permissões.
+    if (d.status !== 'OUTROS' && !(await isFiAllowed(auth.tenantId, 'atualizarStatus', auth.user.role))) {
+      throw new FiError('Seu perfil não pode atualizar o status da análise. Peça ao gerente para liberar "Atualizar status da ficha" em Configurações › F&I › Permissões.', 403)
     }
     const data = await atualizarStatusFicha({ tenantId: auth.tenantId, proposalId: id, actor: auth.actor, ...d })
     return NextResponse.json({ success: true, data })
