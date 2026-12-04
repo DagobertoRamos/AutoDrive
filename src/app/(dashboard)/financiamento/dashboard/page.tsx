@@ -12,7 +12,16 @@ import { HelpHint } from '@/components/ui/help-hint'
 import { api, brl, btnPrimary, btnSecondary, PageHeader } from '@/components/fi/ui'
 
 interface Attention { key: string; count: number; label: string; href: string; tone: 'warning' | 'danger' | 'info' }
+interface FandiRow { id: string; proposalId: string; code: string | null; customer: string; vehicle: string | null; vehicleValue: number | null; downPayment: number | null; installments: number | null; installmentValue: number | null; estoque: string | null; status: string; active: boolean; version: number; submittedAt: string; error: string | null }
+const FANDI_STATUS: Record<string, { label: string; cls: string }> = {
+  ENVIADA: { label: 'Aguardando o FANDI', cls: 'bg-blue-50 text-blue-700' }, EM_ANALISE: { label: 'Em análise', cls: 'bg-indigo-50 text-indigo-700' },
+  PENDENTE: { label: 'Com pendência', cls: 'bg-amber-50 text-amber-700' }, PRE_APROVADA: { label: 'Pré-aprovada', cls: 'bg-green-50 text-green-700' },
+  APROVADA: { label: 'Aprovada', cls: 'bg-green-100 text-green-800' }, RECUSADA: { label: 'Recusada', cls: 'bg-red-50 text-red-700' },
+  FALHA_ENVIO: { label: 'Não enviada', cls: 'bg-red-50 text-red-700' }, SUBSTITUIDA: { label: 'Substituída', cls: 'bg-gray-100 text-gray-600' },
+  CANCELADA: { label: 'Cancelada', cls: 'bg-gray-100 text-gray-600' }, EXPIRADA: { label: 'Expirada', cls: 'bg-amber-50 text-amber-700' },
+}
 interface Overview {
+  fandi?: FandiRow[]
   cards: { sentToday: number; approved: number; inAnalysis: number; pending: number; approvedCredit: number; awaitingPayment: { count: number; amount: number } }
   attention: Attention[]
 }
@@ -64,6 +73,40 @@ export default function FiOverviewPage() {
           </Link>
         ))}
       </div>
+
+      <section className="rounded-xl border border-gray-200 bg-white">
+        <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+          <h2 className="text-sm font-semibold text-gray-900">Análises no FANDI</h2>
+          <span className="text-xs text-gray-500">cada disparo é uma análise; trocar carro/condições abre uma nova</span>
+        </div>
+        {!data?.fandi?.length ? (
+          <p className="px-4 py-6 text-sm text-gray-500">Nenhuma análise disparada no FANDI ainda. Na ficha, use <b>Disparar análise no FANDI</b>.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="text-left text-xs text-gray-500">
+                <tr><th className="px-4 py-2 font-medium">Cliente</th><th className="px-4 py-2 font-medium">Carro</th><th className="px-4 py-2 text-right font-medium">Entrada</th><th className="px-4 py-2 text-right font-medium">Prazo</th><th className="px-4 py-2 font-medium">Estoque</th><th className="px-4 py-2 font-medium">Situação</th><th className="px-4 py-2 font-medium">Enviada em</th></tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {data.fandi.map((r) => {
+                  const st = FANDI_STATUS[r.status] ?? { label: r.status, cls: 'bg-gray-100 text-gray-700' }
+                  return (
+                    <tr key={r.id} className={r.active ? '' : 'text-gray-500'}>
+                      <td className="px-4 py-2.5"><Link href={`/financiamento/fichas/${r.proposalId}`} className="font-medium text-gray-900 hover:underline">{r.customer}</Link><span className="block text-[11px] text-gray-500">{r.code}{r.version > 1 ? ` · análise ${r.version}` : ''}</span></td>
+                      <td className="max-w-[260px] truncate px-4 py-2.5" title={r.vehicle ?? ''}>{r.vehicle ?? '—'}{r.vehicleValue ? <span className="block text-[11px] text-gray-500">{brl(r.vehicleValue)}</span> : null}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{r.downPayment != null ? brl(r.downPayment) : '—'}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{r.installments ? `${r.installments}x${r.installmentValue ? ` ${brl(r.installmentValue)}` : ''}` : '—'}</td>
+                      <td className="px-4 py-2.5 text-xs">{r.estoque === 'FLEET' ? 'Ouro Verde (FLEET)' : r.estoque === 'RAC' ? 'Unidas (RAC)' : '—'}</td>
+                      <td className="px-4 py-2.5"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${st.cls}`}>{st.label}</span>{r.error && <span className="mt-0.5 block max-w-[220px] text-[11px] text-red-600">{r.error}</span>}</td>
+                      <td className="whitespace-nowrap px-4 py-2.5 text-xs text-gray-500">{new Date(r.submittedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       <section className="rounded-xl border border-gray-200 bg-white">
         <h2 className="border-b border-gray-100 px-4 py-3 text-sm font-semibold text-gray-900">Precisa da sua atenção</h2>

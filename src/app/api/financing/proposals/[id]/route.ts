@@ -39,11 +39,13 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const refErr = await tenantRefError(auth.tenantId, d)
     if (refErr) return NextResponse.json({ success: false, error: refErr }, { status: 400 })
     if (existing.status === 'CANCELADA') return NextResponse.json({ success: false, error: 'Ficha cancelada não pode ser alterada.' }, { status: 409 })
-    const termsKeys = ['vehicleValue', 'downPayment', 'amountRequested', 'installments', 'coProponentId', 'proponentId'] as const
+    const termsKeys = ['vehicle', 'vehicleId', 'vehicleValue', 'downPayment', 'amountRequested', 'installments', 'coProponentId', 'proponentId'] as const
     const touchesTerms = termsKeys.some((k) => d[k] !== undefined)
     if (touchesTerms && existing.selectedSubmissionId) return NextResponse.json({ success: false, error: 'A proposta já foi escolhida. Para mudar as condições, desfaça a escolha.' }, { status: 409 })
+    // Ficha já enviada: pode mudar carro/condições. As análises já feitas guardam o
+    // retrato do envio (histórico preservado); as novas condições valem para a
+    // próxima análise (ex.: "Disparar análise no FANDI" abre outra análise).
     const sent = await prisma.financeProposalSubmission.count({ where: { proposalId: id, active: true } })
-    if (touchesTerms && sent) return NextResponse.json({ success: false, error: 'A ficha já foi enviada. Use "Ajustar proposta" para mudar as condições — o histórico fica preservado.' }, { status: 409 })
     const { revision, ...fields } = d
     const data: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(fields)) if (v !== undefined) data[k] = v
@@ -54,7 +56,10 @@ export async function PATCH(req: Request, { params }: Ctx) {
       data: { ...data, revision: { increment: 1 } },
     })
     if (res.count === 0) return NextResponse.json({ success: false, error: 'Esta ficha foi alterada por outra pessoa. Atualize a página.', code: 'REVISAO' }, { status: 409 })
-    await addTimeline(prisma, { tenantId: auth.tenantId, proposalId: id, type: 'NOTE', source: 'MANUAL', actorId: auth.user.id, message: 'Dados da operação atualizados.' })
+    const LABEL: Record<string, string> = { vehicle: 'carro', vehicleId: 'carro', vehicleValue: 'valor do veículo', downPayment: 'entrada', amountRequested: 'valor financiado', installments: 'prazo', coProponentId: 'co-comprador', notes: 'observações', sellerId: 'vendedor' }
+    const what = [...new Set(Object.keys(data).map((k) => LABEL[k]).filter(Boolean))]
+    const msg = `Operação alterada${what.length ? ` (${what.join(', ')})` : ''}.${touchesTerms && sent ? ' As análises já enviadas continuam com as condições antigas; dispare uma nova análise para usar as novas.' : ''}`
+    await addTimeline(prisma, { tenantId: auth.tenantId, proposalId: id, type: 'NOTE', source: 'MANUAL', actorId: auth.user.id, message: msg })
     await createSafeAuditLog({ userId: auth.user.id, tenantId: auth.tenantId, action: 'UPDATE', entity: 'FinanceProposal', entityId: id, userName: auth.user.name, userRole: auth.user.role, afterData: Object.keys(data) })
     return NextResponse.json({ success: true })
   } catch (err) { return fiErrorResponse(err) }

@@ -9,7 +9,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ChevronDown, ChevronRight, MoreHorizontal, RefreshCw, Search, Send, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronRight, MoreHorizontal, Pencil, RefreshCw, Search, Send, SlidersHorizontal } from 'lucide-react'
 import type { MoneyEntry, ProposalView } from '@/lib/finance/fi/read-model'
 import { HelpHint } from '@/components/ui/help-hint'
 import { Alert, api, brlOrDash, btnPrimary, btnSecondary, dateTimeBR, pct, Section, StatusBadge, toneText } from './ui'
@@ -19,12 +19,11 @@ import { CadastroForm, internalEndpoints } from './CadastroForm'
 import { PostApproval } from './PostApproval'
 import { DetailsPanel, DocumentsPanel, TechLogs, Timeline } from './FichaTabs'
 import { Modal } from './ui'
+import { EditOperationModal, FandiDispatchModal } from './FichaFandi'
 
-/** FANDI da Unidas — a extensão do AutoDrive lê #autodrive=<id> e preenche a ficha. */
-const FANDI_URL = 'https://grupounidas.fandi.com.br/operacao/cadastrar/financiada?Cna_Codigo=5&embed=fandi-one'
 
 type Perms = Record<string, boolean>
-type ModalKind = null | 'send' | 'preanalysis' | 'adjust' | 'portal' | 'cancel' | 'complete' | { respond: string }
+type ModalKind = null | 'send' | 'preanalysis' | 'adjust' | 'portal' | 'cancel' | 'complete' | 'operacao' | 'fandi' | { respond: string }
 type Tab = 'historico' | 'cadastro' | 'documentos' | 'detalhes' | 'logs'
 
 export default function FichaView({ id }: { id: string }) {
@@ -34,7 +33,6 @@ export default function FichaView({ id }: { id: string }) {
   const [modal, setModal] = useState<ModalKind>(null)
   const [tab, setTab] = useState<Tab>('historico')
   const [menu, setMenu] = useState(false)
-  const [fandiMenu, setFandiMenu] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -75,6 +73,7 @@ export default function FichaView({ id }: { id: string }) {
 
   const v = view
   const canSend = !!perms.enviarFicha && v.status !== 'CANCELADA' && !v.selectedSubmissionId
+  const canEditOp = !!perms.editarFicha && v.status !== 'CANCELADA' && !v.selectedSubmissionId
   const hasAttempts = v.banks.length > 0
   const selected = v.banks.find((b) => b.current.id === v.selectedSubmissionId)
   const seeReturn = !!perms.verRetorno
@@ -104,10 +103,13 @@ export default function FichaView({ id }: { id: string }) {
         </div>
         <div className="flex items-center gap-2">
           <StatusBadge meta={v.statusMeta} size="md" />
+          {canEditOp && <button className={btnSecondary} onClick={() => setModal('operacao')}><Pencil size={15} />Editar operação</button>}
           <div className="relative">
             <button className={btnSecondary} onClick={() => setMenu(!menu)} aria-label="Mais ações" aria-expanded={menu}><MoreHorizontal size={16} /></button>
             {menu && (
               <div className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 text-sm shadow-lg" onMouseLeave={() => setMenu(false)}>
+                {canEditOp && <button className="block w-full px-3 py-2 text-left hover:bg-gray-50" onClick={() => { setMenu(false); setModal('operacao') }}>Editar operação (carro, valores, prazo)</button>}
+                <button className="block w-full px-3 py-2 text-left hover:bg-gray-50" onClick={() => { setMenu(false); setTab('cadastro'); document.getElementById('fi-abas')?.scrollIntoView({ behavior: 'smooth' }) }}>Editar dados do cliente</button>
                 {perms.acessarDocumentos && v.status !== 'CANCELADA' && <button className="block w-full px-3 py-2 text-left hover:bg-gray-50" onClick={() => { setMenu(false); setModal('portal') }}>Solicitar ao cliente</button>}
                 {canSend && hasAttempts && <button className="block w-full px-3 py-2 text-left hover:bg-gray-50" onClick={() => { setMenu(false); setModal('adjust') }}>Ajustar proposta</button>}
                 {perms.cancelarProposta && v.status !== 'CANCELADA' && v.postApproval.funding.status !== 'PAGO' && <button className="block w-full px-3 py-2 text-left text-red-700 hover:bg-red-50" onClick={() => { setMenu(false); setModal('cancel') }}>Cancelar ficha</button>}
@@ -134,19 +136,7 @@ export default function FichaView({ id }: { id: string }) {
         <Section title="Bancos" actions={<>
           {canSend && v.connections.some((c) => c.api?.preAnalyze) && <button className={btnSecondary} onClick={() => setModal('preanalysis')}><Search size={15} />Pré-análise</button>}
           {canSend && <button className={btnSecondary} onClick={() => setModal('send')}><Send size={15} />Enviar a bancos</button>}
-          {canSend && (
-            <span className="relative inline-flex">
-              <button className={btnSecondary} onClick={() => setFandiMenu((x) => !x)} title="Abre o FANDI e a extensão preenche e envia a ficha para análise."><Send size={15} />Disparar análise no FANDI</button>
-              {fandiMenu && (
-                <span className="absolute right-0 top-full z-20 mt-1 flex w-64 flex-col gap-1 rounded-xl border border-gray-200 bg-white p-2 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-900">
-                  <span className="px-2 pb-1 text-xs text-gray-500">Estoque/Faturamento do carro{v.missing.common.length ? ` · faltam ${v.missing.common.length} informações na ficha` : ''}</span>
-                  {([['RAC', 'Estoque Unidas (RAC)'], ['FLEET', 'Estoque Ouro Verde (FLEET)']] as const).map(([k, label]) => (
-                    <a key={k} className="rounded-lg px-2 py-1.5 hover:bg-gray-100 dark:hover:bg-gray-800" href={`${FANDI_URL}#autodrive=${encodeURIComponent(v.id)}&estoque=${k}`} target="_blank" rel="noreferrer" onClick={() => setFandiMenu(false)}>{label}</a>
-                  ))}
-                </span>
-              )}
-            </span>
-          )}
+          {canSend && <button className={btnSecondary} onClick={() => setModal('fandi')} title="Abre o FANDI e a extensão preenche e envia. Cada disparo abre uma análise nova."><Send size={15} />{v.banks.some((x) => (x.bankName ?? '').toUpperCase().includes('FANDI')) ? 'Nova análise no FANDI' : 'Disparar análise no FANDI'}</button>}
           {canSend && hasAttempts && <button className={btnSecondary} onClick={() => setModal('adjust')}><SlidersHorizontal size={15} />Ajustar proposta</button>}
         </>}>
           {!hasAttempts ? <p className="text-sm text-gray-500">A ficha ainda não foi enviada a nenhum banco.</p> : (
@@ -199,7 +189,7 @@ export default function FichaView({ id }: { id: string }) {
                             <td className="px-4 py-1.5"><StatusBadge meta={h.meta} /></td>
                             <td className="px-4 py-1.5 text-right">{brlOrDash((h.terms as { downPayment?: number } | null)?.downPayment ?? null)}</td>
                             <td className="px-4 py-1.5 text-right">{h.offer?.installmentValue ? `${h.offer.installments ?? ''}x ${brlOrDash(h.offer.installmentValue)}` : `${(h.terms as { installments?: number } | null)?.installments ?? '—'}x`}</td>
-                            <td colSpan={seeReturn ? 6 : 5} className="px-4 py-1.5">{dateTimeBR(h.submittedAt)}{h.reason ? ` · ${h.reason}` : ''}</td>
+                            <td colSpan={seeReturn ? 6 : 5} className="px-4 py-1.5">{dateTimeBR(h.submittedAt)}{(h.terms as { vehicle?: { description?: string } } | null)?.vehicle?.description ? ` · ${(h.terms as { vehicle: { description: string } }).vehicle.description}` : ''}{h.reason ? ` · ${h.reason}` : ''}</td>
                           </tr>
                         ))}
                       </Fragment>
@@ -230,7 +220,7 @@ export default function FichaView({ id }: { id: string }) {
       )}
 
       {/* Abas */}
-      <div className="rounded-xl border border-gray-200 bg-white">
+      <div id="fi-abas" className="rounded-xl border border-gray-200 bg-white">
         <div className="flex gap-1 overflow-x-auto border-b border-gray-100 px-2" role="tablist">
           {([['historico', 'Histórico'], ['cadastro', `Cadastro${v.missing.common.length ? ` (faltam ${v.missing.common.length})` : ''}`], ['documentos', `Documentos${v.documents.length ? ` (${v.documents.length})` : ''}`], ['detalhes', 'Detalhes'], ...(perms.verLogsTecnicos ? [['logs', 'Logs técnicos']] : [])] as [Tab, string][]).map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-sm ${tab === k ? 'border-brand-600 font-semibold text-brand-700' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>{label}</button>
@@ -250,6 +240,8 @@ export default function FichaView({ id }: { id: string }) {
       {modal === 'adjust' && <AdjustModal view={v} onClose={() => setModal(null)} onDone={load} />}
       {modal === 'portal' && <PortalModal view={v} onClose={() => setModal(null)} onDone={load} />}
       {modal === 'cancel' && <CancelModal view={v} onClose={() => setModal(null)} onDone={load} />}
+      {modal === 'operacao' && <EditOperationModal view={v} onClose={() => setModal(null)} onDone={load} />}
+      {modal === 'fandi' && <FandiDispatchModal view={v} onClose={() => setModal(null)} onDone={load} />}
       {modal && typeof modal === 'object' && <RespondModal view={v} attemptId={modal.respond} onClose={() => setModal(null)} onDone={load} canSeeReturn={seeReturn} />}
       {modal === 'complete' && (
         <Modal title={`Ficha cadastral — ${v.customer.name}`} onClose={() => { setModal(null); load() }} xl>
