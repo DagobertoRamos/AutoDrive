@@ -55,6 +55,9 @@ export interface FandiFicha {
   profissao: string
   empresa: string
   empresaTelefone: string
+  empresaCep: string
+  empresaNumero: string
+  empresaComplemento: string
   admissao: string
   renda: string          // 1.234,56
   referencias: { nome: string; telefone: string; relacao: string }[]
@@ -253,6 +256,9 @@ export function toFandiFicha(p: Record<string, unknown>, codigo: string | null =
     profissao: upper(p.profissao ?? p.cargo),
     empresa: upper(p.empresaNome ?? p.empresa),
     empresaTelefone: fmtFone(p.empresaTelefone),
+    empresaCep: fmtCep(p.empresaCep),
+    empresaNumero: clean(p.empresaNumero).toUpperCase(),
+    empresaComplemento: upper(p.empresaComplemento),
     admissao: fmtData(p.dataAdmissao ?? p.admissao),
     renda: fmtMoeda(p.renda),
     bancos: (Array.isArray(p.referenciasBancarias) ? (p.referenciasBancarias as Record<string, unknown>[]) : []).slice(0, 2).map(fandiBanco).filter((b) => b.banco),
