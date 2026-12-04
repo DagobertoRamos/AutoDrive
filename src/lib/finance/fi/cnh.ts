@@ -1,0 +1,20 @@
+// "Possui CNH?" — pergunta do FANDI. Fica no originMeta da ficha (sem coluna nova):
+//   SIM | NAO | null (não respondido). O FANDI recebe o que o cliente respondeu;
+//   sem resposta, a extensão usa "Sim" (regra do Beto).
+import type { Prisma } from '@prisma/client'
+
+export type PossuiCnh = 'SIM' | 'NAO'
+export function cnhOf(meta: unknown): PossuiCnh | null {
+  const v = meta && typeof meta === 'object' ? (meta as Record<string, unknown>).possuiCnh : null
+  return v === 'SIM' || v === 'NAO' ? v : null
+}
+export function parseCnh(v: unknown): PossuiCnh | null {
+  const t = String(v ?? '').trim().toUpperCase()
+  if (['SIM', 'S', 'TRUE', '1'].includes(t)) return 'SIM'
+  if (['NAO', 'NÃO', 'N', 'FALSE', '0'].includes(t)) return 'NAO'
+  return null
+}
+export function withCnh(meta: unknown, v: PossuiCnh): Prisma.InputJsonValue {
+  const base = meta && typeof meta === 'object' && !Array.isArray(meta) ? (meta as Record<string, unknown>) : {}
+  return { ...base, possuiCnh: v } as Prisma.InputJsonValue
+}

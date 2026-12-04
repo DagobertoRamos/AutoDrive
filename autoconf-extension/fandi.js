@@ -603,7 +603,7 @@
             await preencher(['Nome Completo'], f.nome, 'Nome')
             await preencher(['Data de Nascimento'], f.nascimento, 'Nascimento', { mascara: true })
             await radio('Sexo', f.sexo, 'Sexo')
-            await radio('Possui CNH?', 'Sim', 'Possui CNH') // regra do Beto: sempre "Sim"
+            await radio('Possui CNH?', f.possuiCnh === 'NAO' ? 'Não' : 'Sim', 'Possui CNH') // resposta do cliente; sem resposta = Sim (regra do Beto)
             await preencher(['Celular'], f.celular, 'Celular', { mascara: true })
             await sleep(300)
             // Cliente que já existe: a tela mostra "Alterar cadastro" (o cadastro já foi completado na tela do cliente) → segue.
@@ -728,7 +728,7 @@
             await preencher(['N° do documento', 'Nº do documento', 'No do documento', 'Número do documento'], f.rg, 'RG', { em: 'Documento' })
             await preencherUf(f.rgUf || f.naturalidadeUf, 'Documento', 'UF do RG', ['Estado de emissão'])
             await preencher(['Data de emissão'], f.rgEmissao, 'Emissão do RG', { mascara: true, em: 'Documento' })
-            await radio('Possui CNH?', 'Sim', 'Possui CNH')
+            await radio('Possui CNH?', f.possuiCnh === 'NAO' ? 'Não' : 'Sim', 'Possui CNH')
             await preencher(['E-mail', 'Email'], f.email, 'E-mail', { em: 'Contato' })
             await preencher(['Celular'], f.celular, 'Celular', { mascara: true, em: 'Contato' })
             await preencher(['CEP'], f.cep, 'CEP', { mascara: true, em: 'Endereço' })

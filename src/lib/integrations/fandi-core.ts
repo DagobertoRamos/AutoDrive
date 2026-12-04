@@ -58,6 +58,8 @@ export interface FandiFicha {
   empresaCep: string
   empresaNumero: string
   empresaComplemento: string
+  /** Possui CNH? (resposta do cliente; null = não respondido → a extensão marca Sim). */
+  possuiCnh?: 'SIM' | 'NAO' | null
   /** CNPJ da empresa (empresário/sócio): 00.000.000/0000-00. */
   empresaCnpj: string
   admissao: string

@@ -128,7 +128,7 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
 
   // ── O que cada etapa exige (o mesmo que o FANDI) ─────────────────────────────
   const required = (i: number): string[] => {
-    if (i === 0) return ['sexo', 'estadoCivil', 'escolaridade', 'naturalidade', 'naturalidadeUf', 'rg', 'rgOrgao', 'rgUf', 'rgDataEmissao', 'nomeMae', 'nomePai', ...(casado ? ['conjugeNome', 'conjugeCpf', 'conjugeDataNascimento'] : [])]
+    if (i === 0) return ['sexo', 'possuiCnh', 'estadoCivil', 'escolaridade', 'naturalidade', 'naturalidadeUf', 'rg', 'rgOrgao', 'rgUf', 'rgDataEmissao', 'nomeMae', 'nomePai', ...(casado ? ['conjugeNome', 'conjugeCpf', 'conjugeDataNascimento'] : [])]
     if (i === 1) return ['cep', 'logradouro', 'numero', 'bairro', 'cidade', 'estado', 'tipoResidencia', 'moraDesde', ...(['ALUGADA', 'FINANCIADA'].includes(v.tipoResidencia ?? '') ? ['valorAluguel'] : [])]
     if (i === 2) {
       const base = ['occupation', 'profissao', 'atividade', 'renda']
@@ -170,6 +170,7 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
     const out: Record<string, unknown> = {}
     const put = (k: string, x: unknown) => { if (!locked.has(k) && x !== '' && x != null) out[k] = x }
     if (i === 0) {
+      put('possuiCnh', v.possuiCnh)
       for (const k of ['sexo', 'estadoCivil', 'escolaridade', 'naturalidade', 'naturalidadeUf', 'pep', 'rgOrgao', 'rgUf', 'rgDataEmissao', 'nomeMae', 'nomePai']) put(k, v[k]?.trim())
       put('nacionalidade', v.nacionalidade?.trim() || 'Brasileira')
       put('rg', v.rg?.trim().toUpperCase())
@@ -259,6 +260,7 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
       <>
         <fieldset><legend>Sobre você</legend>
           <Field {...fp('sexo')} label="Sexo">{chips('sexo', SEXO)}</Field>
+          <Field {...fp('possuiCnh')} label="Possui CNH (carteira de motorista)?">{chips('possuiCnh', opt([['SIM', 'Sim'], ['NAO', 'Não']]))}</Field>
           <Field {...fp('estadoCivil')} label="Estado civil">{sel('estadoCivil', ESTADO_CIVIL)}</Field>
           <Field {...fp('escolaridade')} label="Escolaridade">{sel('escolaridade', ESCOLARIDADE)}</Field>
           <Field {...fp('nacionalidade')} label="Nacionalidade">{txt('nacionalidade')}</Field>

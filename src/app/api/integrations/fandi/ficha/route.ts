@@ -10,6 +10,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { parseFichaTexto, toFandiFicha, toFandiVeiculo, type FandiEstoque } from '@/lib/integrations/fandi-core'
 import { getCnpj } from '@/lib/brasilapi/service'
+import { cnhOf } from '@/lib/finance/fi/cnh'
 import { tenantFromRequest } from '../../unidas/_auth'
 
 export const dynamic = 'force-dynamic'
@@ -22,7 +23,7 @@ export async function GET(req: Request) {
   if (id) {
     const row = await prisma.financeProposal.findFirst({
       where: { tenantId, id },
-      select: { code: true, proponentId: true, proponent: true, vehicle: true, vehicleValue: true, downPayment: true, installments: true, vehicleId: true },
+      select: { code: true, originMeta: true, proponentId: true, proponent: true, vehicle: true, vehicleValue: true, downPayment: true, installments: true, vehicleId: true },
     })
     if (!row) return NextResponse.json({ success: false, error: 'Ficha não encontrada.' }, { status: 404 })
     const est = url.searchParams.get('estoque')
@@ -32,6 +33,7 @@ export async function GET(req: Request) {
          select: { brand: true, model: true, version: true, year: true, modelYear: true, km: true, plate: true, color: true, chassi: true, renavam: true } })
       : null
     const ficha = toFandiFicha(row.proponent as unknown as Record<string, unknown>, row.code)
+    ficha.possuiCnh = cnhOf(row.originMeta)
     await completarEmpresaPelaReceita(ficha, row.proponentId, row.proponent as unknown as Record<string, unknown>)
     ficha.veiculo = toFandiVeiculo({ vehicle: row.vehicle, vehicleValue: row.vehicleValue?.toString(), downPayment: row.downPayment?.toString(), installments: row.installments }, v, estoque)
     return NextResponse.json({ success: true, ficha })
