@@ -16,7 +16,7 @@ const MAX_UPLOADS_PER_HOUR = 30
 
 export async function POST(req: Request, { params }: { params: Promise<{ token: string; docId: string }> }) {
   const { token, docId } = await params
-  const p = await findByPortalToken(token)
+  const p = await findByPortalToken(token, { acompanhar: true })
   if (!p) return NextResponse.json({ success: false, error: 'Link inválido ou vencido. Peça um novo link à loja.' }, { status: 404 })
   const recent = await prisma.financeProposalEvent.count({ where: { proposalId: p.id, source: 'PORTAL', type: 'DOCUMENT', createdAt: { gte: new Date(Date.now() - 3_600_000) } } })
   if (recent >= MAX_UPLOADS_PER_HOUR) return NextResponse.json({ success: false, error: 'Muitos envios em pouco tempo. Tente de novo mais tarde.' }, { status: 429 })
