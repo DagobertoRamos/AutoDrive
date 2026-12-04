@@ -85,6 +85,8 @@ export interface FandiVeiculo {
   /** Entrada que o cliente informou (para o relatório quando houve enquadramento). */
   entradaReal: string
   entradaEnquadrada: boolean
+  /** Prazo em meses (ficha.installments). */
+  parcelas: number | null
   km: string
   placa: string
   cor: string
@@ -104,7 +106,7 @@ export function fandiEntrada(valor: unknown, entrada: unknown): { entrada: strin
 
 /** Ficha (proposal) + veículo do AutoDrive → tela "Dados do veículo" do FANDI. */
 export function toFandiVeiculo(
-  proposal: { vehicle?: string | null; vehicleValue?: unknown; downPayment?: unknown },
+  proposal: { vehicle?: string | null; vehicleValue?: unknown; downPayment?: unknown; installments?: number | null },
   v: { brand?: string | null; model?: string | null; version?: string | null; year?: number | null; modelYear?: number | null; km?: number | null; plate?: string | null; color?: string | null; chassi?: string | null; renavam?: string | null } | null,
   estoque: FandiEstoque | null,
 ): FandiVeiculo {
@@ -121,6 +123,7 @@ export function toFandiVeiculo(
     titulo: upper(titulo),
     valor: fmtMoeda(proposal.vehicleValue),
     ...fandiEntrada(proposal.vehicleValue, proposal.downPayment),
+    parcelas: proposal.installments ?? null,
     km: v?.km ? String(Math.round(v.km)) : '',
     placa,
     cor: upper(v?.color),

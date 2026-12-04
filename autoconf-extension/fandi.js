@@ -312,7 +312,8 @@
     for (const o of opts) {
       if (!norm(o.text) || /selecione|^laga$/i.test(norm(o.text))) continue
       const ot = tokens(o.text)
-      const sc = ot.filter((t) => at.has(t)).length + (norm(o.text) === norm(alvo) ? 5 : 0) - ot.length * 0.01
+      const extra = ot.filter((t) => /^(blindad|pcd|taxi|ambulanc)/.test(t) && !at.has(t)).length
+      const sc = ot.filter((t) => at.has(t)).length + (norm(o.text) === norm(alvo) ? 5 : 0) - ot.length * 0.01 - extra * 2
       if (sc > score) { score = sc; best = o }
     }
     return score >= min ? best : null
@@ -328,7 +329,7 @@
     if (!sel) { await rel(`${nome}: campo não encontrado`, false); return false }
     await esperarOpcoes(sel)
     const opts = [...sel.options]
-    const o = exata ? opts.find((x) => norm(x.text) === norm(alvo)) || opts.find((x) => norm(x.text).includes(norm(alvo))) : melhorOpcao(opts, alvo, min)
+    const o = exata ? opts.find((x) => norm(x.text) === norm(alvo)) || opts.find((x) => norm(x.text).startsWith(norm(alvo) + ' ')) || opts.find((x) => norm(x.text).includes(norm(alvo))) : melhorOpcao(opts, alvo, min)
     if (!o) { await rel(`${nome}: "${alvo}" não encontrado (${opts.length} opções)`, false); return false }
     sel.selectedIndex = o.index
     sel.dispatchEvent(new Event('change', { bubbles: true }))
@@ -337,6 +338,28 @@
     await sleep(600)
     return true
   }
+
+  /** Botão numérico perto de um rótulo (anos, parcelas); abre o ▼ quando o número está escondido. */
+  async function escolherBotaoNum(rotulo, numero, nome) {
+    const alvo = String(numero)
+    const lab = [...document.querySelectorAll('label, span, div, p, strong')].find((x) => visivel(x) && norm(ownText(x)) === norm(rotulo))
+    let box = lab
+    for (let i = 0; i < 4 && box; i++) {
+      box = box.parentElement
+      if (!box) break
+      const achar = () => [...box.querySelectorAll('button, a, label, span, div, li')].find((x) => x.children.length === 0 && norm(x.innerText) === alvo && visivel(x))
+      let b = achar()
+      if (!b) {
+        // ▼: primeiro botão sem número no bloco
+        const seta = [...box.querySelectorAll('button, a, .dropdown-toggle, [data-toggle], span, div')].find((x) => visivel(x) && !/\d/.test(x.innerText || '') && (x.tagName === 'BUTTON' || /dropdown|toggle|caret|arrow/i.test(x.className || '')))
+        if (seta) { seta.click(); await sleep(600); b = achar() }
+      }
+      if (b) { b.click(); await sleep(700); await rel(`${nome} ✓ (${alvo})`); return true }
+    }
+    await rel(`${nome}: ${alvo} não encontrado`, false)
+    return false
+  }
+  const escolherAno = (rotulo, ano) => ano ? escolherBotaoNum(rotulo, ano, rotulo) : rel(`${rotulo}: a ficha não tem`, false)
 
   /** Lista: tenta cada candidato até um existir. */
   async function preencherOpcoes(rotulos, candidatos, nome, em) {
@@ -435,6 +458,22 @@
         }
         return
       }
+      // 4. Condições da venda: parcelas; no modo análise clica em Enviar.
+      if (tela.includes('informe as condicoes da venda')) {
+        await passo('condicoes', async () => {
+          await sleep(2000)
+          const pz = f.veiculo && f.veiculo.parcelas
+          if (pz) await escolherBotaoNum('Parcelas', pz, 'Parcelas')
+          else await rel('Parcelas: a ficha não tem o prazo — escolha no FANDI', false)
+          await sleep(1500)
+          if (ativo.modo === 'analise') {
+            const erros = [...document.querySelectorAll('.field-validation-error, .text-danger, .error, .invalid-feedback')].filter((e) => visivel(e) && norm(e.innerText)).length
+            if (erros) { await rel(`${erros} aviso(s) na tela — confira e clique em Enviar`, false); return }
+            await clicar(['Enviar'], 'Enviar (análise)')
+          } else await rel('Condições prontas. Modo teste: confira e clique em Enviar no FANDI.')
+        })
+        return
+      }
       // 3. Dados do veículo (iframe da operação)
       if (tela.includes('informe os dados do veiculo')) {
         const v = f.veiculo
@@ -445,28 +484,21 @@
           if (usado) await marcar(usado)
           if (v.estoque) await escolherNativo(campo(['Estoque/Faturamento', 'estoque/faturamento']), v.estoque, 'Estoque/Faturamento', { exata: true })
           else await rel('Estoque/Faturamento: escolha RAC (Unidas) ou FLEET (Ouro Verde)', false)
-          const marcaSel = document.getElementById('opo_slctMarca') || campo(['Marca'])
+          // Ordem do FANDI: ano de fabricação → ano do modelo → marca → modelo → versão (escolher o ano limpa marca/modelo).
+          await escolherAno('Ano de fabricação', v.anoFabricacao)
+          await sleep(900)
+          await escolherAno('Ano do modelo', v.anoModelo)
+          await sleep(1200)
           const MARCA = { VW: 'VOLKSWAGEN', VOLKS: 'VOLKSWAGEN', GM: 'CHEVROLET', CHEVY: 'CHEVROLET', MERCEDES: 'MERCEDES-BENZ', 'MERCEDES BENZ': 'MERCEDES-BENZ', CHERY: 'CAOA CHERY' }
+          const marcaSel = document.getElementById('opo_slctMarca') || campo(['Marca'])
           if (await escolherNativo(marcaSel, MARCA[v.marca] || v.marca, 'Marca', { exata: true })) {
+            await sleep(900)
             const modeloSel = document.getElementById('opo_slctModelo') || campo(['Modelo'])
-            if (await escolherNativo(modeloSel, `${v.modelo} ${v.versao}`, 'Modelo')) {
+            if (await escolherNativo(modeloSel, v.modelo, 'Modelo', { exata: true }) || await escolherNativo(modeloSel, `${v.modelo} ${v.versao}`, 'Modelo (parecido)')) {
+              await sleep(900)
               const versaoSel = document.getElementById('opo_slctVersao') || campo(['Versão', 'Versao'])
-              await escolherNativo(versaoSel, `${v.modelo} ${v.versao} ${v.anoModelo || ''}`, 'Versão')
+              await escolherNativo(versaoSel, `${v.modelo} ${v.versao} ${v.titulo}`, 'Versão')
             }
-          }
-          await sleep(1200) // anos carregam conforme a versão
-          for (const [rot, ano, nome] of [['Ano de fabricação', v.anoFabricacao, 'Ano de fabricação'], ['Ano do modelo', v.anoModelo, 'Ano do modelo']]) {
-            if (!ano) { await rel(`${nome}: a ficha não tem`, false); continue }
-            const lab = [...document.querySelectorAll('label, span, div, p')].find((x) => visivel(x) && norm(ownText(x)) === norm(rot))
-            let box = lab, feito = false
-            for (let i = 0; i < 4 && box && !feito; i++) {
-              box = box.parentElement
-              const b = box && [...box.querySelectorAll('button, a, label, span, div')].find((x) => visivel(x) && x.children.length === 0 && norm(x.innerText) === String(ano))
-              if (b) { b.click(); feito = true; await sleep(500) }
-              const sel = !feito && box && box.querySelector('select')
-              if (sel && [...sel.options].some((o) => norm(o.text) === String(ano))) feito = await escolherNativo(sel, String(ano), nome, { exata: true })
-            }
-            await rel(feito ? `${nome} ✓ (${ano})` : `${nome}: ${ano} não encontrado`, feito)
           }
           await preencher(['Valor do veículo', 'Valor do veiculo'], v.valor, 'Valor do veículo', { mascara: true })
           await preencher(['Valor da entrada (R$)', 'Valor da entrada'], v.entrada, 'Valor da entrada', { mascara: true })
@@ -477,8 +509,8 @@
           if (v.chassi) await preencher(['Chassi'], v.chassi, 'Chassi')
           if (v.renavam) await preencher(['Renavam'], v.renavam, 'Renavam')
           await sleep(500)
-          await rel('Dados do veículo preenchidos. Confira modelo e versão antes de seguir.')
-          if (ativo.modo === 'analise') await clicar(['Próxima', 'Proxima'], 'Próxima (condições da venda)')
+          await rel('Dados do veículo preenchidos. Confira a versão.')
+          await clicar(['Próxima', 'Proxima'], 'Próxima (condições da venda)')
         })
         return
       }
@@ -619,7 +651,7 @@
   const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null) e.setAttribute(k, v) } kids.flat().forEach((c) => c != null && e.append(c)); return e }
   const bg = (msg) => new Promise((r) => chrome.runtime.sendMessage(msg, (resp) => r(resp || { ok: false, error: chrome.runtime.lastError?.message })))
 
-  const MODELO = 'cpf: \nnome: \nnasc: \nsexo: M\ntel: \nemail: \nmae: \npai: \nrg: \nestado civil: \nescolaridade: \ncep: \nnumero: \ncomplemento: \nrenda: \nocupacao: \nprofissao: \nempresa: \ntelefone empresa: \nramo de atividade: \nadmissao: \nreferencia nome: \nreferencia telefone: \nreferencia relacao: \nbanco: \ntipo conta: CORRENTE\nagencia: \nconta: \ncliente desde: \nmarca: \nmodelo: \nversao: \nano: 2025/2025\nkm: \nplaca: \ncor: \nvalor do veiculo: \nentrada (vazio = 20%): '
+  const MODELO = 'cpf: \nnome: \nnasc: \nsexo: M\ntel: \nemail: \nmae: \npai: \nrg: \nestado civil: \nescolaridade: \ncep: \nnumero: \ncomplemento: \nrenda: \nocupacao: \nprofissao: \nempresa: \ntelefone empresa: \nramo de atividade: \nadmissao: \nreferencia nome: \nreferencia telefone: \nreferencia relacao: \nbanco: \ntipo conta: CORRENTE\nagencia: \nconta: \ncliente desde: \nmarca: \nmodelo: \nversao: \nano: 2025/2025\nkm: \nplaca: \ncor: \nvalor do veiculo: \nentrada (vazio = 20%): \nparcelas: 48'
   let estoquePainel = 'RAC', aberto = true, fichas = [], escolhida = null, modo = 'lista', texto = MODELO, busca = '', msg = ''
 
   async function carregar() {
@@ -631,7 +663,7 @@
 
   /** Conversão local (mesmas regras de fandi-core.ts) — para quando a rota ainda não está no ar. */
   function fichaLocal(txt) {
-    const K = { cpf: 'cpf', nome: 'nome', nascimento: 'nasc', nasc: 'nasc', sexo: 'sexo', celular: 'tel', tel: 'tel', telefone: 'tel', email: 'email', 'e-mail': 'email', mae: 'mae', 'mãe': 'mae', pai: 'pai', rg: 'rg', 'estado civil': 'ec', escolaridade: 'esc', cep: 'cep', numero: 'num', 'número': 'num', complemento: 'comp', renda: 'renda', ocupacao: 'ocup', 'ocupação': 'ocup', profissao: 'prof', 'profissão': 'prof', empresa: 'emp', ramo: 'ramo', 'ramo de atividade': 'ramo', marca: 'vmarca', modelo: 'vmodelo', versao: 'vversao', 'versão': 'vversao', ano: 'vano', km: 'vkm', placa: 'vplaca', cor: 'vcor', 'valor do veiculo': 'vvalor', 'valor do veículo': 'vvalor', entrada: 'ventrada', 'entrada (vazio = 20%)': 'ventrada', 'telefone empresa': 'etel', 'telefone da empresa': 'etel', 'referencia nome': 'rn', 'referência nome': 'rn', 'referencia telefone': 'rt', 'referência telefone': 'rt', 'referencia relacao': 'rr', 'referência relação': 'rr', banco: 'bco', 'tipo conta': 'btipo', agencia: 'bag', 'agência': 'bag', conta: 'bct', 'cliente desde': 'bdesde', admissao: 'adm', 'admissão': 'adm' }
+    const K = { cpf: 'cpf', nome: 'nome', nascimento: 'nasc', nasc: 'nasc', sexo: 'sexo', celular: 'tel', tel: 'tel', telefone: 'tel', email: 'email', 'e-mail': 'email', mae: 'mae', 'mãe': 'mae', pai: 'pai', rg: 'rg', 'estado civil': 'ec', escolaridade: 'esc', cep: 'cep', numero: 'num', 'número': 'num', complemento: 'comp', renda: 'renda', ocupacao: 'ocup', 'ocupação': 'ocup', profissao: 'prof', 'profissão': 'prof', empresa: 'emp', ramo: 'ramo', 'ramo de atividade': 'ramo', marca: 'vmarca', modelo: 'vmodelo', versao: 'vversao', 'versão': 'vversao', ano: 'vano', km: 'vkm', placa: 'vplaca', cor: 'vcor', 'valor do veiculo': 'vvalor', parcelas: 'vparc', prazo: 'vparc', 'valor do veículo': 'vvalor', entrada: 'ventrada', 'entrada (vazio = 20%)': 'ventrada', 'telefone empresa': 'etel', 'telefone da empresa': 'etel', 'referencia nome': 'rn', 'referência nome': 'rn', 'referencia telefone': 'rt', 'referência telefone': 'rt', 'referencia relacao': 'rr', 'referência relação': 'rr', banco: 'bco', 'tipo conta': 'btipo', agencia: 'bag', 'agência': 'bag', conta: 'bct', 'cliente desde': 'bdesde', admissao: 'adm', 'admissão': 'adm' }
     const d = {}
     for (const l of txt.split(/\r?\n/)) { const m = /^\s*([^:=]+?)\s*[:=]\s*(.*)$/.exec(l); if (m && K[m[1].toLowerCase()] && m[2].trim()) d[K[m[1].toLowerCase()]] = m[2].trim() }
     const dig = (v) => String(v || '').replace(/\D/g, '')
@@ -657,7 +689,7 @@
           const v = n(d.vvalor), e = n(d.ventrada), min = Math.ceil(v * 0.2 * 100) / 100, enq = v > 0 && e < min
           return { entrada: br(enq ? min : e), entradaReal: br(e), entradaEnquadrada: enq }
         })(),
-        km: dig(d.vkm), placa: up(d.vplaca).replace(/[^A-Z0-9]/g, ''), cor: up(d.vcor), chassi: '', renavam: '',
+        parcelas: Number(dig(d.vparc)) || null, km: dig(d.vkm), placa: up(d.vplaca).replace(/[^A-Z0-9]/g, ''), cor: up(d.vcor), chassi: '', renavam: '',
       } : null,
       renda: renda > 0 ? renda.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '',
       referencias: d.rn ? [{ nome: up(d.rn), telefone: (() => { const t = dig(d.rt); return t.length === 11 ? `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}` : t })(), relacao: /(parent|m[aã]e|pai|irm|tio|tia|prim|filh|esposa|esposo|marido|c[oô]njuge|sogr|cunhad|sobrinh|neto|neta)/i.test(d.rr || '') ? 'PARENTE' : 'AMIGO' }] : [],

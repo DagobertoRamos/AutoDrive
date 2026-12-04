@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   if (id) {
     const row = await prisma.financeProposal.findFirst({
       where: { tenantId, id },
-      select: { code: true, proponent: true, vehicle: true, vehicleValue: true, downPayment: true, vehicleId: true },
+      select: { code: true, proponent: true, vehicle: true, vehicleValue: true, downPayment: true, installments: true, vehicleId: true },
     })
     if (!row) return NextResponse.json({ success: false, error: 'Ficha não encontrada.' }, { status: 404 })
     const est = url.searchParams.get('estoque')
@@ -31,7 +31,7 @@ export async function GET(req: Request) {
          select: { brand: true, model: true, version: true, year: true, modelYear: true, km: true, plate: true, color: true, chassi: true, renavam: true } })
       : null
     const ficha = toFandiFicha(row.proponent as unknown as Record<string, unknown>, row.code)
-    ficha.veiculo = toFandiVeiculo({ vehicle: row.vehicle, vehicleValue: row.vehicleValue?.toString(), downPayment: row.downPayment?.toString() }, v, estoque)
+    ficha.veiculo = toFandiVeiculo({ vehicle: row.vehicle, vehicleValue: row.vehicleValue?.toString(), downPayment: row.downPayment?.toString(), installments: row.installments }, v, estoque)
     return NextResponse.json({ success: true, ficha })
   }
   const rows = await prisma.financeProposal.findMany({
