@@ -1,0 +1,342 @@
+// =============================================================================
+// FANDI (grupounidas.fandi.com.br) — ficha do AutoDrive → valores do cadastro
+// do FANDI. PURO (testado). Quem preenche é a extensão (fandi.js), tela a tela.
+// Regras do Beto (03/12/2026): departamento sempre SEMINOVOS; residência
+// própria, valor 700.000, reside desde 01/01/2010, tipo CASA; complemento sempre
+// preenchido ("CS" quando não informado).
+// =============================================================================
+
+export const FANDI_DEFAULTS = {
+  departamento: 'SEMINOVOS',
+  tipoResidencia: 'PRÓPRIA',
+  valorImovel: '700.000,00',
+  residenteDesde: '01/01/2010',
+  complementoVazio: 'CS',
+} as const
+
+export interface FandiFicha {
+  /** Identificação da ficha no AutoDrive (FI-2026-000123) — só para o painel. */
+  codigo: string | null
+  cpf: string            // 000.000.000-00
+  nome: string
+  nascimento: string     // dd/mm/aaaa
+  sexo: 'Masculino' | 'Feminino' | ''
+  celular: string        // (11) 90000-0000
+  email: string
+  mae: string
+  pai: string
+  rg: string
+  rgOrgao: string
+  rgUf: string
+  rgEmissao: string      // dd/mm/aaaa
+  estadoCivil: string
+  escolaridade: string
+  nacionalidade: string
+  naturalidade: string
+  naturalidadeUf: string
+  cep: string            // 00000-000
+  logradouro: string
+  numero: string
+  complemento: string
+  bairro: string
+  cidade: string
+  uf: string
+  tipoResidencia: string
+  tipoImovel: string
+  valorImovel: string
+  residenteDesde: string
+  /** Campos em que a regra padrão do Beto foi usada porque a ficha não tinha o dado. */
+  padroes: string[]
+  ocupacao: string
+  /** Pessoa/parente politicamente exposto: 'SIM' | 'NAO'. */
+  pep: 'SIM' | 'NAO'
+  /** Ramo de atividade (FANDI): AGROPECUÁRIA | COMÉRCIO | INDÚSTRIA | PRESTAÇÃO DE SERVIÇOS. */
+  ramo: string
+  profissao: string
+  empresa: string
+  empresaTelefone: string
+  empresaCep: string
+  empresaNumero: string
+  empresaComplemento: string
+  admissao: string
+  renda: string          // 1.234,56
+  referencias: { nome: string; telefone: string; relacao: string }[]
+  /** Referências bancárias (FANDI: banco, tipo de conta, agência + dígito, conta + dígito, cliente desde). */
+  bancos: { banco: string; tipoConta: string; agencia: string; agenciaDigito: string; conta: string; contaDigito: string; desde: string }[]
+  /** Campos importantes que a ficha do AutoDrive ainda não tem. */
+  faltando: string[]
+  /** Dados do veículo (tela 3 da operação). */
+  veiculo?: FandiVeiculo | null
+}
+
+export type FandiEstoque = 'RAC' | 'FLEET'
+/** Texto da opção "Estoque/Faturamento" no FANDI. */
+export const FANDI_ESTOQUE: Record<FandiEstoque, string> = { RAC: 'ESTOQUE UNIDAS', FLEET: 'ESTOQUE OURO VERDE' }
+
+export interface FandiVeiculo {
+  estoque: string | null   // ESTOQUE UNIDAS | ESTOQUE OURO VERDE (escolhido no disparo)
+  usado: boolean
+  anoFabricacao: number | null
+  anoModelo: number | null
+  marca: string
+  modelo: string
+  versao: string
+  titulo: string
+  valor: string            // 1.234,56 — valor da ficha (o que o cliente simulou)
+  /** Entrada lançada no FANDI: a real quando ≥ 20% do valor; senão 20% do valor (regra do Beto, 03/12/2026). */
+  entrada: string
+  /** Entrada que o cliente informou (para o relatório quando houve enquadramento). */
+  entradaReal: string
+  entradaEnquadrada: boolean
+  /** Prazo em meses (ficha.installments). */
+  parcelas: number | null
+  km: string
+  placa: string
+  cor: string
+  chassi: string
+  renavam: string
+}
+
+const num = (v: unknown) => { const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\d.,-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0 }
+
+/** Entrada mínima de 20% do valor do veículo (enquadramento). */
+export function fandiEntrada(valor: unknown, entrada: unknown): { entrada: string; entradaReal: string; entradaEnquadrada: boolean } {
+  const v = num(valor), e = num(entrada)
+  const minimo = Math.ceil(v * 0.2 * 100) / 100
+  const enq = v > 0 && e < minimo
+  return { entrada: fmtMoeda(enq ? minimo : e), entradaReal: fmtMoeda(e), entradaEnquadrada: enq }
+}
+
+/** Ficha (proposal) + veículo do AutoDrive → tela "Dados do veículo" do FANDI. */
+export function toFandiVeiculo(
+  proposal: { vehicle?: string | null; vehicleValue?: unknown; downPayment?: unknown; installments?: number | null },
+  v: { brand?: string | null; model?: string | null; version?: string | null; year?: number | null; modelYear?: number | null; km?: number | null; plate?: string | null; color?: string | null; chassi?: string | null; renavam?: string | null } | null,
+  estoque: FandiEstoque | null,
+): FandiVeiculo {
+  const titulo = clean(proposal.vehicle) || [v?.brand, v?.model, v?.version].filter(Boolean).join(' ')
+  const placa = clean(v?.plate).toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return {
+    estoque: estoque ? FANDI_ESTOQUE[estoque] : null,
+    usado: true,
+    anoFabricacao: v?.year ?? null,
+    anoModelo: v?.modelYear ?? v?.year ?? null,
+    marca: upper(v?.brand),
+    modelo: upper(v?.model),
+    versao: upper(v?.version),
+    titulo: upper(titulo),
+    valor: fmtMoeda(proposal.vehicleValue),
+    ...fandiEntrada(proposal.vehicleValue, proposal.downPayment),
+    parcelas: proposal.installments ?? null,
+    km: v?.km ? String(Math.round(v.km)) : '',
+    placa,
+    cor: upper(v?.color),
+    chassi: clean(v?.chassi).toUpperCase(),
+    renavam: digits(v?.renavam),
+  }
+}
+
+const digits = (s: unknown) => String(s ?? '').replace(/\D/g, '')
+const clean = (s: unknown) => String(s ?? '').replace(/\s+/g, ' ').trim()
+const upper = (s: unknown) => clean(s).toLocaleUpperCase('pt-BR')
+
+export function fmtCpf(v: unknown): string {
+  const d = digits(v)
+  return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : d
+}
+
+export function fmtCep(v: unknown): string {
+  const d = digits(v)
+  return d.length === 8 ? `${d.slice(0, 5)}-${d.slice(5)}` : d
+}
+
+/** Celular/telefone brasileiro: (11) 93471-8276 / (11) 4002-8922. Tira o 55 do começo. */
+export function fmtFone(v: unknown): string {
+  let d = digits(v)
+  if (d.length > 11 && d.startsWith('55')) d = d.slice(2)
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`
+  return d
+}
+
+/** Date | ISO | dd/mm/aaaa → dd/mm/aaaa (data civil, sem fuso). */
+export function fmtData(v: unknown): string {
+  if (!v) return ''
+  if (typeof v === 'string' && /^\d{2}\/\d{2}\/\d{4}$/.test(v.trim())) return v.trim()
+  const iso = v instanceof Date ? v.toISOString() : String(v)
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso)
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : ''
+}
+
+export function fmtMoeda(v: unknown): string {
+  const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\d.,-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'))
+  return Number.isFinite(n) && n > 0 ? n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''
+}
+
+/** Complemento é obrigatório no FANDI: vazio → "CS". */
+export const fandiComplemento = (v: unknown) => upper(v) || FANDI_DEFAULTS.complementoVazio
+
+const SEXO: Record<string, FandiFicha['sexo']> = { M: 'Masculino', MASCULINO: 'Masculino', F: 'Feminino', FEMININO: 'Feminino' }
+
+// Textos exatos das listas do FANDI (cadastro do cliente, mapeado em 03/12/2026).
+const ESTADO_CIVIL: Record<string, string> = {
+  SOLTEIRO: 'SOLTEIRO(A)', SOLTEIRA: 'SOLTEIRO(A)', CASADO: 'CASADO(A)', CASADA: 'CASADO(A)', DIVORCIADO: 'DIVORCIADO(A)', DIVORCIADA: 'DIVORCIADO(A)',
+  VIUVO: 'VIÚVO(A)', VIUVA: 'VIÚVO(A)', SEPARADO: 'SEPARADO JUDICIALMENTE', SEPARADA: 'SEPARADO JUDICIALMENTE', UNIAO_ESTAVEL: 'UNIÃO ESTÁVEL',
+}
+
+const ESCOLARIDADE: Record<string, string> = {
+  FUNDAMENTAL: 'ENSINO FUNDAMENTAL', MEDIO: 'ENSINO MÉDIO', SUPERIOR_INCOMPLETO: 'ENSINO SUPERIOR INCOMPLETO', SUPERIOR: 'ENSINO SUPERIOR COMPLETO', POS: 'PÓS-GRADUAÇÃO',
+}
+
+/** Tipo de residência do AutoDrive → FANDI (PRÓPRIA | TERCEIROS | PARENTES). */
+const RESIDENCIA: Record<string, string> = {
+  PROPRIA: 'PRÓPRIA', FINANCIADA: 'PRÓPRIA', ALUGADA: 'TERCEIROS', FAMILIAR: 'PARENTES', FUNCIONAL: 'TERCEIROS', OUTRA: 'TERCEIROS',
+}
+
+/** Tipo de imóvel (FANDI): apartamento quando o complemento indica, senão casa. */
+export function fandiTipoImovel(complemento: unknown): 'APARTAMENTO' | 'CASA' {
+  return /\b(AP|APTO|APT|APARTAMENTO|BL|BLOCO|TORRE|T\d+)\b/i.test(String(complemento ?? '')) ? 'APARTAMENTO' : 'CASA'
+}
+
+/** "No imóvel desde" (dd/mm/aaaa) a partir do tempo de residência em meses. */
+export function fandiDesde(meses: unknown, hoje = new Date()): string {
+  const m = Math.trunc(Number(meses))
+  if (!Number.isFinite(m) || m < 0 || meses === null || meses === undefined || meses === '') return ''
+  const d = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m, 1))
+  return `01/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`
+}
+
+// Vínculo empregatício do FANDI: APOSENTADO, ASSALARIADO, AUTÔNOMO, EMPRESÁRIO,
+// FUNCIONÁRIO PÚBLICO, PRODUTOR RURAL, PROFISSIONAL LIBERAL.
+const OCUPACAO: Record<string, string> = {
+  APOSENTADO_PENSIONISTA: 'APOSENTADO', CLT: 'ASSALARIADO', ASSALARIADO: 'ASSALARIADO', EMPRESARIO: 'EMPRESÁRIO', AUTONOMO: 'AUTÔNOMO', APOSENTADO: 'APOSENTADO',
+  PENSIONISTA: 'PENSIONISTA', FUNCIONARIO_PUBLICO: 'FUNCIONÁRIO PÚBLICO', PROFISSIONAL_LIBERAL: 'PROFISSIONAL LIBERAL',
+}
+
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().replace(/\s+/g, '_')
+
+/** Proponente (linha do Prisma ou objeto equivalente) → ficha do FANDI. */
+export function toFandiFicha(p: Record<string, unknown>, codigo: string | null = null): FandiFicha {
+  const refs = Array.isArray(p.referencias) ? (p.referencias as Record<string, unknown>[]) : []
+  const f: FandiFicha = {
+    codigo,
+    cpf: fmtCpf(p.cpf),
+    nome: upper(p.nomeCompleto ?? p.nome),
+    nascimento: fmtData(p.dataNascimento ?? p.nascimento),
+    sexo: SEXO[fold(clean(p.sexo))] ?? '',
+    celular: fmtFone(p.celular ?? p.telefone),
+    email: clean(p.email).toLowerCase(),
+    mae: upper(p.nomeMae ?? p.mae),
+    pai: upper(p.nomePai ?? p.pai),
+    rg: digits(p.rg) || clean(p.rg).toUpperCase(),
+    rgOrgao: upper(p.rgOrgao).replace(/\/.*$/, '').replace(/^SSP.*/, 'SSP'),
+    rgUf: upper(p.rgUf),
+    rgEmissao: fmtData(p.rgDataEmissao ?? p.rgEmissao),
+    estadoCivil: ESTADO_CIVIL[fold(clean(p.estadoCivil))] ?? upper(p.estadoCivil),
+    escolaridade: ESCOLARIDADE[fold(clean(p.escolaridade))] ?? upper(p.escolaridade),
+    // O FANDI lista países: brasileiro(a) → Brasil.
+    nacionalidade: !clean(p.nacionalidade) || /^BRASIL/i.test(clean(p.nacionalidade)) ? 'Brasil' : clean(p.nacionalidade),
+    naturalidade: upper(p.naturalidade),
+    naturalidadeUf: upper(p.naturalidadeUf),
+    cep: fmtCep(p.cep),
+    logradouro: upper(p.logradouro),
+    numero: clean(p.numero).toUpperCase() || 'SN',
+    complemento: fandiComplemento(p.complemento),
+    bairro: upper(p.bairro),
+    cidade: upper(p.cidade),
+    uf: upper(p.estado ?? p.uf),
+    // O que o cliente informou; a regra padrão só entra quando a ficha não tem o dado.
+    tipoResidencia: RESIDENCIA[fold(clean(p.tipoResidencia))] ?? FANDI_DEFAULTS.tipoResidencia,
+    tipoImovel: 'CASA', // regra do Beto (03/12/2026)
+    valorImovel: FANDI_DEFAULTS.valorImovel,
+    residenteDesde: fmtData(p.residenteDesde) || fandiDesde(p.tempoResidenciaMeses) || FANDI_DEFAULTS.residenteDesde,
+    padroes: [],
+    ocupacao: OCUPACAO[fold(clean(p.occupation ?? p.ocupacao))] ?? upper(p.occupation ?? p.ocupacao),
+    ramo: fandiRamo(p.atividade),
+    pep: fold(clean(p.pep)) === 'SIM' ? 'SIM' : 'NAO',
+    profissao: upper(p.profissao ?? p.cargo),
+    empresa: upper(p.empresaNome ?? p.empresa),
+    empresaTelefone: fmtFone(p.empresaTelefone),
+    empresaCep: fmtCep(p.empresaCep),
+    empresaNumero: clean(p.empresaNumero).toUpperCase(),
+    empresaComplemento: upper(p.empresaComplemento),
+    admissao: fmtData(p.dataAdmissao ?? p.admissao),
+    renda: fmtMoeda(p.renda),
+    bancos: (Array.isArray(p.referenciasBancarias) ? (p.referenciasBancarias as Record<string, unknown>[]) : []).slice(0, 2).map(fandiBanco).filter((b) => b.banco),
+    referencias: refs.slice(0, 3).map((r) => ({ nome: upper(r?.nome), telefone: fmtFone(r?.telefone), relacao: fandiRelacao(r?.relacao) })).filter((r) => r.nome),
+    faltando: [],
+  }
+  const need: [keyof FandiFicha, string][] = [
+    ['cpf', 'CPF'], ['nome', 'nome'], ['nascimento', 'nascimento'], ['sexo', 'sexo'], ['celular', 'celular'], ['email', 'e-mail'],
+    ['mae', 'nome da mãe'], ['pai', 'nome do pai'], ['escolaridade', 'escolaridade'], ['naturalidade', 'cidade de nascimento'], ['naturalidadeUf', 'UF de nascimento'],
+    ['rg', 'RG'], ['rgOrgao', 'órgão emissor'], ['rgUf', 'UF do RG'], ['rgEmissao', 'emissão do RG'], ['estadoCivil', 'estado civil'], ['cep', 'CEP'],
+    ['renda', 'renda'], ['ocupacao', 'ocupação'], ['ramo', 'ramo de atividade'],
+  ]
+  f.faltando = need.filter(([k]) => !f[k]).map(([, label]) => label)
+  if (!f.referencias.length) f.faltando.push('referência pessoal')
+  if (!f.bancos.length) f.faltando.push('referência bancária')
+  if (!RESIDENCIA[fold(clean(p.tipoResidencia))]) f.padroes.push('tipo de residência (PRÓPRIA)')
+  if (!fmtData(p.residenteDesde) && !fandiDesde(p.tempoResidenciaMeses)) f.padroes.push(`no imóvel desde (${FANDI_DEFAULTS.residenteDesde})`)
+  if (!clean(p.complemento)) f.padroes.push('complemento (CS)')
+  if (f.cpf.length !== 14) f.faltando = [...new Set(['CPF', ...f.faltando])]
+  return f
+}
+
+const TIPO_CONTA: Record<string, string> = { CORRENTE: 'Corrente', POUPANCA: 'Poupança', SALARIO: 'Salário' }
+
+/** Relação da referência pessoal (FANDI: AMIGO | PARENTE). */
+export function fandiRelacao(v: unknown): 'AMIGO' | 'PARENTE' {
+  return /(parent|m[aã]e|pai|irm|tio|tia|prim|filh|av[oóô]|esposa|esposo|marido|mulher|c[oô]njuge|sogr|cunhad|genro|nora|sobrinh|neto|neta)/i.test(String(v ?? '')) ? 'PARENTE' : 'AMIGO'
+}
+
+/** Ramo de atividade (FANDI) a partir do texto livre da ficha. */
+export function fandiRamo(v: unknown): string {
+  const t = fold(clean(v))
+  if (!t) return ''
+  if (/AGRO|RURAL|FAZENDA|PECUAR|AGRIC/.test(t)) return 'AGROPECUÁRIA'
+  if (/INDUST|FABRIC|MANUFAT|METALUR/.test(t)) return 'INDÚSTRIA'
+  if (/COMERC|LOJA|VAREJ|ATACAD|REVENDA|SUPERMERC|MERCADO/.test(t)) return 'COMÉRCIO'
+  return 'PRESTAÇÃO DE SERVIÇOS'
+}
+
+/** "1234-5" → ["1234", "5"]; sem hífen, o dígito fica vazio. */
+function splitDigito(v: unknown): [string, string] {
+  const t = clean(v).replace(/\s/g, '')
+  const m = /^(\d+)[-.\/](\w)$/.exec(t)
+  return m ? [m[1], m[2].toUpperCase()] : [digits(t), '']
+}
+
+/** Data "cliente desde": aceita 2015, 01/2015 ou dd/mm/aaaa → dd/mm/aaaa. */
+export function fandiDesdeTexto(v: unknown): string {
+  const t = clean(v)
+  let m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t); if (m) return t
+  m = /^(\d{1,2})\/(\d{4})$/.exec(t); if (m) return `01/${m[1].padStart(2, '0')}/${m[2]}`
+  m = /^(\d{4})$/.exec(t); if (m) return `01/01/${m[1]}`
+  return fmtData(v)
+}
+
+export function fandiBanco(r: Record<string, unknown>) {
+  const [agencia, agenciaDigito] = splitDigito(r?.agencia)
+  const [conta, contaDigito] = splitDigito(r?.conta)
+  return { banco: upper(r?.banco), tipoConta: TIPO_CONTA[fold(clean(r?.tipo))] ?? 'CORRENTE', agencia, agenciaDigito, conta, contaDigito, desde: fandiDesdeTexto(r?.desde) }
+}
+
+/**
+ * Texto "campo: valor" (uma linha por campo) → objeto de proponente. Serve para
+ * o painel da extensão quando o cliente ainda não tem ficha no AutoDrive.
+ */
+export function parseFichaTexto(txt: string): Record<string, string> {
+  const KEYS: Record<string, string> = {
+    cpf: 'cpf', nome: 'nomeCompleto', nascimento: 'dataNascimento', nasc: 'dataNascimento', sexo: 'sexo', celular: 'celular', tel: 'celular', telefone: 'celular',
+    email: 'email', 'e-mail': 'email', mae: 'nomeMae', 'mãe': 'nomeMae', pai: 'nomePai', rg: 'rg', 'estado civil': 'estadoCivil', escolaridade: 'escolaridade',
+    cep: 'cep', numero: 'numero', 'número': 'numero', complemento: 'complemento', renda: 'renda', 'ocupação': 'occupation', ocupacao: 'occupation',
+    profissao: 'profissao', 'profissão': 'profissao', empresa: 'empresaNome', admissao: 'dataAdmissao', 'admissão': 'dataAdmissao',
+  }
+  const out: Record<string, string> = {}
+  for (const line of txt.split(/\r?\n/)) {
+    const m = /^\s*([^:=]+?)\s*[:=]\s*(.*)$/.exec(line)
+    if (!m) continue
+    const k = KEYS[m[1].toLowerCase()]
+    if (k && m[2].trim()) out[k] = m[2].trim()
+  }
+  return out
+}

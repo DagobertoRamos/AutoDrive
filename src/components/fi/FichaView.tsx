@@ -20,6 +20,9 @@ import { PostApproval } from './PostApproval'
 import { DetailsPanel, DocumentsPanel, TechLogs, Timeline } from './FichaTabs'
 import { Modal } from './ui'
 
+/** FANDI da Unidas — a extensão do AutoDrive lê #autodrive=<id> e preenche a ficha. */
+const FANDI_URL = 'https://grupounidas.fandi.com.br/operacao/cadastrar/financiada?Cna_Codigo=5&embed=fandi-one'
+
 type Perms = Record<string, boolean>
 type ModalKind = null | 'send' | 'preanalysis' | 'adjust' | 'portal' | 'cancel' | 'complete' | { respond: string }
 type Tab = 'historico' | 'cadastro' | 'documentos' | 'detalhes' | 'logs'
@@ -31,6 +34,7 @@ export default function FichaView({ id }: { id: string }) {
   const [modal, setModal] = useState<ModalKind>(null)
   const [tab, setTab] = useState<Tab>('historico')
   const [menu, setMenu] = useState(false)
+  const [fandiMenu, setFandiMenu] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -130,6 +134,19 @@ export default function FichaView({ id }: { id: string }) {
         <Section title="Bancos" actions={<>
           {canSend && v.connections.some((c) => c.api?.preAnalyze) && <button className={btnSecondary} onClick={() => setModal('preanalysis')}><Search size={15} />Pré-análise</button>}
           {canSend && <button className={btnSecondary} onClick={() => setModal('send')}><Send size={15} />Enviar a bancos</button>}
+          {canSend && (
+            <span className="relative inline-flex">
+              <button className={btnSecondary} onClick={() => setFandiMenu((x) => !x)} title="Abre o FANDI e a extensão preenche e envia a ficha para análise."><Send size={15} />Disparar análise no FANDI</button>
+              {fandiMenu && (
+                <span className="absolute right-0 top-full z-20 mt-1 flex w-64 flex-col gap-1 rounded-xl border border-gray-200 bg-white p-2 text-sm shadow-lg dark:border-gray-700 dark:bg-gray-900">
+                  <span className="px-2 pb-1 text-xs text-gray-500">Estoque/Faturamento do carro{v.missing.common.length ? ` · faltam ${v.missing.common.length} informações na ficha` : ''}</span>
+                  {([['RAC', 'Estoque Unidas (RAC)'], ['FLEET', 'Estoque Ouro Verde (FLEET)']] as const).map(([k, label]) => (
+                    <a key={k} className="rounded-lg px-2 py-1.5 hover:bg-gray-100 dark:hover:bg-gray-800" href={`${FANDI_URL}#autodrive=${encodeURIComponent(v.id)}&estoque=${k}`} target="_blank" rel="noreferrer" onClick={() => setFandiMenu(false)}>{label}</a>
+                  ))}
+                </span>
+              )}
+            </span>
+          )}
           {canSend && hasAttempts && <button className={btnSecondary} onClick={() => setModal('adjust')}><SlidersHorizontal size={15} />Ajustar proposta</button>}
         </>}>
           {!hasAttempts ? <p className="text-sm text-gray-500">A ficha ainda não foi enviada a nenhum banco.</p> : (

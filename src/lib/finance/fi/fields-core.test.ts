@@ -4,10 +4,11 @@ import { normalizeField } from './field-input'
 
 const pf = {
   personType: 'PF', nomeCompleto: 'João Silva', cpf: '52998224725', dataNascimento: new Date('1990-01-01'), sexo: 'M', estadoCivil: 'SOLTEIRO',
-  nacionalidade: 'Brasileira', naturalidade: 'São Paulo', naturalidadeUf: 'SP', pep: 'NAO', rg: '123456789', rgOrgao: 'SSP', rgUf: 'SP',
+  nacionalidade: 'Brasileira', naturalidade: 'São Paulo', naturalidadeUf: 'SP', escolaridade: 'MEDIO', pep: 'NAO', rg: '123456789', rgOrgao: 'SSP', rgUf: 'SP',
   rgDataEmissao: new Date('2010-01-01'), nomeMae: 'Maria Silva', nomePai: 'NÃO DECLARADO', celular: '11999999999', email: 'joao@exemplo.com',
   cep: '06400000', logradouro: 'Rua A', numero: '10', bairro: 'Centro', cidade: 'Barueri', estado: 'SP', tipoResidencia: 'PROPRIA', tempoResidenciaMeses: 0,
-  occupation: 'APOSENTADO_PENSIONISTA', profissao: 'Aposentado', renda: '5000.00', numeroBeneficio: '1234567890',
+  occupation: 'APOSENTADO_PENSIONISTA', profissao: 'Aposentado', atividade: 'Serviços', renda: '5000.00', numeroBeneficio: '1234567890',
+  referencias: [{ nome: 'Ana', telefone: '11988887777', relacao: 'Irmã' }], referenciasBancarias: [{ banco: 'Itaú', tipo: 'CORRENTE', agencia: '1234', conta: '12345-6', desde: '01/2015' }],
 }
 
 describe('ficha universal', () => {
@@ -33,11 +34,11 @@ describe('ficha universal', () => {
   })
   it('mostra só o que falta para cada banco escolhido', () => {
     const r = missingForBanks(pf, 'PF', [
-      { bankId: 's', bankName: 'Santander', extraFields: ['cnh', 'escolaridade', 'renda'] },
+      { bankId: 's', bankName: 'Santander', extraFields: ['cnh', 'dependentes', 'renda'] },
       { bankId: 'b', bankName: 'BV', extraFields: [] },
     ])
     expect(r.common).toEqual([])
-    expect(r.byBank[0].missing.map((f) => f.key)).toEqual(['cnh', 'escolaridade'])
+    expect(r.byBank[0].missing.map((f) => f.key)).toEqual(['cnh', 'dependentes'])
     expect(r.byBank[1].missing).toEqual([])
     expect(missingMessage('Santander', 2)).toBe('Precisamos de mais 2 informações para enviar ao Santander.')
     expect(missingMessage('Santander', 1)).toBe('Precisamos de mais 1 informação para enviar ao Santander.')

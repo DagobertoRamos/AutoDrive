@@ -281,6 +281,11 @@ chrome.runtime.onInstalled.addListener(prepararAlarmes)
 prepararAlarmes()
 
 chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
+  // FANDI (fandi.js): fichas do AutoDrive para o preenchimento automático.
+  if (req?.type === 'fandiApi') {
+    fandiApi(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
+    return true
+  }
   // Leads Unidas (unidas-crm.js): chamadas ao AutoDrive e abertura no WhatsApp.
   if (req?.type === 'unidasSync' || req?.type === 'unidasContato' || req?.type === 'unidasAgenda' || req?.type === 'unidasImportar') {
     unidasApi(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
@@ -885,4 +890,27 @@ async function unidasEmDiaConcluir(req) {
     await unidasPostar('/api/integrations/unidas/em-dia', { concluir: { unidasId: req.unidasId || null, leadId: req.leadId || null }, observacao: req.observacao || null, vendedor: cfg.vendedor || null }, cfg)
     return { ok: true }
   } catch (e) { return { ok: false, error: String(e && e.message || e) } }
+}
+
+
+// =============================================================================
+// FANDI — fichas do AutoDrive para o painel do fandi.js (mesmo token dos Leads Unidas).
+// =============================================================================
+async function fandiApi(req) {
+  const cfg = await unidasCfg()
+  if (!cfg.token) return { ok: false, error: 'Falta o token do AutoDrive. Abra o popup da extensão → Leads Unidas.' }
+  const caminho = String(req.caminho || '')
+  if (!caminho.startsWith('/api/integrations/fandi/')) return { ok: false, error: 'Caminho inválido.' }
+  let res
+  try {
+    res = await fetch(`${AUTODRIVE}${caminho}`, {
+      method: req.metodo === 'POST' ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json', 'x-autoconf-token': cfg.token },
+      body: req.metodo === 'POST' ? JSON.stringify(req.corpo || {}) : undefined,
+    })
+  } catch (e) { return { ok: false, error: 'Sem conexão com o AutoDrive. Confira a internet.' } }
+  const body = await res.json().catch(() => ({}))
+  if (res.status === 401) return { ok: false, error: 'Token recusado pelo AutoDrive.' }
+  if (!res.ok || body.success !== true) return { ok: false, error: body.error || (res.ok ? 'O AutoDrive ainda não tem a rota do FANDI (falta o merge/deploy).' : `Erro do AutoDrive (HTTP ${res.status}).`) }
+  return { ok: true, ...body }
 }
