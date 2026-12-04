@@ -525,6 +525,36 @@
     const tela = textoTela()
     ocupado = true
     try {
+      // 0. Antes da operação: o cliente já existe no FANDI? Se sim, completa o cadastro dele
+      //    (a operação pula a ficha do cliente que já existe e a proposta fica em RASCUNHO).
+      if (ativo.fase === 'buscar') {
+        if (!TOP) return
+        if (!/\/cliente\/list/.test(location.pathname)) { location.href = '/cliente/list'; return }
+        await passo('buscar', async () => {
+          await sleep(1500)
+          const caixa = [...document.querySelectorAll('input')].find((i) => visivel(i) && /cpf ?\/ ?nome/i.test(i.getAttribute('placeholder') || rotuloDe(i)))
+          if (!caixa || !f.cpf) { await set({ [K_ATIVO]: { ...ativo, fase: 'operacao' } }); location.href = FANDI_URL; return }
+          await digitar(caixa, f.cpf.replace(/\D/g, ''))
+          caixa.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }))
+          let link = null
+          for (let i = 0; i < 16 && !link; i++) {
+            await sleep(500)
+            const linha = [...document.querySelectorAll('tr')].find((tr) => visivel(tr) && tr.innerText.includes(f.cpf))
+            link = linha && (linha.querySelector('a') || [...linha.querySelectorAll('td')][1])
+          }
+          if (link) {
+            await set({ [K_ATIVO]: { ...ativo, fase: 'cadastro' } })
+            await rel('Cliente já cadastrado no FANDI — completando o cadastro antes da operação.')
+            await clicarReal(link)
+          } else {
+            await set({ [K_ATIVO]: { ...ativo, fase: 'operacao' } })
+            await rel('Cliente novo no FANDI — o cadastro é feito dentro da operação.')
+            location.href = FANDI_URL
+          }
+        })
+        return
+      }
+      if (ativo.fase === 'cadastro' && !/\/cliente\/view/.test(location.pathname) && TOP && /\/cliente\/list/.test(location.pathname)) return
       // 1. Local da venda
       if (tela.includes('informe onde o veiculo esta sendo vendido')) {
         await passo('local', async () => {
@@ -732,6 +762,15 @@
             const erros = [...document.querySelectorAll('.v-messages__message, .v-input--error')].filter(visivel)
             if (erros.length) { await rel(`${erros.length} campo(s) obrigatório(s) vazio(s) ou com erro — complete e clique em Finalizar`, false); erros[0].scrollIntoView({ block: 'center' }); return }
             await clicar(['Finalizar'], 'Finalizar cadastro do cliente')
+            // Cliente que já existia no FANDI: cadastro atualizado na tela do cliente → agora a operação.
+            if (ativo.fase === 'cadastro' && /\/cliente\/view/.test(location.pathname)) {
+              await sleep(3500)
+              const ainda = [...document.querySelectorAll('.v-messages__message, .v-input--error')].filter(visivel)
+              if (ainda.length) { await rel('O FANDI não aceitou o cadastro — confira os campos em vermelho e clique em Finalizar.', false); return }
+              await set({ [K_ATIVO]: { ...ativo, fase: 'operacao' } })
+              await rel('Cadastro do cliente atualizado. Abrindo a operação…')
+              location.href = FANDI_URL
+            }
           })
         }
       }
@@ -838,11 +877,11 @@
     else { msg = 'Escolha uma ficha ou cole os dados.'; return desenhar() }
     if (!r.ok || !r.ficha) { msg = r.error || 'Ficha não encontrada.'; return desenhar() }
     await set({ [K_REL]: [], [K_MAPA]: {} })
-    await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'teste' } })
+    await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'teste', fase: 'buscar' } })
     msg = r.ficha.faltando?.length ? `Faltam na ficha: ${r.ficha.faltando.join(', ')}.` : ''
     desenhar()
-    // Fora da tela de cadastro (monitor, clientes…): abre a operação financiada.
-    if (!/\/operacao\/cadastrar\/financiada/.test(location.pathname)) location.href = FANDI_URL
+    // Primeiro procura o cliente no FANDI (Clientes); depois abre a operação financiada.
+    if (!/\/cliente\/list/.test(location.pathname)) location.href = '/cliente/list'
   }
 
   let geracao = 0
@@ -894,9 +933,10 @@
       const r = await bg({ type: 'fandiApi', metodo: 'GET', caminho: `/api/integrations/fandi/ficha?id=${encodeURIComponent(decodeURIComponent(m[1]))}${mEst ? '&estoque=' + mEst[1] : ''}` })
       if (!r.ok || !r.ficha) { msg = `Não abri a ficha do AutoDrive: ${r.error || 'resposta vazia'}`; return desenhar() }
       await set({ [K_REL]: [], [K_MAPA]: {} })
-      await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'analise' } })
+      await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'analise', fase: 'buscar' } })
       msg = r.ficha.faltando?.length ? `Faltam na ficha: ${r.ficha.faltando.join(', ')}.` : ''
       desenhar()
+      location.href = '/cliente/list'
     })()
   }
 })()
