@@ -339,6 +339,15 @@
     return true
   }
 
+  /** Clique como o de uma pessoa (mousedown → mouseup → click): o FANDI recalcula no evento real. */
+  async function clicarReal(el) {
+    const r = el.getBoundingClientRect()
+    const o = { bubbles: true, cancelable: true, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0 }
+    el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new MouseEvent('mousedown', o))
+    el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('mouseup', o))
+    el.dispatchEvent(new MouseEvent('click', o))
+  }
+
   /** Botão numérico perto de um rótulo (anos, parcelas); abre o ▼ quando o número está escondido. */
   async function escolherBotaoNum(rotulo, numero, nome) {
     const alvo = String(numero)
@@ -354,7 +363,7 @@
         const seta = [...box.querySelectorAll('button, a, .dropdown-toggle, [data-toggle], span, div')].find((x) => visivel(x) && !/\d/.test(x.innerText || '') && (x.tagName === 'BUTTON' || /dropdown|toggle|caret|arrow/i.test(x.className || '')))
         if (seta) { seta.click(); await sleep(600); b = achar() }
       }
-      if (b) { b.click(); await sleep(700); await rel(`${nome} ✓ (${alvo})`); return true }
+      if (b) { await clicarReal(b.closest('button, a, label, [role=button]') || b); await sleep(900); await rel(`${nome} ✓ (${alvo})`); return true }
     }
     await rel(`${nome}: ${alvo} não encontrado`, false)
     return false
@@ -463,7 +472,16 @@
         await passo('condicoes', async () => {
           await sleep(2000)
           const pz = f.veiculo && f.veiculo.parcelas
-          if (pz) await escolherBotaoNum('Parcelas', pz, 'Parcelas')
+          if (pz) {
+            // Escolhe o prazo e confere no quadro da direita ("48 parcelas de R$ …"); tenta de novo se não recalculou.
+            for (let t = 0; t < 3; t++) {
+              await escolherBotaoNum('Parcelas', pz, 'Parcelas')
+              await sleep(1500)
+              const quadro = norm(document.body.innerText).match(/(\d+) parcelas de r\$ ?([\d.,]+)/)
+              if (quadro && quadro[1] === String(pz)) { await rel(`Quadro recalculado: ${pz}x de R$ ${quadro[2]}`); break }
+              if (t === 2) await rel(`Parcelas: o quadro não mudou para ${pz}x — clique em ${pz} no FANDI`, false)
+            }
+          }
           else await rel('Parcelas: a ficha não tem o prazo — escolha no FANDI', false)
           await sleep(1500)
           if (ativo.modo === 'analise') {
