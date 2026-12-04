@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_UNIDAS_MARKUP, dedupeUnidas, parseUnidasConfig, splitUnidasTitle, unidasItem, unidasMarkup, unidasPhotos, unidasSearchUrl, unidasSitePrice, type UnidasApiCar } from './unidas-core'
+import { DEFAULT_UNIDAS_MARKUP, UNIDAS_MARKUP_FAIXAS, dedupeUnidas, parseUnidasConfig, splitUnidasTitle, unidasItem, unidasMarkup, unidasPhotos, unidasSearchUrl, unidasSitePrice, type UnidasApiCar } from './unidas-core'
 
 const car: UnidasApiCar = {
   id: 343426, placa: 'GTN-6E46', veiculo: 'CHEVROLET ONIX 1.0 FLEX MANUAL', valor: 60990, ativo: true,
@@ -46,22 +46,27 @@ describe('unidas-core', () => {
     expect(unidasPhotos(car.fotos)).toEqual(['https://www.autocerto.com/fotos/1/1_a.jpg?u=1', 'https://www.autocerto.com/fotos/1/2_a.jpg?u=1'])
   })
 
-  it('acréscimo por faixa (limites exatos)', () => {
-    expect(unidasMarkup(60990)).toBe(2500)
-    expect(unidasMarkup(99999.99)).toBe(2500)
-    expect(unidasMarkup(100000)).toBe(4000)
-    expect(unidasMarkup(199999.99)).toBe(4000)
-    expect(unidasMarkup(200000)).toBe(7000)
-    expect(unidasMarkup(450000)).toBe(7000)
-    expect(unidasSitePrice(99990)).toBe(102490)
-    expect(unidasSitePrice(159900)).toBe(163900)
-    expect(unidasSitePrice(219900)).toBe(226900)
+  it('padrão: mesmo preço da Unidas', () => {
+    expect(unidasMarkup(60990)).toBe(0)
+    expect(unidasSitePrice(99990)).toBe(99990)
+    expect(unidasSitePrice(219900)).toBe(219900)
   })
 
-  it('carro completo com acréscimo', () => {
+  it('acréscimo por faixa, quando configurado (limites exatos)', () => {
+    const F = UNIDAS_MARKUP_FAIXAS
+    expect(unidasMarkup(60990, F)).toBe(2500)
+    expect(unidasMarkup(99999.99, F)).toBe(2500)
+    expect(unidasMarkup(100000, F)).toBe(4000)
+    expect(unidasMarkup(199999.99, F)).toBe(4000)
+    expect(unidasMarkup(200000, F)).toBe(7000)
+    expect(unidasSitePrice(159900, F)).toBe(163900)
+    expect(unidasItem(car, F)!.price).toBe(63490)
+  })
+
+  it('carro completo, preço igual ao da Unidas', () => {
     const i = unidasItem(car)!
     expect(i.extId).toBe('unidas:343426')
-    expect(i.price).toBe(63490)
+    expect(i.price).toBe(60990)
     expect(i.unidasPrice).toBe(60990)
     expect(i.plate).toBe('GTN6E46')
     expect(i.fuel).toBe('FLEX')

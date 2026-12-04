@@ -25,8 +25,13 @@ export const unidasStateKey = (tenantId: string) => `t:${tenantId}:site:unidas:v
 /** Faixa de acréscimo: vale para preço da Unidas MENOR que `upTo` (null = sem teto). */
 export interface UnidasMarkupTier { upTo: number | null; add: number }
 
-/** Regra padrão do Beto (03/12/2026). */
-export const DEFAULT_UNIDAS_MARKUP: UnidasMarkupTier[] = [
+/**
+ * Regra padrão do Beto (03/12/2026, 22h56): MESMO preço do site da Unidas, sem acréscimo.
+ * (A regra por faixa — +2.500 / +4.000 / +7.000 — continua possível salvando `markup` na config.)
+ */
+export const DEFAULT_UNIDAS_MARKUP: UnidasMarkupTier[] = [{ upTo: null, add: 0 }]
+/** Faixas por valor (regra anterior), para quem quiser voltar a usar. */
+export const UNIDAS_MARKUP_FAIXAS: UnidasMarkupTier[] = [
   { upTo: 100_000, add: 2_500 }, // até 99.999,99
   { upTo: 200_000, add: 4_000 }, // 100.000,00 a 199.999,99
   { upTo: null, add: 7_000 },    // 200.000,00 ou mais
@@ -61,7 +66,7 @@ export function unidasMarkup(valor: number, tiers: UnidasMarkupTier[] = DEFAULT_
   return t ? t.add : 0
 }
 
-/** Preço que vai para o site: preço da Unidas + acréscimo da faixa. */
+/** Preço que vai para o site e para o sistema: preço da Unidas + acréscimo (padrão: zero). */
 export const unidasSitePrice = (valor: number, tiers: UnidasMarkupTier[] = DEFAULT_UNIDAS_MARKUP) =>
   Math.round(valor + unidasMarkup(valor, tiers))
 
