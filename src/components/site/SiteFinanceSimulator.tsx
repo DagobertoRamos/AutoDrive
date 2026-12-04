@@ -5,10 +5,11 @@
 //   1) Valor do veículo, entrada e prazo → parcela estimada (se a loja ativou).
 //   2) Nome, CPF, nascimento, celular e e-mail + autorização de consulta ao SCR
 //      (obrigatória) e Cadastro Positivo → ficha + lead no CRM.
-//   3) Ficha cadastral completa ali mesmo (os obrigatórios do FANDI/bancos:
-//      documento, filiação, endereço, residência, ocupação e renda), salva no
-//      AutoDrive; a loja confere e dispara a análise no FANDI. Link seguro para
-//      continuar depois. Estimativa nunca é aprovação: quem aprova é o banco.
+//   3) Ficha cadastral em 4 etapas (SiteFichaWizard) com tudo o que o FANDI
+//      pede: dados pessoais e RG, endereço e residência, ocupação/renda/empresa
+//      e referências pessoal e bancária. Salva no AutoDrive; a loja confere e
+//      dispara a análise no FANDI. Link seguro para continuar depois.
+//      Estimativa nunca é aprovação: quem aprova é o banco.
 // Visual do site da loja (SiteFormKit), sem iframe.
 // =============================================================================
 
@@ -16,7 +17,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2, MessageCircle } from 'lucide-react'
 import { Chips, FormCard, Section, onMoney, onPhone } from './SiteFormKit'
 import { maskCPF } from '@/lib/masks'
-import { CadastroForm, portalEndpoints } from '@/components/fi/CadastroForm'
+import { FinStepper, SiteFichaWizard } from './SiteFichaWizard'
 
 export interface SiteSimResult { status: string; headline: string; detail: string; pending: number; quotes: { bank: string; installments: number; installmentValue: number; rateMonthly: number | null }[] }
 export interface SimVehicle { id: string; label: string; price: number | null; /** Marca, modelo, versão e ano — para a busca. */ search?: string }
@@ -46,6 +47,7 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
   const [sending, setSending] = useState(false)
   const [done, setDone] = useState<{ protocol: string | null; code: string | null; portalUrl: string; portalToken: string | null; simulation: SiteSimResult | null } | null>(null)
   const [fichaOk, setFichaOk] = useState(false)
+  const [fichaStep, setFichaStep] = useState(0)
   const chosen = vehicles.find((v) => v.id === vehicleId) ?? null
 
   const values = useMemo(() => ({ vehicleId: vehicleId || undefined, vehicleValue: toNumber(value), downPayment: toNumber(down), installments: Number(term.replace('x', '')) }), [vehicleId, value, down, term])
@@ -85,29 +87,27 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
     const wa = whatsappHref ? `${whatsappHref.split('?')[0]}?text=${encodeURIComponent(`Olá! Fiz uma simulação de financiamento pelo site${done.protocol ? ` (protocolo ${done.protocol})` : ''}.`)}` : ''
     return (
       <FormCard {...head}>
-        <div className="vlead-done">
-          <CheckCircle2 size={52} aria-hidden="true" />
-          <h2>{done.simulation?.headline ?? 'Recebemos sua simulação!'}</h2>
-          {done.protocol && <p className="vlead-protocol">Protocolo <b>{done.protocol}</b></p>}
-          {done.simulation && done.simulation.quotes.length > 0 && (
+        <div className="fin-flow">
+          <FinStepper current={2 + fichaStep} />
+          {!fichaOk && (
+            <div className="fin-received">
+              <CheckCircle2 size={22} aria-hidden="true" />
+              <div>
+                <strong>{done.simulation?.headline ?? 'Simulação recebida'}{done.protocol ? ` · protocolo ${done.protocol}` : ''}</strong>
+                <span>{done.simulation?.quotes.length ? 'Veja as parcelas abaixo. ' : ''}Agora complete sua ficha: são os dados que os bancos exigem para aprovar o crédito.</span>
+              </div>
+            </div>
+          )}
+          {done.simulation && done.simulation.quotes.length > 0 && !fichaOk && (
             <ul className="fin-quotes">
-              {done.simulation.quotes.map((q) => (
-                <li key={q.bank}><span>{q.bank}</span><b>{q.installments}x de {brl(q.installmentValue)}</b></li>
-              ))}
+              {done.simulation.quotes.map((q) => <li key={q.bank}><span>{q.bank}</span><b>{q.installments}x de {brl(q.installmentValue)}</b></li>)}
             </ul>
           )}
-          {fichaOk
-            ? <p><b>Dados salvos.</b> Quando a ficha estiver completa, nossa equipe confere e envia para análise nos bancos. Você acompanha pelo link abaixo.</p>
-            : <p>{done.simulation?.detail ?? 'Nossa equipe vai buscar as condições dos bancos.'} <b>Para enviar aos bancos, complete sua ficha abaixo</b> — todos os campos marcados com * são exigidos na análise de crédito.</p>}
-        </div>
-        {done.portalToken && (
-          <div className="fin-cadastro" style={{ textAlign: 'left', marginTop: 12 }}>
-            <CadastroForm endpoints={portalEndpoints(done.portalToken)} mode="cliente" onSaved={() => setFichaOk(true)} />
-          </div>
-        )}
-        <div className="vlead-done">
-          <div className="vlead-done-actions">
-            <a className="button" href={done.portalUrl}>{fichaOk ? 'Acompanhar minha ficha' : 'Continuar depois (link seguro)'}</a>
+          {done.portalToken
+            ? <SiteFichaWizard token={done.portalToken} onStep={setFichaStep} onComplete={() => setFichaOk(true)} />
+            : <p className="vlead-lead">Complete sua ficha pelo link seguro abaixo.</p>}
+          <div className="fin-after">
+            <a className="button button-outline" href={done.portalUrl}>{fichaOk ? 'Acompanhar minha ficha' : 'Continuar depois (link seguro)'}</a>
             {wa && <a className="button button-outline" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={18} aria-hidden="true" />Falar no WhatsApp</a>}
           </div>
         </div>
@@ -118,6 +118,7 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
   if (step === 2) {
     return (
       <FormCard {...head}>
+        <div className="fin-flow"><FinStepper current={1} /></div>
         <form key="identificacao" className="vlead-form" method="post" onSubmit={goIdentity}>
           {estimate && estimate.length > 0 ? (
             <Section legend="Parcelas estimadas">
@@ -140,7 +141,7 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
           <label className="consent vlead-full"><input name="consent" type="checkbox" value="yes" required /> <span>Autorizo o uso destes dados para a simulação e a análise de crédito pelos bancos parceiros e li a <a href={privacyHref} target="_blank" rel="noreferrer">Política de Privacidade</a>.</span></label>
           <label className="consent vlead-full"><input name="consentScr" type="checkbox" value="yes" required /> <span>Autorizo a consulta de eventuais informações a meu respeito mantidas no Sistema de Informações de Crédito (SCR) organizado pelo Banco Central do Brasil. *</span></label>
           <label className="consent vlead-full"><input name="cadastroPositivo" type="checkbox" value="yes" /> <span>Desejo aderir ao Cadastro Positivo.</span></label>
-          <button className="button vlead-submit" disabled={sending}>{sending ? 'Enviando...' : 'Ver condições dos bancos'}</button>
+          <button className="button vlead-submit" disabled={sending}>{sending ? 'Enviando...' : 'Continuar para a ficha'}</button>
           <button type="button" className="button button-outline vlead-submit" onClick={() => setStep(1)}>Voltar</button>
           {error && <p className="form-status error" role="alert">{error}</p>}
         </form>
@@ -150,16 +151,18 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
 
   return (
     <FormCard {...head}>
+      <div className="fin-flow"><FinStepper current={0} /></div>
       <form key="valores" className="vlead-form" method="post" onSubmit={goValues}>
         <Section legend="Veículo">
           <VehiclePicker vehicles={vehicles} value={chosen} onChange={(v) => { setVehicleId(v?.id ?? ''); if (v?.price) setValue(fmtInput(v.price)) }} />
         </Section>
         <Section legend="Valores">
           <label>Valor do veículo *<input required inputMode="numeric" placeholder="R$ 0,00" value={value} onChange={(e) => { onMoney(e); setValue(e.currentTarget.value) }} /></label>
-          <label>Entrada<input inputMode="numeric" placeholder="R$ 0,00" value={down} onChange={(e) => { onMoney(e); setDown(e.currentTarget.value) }} /></label>
+          <label>Entrada<input inputMode="numeric" placeholder="R$ 0,00" value={down} onChange={(e) => { onMoney(e); setDown(e.currentTarget.value) }} />
+            {values.vehicleValue > 0 && <small className="fin-hint">Recomendado: a partir de {brl(Math.ceil(values.vehicleValue * 0.2))} (20%).</small>}</label>
           <Chips name="installments" label="Prazo" options={TERMS} value={term} onChange={setTerm} />
         </Section>
-        <button className="button vlead-submit" disabled={sending}>{sending ? 'Calculando...' : 'Simular'}</button>
+        <button className="button vlead-submit" disabled={sending}>{sending ? 'Calculando...' : 'Simular parcelas'}</button>
         {error && <p className="form-status error" role="alert">{error}</p>}
       </form>
     </FormCard>
