@@ -32,6 +32,7 @@ export const permissionsSchema = z.object({
   // F&I Core — capacidades finas (sem valor = padrão seguro de fi-permissions)
   criarFicha:        roleList.optional(),
   editarFicha:       roleList.optional(),
+  atualizarStatus:   roleList.optional(),
   verResultado:      roleList.optional(),
   verRetorno:        roleList.optional(),
   verComissao:       roleList.optional(),
