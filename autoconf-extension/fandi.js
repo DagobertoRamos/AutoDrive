@@ -257,6 +257,13 @@
     return filaRel
   }
 
+  /** Avisa o AutoDrive do resultado do disparo (fica na ficha: tabela de bancos, histórico e Visão geral). */
+  async function retorno(ativo, dados) {
+    if (!ativo || !ativo.tentativa) return
+    const r = await bg({ type: 'fandiApi', metodo: 'POST', caminho: '/api/integrations/fandi/retorno', corpo: { tentativa: ativo.tentativa, ...dados } })
+    if (!r || !r.ok) await rel(`Não consegui avisar o AutoDrive do resultado: ${(r && r.error) || 'sem resposta'}`, false)
+  }
+
   /** Falhas desta ficha (todas as telas/frames) que impedem o envio automático. */
   async function falhasCriticas(ativo) {
     const desde = (ativo && ativo.inicio) || 0
@@ -623,13 +630,21 @@
           else await rel('Parcelas: a ficha não tem o prazo — escolha no FANDI', false)
           await sleep(1500)
           if (ativo.modo === 'analise') {
+            const q = norm(document.body.innerText).match(/(\d+) parcelas de r\$ ?([\d.,]+)/)
+            const valorParcela = q ? Number(q[2].replace(/\./g, '').replace(',', '.')) || null : null
+            const naoEnviei = async (motivo) => { await rel(`NÃO ENVIEI: ${motivo}`, false); await retorno(ativo, { enviado: false, motivo }) }
             // Nunca envia com prazo errado ou com algo que falhou antes nesta ficha.
-            if (!prazoOk) { await rel(`NÃO ENVIEI: o prazo não ficou em ${pz}x. Escolha ${pz} parcelas, confira o quadro e clique em Enviar.`, false); return }
+            if (!prazoOk) return naoEnviei(`o prazo não ficou em ${pz}x. Escolha ${pz} parcelas, confira o quadro e clique em Enviar.`)
             const falhas = await falhasCriticas(ativo)
-            if (falhas.length) { await rel(`NÃO ENVIEI: confira antes — ${falhas.join(' · ')}. Depois clique em Enviar.`, false); return }
+            if (falhas.length) return naoEnviei(`confira antes — ${falhas.join(' · ')}. Depois clique em Enviar.`)
             const erros = [...document.querySelectorAll('.field-validation-error, .text-danger, .error, .invalid-feedback')].filter((e) => visivel(e) && norm(e.innerText)).length
-            if (erros) { await rel(`${erros} aviso(s) na tela — confira e clique em Enviar`, false); return }
+            if (erros) return naoEnviei(`${erros} aviso(s) na tela — confira e clique em Enviar.`)
             await clicar(['Enviar'], 'Enviar (análise)')
+            await sleep(4000)
+            const ainda = textoTela().includes('informe as condicoes da venda') && [...document.querySelectorAll('.field-validation-error, .text-danger, .invalid-feedback')].some((e) => visivel(e) && norm(e.innerText))
+            if (ainda) return naoEnviei('o FANDI mostrou avisos depois do Enviar — confira a tela.')
+            await retorno(ativo, { enviado: true, parcelas: pz ? Number(pz) : null, valorParcela })
+            await rel(`Enviada para análise no FANDI${pz ? ` — ${pz}x` : ''}${valorParcela ? ` de R$ ${q[2]}` : ''}. O AutoDrive foi avisado.`)
           } else await rel('Condições prontas. Modo teste: confira e clique em Enviar no FANDI.')
         })
         return
@@ -947,13 +962,14 @@
   // Disparo pelo AutoDrive: .../financiada?...#autodrive=<id da ficha>
   const m = /[#&]autodrive=([^&]+)/.exec(location.hash)
   const mEst = /[#&]estoque=(RAC|FLEET)/.exec(location.hash)
+  const mTent = /[#&]tentativa=([^&]+)/.exec(location.hash)
   if (m) {
     history.replaceState(null, '', location.pathname + location.search)
     ;(async () => {
       const r = await bg({ type: 'fandiApi', metodo: 'GET', caminho: `/api/integrations/fandi/ficha?id=${encodeURIComponent(decodeURIComponent(m[1]))}${mEst ? '&estoque=' + mEst[1] : ''}` })
       if (!r.ok || !r.ficha) { msg = `Não abri a ficha do AutoDrive: ${r.error || 'resposta vazia'}`; return desenhar() }
       await set({ [K_REL]: [], [K_MAPA]: {} })
-      await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'analise', fase: 'buscar' } })
+      await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'analise', fase: 'buscar', tentativa: mTent ? decodeURIComponent(mTent[1]) : null } })
       msg = r.ficha.faltando?.length ? `Faltam na ficha: ${r.ficha.faltando.join(', ')}.` : ''
       desenhar()
       location.href = '/cliente/list'
