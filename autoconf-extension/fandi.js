@@ -593,7 +593,9 @@
             await radio('Sexo', f.sexo, 'Sexo')
             await preencher(['Celular'], f.celular, 'Celular', { mascara: true })
             await sleep(300)
-            await clicar(['Completar cadastro'], 'Completar cadastro')
+            // Cliente que já existe: a tela mostra "Alterar cadastro" (o cadastro já foi completado na tela do cliente) → segue.
+            if (textoTela().includes('alterar cadastro') && !textoTela().includes('completar cadastro')) await clicar(['Próxima', 'Proxima'], 'Próxima (cliente já cadastrado)')
+            else await clicar(['Completar cadastro'], 'Completar cadastro')
           })
         }
         return
