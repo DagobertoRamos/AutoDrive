@@ -11,6 +11,7 @@ import { resolveActingTenant, actingTenantError } from '@/lib/acting-tenant'
 import { handlePrismaError } from '@/lib/prisma-errors'
 import { canAccessModuleForUser } from '@/lib/tenant-modules'
 import { canAccessLeadByScope, resolveCrmScope } from '@/lib/crm/shared'
+import { claimLeadIfUnassigned } from '@/lib/crm/lead-claim'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,6 +57,7 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
       createdByUserId: user.id,
     }})
     await enfileirarVisita(tenantId, id, { scheduledAt: visit.scheduledAt, objective: visit.objective, notes: visit.notes, vehicleRef: visit.vehicleRef })
+    await claimLeadIfUnassigned({ tenantId, leadId: id, user, via: 'INTERACAO' }).catch(() => {})
     return NextResponse.json({ success: true, data: visit }, { status: 201 })
   } catch (err) { return handlePrismaError(err) }
 }

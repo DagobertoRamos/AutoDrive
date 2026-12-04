@@ -1036,6 +1036,22 @@ export default function LeadWorkspacePage({ params }: { params: Promise<{ id: st
   const [showInteraction, setShowInteraction] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
+  const [assuming, setAssuming] = useState(false)
+  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null)
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 5000); return () => clearTimeout(t) }, [toast])
+
+  // Lead sem responsável: o vendedor assume (gestão e o vendedor são avisados).
+  const assumir = async () => {
+    if (!leadId || assuming) return
+    setAssuming(true)
+    try {
+      const res = await fetch(`/api/crm/leads/${leadId}/assume`, { method: 'POST', credentials: 'include' })
+      const j = await res.json().catch(() => null)
+      if (!res.ok) { setToast({ ok: false, text: j?.error ?? 'Não foi possível assumir o lead.' }); return }
+      setToast({ ok: true, text: 'Pronto! Agora você é o responsável por este lead.' })
+      void load()
+    } finally { setAssuming(false) }
+  }
 
   // Funis e etapas configurados (mesmos do Kanban).
   useEffect(() => {
@@ -1113,6 +1129,11 @@ export default function LeadWorkspacePage({ params }: { params: Promise<{ id: st
           onConfirm={(reason) => { const c = closing; setClosing(null); void patchLead({ ...c.target, lostReason: reason }) }}
         />
       )}
+      {toast && (
+        <div role="status" className={cn('fixed left-1/2 top-4 z-[100] -translate-x-1/2 animate-bounce-in rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-2xl', toast.ok ? 'bg-emerald-600' : 'bg-red-600')}>
+          {toast.text}
+        </div>
+      )}
       {showTransfer && <TransferModal leadId={leadId} currentName={lead.assignedToUserName} onClose={() => setShowTransfer(false)} onDone={() => { setShowTransfer(false); void load() }} />}
 
       {lead.source === 'UNIDAS' && <UnidasEmDiaCard leadId={leadId} onChange={() => void load()} />}
@@ -1132,7 +1153,7 @@ export default function LeadWorkspacePage({ params }: { params: Promise<{ id: st
                 )}
               </div>
               <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
-                <span className="flex items-center gap-1"><User size={10} />{lead.assignedToUserName ?? 'Sem responsável'}</span>
+                <span className={cn('flex items-center gap-1', !lead.assignedToUserId && 'font-bold text-red-600 dark:text-red-400')}><User size={10} />{lead.assignedToUserName ?? 'Sem responsável'}</span>
                 {lead.unitName && <span>· {lead.unitName}</span>}
                 <span>· {sourceLabelOf(settings, lead.source)}</span>
               </p>
@@ -1141,6 +1162,14 @@ export default function LeadWorkspacePage({ params }: { params: Promise<{ id: st
 
           {/* Ações principais */}
           <div className="flex flex-wrap items-center gap-2">
+            {!lead.assignedToUserId && (
+              <button onClick={() => void assumir()} disabled={assuming} className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60">
+                {assuming ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}Assumir lead
+              </button>
+            )}
+            <button onClick={() => setShowTransfer(true)} className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:bg-slate-800 dark:text-gray-300">
+              <ChevronRight size={13} />Transferir
+            </button>
             <button onClick={() => { setShowInteraction(v => !v); setTab('summary') }} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700">
               <MessageSquare size={13} />Interação
             </button>

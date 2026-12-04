@@ -11,7 +11,7 @@ import { createSafeAuditLog } from '@/lib/auth-guards'
 import { addDocumentSchema } from '@/lib/validators/financing'
 import { requiredDocsForProfile, pendingRequiredDocs, type RequiredDocsConfig } from '@/lib/finance/proposal-service'
 import { DOC_STATUS_META } from '@/lib/finance/fi/documents'
-import { addTimeline } from '@/lib/finance/fi/events'
+import { addTimeline, reflectOnCrm } from '@/lib/finance/fi/events'
 import { fiAuth, fiErrorResponse, findScopedProposal, notFoundFicha } from '@/lib/finance/fi/route'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -74,6 +74,7 @@ export async function POST(req: Request, { params }: Ctx) {
       data: { tenantId: auth.tenantId, proposalId: id, proponentId: proposal.proponentId, type: d.type, required: d.required, status: 'PENDENTE', notes: d.notes ?? null, source: 'INTERNO', createdById: auth.user.id },
     })
     await addTimeline(prisma, { tenantId: auth.tenantId, proposalId: id, type: 'DOCUMENT', source: 'MANUAL', actorId: auth.user.id, message: `${d.type}: documento solicitado.` })
+    await reflectOnCrm(id, 'FI_ATUALIZACAO', `Documento solicitado ao cliente: ${d.type}`)
     await createSafeAuditLog({ userId: auth.user.id, tenantId: auth.tenantId, action: 'CREATE', entity: 'FinanceProposalDocument', entityId: doc.id, userName: auth.user.name, userRole: auth.user.role })
     return NextResponse.json({ success: true, data: { id: doc.id } }, { status: 201 })
   } catch (err) { return fiErrorResponse(err) }

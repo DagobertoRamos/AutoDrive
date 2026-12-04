@@ -9,7 +9,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ChevronDown, ChevronRight, MoreHorizontal, Pencil, RefreshCw, Search, Send, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronRight, ClipboardCheck, MoreHorizontal, Pencil, RefreshCw, Search, Send, SlidersHorizontal } from 'lucide-react'
 import type { MoneyEntry, ProposalView } from '@/lib/finance/fi/read-model'
 import { HelpHint } from '@/components/ui/help-hint'
 import { Alert, api, brlOrDash, btnPrimary, btnSecondary, dateTimeBR, pct, Section, StatusBadge, toneText } from './ui'
@@ -20,10 +20,11 @@ import { PostApproval } from './PostApproval'
 import { DetailsPanel, DocumentsPanel, TechLogs, Timeline } from './FichaTabs'
 import { Modal } from './ui'
 import { EditOperationModal, FandiDispatchModal } from './FichaFandi'
+import { StatusUpdateModal } from './FichaStatus'
 
 
 type Perms = Record<string, boolean>
-type ModalKind = null | 'send' | 'preanalysis' | 'adjust' | 'portal' | 'cancel' | 'complete' | 'operacao' | 'fandi' | { respond: string }
+type ModalKind = null | 'send' | 'preanalysis' | 'adjust' | 'portal' | 'cancel' | 'complete' | 'operacao' | 'fandi' | 'status' | { respond: string }
 type Tab = 'historico' | 'cadastro' | 'documentos' | 'detalhes' | 'logs'
 
 export default function FichaView({ id }: { id: string }) {
@@ -104,6 +105,7 @@ export default function FichaView({ id }: { id: string }) {
         <div className="flex items-center gap-2">
           <CnhBadge value={v.possuiCnh} canEdit={canEditOp} onSet={async (x) => { const r = await api(`/api/financing/proposals/${v.id}`, { method: 'PATCH', body: { possuiCnh: x } }); if (!r.ok) setActionError(r.error); load() }} />
           <StatusBadge meta={v.statusMeta} size="md" />
+          {v.status !== 'CANCELADA' && <button className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-bold text-white shadow-md hover:bg-brand-700" onClick={() => setModal('status')} title="Aprovado, reprovado, pendente, falha, dados incompletos…"><ClipboardCheck size={16} />Atualizar status</button>}
           {canEditOp && <button className={btnSecondary} onClick={() => setModal('operacao')}><Pencil size={15} />Editar operação</button>}
           <div className="relative">
             <button className={btnSecondary} onClick={() => setMenu(!menu)} aria-label="Mais ações" aria-expanded={menu}><MoreHorizontal size={16} /></button>
@@ -242,6 +244,7 @@ export default function FichaView({ id }: { id: string }) {
       {modal === 'portal' && <PortalModal view={v} onClose={() => setModal(null)} onDone={load} />}
       {modal === 'cancel' && <CancelModal view={v} onClose={() => setModal(null)} onDone={load} />}
       {modal === 'operacao' && <EditOperationModal view={v} onClose={() => setModal(null)} onDone={load} />}
+      {modal === 'status' && <StatusUpdateModal view={v} onClose={() => setModal(null)} onDone={load} />}
       {modal === 'fandi' && <FandiDispatchModal view={v} onClose={() => setModal(null)} onDone={load} />}
       {modal && typeof modal === 'object' && <RespondModal view={v} attemptId={modal.respond} onClose={() => setModal(null)} onDone={load} canSeeReturn={seeReturn} />}
       {modal === 'complete' && (

@@ -102,6 +102,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ token:
   await prisma.financeProponent.update({ where: { id: person.id }, data: data as Prisma.FinanceProponentUpdateInput })
   await prisma.financeProposal.update({ where: { id: p.id }, data: { status: 'PREENCHENDO', revision: { increment: 1 } } })
   await addTimeline(prisma, { tenantId: p.tenantId, proposalId: p.id, type: 'PORTAL', source: 'PORTAL', message: `Cliente completou ${n} ${n === 1 ? 'informação' : 'informações'} da ficha pelo link.` })
+  await reflectOnCrm(p.id, 'FI_ATUALIZACAO', `Cliente completou ${n} ${n === 1 ? 'informação' : 'informações'} da ficha pelo link`)
   await reflectOnCrm(p.id, 'FICHA_PREENCHIDA')
   return NextResponse.json({ success: true, data: { updated: n } })
 }

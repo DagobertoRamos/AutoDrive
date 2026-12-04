@@ -15,6 +15,7 @@ import { clearsReturn, unseenReturn } from '@/lib/crm/lead-return'
 import { isMaterialized, loadPipelines, loadPlacement, planLeadMove, resolveLeadPipeline, resolveLeadStage, savePlacement, type MovePlan } from '@/lib/crm/pipelines'
 import { identityLockError } from '@/lib/identity-lock'
 import { rescueLostLeadToSdr } from '@/lib/crm/sdr-rescue'
+import { claimLeadIfUnassigned } from '@/lib/crm/lead-claim'
 
 /** Situação da atribuição no histórico (em português). */
 const ASSIGNMENT_LABEL: Record<string, string> = {
@@ -490,6 +491,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const rescuedToSdr = statusChanges && nextStatus === 'LOST'
       ? await rescueLostLeadToSdr({ tenantId, leadId: id, reason: String(body.lostReason ?? ''), actor: { id: user.id, name: user.name } })
       : false
+    // Lead sem responsável: quem mexeu assume (não quando a gestão tirou o responsável de propósito ou o lead foi perdido/resgatado).
+    if (!('assignedToUserId' in body) && !rescuedToSdr && nextStatus !== 'LOST') {
+      await claimLeadIfUnassigned({ tenantId, leadId: id, user, via: 'INTERACAO' }).catch(() => {})
+    }
     return NextResponse.json({ success: true, data: updated, rescuedToSdr })
   } catch (err) {
     return handlePrismaError(err)
