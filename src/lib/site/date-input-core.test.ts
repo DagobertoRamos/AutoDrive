@@ -11,6 +11,19 @@ describe('campo de data do site', () => {
     expect(maskDate('052019', 'month')).toBe('05/2019')
     expect(maskDate('5/2019', 'month')).toBe('05/2019')
   })
+  it('digitando tecla a tecla (como o cliente faz) chega na data completa', () => {
+    const typeKeys = (keys: string, mode: 'day' | 'month') => [...keys].reduce((txt, k) => maskDate(txt + k, mode), '')
+    expect(typeKeys('01111990', 'day')).toBe('01/11/1990')
+    expect(typeKeys('15081988', 'day')).toBe('15/08/1988')
+    expect(typeKeys('7/3/1992', 'day')).toBe('07/03/1992')
+    expect(typeKeys('052019', 'month')).toBe('05/2019')
+    expect(typeKeys('5/2019', 'month')).toBe('05/2019')
+    expect(typeKeys('011119901', 'day')).toBe('01/11/1990')
+    // apagar a barra/um dígito não trava o campo
+    expect(maskDate('01/1', 'day')).toBe('01/1')
+    expect(maskDate('01/11/199', 'day')).toBe('01/11/199')
+  })
+
   it('converte para ISO e recusa data que não existe', () => {
     expect(brToIso('12/05/1990', 'day')).toBe('1990-05-12')
     expect(brToIso('29/02/2024', 'day')).toBe('2024-02-29')

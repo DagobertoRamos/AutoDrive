@@ -23,13 +23,11 @@ export function maskDate(raw: string, mode: DateMode): string {
   const s = String(raw ?? '').trim()
   const iso = mode === 'month' ? /^(\d{4})-(\d{2})$/.exec(s) : /^(\d{4})-(\d{2})-(\d{2})$/.exec(s)
   if (iso) return isoToBr(s, mode)
-  // "1/5/1990" → completa o zero à esquerda de dia/mês digitados com separador
-  const parts = s.split(/[^\d]+/).filter(Boolean)
-  let d: string
-  if (parts.length > 1) {
-    const want = mode === 'month' ? [2, 4] : [2, 2, 4]
-    d = parts.slice(0, want.length).map((p, i) => (i < want.length - 1 && p.length === 1 ? `0${p}` : p.slice(0, want[i]))).join('')
-  } else d = s.replace(/\D/g, '')
+  // Junta só os algarismos. Bloco de 1 dígito seguido de separador ("1/5/1990",
+  // "7/") ganha o zero à esquerda; o resto segue a digitação normal, tecla a tecla.
+  const parts = s.split(/[^\d]+/)
+  const endsWithSep = /[^\d]$/.test(s)
+  let d = parts.map((p, i) => (p.length === 1 && (i < parts.length - 1 || endsWithSep) && i < (mode === 'month' ? 1 : 2) ? `0${p}` : p)).join('')
   d = d.slice(0, mode === 'month' ? 6 : 8)
   if (mode === 'month') return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d
   if (d.length > 4) return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`
