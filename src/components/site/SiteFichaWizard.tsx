@@ -20,6 +20,7 @@ import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, Lock, ShieldCheck } f
 import { maskCEP, maskCPF, maskPhone } from '@/lib/masks'
 import { isValidCPF } from '@/lib/br-docs/cpf'
 import { moneyMask } from './lead-utils'
+import { SiteDateInput } from './SiteDateInput'
 
 type V = Record<string, string>
 
@@ -237,6 +238,11 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
   // ── Peças ───────────────────────────────────────────────────────────────────
   const fp = (k: string) => ({ id: `ff-${k}`, req: required(step).includes(k) && !isLocked(k), locked: isLocked(k), err: errors[k] })
   const txt = (k: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => <input value={v[k] ?? ''} onChange={(e) => set(k, e.target.value)} maxLength={120} {...extra} />
+  // Data: digita (dd/mm/aaaa) ou escolhe no calendário; grava ISO como antes.
+  const date = (k: string, label: string, mode: 'day' | 'month' = 'day', openAt?: string) => (
+    <SiteDateInput id={`fi-${k}`} label={label} mode={mode} value={v[k] ?? ''} onChange={(x) => set(k, x)} min="1900-01-01" max={mode === 'month' ? thisMonth() : today()} openAt={openAt} quietRange />
+  )
+  const yearsAgo = (n: number) => `${new Date().getFullYear() - n}-01-01`
   const sel = (k: string, options: { value: string; label: string }[], placeholder = 'Selecione') => (
     <select value={v[k] ?? ''} onChange={(e) => set(k, e.target.value)}><option value="">{placeholder}</option>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
   )
@@ -272,7 +278,7 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
           <Field {...fp('rg')} label="Número do RG">{txt('rg', { autoComplete: 'off', maxLength: 20 })}</Field>
           <Field {...fp('rgOrgao')} label="Órgão emissor">{sel('rgOrgao', ORGAOS.map((o) => ({ value: o, label: o })))}</Field>
           <Field {...fp('rgUf')} label="UF do RG">{uf('rgUf')}</Field>
-          <Field {...fp('rgDataEmissao')} label="Data de emissão">{txt('rgDataEmissao', { type: 'date', max: today() })}</Field>
+          <Field {...fp('rgDataEmissao')} label="Data de emissão">{date('rgDataEmissao', 'Data de emissão do RG')}</Field>
         </fieldset>
         <fieldset><legend>Filiação</legend>
           <Field {...fp('nomeMae')} label="Nome completo da mãe" full>{txt('nomeMae', { autoComplete: 'off' })}</Field>
@@ -285,7 +291,7 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
           <fieldset><legend>Cônjuge</legend>
             <Field {...fp('conjugeNome')} label="Nome completo" full>{txt('conjugeNome', { autoComplete: 'off' })}</Field>
             <Field {...fp('conjugeCpf')} label="CPF">{<input inputMode="numeric" placeholder="000.000.000-00" autoComplete="off" value={maskCPF(v.conjugeCpf ?? '')} onChange={(e) => set('conjugeCpf', digits(e.target.value).slice(0, 11))} />}</Field>
-            <Field {...fp('conjugeDataNascimento')} label="Data de nascimento">{txt('conjugeDataNascimento', { type: 'date', max: today() })}</Field>
+            <Field {...fp('conjugeDataNascimento')} label="Data de nascimento">{date('conjugeDataNascimento', 'Nascimento do cônjuge', 'day', yearsAgo(35))}</Field>
           </fieldset>
         )}
       </>
@@ -303,7 +309,7 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
         </fieldset>
         <fieldset><legend>Sua residência</legend>
           <Field {...fp('tipoResidencia')} label="A residência é" full>{chips('tipoResidencia', RESIDENCIA)}</Field>
-          <Field {...fp('moraDesde')} label="Mora aqui desde" hint="Mês e ano.">{txt('moraDesde', { type: 'month', max: thisMonth() })}</Field>
+          <Field {...fp('moraDesde')} label="Mora aqui desde" hint="Mês e ano.">{date('moraDesde', 'Mora aqui desde', 'month')}</Field>
           {['ALUGADA', 'FINANCIADA'].includes(v.tipoResidencia ?? '') && <Field {...fp('valorAluguel')} label={v.tipoResidencia === 'ALUGADA' ? 'Valor do aluguel' : 'Valor da prestação'}>{money('valorAluguel')}</Field>}
         </fieldset>
       </>
@@ -323,7 +329,7 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
             <Field {...fp('empresaNome')} label={occ === 'EMPRESARIO' ? 'Razão social' : 'Nome da empresa'} full>{txt('empresaNome')}</Field>
             {occ === 'EMPRESARIO' && <Field {...fp('participacaoEmpresa')} label="Participação (%)">{txt('participacaoEmpresa', { inputMode: 'decimal', maxLength: 6, placeholder: '100' })}</Field>}
             <Field {...fp('empresaTelefone')} label="Telefone da empresa">{phone('empresaTelefone')}</Field>
-            <Field {...fp('dataAdmissao')} label={occ === 'EMPRESARIO' ? 'Sócio desde' : 'Data de admissão'} hint={occ === 'EMPRESARIO' ? 'Data em que entrou na sociedade (vem a abertura da empresa).' : undefined}>{txt('dataAdmissao', { type: 'date', max: today() })}</Field>
+            <Field {...fp('dataAdmissao')} label={occ === 'EMPRESARIO' ? 'Sócio desde' : 'Data de admissão'} hint={occ === 'EMPRESARIO' ? 'Data em que entrou na sociedade (vem a abertura da empresa).' : undefined}>{date('dataAdmissao', occ === 'EMPRESARIO' ? 'Sócio desde' : 'Data de admissão')}</Field>
             <Field {...fp('empresaCep')} label="CEP da empresa">{cepInput('empresaCep', 'emp')}</Field>
             <Field {...fp('empresaNumero')} label="Número">{txt('empresaNumero', { maxLength: 12 })}</Field>
             <Field {...fp('empresaLogradouro')} label="Rua / avenida" full>{txt('empresaLogradouro')}</Field>
@@ -361,7 +367,7 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
               {v.bancoNome === 'Outro' && <Field {...fp('bancoTipo')} label="Tipo de conta">{sel('bancoTipo', TIPO_CONTA)}</Field>}
               <Field {...fp('bancoAgencia')} label="Agência" hint="Com dígito, se houver (ex.: 0111-2)">{txt('bancoAgencia', { maxLength: 10, autoComplete: 'off' })}</Field>
               <Field {...fp('bancoConta')} label="Conta" hint="Com dígito (ex.: 109368-1)">{txt('bancoConta', { maxLength: 16, autoComplete: 'off' })}</Field>
-              <Field {...fp('bancoDesde')} label="Cliente desde" hint="Mês e ano de abertura da conta.">{txt('bancoDesde', { type: 'month', max: thisMonth() })}</Field>
+              <Field {...fp('bancoDesde')} label="Cliente desde" hint="Mês e ano de abertura da conta.">{date('bancoDesde', 'Cliente do banco desde', 'month')}</Field>
             </>
           )}
         </fieldset>

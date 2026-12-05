@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom'
 import { CalendarDays, CheckCircle2, HandCoins, MessageCircle, X } from 'lucide-react'
 import { HONEYPOT_STYLE, moneyMask, phoneMask, submitSiteLead, todayIso } from './lead-utils'
 import { photoSrc } from '@/lib/partner-photo'
+import { SiteDateInput } from './SiteDateInput'
 
 type Intent = 'simulacao' | 'interesse' | 'visita'
 export interface LeadVehicle { id: string; title: string; version: string; price: string; image: string | null }
@@ -110,7 +111,7 @@ function Modal({ intent, vehicle, apiUrl, storeName, whatsappHref, privacyHref, 
             {intent === 'visita' && (
               <fieldset>
                 <legend>Melhor dia para a visita</legend>
-                <label>Data *<input name="visitDate" type="date" required min={todayIso()} /></label>
+                <label>Data *<SiteDateInput name="visitDate" required label="Dia da visita" min={todayIso()} max={`${new Date().getFullYear() + 1}-12-31`} /></label>
                 <label>Período<select name="visitPeriod" defaultValue="Manhã"><option>Manhã</option><option>Tarde</option><option>Sábado</option></select></label>
               </fieldset>
             )}

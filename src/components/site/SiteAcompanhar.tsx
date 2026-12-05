@@ -8,6 +8,8 @@
 // =============================================================================
 
 import { useEffect, useState } from 'react'
+import { SiteDateInput } from './SiteDateInput'
+import { todayIsoLocal } from '@/lib/site/date-input-core'
 import { CheckCircle2, Clock, FileUp, Loader2, PartyPopper, Search, ShieldCheck, UserPlus, XCircle } from 'lucide-react'
 
 interface StatusView {
@@ -25,9 +27,7 @@ interface StatusView {
 
 const ETAPAS = ['Análise', 'Pré-aprovado', 'Aprovação', 'Contrato', 'Finalizado']
 const maskCpf = (v: string) => v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')
-const maskData = (v: string) => v.replace(/\D/g, '').slice(0, 8).replace(/(\d{2})(\d)/, '$1/$2').replace(/(\d{2})(\d)/, '$1/$2')
 const maskFone = (v: string) => { const d = v.replace(/\D/g, '').slice(0, 11); return d.length <= 10 ? d.replace(/(\d{2})(\d)/, '($1) $2').replace(/(\d{4})(\d)/, '$1-$2') : d.replace(/(\d{2})(\d)/, '($1) $2').replace(/(\d{5})(\d)/, '$1-$2') }
-const toIso = (br: string) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br); return m ? `${m[3]}-${m[2]}-${m[1]}` : '' }
 
 async function post<T>(url: string, body: unknown): Promise<{ ok: boolean; data?: T; error?: string }> {
   try {
@@ -64,7 +64,7 @@ export function SiteAcompanhar({ site, whatsappHref }: { site: string; whatsappH
     e.preventDefault()
     setErro('')
     if (cpf.replace(/\D/g, '').length !== 11) { setErro('Informe o CPF completo.'); return }
-    const iso = toIso(nasc)
+    const iso = nasc
     if (!iso) { setErro('Informe a data de nascimento (dd/mm/aaaa).'); return }
     setBusy(true)
     const r = await post<{ token: string }>(`/api/site/${encodeURIComponent(site)}/fi/acompanhar`, { cpf, nascimento: iso, website: hp })
@@ -80,7 +80,7 @@ export function SiteAcompanhar({ site, whatsappHref }: { site: string; whatsappH
         <div className="acp-head"><Search size={22} aria-hidden="true" /><div><h2>Acompanhe seu financiamento</h2><p>Digite o CPF e a data de nascimento de quem fez a ficha.</p></div></div>
         <div className="acp-grid">
           <label className="fin-field"><span className="fin-label">CPF</span><input inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} onChange={(e) => setCpf(maskCpf(e.target.value))} /></label>
-          <label className="fin-field"><span className="fin-label">Data de nascimento</span><input inputMode="numeric" autoComplete="bday" placeholder="dd/mm/aaaa" value={nasc} onChange={(e) => setNasc(maskData(e.target.value))} /></label>
+          <div className="fin-field"><label className="fin-label" htmlFor="acp-nasc">Data de nascimento</label><SiteDateInput id="acp-nasc" label="Data de nascimento" autoComplete="bday" value={nasc} onChange={setNasc} min="1900-01-01" max={todayIsoLocal()} openAt={`${new Date().getFullYear() - 30}-01-01`} /></div>
         </div>
         <input className="acp-hp" tabIndex={-1} autoComplete="off" aria-hidden="true" value={hp} onChange={(e) => setHp(e.target.value)} />
         {erro && <p className="form-status error" role="alert">{erro}</p>}

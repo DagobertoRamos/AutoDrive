@@ -18,6 +18,10 @@ import { CheckCircle2, MessageCircle } from 'lucide-react'
 import { Chips, FormCard, Section, onMoney, onPhone } from './SiteFormKit'
 import { maskCPF } from '@/lib/masks'
 import { FinStepper, SiteFichaWizard } from './SiteFichaWizard'
+import { SiteDateInput } from './SiteDateInput'
+
+/** Financiamento só para maiores de 18: último nascimento aceito. */
+const adultMax = () => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 export interface SiteSimResult { status: string; headline: string; detail: string; pending: number; quotes: { bank: string; installments: number; installmentValue: number; rateMonthly: number | null }[] }
 export interface SimVehicle { id: string; label: string; price: number | null; /** Marca, modelo, versão e ano — para a busca. */ search?: string }
@@ -133,7 +137,7 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
           <Section legend="Seus dados">
             <label className="vlead-full">Nome completo *<input name="name" required minLength={5} maxLength={120} autoComplete="name" /></label>
             <label>CPF *<input name="cpf" autoComplete="off" required inputMode="numeric" maxLength={14} placeholder="000.000.000-00" onInput={(e) => { e.currentTarget.value = maskCPF(e.currentTarget.value) }} /></label>
-            <label>Data de nascimento *<input name="birthDate" type="date" required /></label>
+            <label>Data de nascimento *<SiteDateInput name="birthDate" required label="Data de nascimento" autoComplete="bday" min="1900-01-01" max={adultMax()} maxMessage="O financiamento exige maior de 18 anos." openAt={`${new Date().getFullYear() - 30}-01-01`} /></label>
             <label>Celular (WhatsApp) *<input name="phone" required inputMode="tel" autoComplete="tel" maxLength={16} placeholder="(11) 90000-0000" onInput={onPhone} /></label>
             <label>E-mail *<input name="email" type="email" required maxLength={160} autoComplete="email" /></label>
           </Section>
