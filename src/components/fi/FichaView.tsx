@@ -9,11 +9,12 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ChevronDown, ChevronRight, ClipboardCheck, MoreHorizontal, Pencil, RefreshCw, Search, Send, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, Ban, ChevronDown, ChevronRight, ClipboardCheck, CopyPlus, MoreHorizontal, Pencil, RefreshCw, Search, Send, SlidersHorizontal } from 'lucide-react'
 import type { MoneyEntry, ProposalView } from '@/lib/finance/fi/read-model'
 import { HelpHint } from '@/components/ui/help-hint'
 import { Alert, api, brlOrDash, btnPrimary, btnSecondary, dateTimeBR, pct, Section, StatusBadge, toneText } from './ui'
-import { AdjustModal, CancelModal, PortalModal, PreAnalysisModal, RespondModal, SendModal } from './FichaModals'
+import { AdjustModal, PortalModal, PreAnalysisModal, RespondModal, SendModal } from './FichaModals'
+import { CancelModal, RedoModal } from './RedoModals'
 import { useSession } from 'next-auth/react'
 import { CadastroForm, internalEndpoints } from './CadastroForm'
 import { PostApproval } from './PostApproval'
@@ -25,7 +26,7 @@ import { StatusUpdateModal } from './FichaStatus'
 
 
 type Perms = Record<string, boolean>
-type ModalKind = null | 'send' | 'preanalysis' | 'adjust' | 'portal' | 'cancel' | 'complete' | 'operacao' | 'fandi' | 'status' | { respond: string }
+type ModalKind = null | 'send' | 'preanalysis' | 'adjust' | 'portal' | 'cancel' | 'redo' | 'complete' | 'operacao' | 'fandi' | 'status' | { respond: string }
 type Tab = 'historico' | 'cadastro' | 'documentos' | 'detalhes' | 'logs'
 
 export default function FichaView({ id }: { id: string }) {
@@ -78,6 +79,9 @@ export default function FichaView({ id }: { id: string }) {
   const v = view
   const canSend = !!perms.enviarFicha && v.status !== 'CANCELADA' && !v.selectedSubmissionId
   const canEditOp = !!perms.editarFicha && v.status !== 'CANCELADA' && !v.selectedSubmissionId
+  const closed = ['CANCELADA', 'RECUSADA', 'EXPIRADA'].includes(v.status)
+  const canCancel = !!perms.cancelarProposta && !closed && !['PAGO', 'PAGO_PARCIAL'].includes(v.postApproval.funding.status)
+  const canRedo = !!perms.criarFicha && closed && !v.redo.toId
   const hasAttempts = v.banks.length > 0
   const selected = v.banks.find((b) => b.current.id === v.selectedSubmissionId)
   const seeReturn = !!perms.verRetorno
@@ -110,6 +114,7 @@ export default function FichaView({ id }: { id: string }) {
           <StatusBadge meta={v.statusMeta} size="md" />
           {v.status !== 'CANCELADA' && <button className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-bold text-white shadow-md hover:bg-brand-700" onClick={() => setModal('status')} title="Aprovado, reprovado, pendente, falha, dados incompletos…"><ClipboardCheck size={16} />Atualizar status</button>}
           {canEditOp && <button className={btnSecondary} onClick={() => setModal('operacao')}><Pencil size={15} />Editar operação</button>}
+          {canCancel && <button className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50" onClick={() => setModal('cancel')} title="Cancelar esta ficha (e, se quiser, subir outra com os dados do cliente)"><Ban size={15} />Cancelar</button>}
           <div className="relative">
             <button className={btnSecondary} onClick={() => setMenu(!menu)} aria-label="Mais ações" aria-expanded={menu}><MoreHorizontal size={16} /></button>
             {menu && (
@@ -118,13 +123,28 @@ export default function FichaView({ id }: { id: string }) {
                 <button className="block w-full px-3 py-2 text-left hover:bg-gray-50" onClick={() => { setMenu(false); setTab('cadastro'); document.getElementById('fi-abas')?.scrollIntoView({ behavior: 'smooth' }) }}>Editar dados do cliente</button>
                 {perms.acessarDocumentos && v.status !== 'CANCELADA' && <button className="block w-full px-3 py-2 text-left hover:bg-gray-50" onClick={() => { setMenu(false); setModal('portal') }}>Solicitar ao cliente</button>}
                 {canSend && hasAttempts && <button className="block w-full px-3 py-2 text-left hover:bg-gray-50" onClick={() => { setMenu(false); setModal('adjust') }}>Ajustar proposta</button>}
-                {perms.cancelarProposta && v.status !== 'CANCELADA' && v.postApproval.funding.status !== 'PAGO' && <button className="block w-full px-3 py-2 text-left text-red-700 hover:bg-red-50" onClick={() => { setMenu(false); setModal('cancel') }}>Cancelar ficha</button>}
+                {canRedo && <button className="block w-full px-3 py-2 text-left hover:bg-gray-50" onClick={() => { setMenu(false); setModal('redo') }}>Subir nova ficha com este cliente</button>}
+                {canCancel && <button className="block w-full px-3 py-2 text-left text-red-700 hover:bg-red-50" onClick={() => { setMenu(false); setModal('cancel') }}>Cancelar ficha</button>}
                 <button className="block w-full px-3 py-2 text-left hover:bg-gray-50" onClick={() => { setMenu(false); load() }}>Atualizar</button>
               </div>
             )}
           </div>
         </div>
       </header>
+
+      {/* Ficha refeita / encerrada */}
+      {v.redo.fromId && <p className="text-xs text-gray-500">Refeita a partir da ficha <Link className="font-medium text-brand-700 hover:underline" href={`/financiamento/fichas/${v.redo.fromId}`}>{v.redo.fromCode ?? 'anterior'}</Link>.</p>}
+      {closed && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+          <div className="min-w-0 text-sm">
+            <p className="font-semibold text-gray-900">{v.status === 'CANCELADA' ? 'Ficha cancelada' : v.status === 'RECUSADA' ? 'Ficha recusada' : 'Ficha vencida'}{v.cancelReason ? <span className="font-normal text-gray-600"> — {v.cancelReason}</span> : null}</p>
+            {v.redo.toId
+              ? <p className="text-gray-600">Nova ficha: <Link className="font-medium text-brand-700 hover:underline" href={`/financiamento/fichas/${v.redo.toId}`}>{v.redo.toCode ?? 'abrir'}</Link></p>
+              : <p className="text-gray-600">Os dados do cliente continuam salvos para uma nova ficha.</p>}
+          </div>
+          {canRedo && <button className={btnPrimary} onClick={() => setModal('redo')}><CopyPlus size={15} />Subir nova ficha com este cliente</button>}
+        </div>
+      )}
 
       {/* Acompanhamento do cliente (arrastar para mudar a etapa) */}
       <TrackerBar proposalId={v.id} tracker={v.tracker} canEdit={!!perms.editarFicha} onChanged={load} />
@@ -209,7 +229,7 @@ export default function FichaView({ id }: { id: string }) {
               </table>
             </div>
           )}
-          {v.missing.common.length > 0 && !hasAttempts && <p className="mt-3 text-sm text-amber-800">Faltam {v.missing.common.length} informações para enviar. <button className="font-medium underline" onClick={() => setModal('complete')}>Completar ficha</button></p>}
+          {v.missing.common.length > 0 && !hasAttempts && !closed && <p className="mt-3 text-sm text-amber-800">Faltam {v.missing.common.length} informações para enviar. <button className="font-medium underline" onClick={() => setModal('complete')}>Completar ficha</button></p>}
         </Section>
       </div>
 
@@ -250,6 +270,7 @@ export default function FichaView({ id }: { id: string }) {
       {modal === 'adjust' && <AdjustModal view={v} onClose={() => setModal(null)} onDone={load} />}
       {modal === 'portal' && <PortalModal view={v} onClose={() => setModal(null)} onDone={load} />}
       {modal === 'cancel' && <CancelModal view={v} onClose={() => setModal(null)} onDone={load} />}
+      {modal === 'redo' && <RedoModal view={v} onClose={() => setModal(null)} />}
       {modal === 'operacao' && <EditOperationModal view={v} onClose={() => setModal(null)} onDone={load} />}
       {modal === 'status' && <StatusUpdateModal view={v} onClose={() => setModal(null)} onDone={load} />}
       {modal === 'fandi' && <FandiDispatchModal view={v} onClose={() => setModal(null)} onDone={load} />}

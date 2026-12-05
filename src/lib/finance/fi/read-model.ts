@@ -19,6 +19,7 @@ import { resolveBank } from './gateway/resolve'
 import { CONNECTION_META } from './gateway/registry'
 import { formalizationLinkOf } from './bank-actions'
 import { trackerViewOf } from './tracker'
+import { redoLinkOf } from './redo'
 
 const num = (v: unknown): number | null => (v == null ? null : Number(v))
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null)
@@ -197,6 +198,9 @@ export async function buildProposalView(proposalId: string, perms: Perms) {
     },
     money,
     tracker: (() => { const t = trackerViewOf(p); return { ...t, customerEmail: t.customerEmail && !perms.acessarDocumentos ? t.customerEmail.replace(/^(.).*(@.*)$/, '$1***$2') : t.customerEmail } })(),
+    /** Ficha refeita: de onde veio / para onde foi (botão "Subir nova ficha com este cliente"). */
+    redo: redoLinkOf(p.originMeta),
+    cancelReason: p.status === 'CANCELADA' ? (events.find((e) => e.type === 'STATUS_CHANGE' && e.status === 'CANCELADA' && !e.submissionId)?.message?.replace(/^Ficha cancelada:\s*/, '') ?? null) : null,
     portal: { active: !!(p.portalTokenHash && p.portalTokenExpiresAt && p.portalTokenExpiresAt > new Date()), expiresAt: iso(p.portalTokenExpiresAt) },
   }
 }

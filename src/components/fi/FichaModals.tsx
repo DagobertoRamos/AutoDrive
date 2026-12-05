@@ -9,7 +9,7 @@ import type { ProposalView } from '@/lib/finance/fi/read-model'
 import { FieldLabel } from '@/components/ui/field'
 import { HelpHint } from '@/components/ui/help-hint'
 import { MoneyInput } from '@/components/ui/money-input'
-import { Alert, api, brlOrDash, btnDanger, btnPrimary, btnSecondary, inputClass, Modal, newIdempotencyKey, StatusBadge } from './ui'
+import { Alert, api, brlOrDash, btnPrimary, btnSecondary, inputClass, Modal, newIdempotencyKey, StatusBadge } from './ui'
 import { FieldsForm } from './FieldsForm'
 import { PersonPicker } from './NewProposalModal'
 
@@ -273,28 +273,6 @@ export function PortalModal({ view, onClose, onDone }: { view: View; onClose: ()
           </div>
         )}
       </div>
-    </Modal>
-  )
-}
-
-// ── Cancelar ficha ────────────────────────────────────────────────────────────
-export function CancelModal({ view, onClose, onDone }: { view: View; onClose: () => void; onDone: () => void }) {
-  const [reason, setReason] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const save = async () => {
-    if (reason.trim().length < 3) { setError('Informe o motivo.'); return }
-    setBusy(true); setError(null)
-    const r = await api(`/api/financing/proposals/${view.id}/cancel`, { method: 'POST', body: { reason } })
-    setBusy(false)
-    if (!r.ok) { setError(r.error); return }
-    onDone(); onClose()
-  }
-  return (
-    <Modal title="Cancelar ficha" onClose={onClose} footer={<><button className={btnSecondary} onClick={onClose}>Voltar</button><button className={btnDanger} onClick={save} disabled={busy}>{busy ? 'Cancelando…' : 'Cancelar ficha'}</button></>}>
-      <FieldLabel required>Motivo</FieldLabel>
-      <input className={inputClass} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
-      {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
     </Modal>
   )
 }
