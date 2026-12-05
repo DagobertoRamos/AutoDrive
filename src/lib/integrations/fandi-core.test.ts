@@ -17,10 +17,9 @@ describe('fandi-core', () => {
     const f = toFandiFicha({ escolaridade: 'SUPERIOR', estadoCivil: 'SEPARADO', tipoResidencia: 'ALUGADA', tempoResidenciaMeses: 30, nacionalidade: 'Brasileira', rgOrgao: 'SSP/SP' })
     expect(f.escolaridade).toBe('ENSINO SUPERIOR COMPLETO')
     expect(f.estadoCivil).toBe('SEPARADO JUDICIALMENTE')
-    expect(f.tipoResidencia).toBe('TERCEIROS')
+    expect(f.tipoResidencia).toBe('PRÓPRIA') // fixo (regra do Beto, 05/12/2026)
     expect(f.nacionalidade).toBe('Brasil')
     expect(f.rgOrgao).toBe('SSP')
-    expect(f.padroes).not.toContain('tipo de residência (PRÓPRIA)')
     expect(fandiDesde(30, new Date('2026-12-03T12:00:00Z'))).toBe('01/06/2024')
     expect(fandiTipoImovel('BL 2 APTO 31')).toBe('APARTAMENTO')
     expect(fandiTipoImovel('fundos')).toBe('CASA')
@@ -62,8 +61,20 @@ describe('fandi-core', () => {
       mae: 'DIVINA RAMOS DA ROCHA', pai: 'JOSE ADAO DA ROCHA', rg: '34003452', cep: '06420-130', numero: '2245', complemento: 'T5 APTO 145', sexo: 'Masculino',
       tipoResidencia: 'PRÓPRIA', tipoImovel: 'CASA', valorImovel: '700.000,00', residenteDesde: '01/01/2010', nacionalidade: 'Brasil',
     })
-    expect(f.faltando).toEqual(['escolaridade', 'cidade de nascimento', 'UF de nascimento', 'órgão emissor', 'UF do RG', 'emissão do RG', 'estado civil', 'renda', 'ocupação', 'ramo de atividade', 'referência pessoal', 'referência bancária'])
-    expect(f.padroes).toEqual(['tipo de residência (PRÓPRIA)', 'no imóvel desde (01/01/2010)'])
+    expect(f.faltando).toEqual(['escolaridade', 'órgão emissor', 'UF do RG', 'emissão do RG', 'estado civil', 'renda', 'ocupação', 'ramo de atividade'])
+    expect(f.padroes).toEqual([])
+  })
+
+  it('dados fixos: sempre os mesmos, mesmo com a ficha preenchida', () => {
+    const f = toFandiFicha({
+      nacionalidade: 'Portuguesa', naturalidade: 'Recife', naturalidadeUf: 'PE', tipoResidencia: 'ALUGADA', tempoResidenciaMeses: 12, pep: 'SIM',
+      referencias: [{ nome: 'Fulano', telefone: '11999998888', relacao: 'irmão' }], referenciasBancarias: [{ banco: 'Itaú', agencia: '1234', conta: '9-9' }],
+    })
+    expect(f).toMatchObject({
+      nacionalidade: 'Brasil', naturalidade: 'SÃO PAULO', naturalidadeUf: 'SP', tipoResidencia: 'PRÓPRIA', tipoImovel: 'CASA', residenteDesde: '01/01/2010', pep: 'NAO', possuiCnh: 'SIM',
+      referencias: [{ nome: 'ALAIDE SOUZA', telefone: '(11) 97022-5689', relacao: 'AMIGO' }],
+      bancos: [{ banco: 'C6', tipoConta: 'Corrente', agencia: '1111', agenciaDigito: '0', conta: '111111', contaDigito: '1', desde: '01/01/2020' }],
+    })
   })
 
   it('proponente do Prisma', () => {

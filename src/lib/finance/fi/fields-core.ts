@@ -130,13 +130,14 @@ export const SIMULATION_REQUIRED: Record<PersonType, string[]> = {
 /** Base da ficha completa — exigida para enviar a QUALQUER banco. */
 export const COMMON_REQUIRED: Record<PersonType, string[]> = {
   PF: [
-    'nomeCompleto', 'cpf', 'dataNascimento', 'sexo', 'estadoCivil', 'nacionalidade', 'naturalidade', 'naturalidadeUf', 'escolaridade', 'pep',
+    // Nacionalidade/naturalidade, PEP, residência (tipo e tempo) e referências
+    // pessoal/bancária saíram da base (regra do Beto, 05/12/2026): no FANDI vão
+    // sempre com valores fixos (FANDI_FIXOS); BV/PAN continuam pedindo os seus.
+    'nomeCompleto', 'cpf', 'dataNascimento', 'sexo', 'estadoCivil', 'escolaridade',
     'rg', 'rgOrgao', 'rgUf', 'rgDataEmissao', 'nomeMae', 'nomePai',
     'celular', 'email',
-    'cep', 'logradouro', 'numero', 'bairro', 'cidade', 'estado', 'tipoResidencia', 'tempoResidenciaMeses',
+    'cep', 'logradouro', 'numero', 'bairro', 'cidade', 'estado',
     'occupation', 'profissao', 'atividade', 'renda',
-    // Exigidos no FANDI (Renda e Referências).
-    'referencias', 'referenciasBancarias',
   ],
   PJ: [
     'razaoSocial', 'cnpj', 'dataFundacao', 'naturezaJuridica', 'atividade', 'faturamentoMensal', 'faturamentoAnual',

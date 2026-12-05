@@ -1,15 +1,15 @@
 'use client'
 
 // =============================================================================
-// Ficha cadastral do site, em etapas — exatamente o que o FANDI pede na análise:
-//   1) Dados pessoais: sexo, estado civil, escolaridade, naturalidade, PEP,
-//      documento (RG, órgão, UF, emissão), filiação e cônjuge (se casado).
-//   2) Endereço: CEP (busca automática), número, complemento, tipo de
-//      residência e "mora aqui desde".
+// Ficha cadastral do site, em etapas — o que o FANDI ainda usa na análise:
+//   1) Dados pessoais: sexo, estado civil, escolaridade, documento (RG, órgão,
+//      UF, emissão), filiação e cônjuge (se casado).
+//   2) Endereço: CEP (busca automática), número e complemento.
 //   3) Ocupação e renda: vínculo, profissão, ramo de atividade, renda e a
 //      empresa (nome, telefone, admissão e endereço) quando é assalariado/empresário.
-//   4) Referências: uma pessoal (nome, telefone, amigo/parente) e uma bancária
-//      (banco, tipo de conta, agência, conta, cliente desde).
+// Regra do Beto (05/12/2026): CNH, nacionalidade/naturalidade, PEP, residência
+// e referências pessoal/bancária saíram do formulário — a extensão lança no
+// FANDI sempre os mesmos valores fixos (FANDI_FIXOS em fandi-core.ts).
 // Cada etapa é salva pelo link seguro (só completa o que está vazio; o que o
 // cliente já informou antes aparece como "já informado"). Com tudo preenchido,
 // a loja confere no F&I e dispara a análise no FANDI pela extensão.
@@ -26,7 +26,6 @@ type V = Record<string, string>
 
 const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO']
 const ORGAOS = ['SSP', 'DETRAN', 'PC', 'IIRGD', 'IFP', 'SDS', 'SESP', 'SEJUSP', 'DPF', 'MEX', 'OAB', 'CREA', 'CRM', 'OUTRO']
-const BANCOS = ['Banco do Brasil', 'Bradesco', 'Itaú', 'Santander', 'Caixa Econômica Federal', 'Nubank', 'Inter', 'C6 Bank', 'BTG Pactual', 'Sicoob', 'Sicredi', 'Banrisul', 'Mercado Pago', 'PicPay', 'PagBank', 'Safra', 'Original', 'Outro']
 const RAMOS = ['Comércio', 'Indústria', 'Prestação de serviços', 'Agropecuária', 'Serviço público']
 const PAI_ND = 'NÃO DECLARADO'
 const COM_CONJUGE = ['CASADO', 'UNIAO_ESTAVEL']
@@ -35,23 +34,13 @@ const opt = (pairs: [string, string][]) => pairs.map(([value, label]) => ({ valu
 const SEXO = opt([['M', 'Masculino'], ['F', 'Feminino']])
 const ESTADO_CIVIL = opt([['SOLTEIRO', 'Solteiro(a)'], ['CASADO', 'Casado(a)'], ['UNIAO_ESTAVEL', 'União estável'], ['DIVORCIADO', 'Divorciado(a)'], ['SEPARADO', 'Separado(a)'], ['VIUVO', 'Viúvo(a)']])
 const ESCOLARIDADE = opt([['FUNDAMENTAL', 'Ensino fundamental'], ['MEDIO', 'Ensino médio'], ['SUPERIOR_INCOMPLETO', 'Superior incompleto'], ['SUPERIOR', 'Superior completo'], ['POS', 'Pós-graduação']])
-const RESIDENCIA = opt([['PROPRIA', 'Própria quitada'], ['FINANCIADA', 'Própria financiada'], ['ALUGADA', 'Alugada'], ['FAMILIAR', 'Mora com a família']])
 const OCUPACAO = opt([['CLT', 'Assalariado (CLT ou servidor)'], ['AUTONOMO', 'Autônomo / profissional liberal'], ['EMPRESARIO', 'Empresário / sócio'], ['APOSENTADO_PENSIONISTA', 'Aposentado / pensionista']])
-const TIPO_CONTA = opt([['CORRENTE', 'Corrente'], ['POUPANCA', 'Poupança'], ['SALARIO', 'Salário']])
 
-export const FICHA_STEPS = ['Dados pessoais', 'Endereço', 'Ocupação e renda', 'Referências'] as const
+export const FICHA_STEPS = ['Dados pessoais', 'Endereço', 'Ocupação e renda'] as const
 
 const digits = (s: string) => s.replace(/\D/g, '')
 const maskCnpj = (s: string) => { const d = digits(s).slice(0, 14); return d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2') }
 const toNumber = (s: string) => Number(s.replace(/[^\d,]/g, '').replace(',', '.')) || 0
-/** "2019-05" (input month) → meses até hoje. */
-function monthsSince(ym: string): number | null {
-  const m = /^(\d{4})-(\d{2})$/.exec(ym); if (!m) return null
-  const now = new Date()
-  const n = (now.getFullYear() - Number(m[1])) * 12 + (now.getMonth() + 1 - Number(m[2]))
-  return n >= 0 ? n : null
-}
-const ymToBr = (ym: string) => { const m = /^(\d{4})-(\d{2})$/.exec(ym); return m ? `${m[2]}/${m[1]}` : '' }
 const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
 const today = () => new Date().toISOString().slice(0, 10)
 
@@ -69,7 +58,7 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
   const [loading, setLoading] = useState(true)
   const [fatal, setFatal] = useState('')
   const [locked, setLocked] = useState<Set<string>>(new Set())
-  const [v, setV] = useState<V>({ nacionalidade: 'Brasileira', pep: 'NAO', refRelacao: 'AMIGO', bancoTipo: 'CORRENTE' })
+  const [v, setV] = useState<V>({})
   const [step, setStep] = useState(0)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
@@ -129,25 +118,17 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
 
   // ── O que cada etapa exige (o mesmo que o FANDI) ─────────────────────────────
   const required = (i: number): string[] => {
-    if (i === 0) return ['sexo', 'possuiCnh', 'estadoCivil', 'escolaridade', 'naturalidade', 'naturalidadeUf', 'rg', 'rgOrgao', 'rgUf', 'rgDataEmissao', 'nomeMae', 'nomePai', ...(casado ? ['conjugeNome', 'conjugeCpf', 'conjugeDataNascimento'] : [])]
-    if (i === 1) return ['cep', 'logradouro', 'numero', 'bairro', 'cidade', 'estado', 'tipoResidencia', 'moraDesde', ...(['ALUGADA', 'FINANCIADA'].includes(v.tipoResidencia ?? '') ? ['valorAluguel'] : [])]
-    if (i === 2) {
-      const base = ['occupation', 'profissao', 'atividade', 'renda']
-      if (occ === 'APOSENTADO_PENSIONISTA') base.push('numeroBeneficio')
-      if (comEmpresa) base.push('empresaNome', 'empresaTelefone', 'empresaCep', 'empresaLogradouro', 'empresaNumero', 'empresaBairro', 'empresaCidade', 'empresaEstado')
-      if (occ === 'CLT') base.push('dataAdmissao')
-      if (occ === 'EMPRESARIO') base.push('empresaCnpj', 'participacaoEmpresa', 'dataAdmissao')
-      return base
-    }
-    return [
-      ...(has('referencias') ? [] : ['refNome', 'refTelefone', 'refRelacao']),
-      ...(has('referenciasBancarias') ? [] : ['bancoNome', 'bancoTipo', 'bancoAgencia', 'bancoConta', 'bancoDesde']),
-    ]
+    if (i === 0) return ['sexo', 'estadoCivil', 'escolaridade', 'rg', 'rgOrgao', 'rgUf', 'rgDataEmissao', 'nomeMae', 'nomePai', ...(casado ? ['conjugeNome', 'conjugeCpf', 'conjugeDataNascimento'] : [])]
+    if (i === 1) return ['cep', 'logradouro', 'numero', 'bairro', 'cidade', 'estado']
+    const base = ['occupation', 'profissao', 'atividade', 'renda']
+    if (occ === 'APOSENTADO_PENSIONISTA') base.push('numeroBeneficio')
+    if (comEmpresa) base.push('empresaNome', 'empresaTelefone', 'empresaCep', 'empresaLogradouro', 'empresaNumero', 'empresaBairro', 'empresaCidade', 'empresaEstado')
+    if (occ === 'CLT') base.push('dataAdmissao')
+    if (occ === 'EMPRESARIO') base.push('empresaCnpj', 'participacaoEmpresa', 'dataAdmissao')
+    return base
   }
 
-  /** Campo da etapa → chave da ficha (o que vai para o servidor). */
-  const LOCK_OF: Record<string, string> = { moraDesde: 'tempoResidenciaMeses' }
-  const isLocked = (k: string) => has(LOCK_OF[k] ?? k)
+  const isLocked = (k: string) => has(k)
 
   const validate = (i: number): Record<string, string> => {
     const e: Record<string, string> = {}
@@ -156,14 +137,13 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
     const fone = (k: string) => { if (v[k] && !isLocked(k) && digits(v[k]).length < 10) e[k] = 'Telefone com DDD' }
     const cep = (k: string) => { if (v[k] && !isLocked(k) && digits(v[k]).length !== 8) e[k] = 'CEP com 8 números' }
     if (i === 0) { cpfOk('conjugeCpf'); if (v.rgDataEmissao && v.rgDataEmissao > today()) e.rgDataEmissao = 'Data no futuro' }
-    if (i === 1) { cep('cep'); if (v.moraDesde && v.moraDesde > thisMonth()) e.moraDesde = 'Data no futuro' }
+    if (i === 1) cep('cep')
     if (i === 2) {
       fone('empresaTelefone'); cep('empresaCep')
       if (v.renda && !isLocked('renda') && toNumber(v.renda) <= 0) e.renda = 'Informe a renda mensal'
       if (v.dataAdmissao && v.dataAdmissao > today()) e.dataAdmissao = 'Data no futuro'
       if (v.empresaCnpj && !isLocked('empresaCnpj') && digits(v.empresaCnpj).length !== 14) e.empresaCnpj = 'CNPJ com 14 números'
     }
-    if (i === 3) { fone('refTelefone'); if (v.bancoDesde && v.bancoDesde > thisMonth()) e.bancoDesde = 'Data no futuro' }
     return e
   }
 
@@ -171,16 +151,12 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
     const out: Record<string, unknown> = {}
     const put = (k: string, x: unknown) => { if (!locked.has(k) && x !== '' && x != null) out[k] = x }
     if (i === 0) {
-      put('possuiCnh', v.possuiCnh)
-      for (const k of ['sexo', 'estadoCivil', 'escolaridade', 'naturalidade', 'naturalidadeUf', 'pep', 'rgOrgao', 'rgUf', 'rgDataEmissao', 'nomeMae', 'nomePai']) put(k, v[k]?.trim())
-      put('nacionalidade', v.nacionalidade?.trim() || 'Brasileira')
+      for (const k of ['sexo', 'estadoCivil', 'escolaridade', 'rgOrgao', 'rgUf', 'rgDataEmissao', 'nomeMae', 'nomePai']) put(k, v[k]?.trim())
       put('rg', v.rg?.trim().toUpperCase())
       if (casado) { put('conjugeNome', v.conjugeNome?.trim()); put('conjugeCpf', digits(v.conjugeCpf ?? '')); put('conjugeDataNascimento', v.conjugeDataNascimento) }
     } else if (i === 1) {
-      put('cep', digits(v.cep ?? '')); for (const k of ['logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'estado', 'tipoResidencia']) put(k, v[k]?.trim())
-      put('tempoResidenciaMeses', monthsSince(v.moraDesde ?? ''))
-      if (['ALUGADA', 'FINANCIADA'].includes(v.tipoResidencia ?? '')) put('valorAluguel', toNumber(v.valorAluguel ?? ''))
-    } else if (i === 2) {
+      put('cep', digits(v.cep ?? '')); for (const k of ['logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'estado']) put(k, v[k]?.trim())
+    } else {
       put('occupation', occ); put('profissao', v.profissao?.trim()); put('atividade', v.atividade); put('renda', toNumber(v.renda ?? ''))
       if (occ === 'CLT' || occ === 'AUTONOMO') put('cargo', v.profissao?.trim())
       if (occ === 'APOSENTADO_PENSIONISTA') put('numeroBeneficio', v.numeroBeneficio?.trim())
@@ -190,19 +166,12 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
       }
       if (occ === 'CLT') put('dataAdmissao', v.dataAdmissao)
       if (occ === 'EMPRESARIO') { put('empresaCnpj', digits(v.empresaCnpj ?? '')); put('participacaoEmpresa', v.participacaoEmpresa); put('dataAdmissao', v.dataAdmissao) }
-    } else {
-      const refs = [{ nome: v.refNome, telefone: digits(v.refTelefone ?? ''), relacao: v.refRelacao === 'PARENTE' ? 'Parente' : 'Amigo' }]
-      if (v.ref2Nome?.trim() && digits(v.ref2Telefone ?? '').length >= 10) refs.push({ nome: v.ref2Nome, telefone: digits(v.ref2Telefone ?? ''), relacao: v.ref2Relacao === 'PARENTE' ? 'Parente' : 'Amigo' })
-      if (!has('referencias')) put('referencias', refs.filter((r) => r.nome?.trim()))
-      const banco = v.bancoNome === 'Outro' ? v.bancoOutro?.trim() : v.bancoNome
-      if (!has('referenciasBancarias')) put('referenciasBancarias', [{ banco, tipo: v.bancoTipo, agencia: v.bancoAgencia?.trim(), conta: v.bancoConta?.trim(), desde: ymToBr(v.bancoDesde ?? '') }])
     }
     return out
   }
 
   const next = async () => {
     const e = validate(step)
-    if (step === 3 && v.bancoNome === 'Outro' && !v.bancoOutro?.trim() && !has('referenciasBancarias')) e.bancoOutro = 'Informe o banco'
     setErrors(e)
     if (Object.keys(e).length) { setMsg('Preencha os campos destacados.'); focusFirst(Object.keys(e)[0]); return }
     const fields = payload(step)
@@ -211,9 +180,7 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
       const r = await call(api, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) })
       setSaving(false)
       if (!r.ok) {
-        const fe = (r.json?.fieldErrors ?? {}) as Record<string, string>
-        const back: Record<string, string> = { tempoResidenciaMeses: 'moraDesde' }
-        setErrors(Object.fromEntries(Object.entries(fe).map(([k, m]) => [back[k] ?? k, m])))
+        setErrors((r.json?.fieldErrors ?? {}) as Record<string, string>)
         setMsg(r.json?.error ?? 'Não foi possível salvar agora. Tente de novo.')
         return
       }
@@ -266,13 +233,8 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
       <>
         <fieldset><legend>Sobre você</legend>
           <Field {...fp('sexo')} label="Sexo">{chips('sexo', SEXO)}</Field>
-          <Field {...fp('possuiCnh')} label="Possui CNH (carteira de motorista)?">{chips('possuiCnh', opt([['SIM', 'Sim'], ['NAO', 'Não']]))}</Field>
           <Field {...fp('estadoCivil')} label="Estado civil">{sel('estadoCivil', ESTADO_CIVIL)}</Field>
           <Field {...fp('escolaridade')} label="Escolaridade">{sel('escolaridade', ESCOLARIDADE)}</Field>
-          <Field {...fp('nacionalidade')} label="Nacionalidade">{txt('nacionalidade')}</Field>
-          <Field {...fp('naturalidade')} label="Cidade onde nasceu">{txt('naturalidade', { autoComplete: 'off' })}</Field>
-          <Field {...fp('naturalidadeUf')} label="UF onde nasceu">{uf('naturalidadeUf')}</Field>
-          <Field {...fp('pep')} label="Pessoa politicamente exposta?" full hint="Quem exerce ou exerceu cargo público relevante nos últimos 5 anos, ou é parente próximo de quem exerce.">{chips('pep', opt([['NAO', 'Não'], ['SIM', 'Sim']]))}</Field>
         </fieldset>
         <fieldset><legend>Documento de identidade (RG)</legend>
           <Field {...fp('rg')} label="Número do RG">{txt('rg', { autoComplete: 'off', maxLength: 20 })}</Field>
@@ -307,14 +269,9 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
           <Field {...fp('cidade')} label="Cidade">{txt('cidade')}</Field>
           <Field {...fp('estado')} label="UF">{uf('estado')}</Field>
         </fieldset>
-        <fieldset><legend>Sua residência</legend>
-          <Field {...fp('tipoResidencia')} label="A residência é" full>{chips('tipoResidencia', RESIDENCIA)}</Field>
-          <Field {...fp('moraDesde')} label="Mora aqui desde" hint="Mês e ano.">{date('moraDesde', 'Mora aqui desde', 'month')}</Field>
-          {['ALUGADA', 'FINANCIADA'].includes(v.tipoResidencia ?? '') && <Field {...fp('valorAluguel')} label={v.tipoResidencia === 'ALUGADA' ? 'Valor do aluguel' : 'Valor da prestação'}>{money('valorAluguel')}</Field>}
-        </fieldset>
       </>
     )
-    if (step === 2) return (
+    return (
       <>
         <fieldset><legend>Ocupação</legend>
           <Field {...fp('occupation')} label="Você é" full>{chips('occupation', OCUPACAO)}</Field>
@@ -339,38 +296,6 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
             <Field {...fp('empresaEstado')} label="UF">{uf('empresaEstado')}</Field>
           </fieldset>
         )}
-      </>
-    )
-    return (
-      <>
-        <fieldset><legend>Referência pessoal</legend>
-          {has('referencias') ? <Field {...fp('referencias')} label="Referências pessoais" full><span /></Field> : (
-            <>
-              <Field {...fp('refNome')} label="Nome completo" full>{txt('refNome', { autoComplete: 'off' })}</Field>
-              <Field {...fp('refTelefone')} label="Telefone">{phone('refTelefone')}</Field>
-              <Field {...fp('refRelacao')} label="Relação">{chips('refRelacao', opt([['AMIGO', 'Amigo'], ['PARENTE', 'Parente']]))}</Field>
-              <details className="vlead-full fin-more"><summary>Adicionar outra referência (opcional)</summary>
-                <div className="fin-more-grid">
-                  <label>Nome<input value={v.ref2Nome ?? ''} onChange={(e) => set('ref2Nome', e.target.value)} maxLength={120} /></label>
-                  <label>Telefone<input inputMode="tel" value={maskPhone(v.ref2Telefone ?? '')} onChange={(e) => set('ref2Telefone', digits(e.target.value).slice(0, 11))} /></label>
-                  <label>Relação<select value={v.ref2Relacao ?? 'AMIGO'} onChange={(e) => set('ref2Relacao', e.target.value)}><option value="AMIGO">Amigo</option><option value="PARENTE">Parente</option></select></label>
-                </div>
-              </details>
-            </>
-          )}
-        </fieldset>
-        <fieldset><legend>Referência bancária</legend>
-          {has('referenciasBancarias') ? <Field {...fp('referenciasBancarias')} label="Conta bancária" full><span /></Field> : (
-            <>
-              <Field {...fp('bancoNome')} label="Banco">{sel('bancoNome', BANCOS.map((b) => ({ value: b, label: b })))}</Field>
-              {v.bancoNome === 'Outro' ? <Field {...fp('bancoOutro')} label="Qual banco?">{txt('bancoOutro')}</Field> : <Field {...fp('bancoTipo')} label="Tipo de conta">{sel('bancoTipo', TIPO_CONTA)}</Field>}
-              {v.bancoNome === 'Outro' && <Field {...fp('bancoTipo')} label="Tipo de conta">{sel('bancoTipo', TIPO_CONTA)}</Field>}
-              <Field {...fp('bancoAgencia')} label="Agência" hint="Com dígito, se houver (ex.: 0111-2)">{txt('bancoAgencia', { maxLength: 10, autoComplete: 'off' })}</Field>
-              <Field {...fp('bancoConta')} label="Conta" hint="Com dígito (ex.: 109368-1)">{txt('bancoConta', { maxLength: 16, autoComplete: 'off' })}</Field>
-              <Field {...fp('bancoDesde')} label="Cliente desde" hint="Mês e ano de abertura da conta.">{date('bancoDesde', 'Cliente do banco desde', 'month')}</Field>
-            </>
-          )}
-        </fieldset>
         <p className="fin-secure"><ShieldCheck size={16} aria-hidden="true" />Seus dados vão só para a análise de crédito, com a sua autorização de consulta ao SCR.</p>
       </>
     )

@@ -4,6 +4,10 @@
 // Regras do Beto (03/12/2026): departamento sempre SEMINOVOS; residência
 // própria, valor 700.000, reside desde 01/01/2010, tipo CASA; complemento sempre
 // preenchido ("CS" quando não informado).
+// Regra do Beto (05/12/2026): os dados que os bancos não usam mais saíram do
+// formulário do site e vão SEMPRE com os valores fixos de FANDI_FIXOS
+// (referência bancária, nacionalidade/naturalidade, imóvel, PEP, referência
+// pessoal e CNH) — vale para toda ficha, mesmo a que já tinha esses dados.
 // =============================================================================
 
 export const FANDI_DEFAULTS = {
@@ -13,6 +17,20 @@ export const FANDI_DEFAULTS = {
   residenteDesde: '01/01/2010',
   complementoVazio: 'CS',
 } as const
+
+/** Valores fixos que a extensão SEMPRE lança no FANDI (regra do Beto, 05/12/2026). */
+export const FANDI_FIXOS = {
+  nacionalidade: 'Brasil',
+  naturalidade: 'SÃO PAULO',
+  naturalidadeUf: 'SP',
+  tipoResidencia: 'PRÓPRIA',
+  tipoImovel: 'CASA',
+  residenteDesde: '01/01/2010',
+  pep: 'NAO' as const,
+  possuiCnh: 'SIM' as const,
+  referencias: [{ nome: 'ALAIDE SOUZA', telefone: '(11) 97022-5689', relacao: 'AMIGO' }],
+  bancos: [{ banco: 'C6', tipoConta: 'Corrente', agencia: '1111', agenciaDigito: '0', conta: '111111', contaDigito: '1', desde: '01/01/2020' }],
+}
 
 export interface FandiFicha {
   /** Identificação da ficha no AutoDrive (FI-2026-000123) — só para o painel. */
@@ -195,11 +213,6 @@ const ESCOLARIDADE: Record<string, string> = {
   FUNDAMENTAL: 'ENSINO FUNDAMENTAL', MEDIO: 'ENSINO MÉDIO', SUPERIOR_INCOMPLETO: 'ENSINO SUPERIOR INCOMPLETO', SUPERIOR: 'ENSINO SUPERIOR COMPLETO', POS: 'PÓS-GRADUAÇÃO',
 }
 
-/** Tipo de residência do AutoDrive → FANDI (PRÓPRIA | TERCEIROS | PARENTES). */
-const RESIDENCIA: Record<string, string> = {
-  PROPRIA: 'PRÓPRIA', FINANCIADA: 'PRÓPRIA', ALUGADA: 'TERCEIROS', FAMILIAR: 'PARENTES', FUNCIONAL: 'TERCEIROS', OUTRA: 'TERCEIROS',
-}
-
 /** Tipo de imóvel (FANDI): apartamento quando o complemento indica, senão casa. */
 export function fandiTipoImovel(complemento: unknown): 'APARTAMENTO' | 'CASA' {
   return /\b(AP|APTO|APT|APARTAMENTO|BL|BLOCO|TORRE|T\d+)\b/i.test(String(complemento ?? '')) ? 'APARTAMENTO' : 'CASA'
@@ -224,7 +237,6 @@ const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toUpperCas
 
 /** Proponente (linha do Prisma ou objeto equivalente) → ficha do FANDI. */
 export function toFandiFicha(p: Record<string, unknown>, codigo: string | null = null): FandiFicha {
-  const refs = Array.isArray(p.referencias) ? (p.referencias as Record<string, unknown>[]) : []
   const f: FandiFicha = {
     codigo,
     cpf: fmtCpf(p.cpf),
@@ -241,10 +253,9 @@ export function toFandiFicha(p: Record<string, unknown>, codigo: string | null =
     rgEmissao: fmtData(p.rgDataEmissao ?? p.rgEmissao),
     estadoCivil: ESTADO_CIVIL[fold(clean(p.estadoCivil))] ?? upper(p.estadoCivil),
     escolaridade: ESCOLARIDADE[fold(clean(p.escolaridade))] ?? upper(p.escolaridade),
-    // O FANDI lista países: brasileiro(a) → Brasil.
-    nacionalidade: !clean(p.nacionalidade) || /^BRASIL/i.test(clean(p.nacionalidade)) ? 'Brasil' : clean(p.nacionalidade),
-    naturalidade: upper(p.naturalidade),
-    naturalidadeUf: upper(p.naturalidadeUf),
+    nacionalidade: FANDI_FIXOS.nacionalidade,
+    naturalidade: FANDI_FIXOS.naturalidade,
+    naturalidadeUf: FANDI_FIXOS.naturalidadeUf,
     cep: fmtCep(p.cep),
     logradouro: upper(p.logradouro),
     numero: clean(p.numero).toUpperCase() || 'SN',
@@ -252,15 +263,15 @@ export function toFandiFicha(p: Record<string, unknown>, codigo: string | null =
     bairro: upper(p.bairro),
     cidade: upper(p.cidade),
     uf: upper(p.estado ?? p.uf),
-    // O que o cliente informou; a regra padrão só entra quando a ficha não tem o dado.
-    tipoResidencia: RESIDENCIA[fold(clean(p.tipoResidencia))] ?? FANDI_DEFAULTS.tipoResidencia,
-    tipoImovel: 'CASA', // regra do Beto (03/12/2026)
+    tipoResidencia: FANDI_FIXOS.tipoResidencia,
+    tipoImovel: FANDI_FIXOS.tipoImovel,
     valorImovel: FANDI_DEFAULTS.valorImovel,
-    residenteDesde: fmtData(p.residenteDesde) || fandiDesde(p.tempoResidenciaMeses) || FANDI_DEFAULTS.residenteDesde,
+    residenteDesde: FANDI_FIXOS.residenteDesde,
     padroes: [],
     ocupacao: OCUPACAO[fold(clean(p.occupation ?? p.ocupacao))] ?? upper(p.occupation ?? p.ocupacao),
     ramo: fandiRamo(p.atividade),
-    pep: fold(clean(p.pep)) === 'SIM' ? 'SIM' : 'NAO',
+    pep: FANDI_FIXOS.pep,
+    possuiCnh: FANDI_FIXOS.possuiCnh,
     profissao: upper(p.profissao ?? p.cargo),
     empresa: upper(p.empresaNome ?? p.empresa),
     empresaTelefone: fmtFone(p.empresaTelefone),
@@ -270,22 +281,18 @@ export function toFandiFicha(p: Record<string, unknown>, codigo: string | null =
     empresaCnpj: fmtCnpj(p.empresaCnpj),
     admissao: fmtData(p.dataAdmissao ?? p.admissao),
     renda: fmtMoeda(p.renda),
-    bancos: (Array.isArray(p.referenciasBancarias) ? (p.referenciasBancarias as Record<string, unknown>[]) : []).slice(0, 2).map(fandiBanco).filter((b) => b.banco),
-    referencias: refs.slice(0, 3).map((r) => ({ nome: upper(r?.nome), telefone: fmtFone(r?.telefone), relacao: fandiRelacao(r?.relacao) })).filter((r) => r.nome),
+    bancos: FANDI_FIXOS.bancos.map((b) => ({ ...b })),
+    referencias: FANDI_FIXOS.referencias.map((r) => ({ ...r })),
     faltando: [],
   }
   const need: [keyof FandiFicha, string][] = [
     ['cpf', 'CPF'], ['nome', 'nome'], ['nascimento', 'nascimento'], ['sexo', 'sexo'], ['celular', 'celular'], ['email', 'e-mail'],
-    ['mae', 'nome da mãe'], ['pai', 'nome do pai'], ['escolaridade', 'escolaridade'], ['naturalidade', 'cidade de nascimento'], ['naturalidadeUf', 'UF de nascimento'],
+    ['mae', 'nome da mãe'], ['pai', 'nome do pai'], ['escolaridade', 'escolaridade'],
     ['rg', 'RG'], ['rgOrgao', 'órgão emissor'], ['rgUf', 'UF do RG'], ['rgEmissao', 'emissão do RG'], ['estadoCivil', 'estado civil'], ['cep', 'CEP'],
     ['renda', 'renda'], ['ocupacao', 'ocupação'], ['ramo', 'ramo de atividade'],
   ]
   f.faltando = need.filter(([k]) => !f[k]).map(([, label]) => label)
   if (f.ocupacao === 'EMPRESÁRIO') { if (!f.empresaCnpj) f.faltando.push('CNPJ da empresa'); if (!f.admissao) f.faltando.push('sócio desde') }
-  if (!f.referencias.length) f.faltando.push('referência pessoal')
-  if (!f.bancos.length) f.faltando.push('referência bancária')
-  if (!RESIDENCIA[fold(clean(p.tipoResidencia))]) f.padroes.push('tipo de residência (PRÓPRIA)')
-  if (!fmtData(p.residenteDesde) && !fandiDesde(p.tempoResidenciaMeses)) f.padroes.push(`no imóvel desde (${FANDI_DEFAULTS.residenteDesde})`)
   if (!clean(p.complemento)) f.padroes.push('complemento (CS)')
   if (f.cpf.length !== 14) f.faltando = [...new Set(['CPF', ...f.faltando])]
   return f

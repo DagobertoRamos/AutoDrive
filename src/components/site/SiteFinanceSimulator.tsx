@@ -5,7 +5,7 @@
 //   1) Valor do veículo, entrada e prazo → parcela estimada (se a loja ativou).
 //   2) Nome, CPF, nascimento, celular e e-mail + autorização de consulta ao SCR
 //      (obrigatória) e Cadastro Positivo → ficha + lead no CRM.
-//   3) Ficha cadastral em 4 etapas (SiteFichaWizard) com tudo o que o FANDI
+//   3) Ficha cadastral em 3 etapas (SiteFichaWizard) com tudo o que o FANDI
 //      pede: dados pessoais e RG, endereço e residência, ocupação/renda/empresa
 //      e referências pessoal e bancária. Salva no AutoDrive; a loja confere e
 //      dispara a análise no FANDI. Link seguro para continuar depois.

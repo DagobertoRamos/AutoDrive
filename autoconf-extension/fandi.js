@@ -18,7 +18,8 @@
 // Modo "teste" (painel, Colar dados): para antes de Finalizar — você confere.
 // Modo "análise" (botão "Disparar análise no FANDI" na ficha do AutoDrive,
 // #autodrive=<id>): ao fim clica em Finalizar e segue o envio para análise.
-// Só preenche campo vazio (não apaga o que o FANDI já trouxe do cadastro).
+// Só preenche campo vazio (não apaga o que o FANDI já trouxe do cadastro) —
+// exceto os DADOS FIXOS (FIXOS abaixo), que são sempre lançados/corrigidos.
 // =============================================================================
 (() => {
   'use strict'
@@ -37,6 +38,15 @@
   const K_LOGIN_TENT = 'fandiLoginTent'   // [timestamps] — no máx. 3 tentativas a cada 10 min
   const K_RELOGIN = 'fandiReloginEm'      // hora do último login automático (para retomar a ficha)
   const VALIDADE_MS = 20 * 60 * 1000
+  // Regra do Beto (05/12/2026): dados que os bancos não usam mais saíram do formulário
+  // do site e vão SEMPRE assim no FANDI — mesmo que a ficha ou o FANDI tragam outro valor.
+  const FIXOS = {
+    nacionalidade: 'Brasil', naturalidade: 'SÃO PAULO', naturalidadeUf: 'SP',
+    tipoResidencia: 'PRÓPRIA', tipoImovel: 'CASA', residenteDesde: '01/01/2010',
+    pep: 'NAO', possuiCnh: 'SIM',
+    referencias: [{ nome: 'ALAIDE SOUZA', telefone: '(11) 97022-5689', relacao: 'AMIGO' }],
+    bancos: [{ banco: 'C6', tipoConta: 'Corrente', agencia: '1111', agenciaDigito: '0', conta: '111111', contaDigito: '1', desde: '01/01/2020' }],
+  }
   const FANDI_URL = 'https://grupounidas.fandi.com.br/operacao/cadastrar/financiada?Cna_Codigo=5&embed=fandi-one'
   const FRAME = location.host.split('.')[0] + location.pathname.replace(/\.aspx$/i, '').slice(-40)
 
@@ -156,6 +166,20 @@
       el.dispatchEvent(new Event('input', { bubbles: true }))
       el.dispatchEvent(new Event('change', { bubbles: true }))
     }
+  }
+
+  /** Valor que o campo mostra hoje (texto da opção escolhida nas listas). */
+  const valorAtual = (el) => {
+    const vs = el.closest && el.closest('.v-select, .v-autocomplete')
+    if (vs) { const t = vs.querySelector('.v-select__selection-text, .v-autocomplete__selection-text, .v-chip'); return t ? t.innerText : '' }
+    if (el.tagName === 'SELECT') { const o = el.options[el.selectedIndex]; return o ? o.text : '' }
+    if (el.getAttribute('role') === 'combobox' && el.tagName !== 'INPUT') return el.innerText
+    return el.value || ''
+  }
+  /** O campo já tem esse valor? (dado fixo: só reescreve quando é diferente). */
+  const confere = (el, ...valores) => {
+    const a = norm(valorAtual(el)); if (!a) return false
+    return valores.filter(Boolean).some((v) => { const b = norm(v); const da = a.replace(/\D/g, ''), db = b.replace(/\D/g, ''); return a === b || a.includes(b) || (!/[a-z]/.test(b) && db.length > 0 && da === db) })
   }
 
   const opcoesVisiveis = () => [...document.querySelectorAll('[role=option], .v-list-item, .select2-results__option, .dropdown-item, .mat-option, .mat-mdc-option, li, .ng-option, .vs__dropdown-option, .multiselect__option')]
@@ -301,11 +325,11 @@
   const feitos = new Set()      // passos já executados neste frame
   let ocupado = false
 
-  async function preencher(rotulos, valor, nome, { select = false, mascara = false, em = null } = {}) {
+  async function preencher(rotulos, valor, nome, { select = false, mascara = false, em = null, forcar = false } = {}) {
     if (!valor) { return }
     const el = em ? campoEm(em, rotulos) : campo(rotulos)
     if (!el) { await rel(`${nome}: campo não encontrado`, false); return }
-    if (!vazio(el)) return // já veio preenchido
+    if (!vazio(el) && (!forcar || confere(el, valor))) return // já veio preenchido (dado fixo: só se já for o mesmo)
     const ehSelect = select || el.tagName === 'SELECT' || el.getAttribute('role') === 'combobox' || el.readOnly || !!el.closest('.v-select, .v-autocomplete')
     let ok = true
     if (ehSelect) ok = await selecionar(el, valor)
@@ -318,11 +342,11 @@
 
   const UF_NOME = { AC: 'ACRE', AL: 'ALAGOAS', AP: 'AMAPÁ', AM: 'AMAZONAS', BA: 'BAHIA', CE: 'CEARÁ', DF: 'DISTRITO FEDERAL', ES: 'ESPÍRITO SANTO', GO: 'GOIÁS', MA: 'MARANHÃO', MT: 'MATO GROSSO', MS: 'MATO GROSSO DO SUL', MG: 'MINAS GERAIS', PA: 'PARÁ', PB: 'PARAÍBA', PR: 'PARANÁ', PE: 'PERNAMBUCO', PI: 'PIAUÍ', RJ: 'RIO DE JANEIRO', RN: 'RIO GRANDE DO NORTE', RS: 'RIO GRANDE DO SUL', RO: 'RONDÔNIA', RR: 'RORAIMA', SC: 'SANTA CATARINA', SP: 'SÃO PAULO', SE: 'SERGIPE', TO: 'TOCANTINS' }
   /** Lista de estado: tenta o nome por extenso e depois a sigla. */
-  async function preencherUf(uf, em, nome, rotulos = ['Estado']) {
+  async function preencherUf(uf, em, nome, rotulos = ['Estado'], forcar = false) {
     if (!uf) return
     const el = campoEm(em, rotulos)
     if (!el) { await rel(`${nome}: campo não encontrado`, false); return }
-    if (!vazio(el)) return
+    if (!vazio(el) && (!forcar || confere(el, UF_NOME[uf], uf))) return
     const ok = (UF_NOME[uf] && await selecionar(el, UF_NOME[uf])) || await selecionar(el, uf)
     await rel(ok ? `${nome} ✓` : `${nome}: "${uf}" não encontrado`, ok)
   }
@@ -488,21 +512,21 @@
   const escolherAno = (rotulo, ano) => ano ? escolherBotaoNum(rotulo, ano, rotulo) : rel(`${rotulo}: a ficha não tem`, false)
 
   /** Lista: tenta cada candidato até um existir. */
-  async function preencherOpcoes(rotulos, candidatos, nome, em) {
+  async function preencherOpcoes(rotulos, candidatos, nome, em, forcar = false) {
     const el = campoEm(em, rotulos)
     if (!el) { await rel(`${nome}: campo não encontrado`, false); return }
-    if (!vazio(el)) return
+    if (!vazio(el) && (!forcar || confere(el, ...candidatos))) return
     for (const c of candidatos.filter(Boolean)) if (await selecionar(el, c)) { await rel(`${nome} ✓ (${c})`); return }
     await rel(`${nome}: nenhuma opção (${candidatos.filter(Boolean).join(' / ')})`, false)
   }
   /** N-ésimo campo com o mesmo rótulo na seção (ex.: os dois "Dígito"). */
-  async function preencherNth(em, rotulos, n, valor, nome) {
+  async function preencherNth(em, rotulos, n, valor, nome, forcar = false) {
     const box = secao(em)
     const alvos = rotulos.map(norm)
     const els = box ? [...box.querySelectorAll(CAMPOS)].filter((e) => { const vi = e.closest('.v-input'); let x = vi || e, t = ''; for (let i = 0; i < 4 && x && !t; i++) { const p = x.previousElementSibling; if (p && norm(p.innerText) && p.innerText.length < 80) t = p.innerText; x = x.parentElement } return alvos.includes(norm(t)) }) : []
     const el = els[n]
     if (!el) { await rel(`${nome}: campo não encontrado`, false); return }
-    if (!vazio(el)) return
+    if (!vazio(el) && (!forcar || norm(el.value) === norm(valor))) return
     await digitar(el, valor)
     await rel(`${nome} ✓`)
   }
@@ -747,7 +771,7 @@
     if (ocupado) return
     const ativo = await get(K_ATIVO)
     if (!ativo || !ativo.ficha || Date.now() - ativo.inicio > VALIDADE_MS) return
-    const f = ativo.ficha
+    const f = { ...ativo.ficha, ...FIXOS } // dados fixos sempre por cima da ficha
     const cfg = (await get(K_CFG)) || { marcarAceites: true }
     const tela = textoTela()
     ocupado = true
@@ -939,11 +963,11 @@
             await preencher(['Estado civil'], f.estadoCivil, 'Estado civil', { select: true, em: P })
             await preencher(['Nome da mãe', 'Nome da mae'], f.mae, 'Mãe', { em: P })
             await preencher(['Nome do pai'], f.pai || 'NÃO DECLARADO', 'Pai', { em: P })
-            await preencher(['Nacionalidade'], f.nacionalidade || 'Brasil', 'Nacionalidade', { select: true, em: 'Nacionalidade' })
+            await preencher(['Nacionalidade'], FIXOS.nacionalidade, 'Nacionalidade', { select: true, em: 'Nacionalidade', forcar: true })
             await sleep(500)
-            await preencherUf(f.naturalidadeUf, 'Nacionalidade', 'UF de nascimento')
+            await preencherUf(FIXOS.naturalidadeUf, 'Nacionalidade', 'UF de nascimento', ['Estado'], true)
             await sleep(800)
-            await preencher(['Cidade'], f.naturalidade, 'Cidade de nascimento', { select: true, em: 'Nacionalidade' })
+            await preencher(['Cidade'], FIXOS.naturalidade, 'Cidade de nascimento', { select: true, em: 'Nacionalidade', forcar: true })
             await preencher(['Órgão emissor', 'Orgao emissor'], f.rgOrgao || 'SSP', 'Órgão emissor', { select: true, em: 'Documento' })
             await preencher(['N° do documento', 'Nº do documento', 'No do documento', 'Número do documento'], f.rg, 'RG', { em: 'Documento' })
             await preencherUf(f.rgUf || f.naturalidadeUf, 'Documento', 'UF do RG', ['Estado de emissão'])
@@ -959,11 +983,11 @@
             await preencher(['Logradouro'], f.logradouro, 'Logradouro', { em: 'Endereço' })
             await preencher(['Número', 'Numero'], f.numero, 'Número', { em: 'Endereço' })
             await preencher(['Complemento'], f.complemento || 'CS', 'Complemento', { em: 'Endereço' })
-            await preencher(['Tipo de residência'], f.tipoResidencia, 'Tipo de residência', { select: true, em: 'Informações do imóvel' })
+            await preencher(['Tipo de residência'], FIXOS.tipoResidencia, 'Tipo de residência', { select: true, em: 'Informações do imóvel', forcar: true })
             await sleep(700) // "Valor do imóvel" só aparece com residência PRÓPRIA
             if (campoEm('Informações do imóvel', ['Valor do imóvel'])) await preencher(['Valor do imóvel'], f.valorImovel || '700.000,00', 'Valor do imóvel', { mascara: true, em: 'Informações do imóvel' })
-            await preencher(['No imóvel desde'], f.residenteDesde, 'No imóvel desde', { mascara: true, em: 'Informações do imóvel' })
-            await preencher(['Tipo de imóvel'], 'CASA', 'Tipo de imóvel', { select: true, em: 'Informações do imóvel' })
+            await preencher(['No imóvel desde'], FIXOS.residenteDesde, 'No imóvel desde', { mascara: true, em: 'Informações do imóvel', forcar: true })
+            await preencher(['Tipo de imóvel'], FIXOS.tipoImovel, 'Tipo de imóvel', { select: true, em: 'Informações do imóvel', forcar: true })
             if (f.padroes && f.padroes.length) await rel(`Regra padrão usada (ficha sem o dado): ${f.padroes.join(', ')}`, false)
             if (cfg.marcarAceites !== false) {
               await aceite(['desejo aderir ao cadastro positivo'], 'Cadastro Positivo')
@@ -1004,26 +1028,23 @@
               await preencher(['Número', 'Numero'], f.empresaNumero || 'SN', 'Número da empresa', { em: EP })
               if (f.empresaComplemento && campoEm(EP, ['Complemento'])) await preencher(['Complemento'], f.empresaComplemento, 'Complemento da empresa', { em: EP })
             } else if (secao('Endereço profissional')) await rel('Endereço profissional: a ficha não tem o CEP da empresa', false)
-            await radio('Parente politicamente exposto', f.pep === 'SIM' ? 'Sim' : 'Não', 'Parente politicamente exposto')
+            // Dados fixos (regra do Beto, 05/12/2026): PEP sempre Não, referência pessoal e bancária sempre as mesmas.
+            await radio('Parente politicamente exposto', 'Não', 'Parente politicamente exposto')
             // Referências pessoais
-            const ref = (f.referencias || [])[0]
-            if (ref) {
-              await preencher(['Nome'], ref.nome, 'Referência — nome', { em: 'Referências pessoais' })
-              await preencherOpcoes(['Relação', 'Relacao', 'Grau de relacionamento'], [ref.relacao, 'AMIGO'], 'Referência — relação', 'Referências pessoais')
-              await preencher(['Telefone', 'Celular'], ref.telefone, 'Referência — telefone', { mascara: true, em: 'Referências pessoais' })
-            } else await rel('Referência pessoal: a ficha não tem', false)
+            const ref = FIXOS.referencias[0]
+            await preencher(['Nome'], ref.nome, 'Referência — nome', { em: 'Referências pessoais', forcar: true })
+            await preencherOpcoes(['Relação', 'Relacao', 'Grau de relacionamento'], [ref.relacao], 'Referência — relação', 'Referências pessoais', true)
+            await preencher(['Telefone', 'Celular'], ref.telefone, 'Referência — telefone', { mascara: true, em: 'Referências pessoais', forcar: true })
             // Referências bancárias
-            const bco = (f.bancos || [])[0]
-            if (bco) {
-              const B = 'Referências bancárias'
-              await preencher(['Banco'], bco.banco, 'Banco', { select: true, em: B })
-              await preencherOpcoes(['Tipo de conta'], [bco.tipoConta, 'Corrente'], 'Tipo de conta', B)
-              await preencher(['Agência', 'Agencia'], bco.agencia, 'Agência', { em: B })
-              await preencherNth(B, ['Dígito', 'Digito'], 0, bco.agenciaDigito || '0', 'Dígito da agência')
-              await preencher(['Conta'], bco.conta, 'Conta', { em: B })
-              await preencherNth(B, ['Dígito', 'Digito'], 1, bco.contaDigito || '0', 'Dígito da conta')
-              await preencher(['Cliente desde'], bco.desde, 'Cliente desde', { mascara: true, em: B })
-            } else await rel('Referência bancária: a ficha não tem', false)
+            const bco = FIXOS.bancos[0]
+            const B = 'Referências bancárias'
+            await preencher(['Banco'], bco.banco, 'Banco', { select: true, em: B, forcar: true })
+            await preencherOpcoes(['Tipo de conta'], [bco.tipoConta], 'Tipo de conta', B, true)
+            await preencher(['Agência', 'Agencia'], bco.agencia, 'Agência', { em: B, forcar: true })
+            await preencherNth(B, ['Dígito', 'Digito'], 0, bco.agenciaDigito, 'Dígito da agência', true)
+            await preencher(['Conta'], bco.conta, 'Conta', { em: B, forcar: true })
+            await preencherNth(B, ['Dígito', 'Digito'], 1, bco.contaDigito, 'Dígito da conta', true)
+            await preencher(['Cliente desde'], bco.desde, 'Cliente desde', { mascara: true, em: B, forcar: true })
             await sleep(800)
             const erros = [...document.querySelectorAll('.v-messages__message, .v-input--error')].filter(visivel)
             if (erros.length) { await rel(`${erros.length} campo(s) obrigatório(s) vazio(s) ou com erro — complete e clique em Finalizar`, false); erros[0].scrollIntoView({ block: 'center' }); return }
@@ -1092,7 +1113,7 @@
   const raiz = sh.getElementById('raiz')
   const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null) e.setAttribute(k, v) } kids.flat().forEach((c) => c != null && e.append(c)); return e }
 
-  const MODELO = 'cpf: \nnome: \nnasc: \nsexo: M\ntel: \nemail: \nmae: \npai: \nrg: \nestado civil: \nescolaridade: \ncep: \nnumero: \ncomplemento: \nrenda: \nocupacao: \nprofissao: \nempresa: \ntelefone empresa: \ncep empresa: \nnumero empresa: \ncnpj empresa: \nramo de atividade: \nadmissao: \nreferencia nome: \nreferencia telefone: \nreferencia relacao: \nbanco: \ntipo conta: CORRENTE\nagencia: \nconta: \ncliente desde: \nmarca: \nmodelo: \nversao: \nano: 2025/2025\nkm: \nplaca: \ncor: \nvalor do veiculo: \nentrada (vazio = 20%): \nparcelas: 48'
+  const MODELO = 'cpf: \nnome: \nnasc: \nsexo: M\ntel: \nemail: \nmae: \npai: \nrg: \nestado civil: \nescolaridade: \ncep: \nnumero: \ncomplemento: \nrenda: \nocupacao: \nprofissao: \nempresa: \ntelefone empresa: \ncep empresa: \nnumero empresa: \ncnpj empresa: \nramo de atividade: \nadmissao: \nmarca: \nmodelo: \nversao: \nano: 2025/2025\nkm: \nplaca: \ncor: \nvalor do veiculo: \nentrada (vazio = 20%): \nparcelas: 48'
   let manterPainel = false // "Manter valor de entrada" (vale para o próximo preenchimento)
   let estoquePainel = 'RAC', aberto = true, fichas = [], escolhida = null, modo = 'lista', texto = MODELO, busca = '', msg = ''
 
