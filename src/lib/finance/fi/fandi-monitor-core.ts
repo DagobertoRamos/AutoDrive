@@ -48,8 +48,11 @@ const norm = (s: unknown) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu,
 export const ehOriginal = (op: FandiOp) => /^ORIGINAL\b/.test(norm(op.situacao))
 
 /** Grupo da operação: o que o robô mandou (tabela do FANDI) ou, sem ele, pelo nome da situação. */
+/** Ficha parada no meio do cadastro no FANDI (não foi enviada a nenhum banco). */
+export const ehRascunho = (op: FandiOp) => /RASCUNHO|CONDICOES|QUEST\.|MENU\.?SELL|SOLIC\. ?TAXA/.test(norm(op.situacao))
+
 export function grupoDe(op: FandiOp): FandiGrupo | null {
-  if (ehOriginal(op)) return null
+  if (ehOriginal(op) || ehRascunho(op)) return null
   const g = norm(op.grupo) as FandiGrupo
   if (GRUPOS.includes(g)) return g
   const s = norm(op.situacao)
@@ -58,7 +61,7 @@ export function grupoDe(op: FandiOp): FandiGrupo | null {
   if (/RECUS|NEGAD|REPROV/.test(s)) return 'R'
   if (/PAGO|FATURAD|DOC RECEBIDO|DOC FISICO/.test(s)) return 'FT'
   if (/APROV|CONTRATO|FORMALIZ|PAGAMENTO|CONFERENC|DOC ENVIADO|AUT\.? ?FATUR/.test(s)) return 'AP'
-  if (/FILA|TAXA|INTEG|RASCUNHO/.test(s)) return 'F'
+  if (/FILA|TAXA|INTEG/.test(s)) return 'F'
   return 'A'
 }
 
@@ -87,6 +90,8 @@ export interface FandiResumo {
   texto: string
   /** Momento da última mudança no FANDI (para não desfazer uma mudança manual mais nova). */
   alteradoEm: Date | null
+  /** A ficha está só em rascunho no FANDI (não foi enviada). */
+  rascunho?: boolean
 }
 
 /** Junta líder + coligadas num status só. */
@@ -124,6 +129,7 @@ export function resumirFandi(lider: FandiOp, coligadas: FandiOp[] = []): FandiRe
     const nomes = [...new Set(recusadas.map(banco).filter(Boolean))]
     return { status: 'RECUSADA', faturada: false, melhor: null, alteradoEm, texto: `Recusada${nomes.length ? ` em ${nomes.length} banco(s): ${nomes.join(', ')}` : ''}` }
   }
+  if (!comGrupo.length && ehRascunho(lider)) return { status: null, faturada: false, melhor: null, alteradoEm, rascunho: true, texto: `Ficha em rascunho no FANDI (${lider.situacao}) — não foi enviada a nenhum banco. Termine o envio no FANDI ou dispare de novo.` }
   if (de(['C']).length) return { status: null, faturada: false, melhor: null, alteradoEm, texto: 'Cancelada no FANDI — confira se foi substituída por outra ficha.' }
   return { status: null, faturada: false, melhor: null, alteradoEm, texto: lider.situacao ? `FANDI: ${lider.situacao}` : 'Sem situação no FANDI' }
 }

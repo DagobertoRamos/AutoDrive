@@ -14,7 +14,7 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { addTimeline } from './events'
+import { addTimeline, reflectOnCrm } from './events'
 import { applyDecision } from './orchestrator'
 import { ATTEMPT_OPEN, deriveProposalStatus, type AttemptStatus } from './status-core'
 import { ensureFandiBank, FANDI_BANK_CODE } from './fandi-dispatch'
@@ -47,6 +47,9 @@ export interface FandiMonitor {
   aviso?: string | null
   candidatos?: number[]
   naoAchouEm?: string | null
+  /** Falha de envio já conferida: a ficha está só em rascunho no FANDI (não procura mais). */
+  falhaConferida?: boolean
+  rascunho?: boolean
 }
 
 export const monitorOf = (terms: unknown): FandiMonitor => ((terms as { fandiMonitor?: FandiMonitor } | null)?.fandiMonitor ?? {})
@@ -61,6 +64,8 @@ export interface AcompanharItem {
 /** Prefixo do "item" de uma ficha do AutoDrive sem análise FANDI aberta (enviada à mão pelo painel do FANDI). */
 export const FICHA_PREFIXO = 'ficha:'
 const RODANDO_ROBO = ['AGUARDANDO', 'EXECUTANDO']
+/** Falha de envio é conferida no monitor por até 3 dias. */
+const FALHA_CONFERIR_DIAS = 3
 
 /**
  * O que o robô deve procurar no monitor do FANDI (últimos 45 dias):
@@ -74,15 +79,19 @@ export async function listarAcompanhamento(tenantId: string): Promise<Acompanhar
   const bank = await prisma.financeBank.findFirst({ where: { tenantId, code: FANDI_BANK_CODE }, select: { id: true } })
   const rows = await prisma.financeProposalSubmission.findMany({
     where: {
-      tenantId, active: true, status: { in: abertos }, submittedAt: { gte: desde },
+      tenantId, active: true, status: { in: [...abertos, 'FALHA_ENVIO'] }, submittedAt: { gte: desde },
       OR: [{ requestPayload: { path: ['canal'], equals: 'FANDI' } }, ...(bank ? [{ bankId: bank.id }] : [])],
     },
     orderBy: { submittedAt: 'desc' }, take: 200,
-    select: { id: true, proposalId: true, externalId: true, submittedAt: true, terms: true, requestPayload: true, proposal: { select: { code: true, vehicleId: true, createdAt: true, proponent: { select: { personType: true, cpf: true, cnpj: true } } } } },
+    select: { id: true, proposalId: true, status: true, externalId: true, submittedAt: true, terms: true, requestPayload: true, proposal: { select: { code: true, vehicleId: true, createdAt: true, proponent: { select: { personType: true, cpf: true, cnpj: true } } } } },
   })
   // Na fila do robô e ainda não enviada: não há o que procurar no FANDI.
-  const subs = rows.filter((r) => !RODANDO_ROBO.includes(String((r.terms as { robo?: { estado?: string } } | null)?.robo?.estado ?? '')))
-  const comAnalise = new Set(rows.map((r) => r.proposalId))
+  // "Não foi possível enviar" dos últimos dias: confere se a ficha entrou no FANDI mesmo assim.
+  const falhaDesde = Date.now() - FALHA_CONFERIR_DIAS * 864e5
+  const subs = rows.filter((r) => !RODANDO_ROBO.includes(String((r.terms as { robo?: { estado?: string } } | null)?.robo?.estado ?? ''))
+    && (r.status !== 'FALHA_ENVIO' || (r.submittedAt.getTime() >= falhaDesde && (r.requestPayload as { canal?: string } | null)?.canal === 'FANDI' && !monitorOf(r.terms).falhaConferida)))
+  // Com análise FANDI aberta (ou falha ainda sendo conferida): não vira item de "ficha".
+  const comAnalise = new Set(rows.filter((r) => r.status !== 'FALHA_ENVIO' || subs.includes(r)).map((r) => r.proposalId))
   // Já ligadas a uma operação do FANDI (mesmo encerradas, ex.: recusada): não procura de novo.
   if (bank) for (const x of await prisma.financeProposalSubmission.findMany({ where: { tenantId, bankId: bank.id, externalId: { not: null }, submittedAt: { gte: desde } }, select: { proposalId: true } })) comAnalise.add(x.proposalId)
   const fichas = await prisma.financeProposal.findMany({
@@ -177,6 +186,7 @@ export async function aplicarAcompanhamento(tenantId: string, resultados: FandiR
     if (res.tentativa.startsWith(FICHA_PREFIXO)) {
       const op = res.ficha ? (res.operacaoId ?? res.ficha.lider.id) : null
       if (!op || !res.ficha) continue
+      if (!resumirFandi(res.ficha.lider, res.ficha.coligadas ?? []).status) continue // rascunho/cancelada no FANDI: não é análise
       const datas = [res.ficha.lider, ...(res.ficha.coligadas ?? [])].map((o) => dataFandi(o.alteradoEm)).filter((d): d is Date => !!d)
       const inclusao = res.ficha.historico?.length ? dataFandi(res.ficha.historico[0].em) : (datas.length ? new Date(Math.min(...datas.map((d) => d.getTime()))) : null)
       const novo = await criarAnaliseDoMonitor(tenantId, res.tentativa.slice(FICHA_PREFIXO.length), op, inclusao)
@@ -188,10 +198,12 @@ export async function aplicarAcompanhamento(tenantId: string, resultados: FandiR
       select: { id: true, proposalId: true, status: true, active: true, externalId: true, respondedAt: true, terms: true },
     })
     if (!sub) continue
+    const eraFalha = sub.status === 'FALHA_ENVIO'
     lidas++
     const agora = new Date().toISOString()
 
     // ── Mais de uma ficha do FANDI parecida: não chuta ─────────────────────────
+    if (eraFalha && !res.ficha) { await salvarMonitor(sub.id, (m) => ({ ...m, lidoEm: agora })); continue } // não achou: segue como falha
     if (res.ambiguos?.length && !sub.externalId) {
       const ids = res.ambiguos.slice(0, 8)
       const m0 = monitorOf(sub.terms)
@@ -229,6 +241,32 @@ export async function aplicarAcompanhamento(tenantId: string, resultados: FandiR
     const coligadas = (f.coligadas ?? []).slice(0, MAX_COLIGADAS)
     const resumo = resumirFandi(f.lider, coligadas)
     const detalhe = f.detalhe !== false
+
+    // ── "Não foi possível enviar", mas a ficha está no FANDI ────────────────────
+    if (eraFalha) {
+      if (resumo.rascunho || !resumo.status) {
+        // Parou no meio do cadastro: continua como falha, com o motivo certo, e não confere mais.
+        await salvarMonitor(sub.id, (m) => ({ ...m, operacaoId: op, falhaConferida: true, rascunho: !!resumo.rascunho, lidoEm: agora, texto: resumo.texto, lider: f.lider }))
+        await addTimeline(prisma, { tenantId, proposalId: sub.proposalId, submissionId: sub.id, type: 'SYSTEM', source: 'SISTEMA', message: `Robô FANDI conferiu o monitor: ${resumo.texto}` })
+        continue
+      }
+      await prisma.$transaction(async (tx) => {
+        const cur = await tx.financeProposalSubmission.findUniqueOrThrow({ where: { id: sub.id }, select: { terms: true } })
+        const t = { ...((cur.terms as Record<string, unknown>) ?? {}) } as Record<string, unknown>
+        t.fandi = { ...((t.fandi as Record<string, unknown>) ?? {}), enviado: true, conferidoNoMonitor: true, em: agora }
+        const robo = t.robo as Record<string, unknown> | undefined
+        if (robo && typeof robo === 'object') t.robo = { ...robo, estado: 'CONCLUIDA', fimEm: agora }
+        await tx.financeProposalSubmission.update({ where: { id: sub.id }, data: { status: 'ENVIADA', errorMessage: null, statusReason: null, externalId: externalId ?? String(op), terms: t as unknown as Prisma.InputJsonValue } })
+        await addTimeline(tx, { tenantId, proposalId: sub.proposalId, submissionId: sub.id, type: 'STATUS_CHANGE', status: 'ENVIADA', source: 'SISTEMA', message: `Robô FANDI conferiu o monitor: a ficha ENTROU no FANDI (operação ${externalId ?? op}) apesar do aviso de falha. A análise volta a valer.` })
+        const prop = await tx.financeProposal.findUniqueOrThrow({ where: { id: sub.proposalId }, select: { status: true } })
+        const all = await tx.financeProposalSubmission.findMany({ where: { proposalId: sub.proposalId }, select: { status: true, active: true } })
+        await tx.financeProposal.update({ where: { id: sub.proposalId }, data: { status: deriveProposalStatus(prop.status, all), revision: { increment: 1 } } })
+      })
+      await reflectOnCrm(sub.proposalId, 'ANALISE_FANDI', `operação ${externalId ?? op}`).catch(() => {})
+      sub.status = 'ENVIADA'
+      sub.respondedAt = null
+      atualizadas++
+    }
 
     // ── Mensagens novas do banco/mesa viram notas na linha do tempo ────────────
     const vistas = new Set(anterior.msgVistas ?? [])

@@ -1060,6 +1060,8 @@ async function fandiRoboTick() {
       return
     }
     const t = body.tarefa
+    // Leitura forçada do monitor (envio falhou / "Conferir no FANDI agora"): o AutoDrive confere se a ficha entrou.
+    if (!t && body.lerMonitor) setTimeout(() => fandiAcompTick(true).catch(() => {}), 500)
     if (!t) {
       if (semLogin && !atual) await setLocal({ [FANDI_ROBO_LAST]: { at: Date.now(), ok: false, msg: 'Parado: o FANDI recusou a senha salva. Salve a senha certa em Robô FANDI.', consultaEm: Date.now(), naFila: body.naFila || 0 } })
       else if (!ocupado) {

@@ -14,6 +14,7 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { recordFandiResult } from './fandi-dispatch'
+import { temPedidoLeitura, tomarPedidoLeitura } from './fandi-leitura'
 
 export type RoboEstado = 'AGUARDANDO' | 'EXECUTANDO' | 'CONCLUIDA' | 'FALHOU'
 export interface RoboInfo { estado: RoboEstado; url: string; pedidoEm: string; pegoEm?: string | null; maquina?: string | null; fimEm?: string | null; pedidoPor?: string | null }
@@ -70,13 +71,13 @@ export interface RoboTarefa { tentativa: string; proposalId: string; url: string
  * Consulta da extensão: registra o "visto por último" e, se o robô estiver livre,
  * entrega a próxima ficha da fila (a mais antiga) já marcada como EXECUTANDO.
  */
-export async function roboConsultar(tenantId: string, d: { maquina?: string | null; ocupado: boolean; tentativa?: string | null; versao?: string | null }): Promise<{ tarefa: RoboTarefa | null; naFila: number }> {
+export async function roboConsultar(tenantId: string, d: { maquina?: string | null; ocupado: boolean; tentativa?: string | null; versao?: string | null }): Promise<{ tarefa: RoboTarefa | null; naFila: number; lerMonitor: boolean }> {
   const maquina = (d.maquina ?? '').trim().slice(0, 60) || null
   await saveHeartbeat(tenantId, { vistoEm: new Date().toISOString(), maquina, ocupado: d.ocupado, tentativa: d.tentativa ?? null, versao: d.versao ?? null })
   await expirarTravadas(tenantId)
 
   const where: Prisma.FinanceProposalSubmissionWhereInput = { tenantId, active: true, status: { in: OPEN }, terms: { path: ['robo', 'estado'], equals: 'AGUARDANDO' } }
-  if (d.ocupado) return { tarefa: null, naFila: await prisma.financeProposalSubmission.count({ where }) }
+  if (d.ocupado) return { tarefa: null, naFila: await prisma.financeProposalSubmission.count({ where }), lerMonitor: false }
 
   const fila = await prisma.financeProposalSubmission.findMany({
     where, orderBy: { submittedAt: 'asc' }, take: 5,
@@ -96,21 +97,24 @@ export async function roboConsultar(tenantId: string, d: { maquina?: string | nu
     return {
       tarefa: { tentativa: s.id, proposalId: s.proposal.id, url: robo.url, codigo: s.proposal.code ?? null, cliente: (pp.personType === 'PJ' ? (pp.razaoSocial ?? pp.nomeCompleto) : pp.nomeCompleto) ?? null },
       naFila: Math.max(0, fila.length - 1),
+      lerMonitor: false, // primeiro envia a ficha; a leitura fica pedida para quando ficar livre
     }
   }
-  return { tarefa: null, naFila: 0 }
+  // Livre e sem ficha para enviar: atende a leitura forçada do monitor (falha de envio / botão da ficha).
+  return { tarefa: null, naFila: 0, lerMonitor: await tomarPedidoLeitura(tenantId) }
 }
 
-export interface RoboStatus { online: boolean; vistoEm: string | null; maquina: string | null; ocupado: boolean; naFila: number; versao: string | null }
+export interface RoboStatus { online: boolean; vistoEm: string | null; maquina: string | null; ocupado: boolean; naFila: number; versao: string | null; leituraPedida: boolean }
 
 /** Situação do robô para a tela (modal de disparo e ficha). */
 export async function roboStatus(tenantId: string): Promise<RoboStatus> {
-  const [row, naFila] = await Promise.all([
+  const [row, naFila, leituraPedida] = await Promise.all([
     prisma.systemSetting.findUnique({ where: { key: heartbeatKey(tenantId) }, select: { value: true } }).catch(() => null),
     prisma.financeProposalSubmission.count({ where: { tenantId, active: true, status: { in: OPEN }, terms: { path: ['robo', 'estado'], equals: 'AGUARDANDO' } } }),
+    temPedidoLeitura(tenantId),
   ])
   let hb: Partial<Heartbeat> = {}
   try { hb = row ? JSON.parse(row.value) : {} } catch { hb = {} }
   const visto = hb.vistoEm ? new Date(hb.vistoEm).getTime() : 0
-  return { online: !!visto && Date.now() - visto < ROBO_ONLINE_MS, vistoEm: hb.vistoEm ?? null, maquina: hb.maquina ?? null, ocupado: !!hb.ocupado, naFila, versao: hb.versao ?? null }
+  return { online: !!visto && Date.now() - visto < ROBO_ONLINE_MS, vistoEm: hb.vistoEm ?? null, maquina: hb.maquina ?? null, ocupado: !!hb.ocupado, naFila, versao: hb.versao ?? null, leituraPedida }
 }

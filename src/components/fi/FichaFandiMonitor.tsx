@@ -7,7 +7,7 @@
 // =============================================================================
 
 import { useState } from 'react'
-import { Bot, ChevronDown, ChevronUp, Link2 } from 'lucide-react'
+import { Bot, ChevronDown, ChevronUp, Link2, RefreshCw } from 'lucide-react'
 import type { ProposalView } from '@/lib/finance/fi/read-model'
 import { Alert, api, brlOrDash, btnSecondary } from './ui'
 
@@ -48,7 +48,9 @@ export function FandiMonitorPanel({ view, canEdit, onDone }: { view: ProposalVie
   const [codigo, setCodigo] = useState('')
   const [busy, setBusy] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
-  if (!a || (!m && !fandiEnviado)) return null
+  const [pedido, setPedido] = useState(false)
+  const falhou = a?.status === 'FALHA_ENVIO'
+  if (!a || (!m && !fandiEnviado && !falhou)) return null
   const verValores = a.offer !== null // sem permissão de ver resultado, não mostra parcelas
 
   const vincular = async (op: string) => {
@@ -59,6 +61,14 @@ export function FandiMonitorPanel({ view, canEdit, onDone }: { view: ProposalVie
     setCodigo(''); onDone()
   }
 
+  const conferir = async () => {
+    setErro(null); setBusy(true)
+    const r = await api('/api/financing/fandi/robo', { method: 'POST', body: {} })
+    setBusy(false)
+    if (!r.ok) { setErro(r.error); return }
+    setPedido(true)
+  }
+
   const ops = [...(m?.lider ? [m.lider] : []), ...(m?.coligadas ?? []).filter((c) => c.id !== m?.lider?.id)]
   const msgs = [...(m?.mensagens ?? [])].sort((x, y) => y.id - x.id)
   const hist = [...(m?.historico ?? [])].reverse()
@@ -67,9 +77,12 @@ export function FandiMonitorPanel({ view, canEdit, onDone }: { view: ProposalVie
     <section className="rounded-xl border border-gray-200 bg-white">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-3">
         <h2 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900"><Bot size={15} className="text-brand-600" />Acompanhamento FANDI</h2>
-        <span className="text-xs text-gray-500">
-          {m?.operacaoId ? <>Operação <b className="text-gray-700">{m.operacaoId}</b> · </> : null}
-          {m?.lidoEm ? `lido pelo robô ${haQuanto(m.lidoEm)}` : 'aguardando a primeira leitura do robô (a cada 5 min)'}
+        <span className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+          <span>
+            {m?.operacaoId ? <>Operação <b className="text-gray-700">{m.operacaoId}</b> · </> : null}
+            {m?.lidoEm ? `lido pelo robô ${haQuanto(m.lidoEm)}` : 'aguardando a primeira leitura do robô (a cada 5 min)'}
+          </span>
+          {canEdit && <button className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline disabled:opacity-50" disabled={busy || pedido} onClick={conferir}><RefreshCw size={12} />{pedido ? 'Pedido enviado' : 'Conferir no FANDI agora'}</button>}
         </span>
       </header>
       <div className="space-y-3 p-4">
@@ -77,6 +90,8 @@ export function FandiMonitorPanel({ view, canEdit, onDone }: { view: ProposalVie
           <button key={c} disabled={busy || !canEdit} onClick={() => vincular(String(c))} className="ml-1 font-semibold text-brand-700 underline disabled:no-underline disabled:opacity-60">{c}{i < m.candidatos!.length - 1 ? ',' : ''}</button>
         ))}</> : null}</Alert>}
         {erro && <Alert tone="danger">{erro}</Alert>}
+        {pedido && <Alert tone="info">O robô vai ler o monitor do FANDI em até 1 minuto (quando estiver livre). Atualize a página em seguida.</Alert>}
+        {falhou && !m?.texto && <p className="text-xs text-gray-600">O envio foi dado como falho{a.error ? ` (${a.error})` : ''}. O robô confere no monitor do FANDI se a ficha entrou mesmo assim; se entrou, a análise volta a valer sozinha.</p>}
 
         {m?.texto && (
           <p className="text-sm text-gray-800"><b>{m.texto}</b>

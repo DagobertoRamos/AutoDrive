@@ -13,6 +13,7 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { pedirLeituraMonitor } from './fandi-leitura'
 import { addTimeline, notifyWatchers, reflectOnCrm } from './events'
 import { manterEntradaOf, withManterEntrada } from './cnh'
 import { FiError, sendToBanks, type Actor } from './orchestrator'
@@ -152,6 +153,8 @@ export async function recordFandiResult(tenantId: string, d: { tentativa: string
     await addTimeline(prisma, { tenantId, proposalId: sub.proposalId, submissionId: sub.id, type: 'STATUS_CHANGE', status: 'FALHA_ENVIO', source: 'SISTEMA', message: `FANDI: ficha NÃO enviada — ${motivo}` })
     await reflectOnCrm(sub.proposalId, 'FALHA_ENVIO', `FANDI: ${motivo}`)
     await notifyWatchers(sub.proposalId, 'Ficha não foi enviada ao FANDI', motivo)
+    // Pode ter entrado no FANDI mesmo assim (janela fechada depois do Enviar, travou na volta…): o robô confere no monitor.
+    await pedirLeituraMonitor(tenantId, `falha no envio: ${motivo}`).catch(() => {})
   }
   return { ok: true }
 }

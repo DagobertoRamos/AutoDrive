@@ -47,6 +47,11 @@ describe('resumo líder + coligadas', () => {
   })
   it('só na fila → ENVIADA', () => expect(resumirFandi({ id: 1, situacao: 'EM FILA', grupo: 'F' }).status).toBe('ENVIADA'))
   it('líder pendente → PENDENTE', () => expect(resumirFandi({ id: 1, banco: 'BV', situacao: 'PENDENTE', grupo: 'A' }).status).toBe('PENDENTE'))
+  it('rascunho no FANDI: não muda o status e avisa', () => {
+    const r = resumirFandi({ id: 1, situacao: 'OPERAÇÃO FINANCIADA - 5 - RASCUNHO' })
+    expect(r).toMatchObject({ status: null, rascunho: true })
+    expect(grupoDe({ id: 1, situacao: 'RASCUNHO' })).toBeNull()
+  })
   it('cancelada não muda sozinho', () => expect(resumirFandi({ id: 1, situacao: 'CANCELADA', grupo: 'C' }).status).toBeNull())
 })
 
