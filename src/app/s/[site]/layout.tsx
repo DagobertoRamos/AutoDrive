@@ -13,7 +13,7 @@ import { SiteHeader } from '@/components/site/SiteHeader'
 import { SitePreviewBar } from '@/components/site/SitePreviewBar'
 import { SiteFooter } from '@/components/site/SiteFooter'
 import { SiteTracking } from '@/components/site/SiteTracking'
-import { cleanGoogleTagId, tagBootstrapScript } from '@/lib/site/tracking-core'
+import { googleTagIds, tagBootstrapScript } from '@/lib/site/tracking-core'
 import { CONSENT_COOKIE } from '@/lib/site/tracking-cookie'
 import { SiteAnalytics } from '@/components/site/SiteAnalytics'
 import { siteBrandLandings } from '@/lib/site/vehicles'
@@ -65,7 +65,8 @@ export default async function SiteLayout({ children, params }: { children: React
   const vars = siteThemeVars(buildSiteTheme(identity.primaryColor, identity.darkColor)) as React.CSSProperties
 
   const tagBoot = tagBootstrapScript(ctx.config.tracking.metaPixelId, ctx.config.tracking.googleTagId, CONSENT_COOKIE)
-  const googleTag = cleanGoogleTagId(ctx.config.tracking.googleTagId)
+  // Um carregador gtag.js basta; cada ID extra entra via gtag('config') no bootstrap.
+  const googleTag = googleTagIds(ctx.config.tracking.googleTagId)[0]
 
   return (
     <div className="autodrive-site" style={vars}>

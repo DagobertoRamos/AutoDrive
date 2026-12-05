@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cleanGoogleTagId, cleanMetaPixelId, safePageUrl, sanitizeEventParams, sanitizeTracking, tagBootstrapScript } from './tracking-core'
+import { cleanGoogleTagId, cleanMetaPixelId, googleTagIds, safePageUrl, sanitizeEventParams, sanitizeTracking, tagBootstrapScript } from './tracking-core'
 
 describe('rastreamento do site', () => {
   it('IDs válidos passam, o resto vira vazio', () => {
@@ -44,6 +44,14 @@ src="https://www.facebook.com/tr?id=1324364829627249&ev=PageView&noscript=1"
     expect(cleanGoogleTagId(G)).toBe('G-ABC123XYZ')
     expect(cleanGoogleTagId("gtag('config','AW-123456789')")).toBe('AW-123456789')
   })
+
+  it('aceita vários IDs e o snippet com gtm.js?id=G-…', () => {
+    expect(cleanGoogleTagId('AW-18468438331, g-jlw763l3dc AW-18468438331')).toBe('AW-18468438331, G-JLW763L3DC')
+    expect(googleTagIds('AW-18468438331,G-JLW763L3DC,lixo')).toEqual(['AW-18468438331', 'G-JLW763L3DC'])
+    const S = `<script async src="https://www.googletagmanager.com/gtm.js?id=G-JLW763L3DC"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js', new Date());</script>`
+    expect(cleanGoogleTagId(S)).toBe('G-JLW763L3DC')
+    expect(sanitizeTracking({ googleTagId: 'AW-18468438331, G-JLW763L3DC' }).googleTagId).toBe('AW-18468438331, G-JLW763L3DC')
+  })
 })
 
 
@@ -78,6 +86,11 @@ describe('tagBootstrapScript (tags no HTML, em modo de consentimento)', () => {
     expect(r.gtag[2]).toEqual(['config', 'AW-18468438331', { send_page_view: false }])
     // nenhum evento/PageView antes do aceite
     expect(r.fbq.some((c) => c[0] === 'track')).toBe(false)
+  })
+
+  it('vários IDs do Google: um config para cada', () => {
+    const r = run(tagBootstrapScript('', 'AW-18468438331, G-JLW763L3DC', 'c'), '')
+    expect(r.gtag.filter((c) => c[0] === 'config').map((c) => c[1])).toEqual(['AW-18468438331', 'G-JLW763L3DC'])
   })
 
   it('quem já aceitou começa com consentimento concedido', () => {

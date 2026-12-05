@@ -17,13 +17,29 @@ export function cleanMetaPixelId(v: unknown): string {
   return m ? m[1] : ''
 }
 
-/** G- (Analytics 4), AW- (Google Ads) ou GT- (tag do Google). Aceita também o código gtag.js inteiro. */
-export function cleanGoogleTagId(v: unknown): string {
+const GOOGLE_ID = /^(G|AW|GT)-[A-Z0-9]{4,20}$/
+
+/**
+ * IDs da tag do Google: G- (Analytics 4), AW- (Google Ads) ou GT- (tag do Google).
+ * Aceita vários (separados por vírgula/espaço) e também o código colado inteiro
+ * (gtag/js?id=…, gtm.js?id=… ou gtag('config','…')). Ordem preservada, sem repetição.
+ */
+export function googleTagIds(v: unknown): string[] {
   const raw = String(v ?? '')
-  const s = raw.trim().toUpperCase()
-  if (/^(G|AW|GT)-[A-Z0-9]{4,20}$/.test(s)) return s
-  const m = raw.match(/gtag\/js\?id=((?:G|AW|GT)-[A-Z0-9]{4,20})/i) ?? raw.match(/gtag\(\s*['"]config['"]\s*,\s*['"]((?:G|AW|GT)-[A-Z0-9]{4,20})['"]/i)
-  return m ? m[1].toUpperCase() : ''
+  const out: string[] = []
+  const add = (id: string) => { const u = id.toUpperCase(); if (GOOGLE_ID.test(u) && !out.includes(u)) out.push(u) }
+  if (/[<>()'"]/.test(raw)) {
+    for (const m of raw.matchAll(/(?:gtag\/js|gtm\.js)\?id=((?:G|AW|GT)-[A-Z0-9]{4,20})/gi)) add(m[1])
+    for (const m of raw.matchAll(/gtag\(\s*['"]config['"]\s*,\s*['"]((?:G|AW|GT)-[A-Z0-9]{4,20})['"]/gi)) add(m[1])
+  } else {
+    for (const part of raw.split(/[\s,;]+/)) if (part) add(part)
+  }
+  return out.slice(0, 5)
+}
+
+/** Forma gravada: IDs válidos separados por ", " (vazio se nenhum). */
+export function cleanGoogleTagId(v: unknown): string {
+  return googleTagIds(v).join(', ')
 }
 
 export function sanitizeTracking(v: unknown): SiteTracking {
@@ -81,12 +97,12 @@ export function sanitizeEventParams(p: Record<string, unknown> = {}): SiteEventP
  *   • Google: consent default "denied" + config sem page_view → nenhuma coleta;
  *   • quem já aceitou (cookie) começa com consentimento concedido.
  * O aceite no aviso de cookies chama grant/update (tracking-client.startTags).
- * IDs passam por cleanMetaPixelId/cleanGoogleTagId (só dígitos / G-, AW-, GT-).
+ * IDs passam por cleanMetaPixelId/googleTagIds (só dígitos / G-, AW-, GT-).
  */
 export function tagBootstrapScript(pixelId: string, googleTagId: string, consentCookie: string): string {
   const pixel = cleanMetaPixelId(pixelId)
-  const google = cleanGoogleTagId(googleTagId)
-  if (!pixel && !google) return ''
+  const google = googleTagIds(googleTagId)
+  if (!pixel && !google.length) return ''
   // Sem regex de propósito (nada de barras invertidas dentro do script gerado).
   const cookie = JSON.stringify(`${consentCookie}=accepted`)
   const parts = [`var ok=document.cookie.split(';').some(function(c){return c.trim()===${cookie}});`]
@@ -99,13 +115,13 @@ export function tagBootstrapScript(pixelId: string, googleTagId: string, consent
       `fbq('init',${JSON.stringify(pixel)});`,
     )
   }
-  if (google) {
+  if (google.length) {
     parts.push(
       'window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};',
       "var st=ok?'granted':'denied';",
       "gtag('consent','default',{ad_storage:st,analytics_storage:st,ad_user_data:st,ad_personalization:st});",
       "gtag('js',new Date());",
-      `gtag('config',${JSON.stringify(google)},{send_page_view:false});`,
+      ...google.map((id) => `gtag('config',${JSON.stringify(id)},{send_page_view:false});`),
     )
   }
   return `(function(){${parts.join('')}})();`

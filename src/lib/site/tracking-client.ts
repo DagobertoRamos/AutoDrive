@@ -1,7 +1,7 @@
 // Site da loja — Pixel da Meta e tag do Google no navegador. Nada carrega
 // antes do visitante aceitar os cookies (LGPD). siteTrack() é seguro de chamar
 // sempre: sem consentimento ou sem IDs configurados, não faz nada.
-import { GOOGLE_EVENT, safePageUrl, sanitizeEventParams, type SiteEvent } from './tracking-core'
+import { GOOGLE_EVENT, googleTagIds, safePageUrl, sanitizeEventParams, type SiteEvent } from './tracking-core'
 
 type Fn = ((...args: unknown[]) => void) & { callMethod?: (...a: unknown[]) => void; queue?: unknown[][]; loaded?: boolean; version?: string; push?: unknown }
 declare global {
@@ -57,8 +57,9 @@ export function startTags(pixel: string, google: string) {
       window.dataLayer!.push(arguments)
     }
     window.gtag('js', new Date())
-    window.gtag('config', google, { send_page_view: false })
-    addScript(`https://www.googletagmanager.com/gtag/js?id=${google}`)
+    const ids = googleTagIds(google)
+    for (const id of ids) window.gtag('config', id, { send_page_view: false })
+    if (ids[0]) addScript(`https://www.googletagmanager.com/gtag/js?id=${ids[0]}`)
   }
   // Avisa quem esperava o aceite (ex.: carro aberto antes de aceitar os cookies).
   if (first) window.dispatchEvent(new Event(TRACKING_READY_EVENT))

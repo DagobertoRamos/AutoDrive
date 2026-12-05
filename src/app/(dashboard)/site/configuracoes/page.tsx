@@ -254,14 +254,14 @@ export default function SiteConfigPage() {
         <div className="grid gap-3 md:grid-cols-2">
           {([
             ['metaPixelId', 'ID do Pixel da Meta', '1234567890123456', cleanMetaPixelId],
-            ['googleTagId', 'ID da tag do Google', 'G-XXXXXXXXXX ou AW-XXXXXXXXX', cleanGoogleTagId],
+            ['googleTagId', 'IDs da tag do Google (Analytics e/ou Ads)', 'G-XXXXXXXXXX, AW-XXXXXXXXX', cleanGoogleTagId],
           ] as const).map(([k, l, ph, clean]) => {
             const v = cfg.tracking[k]
             const bad = v.trim() !== '' && !clean(v)
             return (
               <Field key={k} l={l}>
-                <input disabled={dis} className={cn(input, bad && 'border-red-300')} value={v} placeholder={ph} onChange={(e) => setIn('tracking', { [k]: clean(e.target.value) || e.target.value.trim() })} />
-                <span className={cn('mt-1 block text-[11px]', bad ? 'text-red-600' : v ? 'text-green-700' : 'text-gray-400')}>{bad ? 'Formato inválido: não será salvo.' : v ? 'Ativo no site.' : ''}</span>
+                <input disabled={dis} className={cn(input, bad && 'border-red-300')} value={v} placeholder={ph} onChange={(e) => { const t = e.target.value; setIn('tracking', { [k]: /[<(]/.test(t) ? (clean(t) || t.trim()) : t }) }} />
+                <span className={cn('mt-1 block text-[11px]', bad ? 'text-red-600' : v ? 'text-green-700' : 'text-gray-400')}>{bad ? 'Formato inválido: não será salvo.' : v ? (clean(v) !== v.trim() ? `Será salvo como: ${clean(v)}` : 'Ativo no site.') : ''}</span>
               </Field>
             )
           })}
