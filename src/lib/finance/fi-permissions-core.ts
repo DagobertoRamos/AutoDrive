@@ -30,7 +30,7 @@ export const FI_CAPABILITIES: { key: FiCapability; label: string; hint: string; 
   { key: 'alterarRetorno', label: 'Alterar retorno', hint: 'Mudar as regras e percentuais de retorno.', defaults: null },
   { key: 'acessarDocumentos', label: 'Acessar documentos', hint: 'Ver e baixar documentos pessoais do cliente.', defaults: ALL },
   { key: 'formalizar', label: 'Formalizar', hint: 'Conduzir contrato, assinatura, gravame e pagamento do banco.', defaults: MANAGERS },
-  { key: 'cancelarProposta', label: 'Cancelar proposta', hint: 'Cancelar a ficha e as propostas abertas.', defaults: MANAGERS },
+  { key: 'cancelarProposta', label: 'Cancelar proposta', hint: 'Cancelar a ficha e as propostas abertas.', defaults: [...MANAGERS, 'VENDEDOR_LIDER'] },
   { key: 'verLogsTecnicos', label: 'Ver logs técnicos', hint: 'Ver registros técnicos das integrações (sem dados pessoais).', defaults: ['ADM', 'GERENTE_GERAL'] },
   { key: 'configurarBancos', label: 'Configurar bancos', hint: 'Conectar bancos e cadastrar credenciais da loja.', defaults: ['ADM', 'GERENTE_GERAL', 'GERENTE_ADMINISTRATIVO', 'FINANCEIRO'] },
 ]
