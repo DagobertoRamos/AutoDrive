@@ -32,6 +32,10 @@
   const K_REL = 'fandiRelatorio'     // [{ t, frame, msg, ok }]
   const K_MAPA = 'fandiMapa'         // { [frame]: { em, campos, botoes, textos } }
   const K_CFG = 'fandiConfig'        // { marcarAceites }
+  const K_LOGIN = 'fandiLogin'       // { usuario, senha, auto } — só neste PC (popup → Robô FANDI)
+  const K_LOGIN_ERRO = 'fandiLoginErro'   // { t, msg } — senha recusada: não tenta de novo até salvar outra no popup
+  const K_LOGIN_TENT = 'fandiLoginTent'   // [timestamps] — no máx. 3 tentativas a cada 10 min
+  const K_RELOGIN = 'fandiReloginEm'      // hora do último login automático (para retomar a ficha)
   const VALIDADE_MS = 20 * 60 * 1000
   const FANDI_URL = 'https://grupounidas.fandi.com.br/operacao/cadastrar/financiada?Cna_Codigo=5&embed=fandi-one'
   const FRAME = location.host.split('.')[0] + location.pathname.replace(/\.aspx$/i, '').slice(-40)
@@ -622,6 +626,123 @@
     await mapear().catch(() => {})
   }
 
+  // ---------------------------------------------------------------------------
+  // Sessão do FANDI: login automático e prioridade da aba que está fazendo a ficha.
+  //  - Tela /login ou pop-up "Entre na sua conta" (sessão expirada / login simultâneo
+  //    detectado) → digita o login e a senha salvos no popup e entra.
+  //  - Com ficha em andamento, SÓ a aba dona da ficha reloga e aceita "continuar aqui"
+  //    (prioridade do robô); as outras abas não disputam a sessão.
+  //  - Sem ficha, reloga só na aba que você está olhando (não briga em aba de fundo).
+  //  - Senha recusada → para de tentar (não bloqueia a conta) e avisa.
+  //  - MFA / duplo login (contra-senha) não dá para automatizar → avisa.
+  // ---------------------------------------------------------------------------
+  let minhaAbaId = null
+  const minhaAba = async () => {
+    if (minhaAbaId == null) { const r = await bg({ type: 'fandiMinhaAba' }); minhaAbaId = r && r.ok ? r.tabId : -1 }
+    return minhaAbaId
+  }
+  let logando = false, avisouBloqueio = 0
+
+  async function fichaDaSessao() {
+    const ativo = await get(K_ATIVO)
+    const tem = !!(ativo && ativo.ficha && Date.now() - ativo.inicio < VALIDADE_MS)
+    const dona = tem && (!ativo.abaId || ativo.abaId === (await minhaAba()))
+    return { ativo: tem ? ativo : null, dona }
+  }
+
+  /** A ficha não pode seguir por causa do login: avisa o AutoDrive (uma vez) e encerra. */
+  async function loginImpede(ativo, motivo) {
+    await rel(`Login no FANDI: ${motivo}`, false)
+    if (ativo && ativo.tentativa && !ativo.loginAvisado) {
+      await set({ [K_ATIVO]: { ...ativo, loginAvisado: true } })
+      await retorno(ativo, { enviado: false, motivo: `login no FANDI — ${motivo}` })
+    }
+  }
+
+  async function cuidarSessao() {
+    if (logando) return true
+    const tela = textoTela()
+    const { ativo, dona } = await fichaDaSessao()
+    const minhaVez = ativo ? dona : (document.visibilityState === 'visible' && document.hasFocus())
+
+    // MFA / duplo login: não dá para fazer sozinho.
+    if (TOP && (/\/mfa\b|configurar-mfa/.test(location.pathname) || /\/duplo-login/.test(location.pathname))) {
+      if (ativo && dona && Date.now() - avisouBloqueio > 60000) {
+        avisouBloqueio = Date.now()
+        await loginImpede(ativo, /duplo-login/.test(location.pathname) ? 'o FANDI pediu duplo login (contra-senha de outro usuário) — entre manualmente no PC do robô.' : 'o FANDI pediu o código de verificação (MFA) — entre manualmente no PC do robô.')
+      }
+      return true
+    }
+
+    // Aviso de acesso simultâneo com botão para continuar aqui: só a aba dona da ficha aceita.
+    if (ativo && dona && /simultane|outra aba|outro dispositivo|outro navegador|outra sessao/.test(tela)) {
+      const dlg = [...document.querySelectorAll('[role=dialog], .v-dialog, .v-overlay__content, .modal')].filter(visivel).find((d) => /simultane|outra aba|outro dispositivo|outro navegador|outra sessao/.test(norm(d.innerText)))
+      if (dlg && !dlg.querySelector('input[type=password]')) {
+        const b = [...dlg.querySelectorAll('button, a, [role=button]')].filter(visivel)
+          .find((x) => /continuar|usar aqui|acessar aqui|manter|entrar|confirmar|^sim|^ok/.test(norm(x.innerText)) && !/sair|cancelar|^nao|fechar|voltar/.test(norm(x.innerText)))
+        if (b) { await rel('Acesso simultâneo no FANDI: o robô ficou com a sessão (continuar aqui).'); await clicarReal(b); await sleep(2500); return true }
+      }
+    }
+
+    const senhaEl = [...document.querySelectorAll('input[type=password]')].find(visivel)
+    if (!senhaEl) return false
+    if (!minhaVez) return true // outra aba está com a ficha: não disputa a sessão
+    const cred = await get(K_LOGIN)
+    if (!cred || !cred.usuario || !cred.senha || cred.auto === false) {
+      if (ativo && dona && Date.now() - avisouBloqueio > 60000) { avisouBloqueio = Date.now(); await loginImpede(ativo, 'o FANDI pediu login e não há login/senha salvos na extensão (popup → Robô FANDI).') }
+      return true
+    }
+    if (await get(K_LOGIN_ERRO)) {
+      if (ativo && dona && Date.now() - avisouBloqueio > 60000) { avisouBloqueio = Date.now(); await loginImpede(ativo, 'a senha salva foi recusada pelo FANDI. Salve a senha certa no popup da extensão.') }
+      return true
+    }
+    // Senha recusada na tentativa anterior?
+    if (/(usuario|login|senha).{0,40}(invalid|incorret|nao confere|errad)|credenciais invalidas|usuario bloqueado|conta bloqueada|acesso bloqueado/.test(tela)) {
+      await set({ [K_LOGIN_ERRO]: { t: Date.now(), msg: 'Senha recusada pelo FANDI' } })
+      await loginImpede(ativo, 'o FANDI recusou o login/senha salvos. Parei de tentar para não bloquear a conta — salve a senha certa no popup.')
+      return true
+    }
+    const tent = ((await get(K_LOGIN_TENT)) || []).filter((t) => Date.now() - t < 10 * 60 * 1000)
+    if (tent.length >= 3) {
+      if (ativo && dona && Date.now() - avisouBloqueio > 60000) { avisouBloqueio = Date.now(); await loginImpede(ativo, '3 logins seguidos em 10 min sem conseguir entrar — confira o FANDI no PC do robô.') }
+      return true
+    }
+
+    logando = true
+    try {
+      await set({ [K_LOGIN_TENT]: [...tent, Date.now()] })
+      const escopo = senhaEl.closest('form, [role=dialog], .v-dialog, .v-overlay__content, .v-card') || document
+      const textos = [...escopo.querySelectorAll('input:not([type=password]):not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])')].filter(visivel)
+      const userEl = textos.find((i) => /login|usuario|e-?mail/.test(norm(`${rotuloDe(i)} ${i.placeholder || ''} ${i.name || ''} ${i.autocomplete || ''}`)))
+        || textos.filter((i) => i.compareDocumentPosition(senhaEl) & Node.DOCUMENT_POSITION_FOLLOWING).pop()
+      if (userEl && norm(userEl.value) !== norm(cred.usuario)) await digitar(userEl, cred.usuario)
+      await digitar(senhaEl, cred.senha)
+      await sleep(400)
+      const btn = [...escopo.querySelectorAll('button, [role=button], input[type=submit]')].filter(visivel)
+        .find((b) => /^(entrar|acessar|login|logar|fazer login|entrar no sistema)$/.test(norm(b.innerText || b.value)) || (b.type === 'submit' && !/esqueci|cancelar/.test(norm(b.innerText))))
+      if (btn) await clicarReal(btn)
+      else senhaEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }))
+      await rel(`Login automático no FANDI (${cred.usuario})${ativo ? ' — a ficha continua em seguida' : ''}.`)
+      await set({ [K_RELOGIN]: Date.now() })
+      await sleep(5000)
+    } finally { logando = false }
+    return true
+  }
+
+  /** Depois de um login automático no meio da ficha: se o FANDI jogou para outra tela, recomeça do início. */
+  async function retomarAposLogin() {
+    if (!TOP) return
+    const em = await get(K_RELOGIN)
+    if (!em || Date.now() - em > 90 * 1000) return
+    const { ativo, dona } = await fichaDaSessao()
+    if (!ativo || !dona) return
+    if (/\/login|\/mfa|\/duplo-login|\/SSOLogin/i.test(location.pathname)) return
+    if (ativo.fase === 'buscar' || /\/operacao|\/cliente/.test(location.pathname)) { await set({ [K_RELOGIN]: null }); return }
+    await set({ [K_RELOGIN]: null, [K_ATIVO]: { ...ativo, fase: 'buscar', inicio: Date.now() } })
+    await rel('Depois do login o FANDI abriu outra tela — recomeçando a ficha do início.')
+    location.href = '/cliente/list'
+  }
+
   async function tick() {
     if (ocupado) return
     const ativo = await get(K_ATIVO)
@@ -924,7 +1045,16 @@
 
   // Liga o ciclo em todo frame do FANDI.
   let espera = null
-  const agendar = () => { clearTimeout(espera); espera = setTimeout(() => tick().catch(() => {}), 500) }
+  const agendar = () => {
+    clearTimeout(espera)
+    espera = setTimeout(async () => {
+      try {
+        if (await cuidarSessao()) return // tela de login / aviso de sessão: resolve primeiro
+        await retomarAposLogin()
+        await tick()
+      } catch (e) { /* segue no próximo ciclo */ }
+    }, 500)
+  }
   new MutationObserver(agendar).observe(document.documentElement, { childList: true, subtree: true })
   setInterval(agendar, 2000)
   chrome.storage.onChanged.addListener((ch) => {
@@ -1030,7 +1160,7 @@
     }
     manterPainel = false
     await set({ [K_REL]: [], [K_MAPA]: {} })
-    await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'teste', fase: 'buscar' } })
+    await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'teste', fase: 'buscar', abaId: await minhaAba() } })
     msg = r.ficha.faltando?.length ? `Faltam na ficha: ${r.ficha.faltando.join(', ')}.` : ''
     desenhar()
     // Primeiro procura o cliente no FANDI (Clientes); depois abre a operação financiada.
@@ -1088,7 +1218,7 @@
       const r = await bg({ type: 'fandiApi', metodo: 'GET', caminho: `/api/integrations/fandi/ficha?id=${encodeURIComponent(decodeURIComponent(m[1]))}${mEst ? '&estoque=' + mEst[1] : ''}` })
       if (!r.ok || !r.ficha) { msg = `Não abri a ficha do AutoDrive: ${r.error || 'resposta vazia'}`; return desenhar() }
       await set({ [K_REL]: [], [K_MAPA]: {} })
-      await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'analise', fase: 'buscar', tentativa: mTent ? decodeURIComponent(mTent[1]) : null } })
+      await set({ [K_ATIVO]: { ficha: r.ficha, inicio: Date.now(), modo: 'analise', fase: 'buscar', tentativa: mTent ? decodeURIComponent(mTent[1]) : null, abaId: await minhaAba() } })
       msg = r.ficha.faltando?.length ? `Faltam na ficha: ${r.ficha.faltando.join(', ')}.` : ''
       desenhar()
       location.href = '/cliente/list'

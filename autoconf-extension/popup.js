@@ -1161,3 +1161,20 @@ if (btnChecklist) {
   ler()
   setInterval(ler, 3000)
 })()
+
+// Login do FANDI (fica só neste PC): a extensão entra sozinha quando o FANDI pedir.
+;(() => {
+  if (!$('fandiUsuario')) return
+  const ler = () => chrome.runtime.sendMessage({ type: 'fandiLoginEstado' }, (r) => {
+    if (!r || !r.ok) return
+    if (document.activeElement !== $('fandiUsuario')) $('fandiUsuario').value = r.usuario
+    $('fandiAutoLogin').checked = r.auto
+    $('fandiSenha').placeholder = r.temSenha ? 'Senha salva (em branco = manter)' : 'Senha do FANDI'
+    $('fandiLoginStatus').textContent = r.erro ? '✗ O FANDI recusou a senha salva — digite a certa e salve. O robô fica parado até lá.' : (r.usuario && r.temSenha ? (r.auto ? '✓ Login salvo; entra sozinho quando precisar.' : 'Login salvo, mas o login automático está desligado.') : 'Sem login salvo.')
+  })
+  $('fandiLoginSalvar').addEventListener('click', () => {
+    if (!$('fandiUsuario').value.trim()) { $('fandiLoginStatus').textContent = 'Informe o login.'; return }
+    chrome.runtime.sendMessage({ type: 'fandiLoginSalvar', usuario: $('fandiUsuario').value, senha: $('fandiSenha').value, auto: $('fandiAutoLogin').checked }, () => { $('fandiSenha').value = ''; ler() })
+  })
+  ler()
+})()

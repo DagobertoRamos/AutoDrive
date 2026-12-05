@@ -300,6 +300,21 @@ chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
     unidasApi(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
     return true
   }
+  if (req?.type === 'fandiMinhaAba') { sendResponse({ ok: true, tabId: _sender?.tab?.id ?? null, windowId: _sender?.tab?.windowId ?? null }); return }
+  if (req?.type === 'fandiLoginSalvar') {
+    // Login do FANDI fica só neste PC (chrome.storage.local); nunca vai para o AutoDrive.
+    const dados = { usuario: String(req.usuario || '').trim().slice(0, 120), senha: String(req.senha || ''), auto: req.auto !== false }
+    getLocal('fandiLogin').then((st) => {
+      const antes = st.fandiLogin || {}
+      if (!req.senha && antes.senha) dados.senha = antes.senha // campo em branco = mantém a senha salva
+      return setLocal({ fandiLogin: dados, fandiLoginErro: null, fandiLoginTent: [] })
+    }).then(() => sendResponse({ ok: true })).catch((e) => sendResponse({ ok: false, error: String(e) }))
+    return true
+  }
+  if (req?.type === 'fandiLoginEstado') {
+    getLocal(['fandiLogin', 'fandiLoginErro']).then((st) => sendResponse({ ok: true, usuario: (st.fandiLogin || {}).usuario || '', temSenha: !!(st.fandiLogin || {}).senha, auto: (st.fandiLogin || {}).auto !== false, erro: st.fandiLoginErro || null }))
+    return true
+  }
   if (req?.type === 'fandiRoboEstado') {
     getLocal([FANDI_ROBO_CFG, FANDI_ROBO_ATUAL, FANDI_ROBO_LAST]).then((st) => sendResponse({ ok: true, cfg: st[FANDI_ROBO_CFG] || { ativo: false, maquina: '' }, atual: st[FANDI_ROBO_ATUAL] || null, ultima: st[FANDI_ROBO_LAST] || null }))
     return true
@@ -990,7 +1005,7 @@ async function fandiRoboTick() {
   try {
     const cfg = await fandiRoboCfg()
     if (!cfg.ativo) return
-    const st = await getLocal([FANDI_ROBO_ATUAL, FANDI_ROBO_FECHAR, 'fandiAtivo', 'fandiRelatorio'])
+    const st = await getLocal([FANDI_ROBO_ATUAL, FANDI_ROBO_FECHAR, 'fandiAtivo', 'fandiRelatorio', 'fandiLoginErro'])
 
     // Janela de um envio OK: fecha depois de 1 min.
     const fechar = st[FANDI_ROBO_FECHAR]
@@ -1023,7 +1038,9 @@ async function fandiRoboTick() {
     if (!cfgT.token) { await setLocal({ [FANDI_ROBO_LAST]: { at: Date.now(), ok: false, msg: 'Falta o token do AutoDrive (Leads Unidas / token principal).' } }); return }
     // Ficha manual em andamento neste PC (painel do FANDI): conta como ocupado.
     const manual = st.fandiAtivo && st.fandiAtivo.ficha && Date.now() - st.fandiAtivo.inicio < FANDI_ROBO_MAX_MS
-    const ocupado = !!atual || !!manual
+    // Senha do FANDI recusada: não pega ficha nova até salvarem a certa no popup (senão todas falhariam).
+    const semLogin = !!st.fandiLoginErro
+    const ocupado = !!atual || !!manual || semLogin
     let res, body
     try {
       res = await fetch(`${AUTODRIVE}/api/integrations/fandi/fila`, {
@@ -1039,7 +1056,8 @@ async function fandiRoboTick() {
     }
     const t = body.tarefa
     if (!t) {
-      if (!ocupado) {
+      if (semLogin && !atual) await setLocal({ [FANDI_ROBO_LAST]: { at: Date.now(), ok: false, msg: 'Parado: o FANDI recusou a senha salva. Salve a senha certa em Robô FANDI.', consultaEm: Date.now(), naFila: body.naFila || 0 } })
+      else if (!ocupado) {
         const last = (await getLocal(FANDI_ROBO_LAST))[FANDI_ROBO_LAST]
         // Mantém a última mensagem de envio; só marca a hora da consulta.
         await setLocal({ [FANDI_ROBO_LAST]: { ...(last || {}), consultaEm: Date.now(), consultaOk: true, naFila: body.naFila || 0 } })

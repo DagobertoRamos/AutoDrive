@@ -66,6 +66,15 @@
     <label class="mini" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input id="roboAtivo" type="checkbox" style="width:auto" /> Robô FANDI ligado neste PC</label>
     <div class="row" style="margin-top:6px"><input id="roboMaquina" placeholder="Nome deste PC (ex.: PC do Beto)" /> <button id="roboSalvar" class="ghost">Salvar</button></div>
     <p class="mini" id="roboStatus" style="margin-top:6px"></p>
+    <div style="margin-top:10px;border-top:1px solid #e5e7eb;padding-top:8px">
+      <b style="font-size:13px">Login do FANDI</b>
+      <p class="mini">Quando o FANDI pedir login (sessão expirada ou alguém logou com o mesmo usuário em outro lugar), a extensão entra sozinha e a aba que está fazendo a ficha tem prioridade. Fica salvo só neste PC.</p>
+      <div class="row" style="margin-top:4px"><input id="fandiUsuario" placeholder="Login do FANDI" autocomplete="off" /></div>
+      <div class="row" style="margin-top:6px"><input id="fandiSenha" type="password" placeholder="Senha do FANDI" autocomplete="new-password" /></div>
+      <label class="mini" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input id="fandiAutoLogin" type="checkbox" checked style="width:auto" /> Logar sozinho quando o FANDI pedir</label>
+      <div class="row" style="margin-top:6px"><button id="fandiLoginSalvar" class="ghost">Salvar login</button></div>
+      <p class="mini" id="fandiLoginStatus" style="margin-top:6px"></p>
+    </div>
   </div>
 
   <div class="section">
