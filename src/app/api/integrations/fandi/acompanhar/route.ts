@@ -7,6 +7,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { aplicarAcompanhamento, listarAcompanhamento } from '@/lib/finance/fi/fandi-monitor'
+import { lerIgnoradas, operacoesConhecidas } from '@/lib/finance/fi/fandi-importar'
 import { tenantFromRequest } from '../../unidas/_auth'
 
 export const dynamic = 'force-dynamic'
@@ -20,6 +21,18 @@ const op = z.object({
 const schema = z.object({
   resultados: z.array(z.object({
     tentativa: z.string().min(1).max(60),
+    nova: z.object({
+      operacaoId: z.number().int().positive(), inclusao: txt(40), pdv: txt(120), vendedor: txt(120),
+      cliente: z.object({
+        tipo: z.enum(['F', 'J']).nullish(), nome: txt(160), doc: txt(20), nascimento: txt(40), celular: txt(20), email: txt(160),
+        cep: txt(12), logradouro: txt(160), numero: txt(20), complemento: txt(80), bairro: txt(80),
+      }),
+      veiculo: z.object({
+        placa: txt(10), chassi: txt(30), marca: txt(60), modelo: txt(80), versao: txt(160),
+        anoFab: z.number().int().min(1950).max(2100).nullish(), anoMod: z.number().int().min(1950).max(2100).nullish(), cor: txt(40), valor: num,
+      }).nullish(),
+      valores: z.object({ entrada: num, financiado: num, prazo: z.number().int().min(0).max(240).nullish(), parcela: num }).nullish(),
+    }).nullish(),
     operacaoId: z.number().int().positive().nullish(),
     vinculo: z.enum(['CODIGO', 'CPF']).nullish(),
     ambiguos: z.array(z.number().int().positive()).max(20).nullish(),
@@ -42,7 +55,9 @@ const schema = z.object({
 export async function GET(req: Request) {
   const tenantId = await tenantFromRequest(req)
   if (tenantId instanceof NextResponse) return tenantId
-  return NextResponse.json({ success: true, data: { itens: await listarAcompanhamento(tenantId), intervaloMin: 5 } })
+  const [itens, conhecidas, ignoradas] = await Promise.all([listarAcompanhamento(tenantId), operacoesConhecidas(tenantId), lerIgnoradas(tenantId)])
+  // importar = o robô também traz as fichas digitadas à mão no FANDI que o AutoDrive não conhece.
+  return NextResponse.json({ success: true, data: { itens, conhecidas, ignoradas, importar: true, intervaloMin: 5 } })
 }
 
 export async function POST(req: Request) {

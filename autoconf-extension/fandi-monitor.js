@@ -17,6 +17,9 @@
   const FIM = `https://fimanager-${location.host.split('.')[0]}.fandi.com.br/Services/FANDI360/`
   const DIAS = 45
   const DETALHE_MAX_MS = 30 * 60 * 1000 // ficha sem mudança: relê coligadas/mensagens a cada 30 min
+  const NOVAS_MAX = 12 // fichas digitadas à mão no FANDI importadas por leitura (a 1ª carga vai em partes)
+  const RASCUNHO = /RASCUNHO|CONDICOES|QUEST\.|MENU\.?SELL|SOLIC\. ?TAXA/
+  const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim()
   const digits = (s) => String(s ?? '').replace(/\D/g, '')
   const placaNorm = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
   const num = (v) => { const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null }
@@ -150,8 +153,40 @@
     }
   }
 
+  const ano = (s) => { const n = int(s); return n == null ? null : n < 100 ? (n > 50 ? 1900 + n : 2000 + n) : n }
+
+  /** Ficha digitada à mão no FANDI: cliente, veículo e condição pedida (operação ORIGINAL). */
+  async function dadosDaNova(r, grupoId) {
+    const [cli, orig] = await Promise.all([
+      visao('ObterClientePorOperacao', { opo_Operacao_Id: grupoId }).catch((e) => { if (e instanceof Sessao) throw e; return null }),
+      visao('ObterVisaoGeral', { opo_Operacao_Id: grupoId }).catch((e) => { if (e instanceof Sessao) throw e; return null }),
+    ])
+    const end = (cli && cli.Endereco) || {}
+    const [af, am] = String(r.Omo_VeiculoAnoFab_AnoMod || '').split('/')
+    const o = orig || {}
+    return {
+      operacaoId: grupoId, inclusao: str(r.Opo_FluxoInclusao || o.Opo_FluxoInclusao, 40), pdv: str(r.Pta_NomeFantasia, 120), vendedor: str(r.Uso_NomeVendedor, 120),
+      cliente: {
+        tipo: (cli && cli.Cle_TipoPessoa) === 'J' || r.Cle_TipoPessoa === 'J' ? 'J' : 'F',
+        nome: str((cli && cli.Cle_Nome) || r.Cle_Nome, 160), doc: digits((cli && cli.Cle_CpfCnpj) || r.Cle_CpfCnpj).slice(0, 14) || null,
+        nascimento: str(cli && cli.Cle_DataNascimento, 40),
+        celular: cli && cli.Cle_Celular ? `${digits(cli.DDD)}${digits(cli.Cle_Celular)}`.slice(0, 13) : null,
+        email: str(cli && cli.Cle_Email, 160), cep: str(digits(end.Eno_Cep), 12), logradouro: str(end.Eno_Logradouro, 160), numero: str(end.Eno_Numero, 20),
+        complemento: str(end.Eno_Complemento, 80), bairro: str(end.Eno_Bairro, 80),
+      },
+      veiculo: {
+        placa: str(placaNorm(r.Omo_VeiculoPlaca), 10), chassi: str(r.Omo_VeiculoChassi, 30), marca: str(r.Fbe_Nome, 60), modelo: str(r.Fma_Nome, 80), versao: str(r.Mdo_Nome, 160),
+        anoFab: ano(af), anoMod: ano(am), cor: str(r.Omo_Cor, 40), valor: num(o.Opo_ValorNF) || num(r.Operacao_ValorVeiculo) || num(r.Opo_ValorNF),
+      },
+      valores: {
+        entrada: num(o.Opa_Entrada) ?? num(r.Entrada), financiado: num(o.Opa_ValorFinanciado) ?? num(r.Opa_ValorFinanciado),
+        prazo: int(o.Opa_QtdParcelas) ?? int(r.Opa_QtdParcelas), parcela: num(o.Opa_ValorParcela) ?? num(r.Opa_ValorParcela),
+      },
+    }
+  }
+
   /** Acha, no monitor, a ficha de cada análise do AutoDrive e lê o que mudou. */
-  async function acompanhar(itens) {
+  async function acompanhar(itens, opts = {}) {
     const g = await carregarGrupos()
     const linhas = await lerMonitor()
     const porOp = new Map()
@@ -196,7 +231,37 @@
       const d = await detalhar(g, r)
       resultados.push({ tentativa: it.tentativa, operacaoId, vinculo, ficha: { assinatura, detalhe: true, ...d } })
     }
-    return { resultados, monitor: linhas.length }
+    // ── Fichas digitadas à mão no FANDI que o AutoDrive não conhece ────────────
+    let novasPendentes = 0
+    if (opts.importar) {
+      const conhecidos = new Set()
+      for (const id of opts.conhecidas || []) { conhecidos.add(id); const r = porOp.get(id); if (r) conhecidos.add(grupoDaLinha(r)) }
+      // CPF de ficha do AutoDrive ainda sem par certo (várias no FANDI / não achou): a loja decide, o robô não importa.
+      const cpfsEmAberto = new Set(resultados.filter((x) => x.ambiguos || x.naoAchou).map((x) => (itens.find((i) => i.tentativa === x.tentativa) || {}).cpf).filter(Boolean))
+      const ign = opts.ignoradas || {}
+      const vistos = new Set()
+      const novas = []
+      for (const r of linhas) {
+        const gid = grupoDaLinha(r)
+        if (vistos.has(gid)) continue
+        vistos.add(gid)
+        if (usados.has(gid) || conhecidos.has(gid) || conhecidos.has(r.Opo_Operacao_Id)) continue
+        if (cpfsEmAberto.has(digits(r.Cle_CpfCnpj))) continue
+        if (RASCUNHO.test(semAcento(r.Sto_Nome))) continue
+        const assinatura = [r.Opo_Operacao_Id, r.Sto_SituacaoOperacao_Id, r.Opo_FluxoAlteracao, r.Opo_PossuiFilhos].join('|')
+        if (ign[String(gid)] === assinatura) continue
+        novas.push({ r, gid, assinatura })
+      }
+      novas.sort((a, b) => (dataFandi(b.r.Opo_FluxoInclusao) || 0) - (dataFandi(a.r.Opo_FluxoInclusao) || 0))
+      novasPendentes = Math.max(0, novas.length - NOVAS_MAX)
+      for (const { r, gid, assinatura } of novas.slice(0, NOVAS_MAX)) {
+        const d = await detalhar(g, r)
+        const nova = await dadosDaNova(r, gid)
+        if (!nova.cliente.doc || !nova.cliente.nome) continue
+        resultados.push({ tentativa: `nova:${gid}`, operacaoId: gid, nova, ficha: { assinatura, detalhe: true, ...d } })
+      }
+    }
+    return { resultados, monitor: linhas.length, novasPendentes }
   }
 
   chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
@@ -207,7 +272,7 @@
       return
     }
     if (req?.type !== 'fandiLerMonitor') return
-    acompanhar(Array.isArray(req.itens) ? req.itens : [])
+    acompanhar(Array.isArray(req.itens) ? req.itens : [], { importar: !!req.importar, conhecidas: Array.isArray(req.conhecidas) ? req.conhecidas : [], ignoradas: req.ignoradas || {} })
       .then((r) => sendResponse({ ok: true, ...r }))
       .catch((e) => sendResponse({ ok: false, sessao: e instanceof Sessao, error: String((e && e.message) || e) }))
     return true

@@ -1170,9 +1170,9 @@ async function fandiAcompAba(janelaEnvio) {
   return { tabId, propria: true, semResposta: !ida.ok, login: ida.login }
 }
 
-const fandiLer = (tabId, itens) => new Promise((r) => {
+const fandiLer = (tabId, pedido) => new Promise((r) => {
   const t = setTimeout(() => r({ ok: false, error: 'o FANDI demorou mais de 4 min para responder' }), 4 * 60 * 1000)
-  chrome.tabs.sendMessage(tabId, { type: 'fandiLerMonitor', itens }, { frameId: 0 }, (x) => { clearTimeout(t); r(chrome.runtime.lastError ? { ok: false, error: chrome.runtime.lastError.message } : (x || { ok: false, error: 'sem resposta da aba do FANDI' })) })
+  chrome.tabs.sendMessage(tabId, { type: 'fandiLerMonitor', ...pedido }, { frameId: 0 }, (x) => { clearTimeout(t); r(chrome.runtime.lastError ? { ok: false, error: chrome.runtime.lastError.message } : (x || { ok: false, error: 'sem resposta da aba do FANDI' })) })
 })
 
 async function fandiAcompTick(forcar = false) {
@@ -1188,8 +1188,11 @@ async function fandiAcompTick(forcar = false) {
 
     const lista = await fandiApi({ metodo: 'GET', caminho: '/api/integrations/fandi/acompanhar' })
     if (!lista.ok) { await fandiAcompMsg(false, lista.error || 'AutoDrive não respondeu.'); return }
-    const itens = (lista.data && lista.data.itens) || []
-    if (!itens.length) { await fandiAcompMsg(true, 'Nenhuma ficha do FANDI em aberto para acompanhar.', { fichas: 0 }); return }
+    const dl = lista.data || {}
+    const itens = dl.itens || []
+    // importar: também traz as fichas digitadas à mão no FANDI que o AutoDrive ainda não tem.
+    const pedido = { itens, importar: dl.importar === true, conhecidas: dl.conhecidas || [], ignoradas: dl.ignoradas || {} }
+    if (!itens.length && !pedido.importar) { await fandiAcompMsg(true, 'Nenhuma ficha do FANDI em aberto para acompanhar.', { fichas: 0 }); return }
 
     const aba = await fandiAcompAba(atual && atual.windowId)
     if (!aba) { await fandiAcompMsg(false, 'Não consegui abrir o FANDI para ler o monitor.'); return }
@@ -1200,7 +1203,7 @@ async function fandiAcompTick(forcar = false) {
         : 'O FANDI não abriu o monitor a tempo. Tento de novo no próximo ciclo.')
       return
     }
-    let resp = await fandiLer(aba.tabId, itens)
+    let resp = await fandiLer(aba.tabId, pedido)
     if (!resp.ok && resp.sessao) {
       // Sessão caiu: recarrega o monitor, o fandi.js entra sozinho e lê de novo neste mesmo ciclo.
       let tabId = aba.tabId
@@ -1212,7 +1215,7 @@ async function fandiAcompTick(forcar = false) {
       }
       await fandiEsperar(3000)
       const ida = await fandiIrAoMonitor(tabId, 120000)
-      resp = ida.ok ? await fandiLer(tabId, itens) : { ok: false, sessao: true, login: ida.login }
+      resp = ida.ok ? await fandiLer(tabId, pedido) : { ok: false, sessao: true, login: ida.login }
     }
     if (!resp.ok) {
       if (resp.sessao) await fandiAcompMsg(false, st.fandiLoginErro ? 'FANDI deslogado e a senha salva foi recusada — salve a certa em Robô FANDI.' : 'O FANDI pediu login e não consegui entrar (login/senha salvos em Robô FANDI?). Tento de novo no próximo ciclo.')
@@ -1222,7 +1225,15 @@ async function fandiAcompTick(forcar = false) {
     const env = await fandiApi({ metodo: 'POST', caminho: '/api/integrations/fandi/acompanhar', corpo: { resultados: resp.resultados } })
     if (!env.ok) { await fandiAcompMsg(false, `AutoDrive recusou a atualização: ${env.error}`); return }
     const d = env.data || {}
-    await fandiAcompMsg(true, `${itens.length} ficha(s) acompanhada(s) · ${d.atualizadas || 0} status atualizado(s)${d.avisos ? ` · ${d.avisos} precisa(m) de conferência` : ''}.`, { fichas: itens.length, atualizadas: d.atualizadas || 0 })
+    const novas = (d.importadas || 0) + (d.ligadas || 0)
+    const partes = [`${itens.length} ficha(s) acompanhada(s)`, `${d.atualizadas || 0} status atualizado(s)`]
+    if (d.importadas) partes.push(`${d.importadas} ficha(s) digitada(s) no FANDI importada(s)`)
+    if (d.ligadas) partes.push(`${d.ligadas} ligada(s) a fichas que já existiam`)
+    if (resp.novasPendentes) partes.push(`faltam ${resp.novasPendentes} para importar`)
+    if (d.avisos) partes.push(`${d.avisos} precisa(m) de conferência`)
+    await fandiAcompMsg(true, partes.join(' · ') + '.', { fichas: itens.length, atualizadas: d.atualizadas || 0, importadas: d.importadas || 0 })
+    // Primeira carga grande: continua em partes enquanto houver progresso.
+    if (resp.novasPendentes && novas > 0) setTimeout(() => fandiAcompTick(true).catch(() => {}), 20000)
   } catch (e) {
     await fandiAcompMsg(false, `Erro no acompanhamento: ${String((e && e.message) || e)}`)
   } finally { fandiAcompRodando = false }

@@ -19,6 +19,7 @@ import { applyDecision } from './orchestrator'
 import { ATTEMPT_OPEN, deriveProposalStatus, type AttemptStatus } from './status-core'
 import { ensureFandiBank, FANDI_BANK_CODE } from './fandi-dispatch'
 import { dataFandi, mensagemRuido, placaNorm, resumirFandi, type FandiAprovacao, type FandiOp } from './fandi-monitor-core'
+import { importarFichaFandi, NOVA_PREFIXO, type FandiNova } from './fandi-importar'
 
 export const ACOMPANHAR_DIAS = 45
 const MAX_COLIGADAS = 20, MAX_HISTORICO = 60, MAX_MENSAGENS = 40, MAX_IDS_VISTOS = 300
@@ -167,6 +168,8 @@ export interface FandiResultado {
   ambiguos?: number[] | null
   naoAchou?: boolean
   ficha?: FandiFicha | null
+  /** Ficha digitada à mão no FANDI que o AutoDrive não conhece (tentativa = "nova:<operação>"). */
+  nova?: FandiNova | null
 }
 
 async function salvarMonitor(id: string, patch: (m: FandiMonitor) => FandiMonitor, extra: Prisma.FinanceProposalSubmissionUpdateInput = {}) {
@@ -178,10 +181,18 @@ async function salvarMonitor(id: string, patch: (m: FandiMonitor) => FandiMonito
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 /** Aplica o que o robô leu no FANDI. Devolve quantas análises mudaram de status. */
-export async function aplicarAcompanhamento(tenantId: string, resultados: FandiResultado[]): Promise<{ lidas: number; atualizadas: number; avisos: number }> {
-  let atualizadas = 0, avisos = 0, lidas = 0
+export async function aplicarAcompanhamento(tenantId: string, resultados: FandiResultado[]): Promise<{ lidas: number; atualizadas: number; avisos: number; importadas: number; ligadas: number }> {
+  let atualizadas = 0, avisos = 0, lidas = 0, importadas = 0, ligadas = 0
   for (const res0 of resultados.slice(0, 400)) {
     let res = res0
+    // Ficha digitada à mão no FANDI: vira ficha no AutoDrive (ou entra na ficha aberta do cliente).
+    if (res.tentativa.startsWith(NOVA_PREFIXO)) {
+      if (!res.ficha || !res.nova) continue
+      const r = await importarFichaFandi(tenantId, res.nova, res.ficha).catch((e) => { console.error('[fandi/importar]', res.nova?.operacaoId, e instanceof Error ? e.message : e); return null })
+      if (!r?.submissionId) continue
+      if (r.criouFicha) importadas++; else ligadas++
+      res = { ...res, tentativa: r.submissionId, operacaoId: res.nova.operacaoId, vinculo: 'CODIGO' }
+    }
     // Ficha sem análise FANDI: só vira análise quando o robô achou UMA ficha no FANDI para o CPF.
     if (res.tentativa.startsWith(FICHA_PREFIXO)) {
       const op = res.ficha ? (res.operacaoId ?? res.ficha.lider.id) : null
@@ -330,7 +341,7 @@ export async function aplicarAcompanhamento(tenantId: string, resultados: FandiR
       aviso: null, candidatos: [], naoAchouEm: null,
     }))
   }
-  return { lidas, atualizadas, avisos }
+  return { lidas, atualizadas, avisos, importadas, ligadas }
 }
 
 /** A loja informa o código da operação do FANDI à mão (ficha ambígua ou enviada pelo portal). */

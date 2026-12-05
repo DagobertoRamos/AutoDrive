@@ -89,7 +89,7 @@ export function DocumentsPanel({ view, onChanged, canEdit }: { view: ProposalVie
   )
 }
 
-const ORIGIN: Record<string, string> = { INTERNO: 'Cadastro interno', SITE: 'Site — simulação de financiamento', CRM: 'CRM', NEGOCIACAO: 'Negociação' }
+const ORIGIN: Record<string, string> = { INTERNO: 'Cadastro interno', SITE: 'Site — simulação de financiamento', CRM: 'CRM', NEGOCIACAO: 'Negociação', FANDI: 'Digitada no FANDI (importada pelo robô)' }
 
 export function DetailsPanel({ view }: { view: ProposalView }) {
   const rows: [string, React.ReactNode][] = [
