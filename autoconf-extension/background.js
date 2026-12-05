@@ -283,12 +283,30 @@ prepararAlarmes()
 chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
   // FANDI (fandi.js): fichas do AutoDrive para o preenchimento automático.
   if (req?.type === 'fandiApi') {
-    fandiApi(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
+    fandiApi(req).then(async (resp) => {
+      // Resultado da ficha que o robô deste PC está fazendo → libera o robô para a próxima.
+      if (req.caminho === '/api/integrations/fandi/retorno') {
+        // A ficha terminou (enviada ou não): o preenchimento automático acaba aqui.
+        const at = (await getLocal('fandiAtivo')).fandiAtivo
+        if (at && req.corpo && at.tentativa === req.corpo.tentativa) await setLocal({ fandiAtivo: null })
+        await fandiRoboViuRetorno(req.corpo, resp).catch(() => {})
+      }
+      sendResponse(resp)
+    }).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
     return true
   }
   // Leads Unidas (unidas-crm.js): chamadas ao AutoDrive e abertura no WhatsApp.
   if (req?.type === 'unidasSync' || req?.type === 'unidasContato' || req?.type === 'unidasAgenda' || req?.type === 'unidasImportar') {
     unidasApi(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
+    return true
+  }
+  if (req?.type === 'fandiRoboEstado') {
+    getLocal([FANDI_ROBO_CFG, FANDI_ROBO_ATUAL, FANDI_ROBO_LAST]).then((st) => sendResponse({ ok: true, cfg: st[FANDI_ROBO_CFG] || { ativo: false, maquina: '' }, atual: st[FANDI_ROBO_ATUAL] || null, ultima: st[FANDI_ROBO_LAST] || null }))
+    return true
+  }
+  if (req?.type === 'fandiRoboSalvar') {
+    setLocal({ [FANDI_ROBO_CFG]: { ativo: !!req.ativo, maquina: String(req.maquina || '').slice(0, 60) } })
+      .then(() => fandiRoboAlarme()).then(() => (req.ativo ? fandiRoboTick() : null)).then(() => sendResponse({ ok: true })).catch((e) => sendResponse({ ok: false, error: String(e) }))
     return true
   }
   if (req?.type === 'unidasDormir') {
@@ -914,3 +932,137 @@ async function fandiApi(req) {
   if (!res.ok || body.success !== true) return { ok: false, error: body.error || (res.ok ? 'O AutoDrive ainda não tem a rota do FANDI (falta o merge/deploy).' : `Erro do AutoDrive (HTTP ${res.status}).`) }
   return { ok: true, ...body }
 }
+
+
+// =============================================================================
+// ROBÔ FANDI — este PC executa as fichas mandadas de qualquer lugar.
+//
+// Liga no popup (FANDI → "Robô FANDI neste PC"). A cada ~30 s consulta a fila do
+// AutoDrive (/api/integrations/fandi/fila): avisa que está vivo e, se estiver
+// livre, recebe a próxima ficha, abre o FANDI numa janela própria e o fandi.js
+// faz o resto (#autodrive=… → preenche e envia). O resultado volta pelo /retorno
+// (o mesmo do disparo manual) e o robô fica livre para a próxima.
+//  - Uma ficha por vez. Sem progresso em 4 min (FANDI deslogado?) ou sem
+//    resultado em 20 min → avisa "não enviada" e segue (nunca repete sozinho).
+//  - A janela do robô fecha 1 min depois de um envio OK; numa falha fica aberta
+//    para alguém conferir (fecha quando chegar a próxima ficha).
+// =============================================================================
+const FANDI_ROBO_CFG = 'fandiRoboCfg'      // { ativo, maquina }
+const FANDI_ROBO_ATUAL = 'fandiRoboAtual'  // { tentativa, cliente, codigo, inicio, windowId }
+const FANDI_ROBO_LAST = 'fandiRoboUltima'  // { at, ok, msg, naFila }
+const FANDI_ROBO_FECHAR = 'fandiRoboFechar' // { windowId, em }
+const FANDI_ROBO_ALARM = 'fandiRobo'
+const FANDI_ROBO_SEM_PROGRESSO_MS = 4 * 60 * 1000
+const FANDI_ROBO_MAX_MS = 20 * 60 * 1000
+let fandiRoboRodando = false
+
+async function fandiRoboCfg() { return (await getLocal(FANDI_ROBO_CFG))[FANDI_ROBO_CFG] || { ativo: false, maquina: '' } }
+
+async function fandiRoboAlarme() {
+  const cfg = await fandiRoboCfg()
+  if (cfg.ativo) chrome.alarms.create(FANDI_ROBO_ALARM, { periodInMinutes: 0.5, delayInMinutes: 0.1 })
+  else chrome.alarms.clear(FANDI_ROBO_ALARM)
+}
+
+async function fandiRoboRetorno(tentativa, enviado, motivo) {
+  return fandiApi({ metodo: 'POST', caminho: '/api/integrations/fandi/retorno', corpo: { tentativa, enviado, motivo } })
+}
+
+async function fandiRoboLiberar(atual, ok, msg) {
+  await setLocal({ [FANDI_ROBO_ATUAL]: null, [FANDI_ROBO_LAST]: { at: Date.now(), ok, msg } })
+  if (ok && atual && atual.windowId) await setLocal({ [FANDI_ROBO_FECHAR]: { windowId: atual.windowId, em: Date.now() + 60 * 1000 } })
+  else if (atual && atual.windowId) await setLocal({ fandiRoboJanelaFalha: atual.windowId }) // fica aberta para conferir
+}
+
+/** Chamado pelo fandiApi quando o fandi.js avisa o resultado da ficha que o robô está fazendo. */
+async function fandiRoboViuRetorno(corpo, resp) {
+  const atual = (await getLocal(FANDI_ROBO_ATUAL))[FANDI_ROBO_ATUAL]
+  if (!atual || !corpo || corpo.tentativa !== atual.tentativa) return
+  const quem = [atual.codigo, atual.cliente].filter(Boolean).join(' · ')
+  const msg = corpo.enviado ? `Enviada ao FANDI: ${quem}` : `NÃO enviada (${quem}): ${corpo.motivo || 'sem motivo'}`
+  await fandiRoboLiberar(atual, !!corpo.enviado && resp && resp.ok, msg)
+  setTimeout(() => fandiRoboTick().catch(() => {}), 3000) // já pega a próxima da fila
+}
+
+async function fandiRoboTick() {
+  if (fandiRoboRodando) return
+  fandiRoboRodando = true
+  try {
+    const cfg = await fandiRoboCfg()
+    if (!cfg.ativo) return
+    const st = await getLocal([FANDI_ROBO_ATUAL, FANDI_ROBO_FECHAR, 'fandiAtivo', 'fandiRelatorio'])
+
+    // Janela de um envio OK: fecha depois de 1 min.
+    const fechar = st[FANDI_ROBO_FECHAR]
+    if (fechar && Date.now() >= fechar.em) {
+      await setLocal({ [FANDI_ROBO_FECHAR]: null })
+      chrome.windows.remove(fechar.windowId).catch(() => {})
+    }
+
+    // Ficha em andamento: confere progresso e prazo.
+    let atual = st[FANDI_ROBO_ATUAL]
+    if (atual) {
+      const rel = (st.fandiRelatorio || []).filter((x) => x.t >= atual.inicio)
+      const ultimo = rel.length ? Math.max(...rel.map((x) => x.t)) : atual.inicio
+      const janelaViva = atual.windowId ? await chrome.windows.get(atual.windowId).then(() => true).catch(() => false) : false
+      let motivo = null
+      if (!janelaViva) motivo = 'a janela do FANDI do robô foi fechada antes de terminar.'
+      else if (!rel.length && Date.now() - atual.inicio > FANDI_ROBO_SEM_PROGRESSO_MS) motivo = 'o FANDI não respondeu em 4 min — confira se o FANDI está logado no PC do robô.'
+      else if (Date.now() - ultimo > FANDI_ROBO_SEM_PROGRESSO_MS) motivo = `parou em: "${String(rel[rel.length - 1].msg).slice(0, 120)}" — confira a tela do FANDI no PC do robô.`
+      else if (Date.now() - atual.inicio > FANDI_ROBO_MAX_MS) motivo = 'não terminou em 20 min — confira a tela do FANDI no PC do robô.'
+      if (motivo) {
+        await setLocal({ fandiAtivo: null })
+        await fandiRoboRetorno(atual.tentativa, false, `Robô: ${motivo}`)
+        await fandiRoboLiberar(atual, false, `NÃO enviada (${[atual.codigo, atual.cliente].filter(Boolean).join(' · ')}): ${motivo}`)
+        atual = null
+      }
+    }
+
+    // Consulta a fila (e avisa que está vivo).
+    const cfgT = await unidasCfg()
+    if (!cfgT.token) { await setLocal({ [FANDI_ROBO_LAST]: { at: Date.now(), ok: false, msg: 'Falta o token do AutoDrive (Leads Unidas / token principal).' } }); return }
+    // Ficha manual em andamento neste PC (painel do FANDI): conta como ocupado.
+    const manual = st.fandiAtivo && st.fandiAtivo.ficha && Date.now() - st.fandiAtivo.inicio < FANDI_ROBO_MAX_MS
+    const ocupado = !!atual || !!manual
+    let res, body
+    try {
+      res = await fetch(`${AUTODRIVE}/api/integrations/fandi/fila`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-autoconf-token': cfgT.token },
+        body: JSON.stringify({ maquina: cfg.maquina || 'PC da loja', ocupado, tentativa: atual ? atual.tentativa : null, versao: chrome.runtime.getManifest().version }),
+      })
+      body = await res.json().catch(() => ({}))
+    } catch (e) { await setLocal({ [FANDI_ROBO_LAST]: { at: Date.now(), ok: false, msg: 'Sem conexão com o AutoDrive.' } }); return }
+    if (!res.ok || body.success !== true) {
+      await setLocal({ [FANDI_ROBO_LAST]: { at: Date.now(), ok: false, msg: res.status === 401 ? 'Token recusado pelo AutoDrive.' : (body.error || `AutoDrive respondeu HTTP ${res.status} (a fila ainda não está no ar?)`) } })
+      return
+    }
+    const t = body.tarefa
+    if (!t) {
+      if (!ocupado) {
+        const last = (await getLocal(FANDI_ROBO_LAST))[FANDI_ROBO_LAST]
+        // Mantém a última mensagem de envio; só marca a hora da consulta.
+        await setLocal({ [FANDI_ROBO_LAST]: { ...(last || {}), consultaEm: Date.now(), consultaOk: true, naFila: body.naFila || 0 } })
+      }
+      return
+    }
+
+    // Nova ficha: fecha a janela anterior do robô e abre o FANDI numa janela própria, em primeiro plano
+    // (aba escondida tem os timers freados pelo Chrome e o preenchimento ficaria lento demais).
+    const anterior = (await getLocal(FANDI_ROBO_FECHAR))[FANDI_ROBO_FECHAR]
+    if (anterior) { await setLocal({ [FANDI_ROBO_FECHAR]: null }); chrome.windows.remove(anterior.windowId).catch(() => {}) }
+    const ultimaFalha = (await getLocal('fandiRoboJanelaFalha')).fandiRoboJanelaFalha
+    if (ultimaFalha) { chrome.windows.remove(ultimaFalha).catch(() => {}); await setLocal({ fandiRoboJanelaFalha: null }) }
+    const win = await chrome.windows.create({ url: t.url, focused: true, type: 'normal', state: 'normal', width: 1280, height: 900 })
+    await setLocal({
+      [FANDI_ROBO_ATUAL]: { tentativa: t.tentativa, cliente: t.cliente || null, codigo: t.codigo || null, inicio: Date.now(), windowId: win.id },
+      [FANDI_ROBO_LAST]: { at: Date.now(), ok: true, msg: `Enviando: ${[t.codigo, t.cliente].filter(Boolean).join(' · ')}`, naFila: body.naFila || 0 },
+    })
+  } finally { fandiRoboRodando = false }
+}
+
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === FANDI_ROBO_ALARM) fandiRoboTick().catch(() => {}) })
+chrome.runtime.onStartup.addListener(() => fandiRoboAlarme().catch(() => {}))
+chrome.runtime.onInstalled.addListener(() => fandiRoboAlarme().catch(() => {}))
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch[FANDI_ROBO_CFG]) fandiRoboAlarme().catch(() => {}) })
+fandiRoboAlarme().catch(() => {})

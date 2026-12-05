@@ -5,8 +5,8 @@
 // Ficha › Disparar análise no FANDI (cada disparo abre uma análise NOVA).
 // =============================================================================
 
-import { useRef, useState } from 'react'
-import { Car, Search, Send } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Bot, Car, Monitor, Search, Send } from 'lucide-react'
 import type { ProposalView } from '@/lib/finance/fi/read-model'
 import { Alert, api, brlOrDash, btnPrimary, btnSecondary, Modal } from './ui'
 
@@ -122,6 +122,58 @@ export function EditOperationModal({ view, onClose, onDone }: { view: ProposalVi
   )
 }
 
+interface RoboStatus { online: boolean; vistoEm: string | null; maquina: string | null; ocupado: boolean; naFila: number; versao: string | null }
+
+/** Situação do robô FANDI (extensão no PC da loja), atualizada a cada 10 s. */
+function useRoboStatus(ativo = true) {
+  const [st, setSt] = useState<RoboStatus | null>(null)
+  useEffect(() => {
+    if (!ativo) return
+    let vivo = true
+    const ler = async () => { const r = await api<RoboStatus>('/api/financing/fandi/robo'); if (vivo && r.ok && r.data) setSt(r.data) }
+    void ler()
+    const t = setInterval(ler, 10000)
+    return () => { vivo = false; clearInterval(t) }
+  }, [ativo])
+  return st
+}
+
+const haQuanto = (iso: string | null) => {
+  if (!iso) return 'nunca'
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000))
+  if (s < 60) return `há ${s}s`
+  if (s < 3600) return `há ${Math.round(s / 60)} min`
+  if (s < 86400) return `há ${Math.round(s / 3600)} h`
+  return `há ${Math.round(s / 86400)} dia(s)`
+}
+
+function RoboLinha({ st }: { st: RoboStatus | null }) {
+  if (!st) return <span className="text-gray-400">verificando o robô…</span>
+  return st.online
+    ? <span className="text-green-700"><span className="mr-1 inline-block h-2 w-2 rounded-full bg-green-500" />Robô online{st.maquina ? ` — ${st.maquina}` : ''}{st.ocupado ? ' · enviando outra ficha' : ''}{st.naFila ? ` · ${st.naFila} na fila` : ''}</span>
+    : <span className="text-amber-700"><span className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-500" />Robô offline (visto {haQuanto(st.vistoEm)}). A ficha fica na fila e sai assim que o PC do robô ligar o Chrome.</span>
+}
+
+/** Faixa na ficha: a análise está na fila / sendo enviada pelo robô (a ficha se atualiza sozinha). */
+export function FandiRoboBanner({ view }: { view: ProposalView }) {
+  const b = view.banks.find((x) => (x.bankName ?? '').toUpperCase().includes('FANDI'))
+  const robo = (b?.current.terms as { robo?: { estado?: string; maquina?: string | null; pedidoEm?: string; pegoEm?: string | null } } | null)?.robo
+  const pendente = !!robo && b?.current.active && (robo.estado === 'AGUARDANDO' || robo.estado === 'EXECUTANDO')
+  const st = useRoboStatus(!!pendente)
+  if (!pendente || !robo) return null
+  return (
+    <Alert tone="info">
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Bot size={15} />
+        {robo.estado === 'EXECUTANDO'
+          ? <b>O robô{robo.maquina ? ` (${robo.maquina})` : ''} está preenchendo e enviando no FANDI — começou {haQuanto(robo.pegoEm ?? null)}.</b>
+          : <b>Análise na fila do robô FANDI — pedida {haQuanto(robo.pedidoEm ?? null)}.</b>}
+        <span className="text-xs"><RoboLinha st={st} /></span>
+      </span>
+    </Alert>
+  )
+}
+
 /** Disparar análise no FANDI: escolhe o estoque, confirma a autorização e abre o FANDI. */
 export function FandiDispatchModal({ view, onClose, onDone }: { view: ProposalView; onClose: () => void; onDone: () => void }) {
   const [estoque, setEstoque] = useState<'RAC' | 'FLEET'>('RAC')
@@ -133,15 +185,18 @@ export function FandiDispatchModal({ view, onClose, onDone }: { view: ProposalVi
   const [missing, setMissing] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [key] = useState(newKey)
+  // Robô = a extensão do PC da loja faz (funciona de qualquer lugar, até do celular). Aqui = abre o FANDI neste navegador.
+  const [onde, setOnde] = useState<'robo' | 'aqui'>('robo')
+  const robo = useRoboStatus()
   const openFandi = view.banks.find((b) => b.current.active && (b.bankName ?? '').toUpperCase().includes('FANDI') && ['ENVIADA', 'EM_ANALISE', 'PENDENTE', 'PRE_APROVADA', 'APROVADA'].includes(b.current.status))
 
   const go = async () => {
     setError(null); setMissing([])
     if (!consent) { setError('Confirme que o cliente autorizou a análise de crédito.'); return }
     // Abre a aba já no clique (o navegador bloqueia janelas abertas depois de uma espera).
-    const win = window.open('about:blank', '_blank')
+    const win = onde === 'aqui' ? window.open('about:blank', '_blank') : null
     setBusy(true)
-    const r = await api<{ url: string; version: number; replaced: number }>(`/api/financing/proposals/${view.id}/fandi`, { method: 'POST', body: { estoque, idempotencyKey: key, consent, manterEntrada: manter } })
+    const r = await api<{ url: string; version: number; replaced: number }>(`/api/financing/proposals/${view.id}/fandi`, { method: 'POST', body: { estoque, idempotencyKey: key, consent, manterEntrada: manter, remoto: onde === 'robo' } })
     setBusy(false)
     if (!r.ok || !r.data) {
       win?.close()
@@ -150,15 +205,17 @@ export function FandiDispatchModal({ view, onClose, onDone }: { view: ProposalVi
       if (det?.common?.length) setMissing(det.common.map((f) => f.label ?? '').filter(Boolean))
       return
     }
-    if (win) win.location.href = r.data.url
-    else window.open(r.data.url, '_blank')
+    if (onde === 'aqui') {
+      if (win) win.location.href = r.data.url
+      else window.open(r.data.url, '_blank')
+    }
     onDone(); onClose()
   }
 
   return (
     <Modal title="Disparar análise no FANDI" onClose={onClose} footer={<>
       <button className={btnSecondary} onClick={onClose}>Cancelar</button>
-      <button className={btnPrimary} disabled={busy} onClick={go}><Send size={15} />{busy ? 'Abrindo…' : 'Abrir FANDI e enviar'}</button>
+      <button className={btnPrimary} disabled={busy} onClick={go}><Send size={15} />{busy ? (onde === 'robo' ? 'Enviando ao robô…' : 'Abrindo…') : (onde === 'robo' ? 'Mandar para o robô' : 'Abrir FANDI e enviar')}</button>
     </>}>
       <div className="space-y-4 text-sm">
         <dl className="grid grid-cols-2 gap-2 rounded-lg bg-gray-50 p-3 text-xs">
@@ -176,13 +233,21 @@ export function FandiDispatchModal({ view, onClose, onDone }: { view: ProposalVi
             ))}
           </div>
         </div>
+        <div>
+          <p className="mb-1 text-xs font-semibold text-gray-600">Quem envia</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setOnde('robo')} aria-pressed={onde === 'robo'} className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${onde === 'robo' ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}><Bot size={14} />Robô (PC da loja)</button>
+            <button type="button" onClick={() => setOnde('aqui')} aria-pressed={onde === 'aqui'} className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${onde === 'aqui' ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}><Monitor size={14} />Neste computador</button>
+          </div>
+          <p className="mt-1.5 text-xs">{onde === 'robo' ? <RoboLinha st={robo} /> : <span className="text-gray-500">Só funciona se este navegador tiver a extensão do AutoDrive e estiver logado no FANDI.</span>}</p>
+        </div>
         {vv0 > 0 && dp0 > 0 && pct0 < 20 && <ManterEntradaBox checked={manter} onChange={setManter} entrada={dp0} pct={pct0} />}
         {openFandi && <Alert tone="warning">Já existe uma análise no FANDI ({openFandi.current.meta.label.toLowerCase()}). Ao continuar, ela fica no histórico como substituída e o FANDI recebe uma análise <b>nova</b> com as condições atuais.</Alert>}
         <label className="flex items-start gap-2 text-xs text-gray-700">
           <input type="checkbox" className="mt-0.5" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           O cliente autorizou a consulta e o envio dos dados para análise de crédito (SCR / Cadastro Positivo).
         </label>
-        <p className="text-xs text-gray-500">O FANDI abre em outra aba e a extensão do AutoDrive preenche o cadastro, o veículo e o prazo e envia. O resultado volta para esta ficha.</p>
+        <p className="text-xs text-gray-500">{onde === 'robo' ? 'A ficha vai para a fila; a extensão do PC da loja abre o FANDI, preenche o cadastro, o veículo e o prazo e envia. O resultado volta sozinho para esta ficha.' : 'O FANDI abre em outra aba e a extensão do AutoDrive preenche o cadastro, o veículo e o prazo e envia. O resultado volta para esta ficha.'}</p>
         {error && <Alert tone="danger">{error}{missing.length ? <><br />Faltam: {missing.join(', ')}.</> : null}</Alert>}
       </div>
     </Modal>

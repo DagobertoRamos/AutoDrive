@@ -1139,3 +1139,25 @@ if (btnChecklist) {
   })
   atualizar()
 })()
+
+// Robô FANDI: liga/desliga neste PC e mostra o que ele está fazendo.
+;(() => {
+  if (!$('roboAtivo')) return
+  const hora = (t) => (t ? new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '')
+  const ler = () => chrome.runtime.sendMessage({ type: 'fandiRoboEstado' }, (r) => {
+    if (!r || !r.ok) return
+    if (document.activeElement !== $('roboMaquina')) { $('roboAtivo').checked = !!r.cfg.ativo; $('roboMaquina').value = r.cfg.maquina || '' }
+    const u = r.ultima || {}
+    const linhas = []
+    if (!r.cfg.ativo) linhas.push('Desligado neste PC.')
+    else if (r.atual) linhas.push(`Enviando agora: ${[r.atual.codigo, r.atual.cliente].filter(Boolean).join(' · ')} (desde ${hora(r.atual.inicio)})`)
+    else linhas.push(u.consultaEm ? `Ligado — aguardando fichas (consultou às ${hora(u.consultaEm)}${u.naFila ? `, ${u.naFila} na fila` : ''}).` : 'Ligado — conectando ao AutoDrive…')
+    if (u.msg) linhas.push(`${u.ok ? '✓' : '✗'} ${hora(u.at)} ${u.msg}`)
+    $('roboStatus').textContent = linhas.join(String.fromCharCode(10))
+    $('roboStatus').style.whiteSpace = 'pre-line'
+  })
+  $('roboSalvar').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'fandiRoboSalvar', ativo: $('roboAtivo').checked, maquina: $('roboMaquina').value.trim() }, () => setTimeout(ler, 800)))
+  $('roboAtivo').addEventListener('change', () => $('roboSalvar').click())
+  ler()
+  setInterval(ler, 3000)
+})()

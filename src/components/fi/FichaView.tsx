@@ -19,7 +19,7 @@ import { CadastroForm, internalEndpoints } from './CadastroForm'
 import { PostApproval } from './PostApproval'
 import { DetailsPanel, DocumentsPanel, TechLogs, Timeline } from './FichaTabs'
 import { Modal } from './ui'
-import { EditOperationModal, FandiDispatchModal } from './FichaFandi'
+import { EditOperationModal, FandiDispatchModal, FandiRoboBanner } from './FichaFandi'
 import { StatusUpdateModal } from './FichaStatus'
 
 
@@ -47,7 +47,9 @@ export default function FichaView({ id }: { id: string }) {
   useEffect(() => { const t = setTimeout(() => void load(), 0); return () => clearTimeout(t) }, [load])
 
   // Atualiza sozinho só enquanto há resposta a caminho (envio na fila por limite do canal espera a rotina).
-  const waitingBank = !!view?.banks.some((b) => ['ENVIANDO', 'VERIFICANDO'].includes(b.current.status) && !b.current.retryAt)
+  // Robô FANDI (extensão do PC da loja) com a análise na fila ou enviando: acompanha até o resultado voltar.
+  const roboPendente = (b: ProposalView['banks'][number]) => { const e = (b.current.terms as { robo?: { estado?: string } } | null)?.robo?.estado; return b.current.active && (e === 'AGUARDANDO' || e === 'EXECUTANDO') }
+  const waitingBank = !!view?.banks.some((b) => (['ENVIANDO', 'VERIFICANDO'].includes(b.current.status) && !b.current.retryAt) || roboPendente(b))
   useEffect(() => {
     if (!waitingBank) return
     const t = setInterval(load, 4000)
@@ -133,6 +135,7 @@ export default function FichaView({ id }: { id: string }) {
       </div>
 
       {actionError && <Alert tone="danger">{actionError}</Alert>}
+      <FandiRoboBanner view={v} />
 
       {/* Bancos */}
       <div id="fi-bancos">

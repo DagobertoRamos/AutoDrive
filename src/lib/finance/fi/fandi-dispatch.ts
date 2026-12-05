@@ -129,6 +129,9 @@ export async function recordFandiResult(tenantId: string, d: { tentativa: string
   })
   if (!sub) throw new FiError('Análise não encontrada.', 404)
   const terms = { ...((sub.terms as Record<string, unknown>) ?? {}), fandi: { enviado: d.enviado, parcelas: d.parcelas ?? null, valorParcela: d.valorParcela ?? null, em: new Date().toISOString() } }
+  // Robô da loja (fila): a execução terminou.
+  const robo = (terms as { robo?: { estado?: string } }).robo
+  if (robo && typeof robo === 'object' && robo.estado) Object.assign(terms, { robo: { ...robo, estado: d.enviado ? 'CONCLUIDA' : 'FALHOU', fimEm: new Date().toISOString() } })
   if (d.enviado) {
     await prisma.financeProposalSubmission.update({
       where: { id: sub.id },

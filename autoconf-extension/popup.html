@@ -61,6 +61,14 @@
   <p class="sub">Busque negociações filtradas no AutoConf logado, confira a prévia e importe para o AutoDrive sem duplicar.</p>
 
   <div class="section">
+    <h2>Robô FANDI</h2>
+    <p class="mini">Com o robô ligado, este PC executa as fichas mandadas de qualquer lugar (celular, outro PC): na ficha do AutoDrive, "Disparar análise no FANDI" → <b>Robô (PC da loja)</b>. A extensão confere a fila a cada 30 s, abre o FANDI numa janela, preenche, envia e devolve o resultado. Deixe o Chrome aberto e logado no FANDI. Ligue em <b>um</b> PC só.</p>
+    <label class="mini" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input id="roboAtivo" type="checkbox" style="width:auto" /> Robô FANDI ligado neste PC</label>
+    <div class="row" style="margin-top:6px"><input id="roboMaquina" placeholder="Nome deste PC (ex.: PC do Beto)" /> <button id="roboSalvar" class="ghost">Salvar</button></div>
+    <p class="mini" id="roboStatus" style="margin-top:6px"></p>
+  </div>
+
+  <div class="section">
     <h2>Leads Unidas</h2>
     <p class="mini">Painel que aparece no CRM da Unidas (vendaseminovos.unidas.com.br). Use o token do tenant <b>autodrive</b>; em branco, usa o token principal abaixo.</p>
     <div class="row" style="margin-top:4px"><input id="unidasToken" type="password" placeholder="Token do tenant autodrive (acd_...)" /></div>
