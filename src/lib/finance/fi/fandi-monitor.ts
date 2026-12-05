@@ -16,8 +16,9 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { addTimeline } from './events'
 import { applyDecision } from './orchestrator'
-import { ATTEMPT_OPEN, type AttemptStatus } from './status-core'
-import { mensagemRuido, placaNorm, resumirFandi, type FandiAprovacao, type FandiOp } from './fandi-monitor-core'
+import { ATTEMPT_OPEN, deriveProposalStatus, type AttemptStatus } from './status-core'
+import { ensureFandiBank, FANDI_BANK_CODE } from './fandi-dispatch'
+import { dataFandi, mensagemRuido, placaNorm, resumirFandi, type FandiAprovacao, type FandiOp } from './fandi-monitor-core'
 
 export const ACOMPANHAR_DIAS = 45
 const MAX_COLIGADAS = 20, MAX_HISTORICO = 60, MAX_MENSAGENS = 40, MAX_IDS_VISTOS = 300
@@ -57,30 +58,86 @@ export interface AcompanharItem {
   desde: string; assinatura: string | null; detalheEm: string | null
 }
 
-/** Análises FANDI que o robô deve acompanhar (enviadas, ainda abertas, dos últimos 45 dias). */
+/** Prefixo do "item" de uma ficha do AutoDrive sem análise FANDI aberta (enviada à mão pelo painel do FANDI). */
+export const FICHA_PREFIXO = 'ficha:'
+const RODANDO_ROBO = ['AGUARDANDO', 'EXECUTANDO']
+
+/**
+ * O que o robô deve procurar no monitor do FANDI (últimos 45 dias):
+ *  1. análises FANDI abertas (disparadas pelo AutoDrive/robô ou já ligadas a uma operação);
+ *  2. fichas do AutoDrive SEM análise FANDI aberta (ex.: preenchidas pelo painel do FANDI e
+ *     enviadas à mão) — se o robô achar uma ficha só para o CPF, a análise é criada e ligada.
+ */
 export async function listarAcompanhamento(tenantId: string): Promise<AcompanharItem[]> {
   const desde = new Date(Date.now() - ACOMPANHAR_DIAS * 864e5)
+  const abertos = ATTEMPT_OPEN.filter((s) => s !== 'ENVIANDO' && s !== 'VERIFICANDO')
+  const bank = await prisma.financeBank.findFirst({ where: { tenantId, code: FANDI_BANK_CODE }, select: { id: true } })
   const rows = await prisma.financeProposalSubmission.findMany({
     where: {
-      tenantId, active: true, status: { in: ATTEMPT_OPEN.filter((s) => s !== 'ENVIANDO' && s !== 'VERIFICANDO') }, submittedAt: { gte: desde },
-      requestPayload: { path: ['canal'], equals: 'FANDI' },
-      OR: [{ externalId: { not: null } }, { terms: { path: ['fandi', 'enviado'], equals: true } }],
+      tenantId, active: true, status: { in: abertos }, submittedAt: { gte: desde },
+      OR: [{ requestPayload: { path: ['canal'], equals: 'FANDI' } }, ...(bank ? [{ bankId: bank.id }] : [])],
     },
     orderBy: { submittedAt: 'desc' }, take: 200,
-    select: { id: true, externalId: true, submittedAt: true, terms: true, proposal: { select: { code: true, vehicleId: true, proponent: { select: { personType: true, cpf: true, cnpj: true } } } } },
+    select: { id: true, proposalId: true, externalId: true, submittedAt: true, terms: true, requestPayload: true, proposal: { select: { code: true, vehicleId: true, createdAt: true, proponent: { select: { personType: true, cpf: true, cnpj: true } } } } },
   })
-  const vIds = [...new Set(rows.map((r) => r.proposal.vehicleId).filter(Boolean) as string[])]
+  // Na fila do robô e ainda não enviada: não há o que procurar no FANDI.
+  const subs = rows.filter((r) => !RODANDO_ROBO.includes(String((r.terms as { robo?: { estado?: string } } | null)?.robo?.estado ?? '')))
+  const comAnalise = new Set(rows.map((r) => r.proposalId))
+  // Já ligadas a uma operação do FANDI (mesmo encerradas, ex.: recusada): não procura de novo.
+  if (bank) for (const x of await prisma.financeProposalSubmission.findMany({ where: { tenantId, bankId: bank.id, externalId: { not: null }, submittedAt: { gte: desde } }, select: { proposalId: true } })) comAnalise.add(x.proposalId)
+  const fichas = await prisma.financeProposal.findMany({
+    where: { tenantId, createdAt: { gte: desde }, status: { notIn: ['CANCELADA', 'EXPIRADA', 'RECUSADA'] }, selectedSubmissionId: null, id: { notIn: [...comAnalise] } },
+    orderBy: { createdAt: 'desc' }, take: 150,
+    select: { id: true, code: true, createdAt: true, vehicleId: true, proponent: { select: { personType: true, cpf: true, cnpj: true } } },
+  })
+  const vIds = [...new Set([...subs.map((r) => r.proposal.vehicleId), ...fichas.map((f) => f.vehicleId)].filter(Boolean) as string[])]
   const placas = new Map((vIds.length ? await prisma.vehicle.findMany({ where: { id: { in: vIds } }, select: { id: true, plate: true } }) : []).map((v) => [v.id, v.plate]))
-  return rows.map((r) => {
+  const docDe = (pp: { personType: string; cpf: string | null; cnpj: string | null }) => digits(pp.personType === 'PJ' ? (pp.cnpj ?? pp.cpf) : pp.cpf) || null
+  const placaDe = (vehicleId: string | null) => placaNorm(vehicleId ? placas.get(vehicleId) : null) || null
+  const itens: AcompanharItem[] = subs.map((r) => {
     const m = monitorOf(r.terms)
-    const pp = r.proposal.proponent
-    const doc = digits(pp.personType === 'PJ' ? (pp.cnpj ?? pp.cpf) : pp.cpf)
     const op = Number(r.externalId)
     return {
       tentativa: r.id, codigo: r.proposal.code ?? null, operacaoId: Number.isFinite(op) && op > 0 ? op : null,
-      cpf: doc || null, placa: placaNorm(r.proposal.vehicleId ? placas.get(r.proposal.vehicleId) : null) || null,
-      desde: r.submittedAt.toISOString(), assinatura: m.assinatura ?? null, detalheEm: m.detalheEm ?? null,
+      cpf: docDe(r.proposal.proponent), placa: placaDe(r.proposal.vehicleId),
+      // Análise registrada à mão (Atualizar status) pode ser posterior à ficha no FANDI: procura desde a criação da ficha.
+      desde: ((r.requestPayload as { canal?: string } | null)?.canal === 'FANDI' ? r.submittedAt : r.proposal.createdAt).toISOString(),
+      assinatura: m.assinatura ?? null, detalheEm: m.detalheEm ?? null,
     }
+  })
+  for (const f of fichas) {
+    const cpf = docDe(f.proponent)
+    if (!cpf) continue
+    itens.push({ tentativa: `${FICHA_PREFIXO}${f.id}`, codigo: f.code ?? null, operacaoId: null, cpf, placa: placaDe(f.vehicleId), desde: f.createdAt.toISOString(), assinatura: null, detalheEm: null })
+  }
+  return itens
+}
+
+/** Ficha do AutoDrive achada no monitor do FANDI: cria a análise FANDI (manual) já ligada à operação. */
+async function criarAnaliseDoMonitor(tenantId: string, proposalId: string, operacaoId: number, inclusao: Date | null): Promise<string | null> {
+  const p = await prisma.financeProposal.findFirst({ where: { id: proposalId, tenantId, status: { notIn: ['CANCELADA', 'EXPIRADA'] } }, select: { id: true, status: true } })
+  if (!p) return null
+  const usada = await prisma.financeProposalSubmission.findFirst({ where: { tenantId, externalId: String(operacaoId) }, select: { id: true } })
+  if (usada) return null
+  const bank = await ensureFandiBank(tenantId)
+  return prisma.$transaction(async (tx) => {
+    const aberta = await tx.financeProposalSubmission.findFirst({ where: { proposalId, bankId: bank.id, active: true, status: { in: ATTEMPT_OPEN } }, select: { id: true } })
+    if (aberta) return null // alguém abriu uma análise nesse meio-tempo
+    const last = await tx.financeProposalSubmission.findFirst({ where: { proposalId, bankId: bank.id }, orderBy: { attemptVersion: 'desc' }, select: { attemptVersion: true } })
+    await tx.financeProposalSubmission.updateMany({ where: { proposalId, bankId: bank.id, active: true }, data: { active: false } })
+    const s = await tx.financeProposalSubmission.create({
+      data: {
+        tenantId, proposalId, bankId: bank.id, status: 'ENVIADA', mode: 'MANUAL', attemptVersion: (last?.attemptVersion ?? 0) + 1, externalId: String(operacaoId),
+        ...(inclusao ? { submittedAt: inclusao } : {}),
+        requestPayload: { mode: 'MANUAL', canal: 'FANDI', origem: 'MONITOR_FANDI' } as Prisma.InputJsonValue,
+        terms: { fandi: { enviado: true, origem: 'monitor', em: new Date().toISOString() } } as Prisma.InputJsonValue,
+      },
+      select: { id: true },
+    })
+    await addTimeline(tx, { tenantId, proposalId, submissionId: s.id, type: 'STATUS_CHANGE', status: 'ENVIADA', source: 'SISTEMA', message: `Robô FANDI: achei esta ficha no monitor do FANDI (operação ${operacaoId}, pelo CPF do cliente). Daqui em diante a resposta é atualizada sozinha.` })
+    const all = await tx.financeProposalSubmission.findMany({ where: { proposalId }, select: { status: true, active: true } })
+    await tx.financeProposal.update({ where: { id: proposalId }, data: { status: deriveProposalStatus(p.status, all), revision: { increment: 1 } } })
+    return s.id
   })
 }
 
@@ -114,9 +171,20 @@ const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', curren
 /** Aplica o que o robô leu no FANDI. Devolve quantas análises mudaram de status. */
 export async function aplicarAcompanhamento(tenantId: string, resultados: FandiResultado[]): Promise<{ lidas: number; atualizadas: number; avisos: number }> {
   let atualizadas = 0, avisos = 0, lidas = 0
-  for (const res of resultados.slice(0, 200)) {
+  for (const res0 of resultados.slice(0, 400)) {
+    let res = res0
+    // Ficha sem análise FANDI: só vira análise quando o robô achou UMA ficha no FANDI para o CPF.
+    if (res.tentativa.startsWith(FICHA_PREFIXO)) {
+      const op = res.ficha ? (res.operacaoId ?? res.ficha.lider.id) : null
+      if (!op || !res.ficha) continue
+      const datas = [res.ficha.lider, ...(res.ficha.coligadas ?? [])].map((o) => dataFandi(o.alteradoEm)).filter((d): d is Date => !!d)
+      const inclusao = res.ficha.historico?.length ? dataFandi(res.ficha.historico[0].em) : (datas.length ? new Date(Math.min(...datas.map((d) => d.getTime()))) : null)
+      const novo = await criarAnaliseDoMonitor(tenantId, res.tentativa.slice(FICHA_PREFIXO.length), op, inclusao)
+      if (!novo) continue
+      res = { ...res, tentativa: novo, operacaoId: op, vinculo: 'CPF' }
+    }
     const sub = await prisma.financeProposalSubmission.findFirst({
-      where: { id: res.tentativa, tenantId, requestPayload: { path: ['canal'], equals: 'FANDI' } },
+      where: { id: res.tentativa, tenantId },
       select: { id: true, proposalId: true, status: true, active: true, externalId: true, respondedAt: true, terms: true },
     })
     if (!sub) continue
