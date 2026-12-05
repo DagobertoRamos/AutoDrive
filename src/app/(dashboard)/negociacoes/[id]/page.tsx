@@ -38,6 +38,8 @@ import {
 import { canAccessModule, hasMinRole } from '@/lib/permissions'
 import { maskBRL, parseBRL } from '@/lib/masks'
 import { RequiredMark } from '@/components/ui/field'
+import { HelpHint } from '@/components/ui/help-hint'
+import { DEAL_HINTS } from '@/lib/glossary-deals'
 import { calculateNegotiationFinancialSummary, dealToFinancialInput, reconciliationOf } from '@/lib/negotiation-service'
 import Phase2Panel from './_components/Phase2Panel'
 import ReturnPanel from './_components/ReturnPanel'
@@ -336,21 +338,21 @@ function relativeTime(dateStr: string): string {
 
 // ── Componentes auxiliares ────────────────────────────────────────────────────
 
-function InfoRow({ label, value }: { label: string; value?: string | null }) {
+function InfoRow({ label, value, help }: { label: string; value?: string | null; help?: React.ReactNode }) {
   if (!value) return null
   return (
     <div className="flex items-start justify-between gap-4 py-1.5 text-sm">
-      <dt className="shrink-0 text-gray-500">{label}</dt>
+      <dt className="inline-flex shrink-0 items-center gap-1 text-gray-500">{label}{help}</dt>
       <dd className="text-right font-medium text-gray-800 break-all">{value}</dd>
     </div>
   )
 }
 
-function ValueRow({ label, value, highlight }: { label: string; value?: string | null; highlight?: boolean }) {
+function ValueRow({ label, value, highlight, help }: { label: string; value?: string | null; highlight?: boolean; help?: React.ReactNode }) {
   if (!value) return null
   return (
     <div className={`flex justify-between py-1.5 text-sm ${highlight ? 'font-bold text-brand-700' : ''}`}>
-      <span className={highlight ? '' : 'text-gray-500'}>{label}</span>
+      <span className={`inline-flex items-center gap-1 ${highlight ? '' : 'text-gray-500'}`}>{label}{help}</span>
       <span>{value}</span>
     </div>
   )
@@ -767,14 +769,14 @@ function DealValuesCard({ deal }: { deal: DealDetail }) {
             </tr>
             {docFee > 0 && (
               <tr>
-                <td className="py-2 text-gray-700">+ Taxa de documentação</td>
+                <td className="py-2 text-gray-700"><span className="inline-flex items-center gap-1">+ Taxa de documentação<HelpHint term="DOCUMENTACAO_COBRADA" size={12} /></span></td>
                 <td className="py-2 text-right font-medium text-gray-900">{fmtBRL(docFee)}</td>
               </tr>
             )}
             {debts.length > 0 && (
               <>
                 <tr>
-                  <td className="py-2 font-medium text-gray-700">{isCompra ? '− Débitos' : '+ Débitos'}</td>
+                  <td className="py-2 font-medium text-gray-700"><span className="inline-flex items-center gap-1">{isCompra ? '− Débitos' : '+ Débitos'}<HelpHint {...DEAL_HINTS.DEBITOS} size={12} /></span></td>
                   <td className="py-2 text-right font-medium text-gray-900">{fmtBRL(totalDebts)}</td>
                 </tr>
                 {debts.map((d) => (
@@ -831,7 +833,7 @@ function DealValuesCard({ deal }: { deal: DealDetail }) {
                   <td className="py-1.5 text-right font-semibold text-gray-900">{brl0(totalPayments)}</td>
                 </tr>
                 <tr className="text-xs">
-                  <td className="py-1 pl-4 text-green-700">· Conciliado pelo financeiro</td>
+                  <td className="py-1 pl-4 text-green-700"><span className="inline-flex items-center gap-1">· Conciliado pelo financeiro<HelpHint {...DEAL_HINTS.CONCILIACAO} size={12} /></span></td>
                   <td className="py-1 text-right text-green-700">{brl0(rec.conciliado)}</td>
                 </tr>
                 <tr className="text-xs">
@@ -875,7 +877,7 @@ function DealValuesCard({ deal }: { deal: DealDetail }) {
             )}
             <tr className={rec.situacao === 'CONCILIADO' || rec.situacao === 'SEM_VALOR' ? 'bg-emerald-50' : rec.situacao === 'AGUARDANDO_CONCILIACAO' ? 'bg-amber-50' : 'bg-red-50'}>
               <td className={`py-2.5 text-sm font-bold ${rec.situacao === 'CONCILIADO' || rec.situacao === 'SEM_VALOR' ? 'text-emerald-800' : rec.situacao === 'AGUARDANDO_CONCILIACAO' ? 'text-amber-800' : 'text-red-800'}`}>
-                {rec.situacao === 'CONCILIADO' || rec.situacao === 'SEM_VALOR' ? 'Saldo (tudo conciliado)' : 'Saldo a conciliar'}
+                <span className="inline-flex items-center gap-1">{rec.situacao === 'CONCILIADO' || rec.situacao === 'SEM_VALOR' ? 'Saldo (tudo conciliado)' : 'Saldo a conciliar'}<HelpHint term="SALDO_NEGOCIACAO" /></span>
               </td>
               <td className={`py-2.5 text-right text-base font-bold ${rec.situacao === 'CONCILIADO' || rec.situacao === 'SEM_VALOR' ? 'text-emerald-700' : rec.situacao === 'AGUARDANDO_CONCILIACAO' ? 'text-amber-800' : 'text-red-700'}`}>
                 {brl0(rec.naoConciliado)}
@@ -1656,13 +1658,13 @@ export default function NegociacaoDetailPage() {
                       {color  && <InfoRow label="Cor"       value={color} />}
                       {dv.km  != null && <InfoRow label="KM" value={Number(dv.km).toLocaleString('pt-BR')} />}
                       {dv.condition && <InfoRow label="Condição" value={dv.condition} />}
-                      {fmtBRL(dv.agreedValue)    && <InfoRow label="Valor Acordado"  value={fmtBRL(dv.agreedValue)!}    />}
-                      {fmtBRL(dv.evaluatedValue) && <InfoRow label="Valor Avaliado"  value={fmtBRL(dv.evaluatedValue)!} />}
-                      {fmtBRL(dv.fipeValue)      && <InfoRow label="FIPE"            value={fmtBRL(dv.fipeValue)!}      />}
+                      {fmtBRL(dv.agreedValue)    && <InfoRow label="Valor Acordado"  value={fmtBRL(dv.agreedValue)!}    help={<HelpHint {...DEAL_HINTS.VALOR_ACORDADO} size={12} />} />}
+                      {fmtBRL(dv.evaluatedValue) && <InfoRow label="Valor Avaliado"  value={fmtBRL(dv.evaluatedValue)!} help={<HelpHint {...DEAL_HINTS.VALOR_AVALIADO} size={12} />} />}
+                      {fmtBRL(dv.fipeValue)      && <InfoRow label="FIPE"            value={fmtBRL(dv.fipeValue)!}      help={<HelpHint term="FIPE" size={12} />} />}
                     </dl>
                     {dv.hasFinancing && (
                       <div className="col-span-2 mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 md:col-span-3">
-                        <p className="mb-1 text-xs font-semibold uppercase text-amber-700">Financiamento / Quitação</p>
+                        <p className="mb-1 flex items-center gap-1 text-xs font-semibold uppercase text-amber-700">Financiamento / Quitação<HelpHint {...DEAL_HINTS.QUITACAO} size={12} /></p>
                         <dl className="grid grid-cols-2 gap-x-6">
                           <InfoRow label="Banco"  value={dv.payoffBank} />
                           <InfoRow label="Valor"  value={fmtBRL(dv.payoffValue)} />
@@ -1738,7 +1740,7 @@ export default function NegociacaoDetailPage() {
             {deal.type === 'VENDA' && (
               <>
                 <ValueRow label="Valor de Venda"        value={fmtBRL(deal.saleAmount)} />
-                <ValueRow label="Sinal / Entrada"        value={fmtBRL(deal.signalAmount)} />
+                <ValueRow label="Sinal / Entrada"        value={fmtBRL(deal.signalAmount)} help={<HelpHint {...DEAL_HINTS.SINAL} size={12} />} />
                 <ValueRow label="Valor Financiado"       value={fmtBRL(deal.financedAmount)} />
                 {deal.paymentBank && <ValueRow label="Banco / Financiadora" value={deal.paymentBank} />}
                 {deal.paymentType && <ValueRow label="Forma de Pagamento"   value={deal.paymentType} />}
@@ -1765,7 +1767,7 @@ export default function NegociacaoDetailPage() {
                 <ValueRow label="Veículo Recebido (aceito)" value={fmtBRL(deal.tradeValue)} />
                 <ValueRow label="Sinal"              value={fmtBRL(deal.signalAmount)} />
                 <ValueRow label="Financiado"         value={fmtBRL(deal.financedAmount)} />
-                <ValueRow label="Quitação"           value={fmtBRL(deal.payoffAmount)} />
+                <ValueRow label="Quitação"           value={fmtBRL(deal.payoffAmount)} help={<HelpHint {...DEAL_HINTS.QUITACAO} size={12} />} />
                 {deal.payoffBank && <ValueRow label="Banco Quitação" value={deal.payoffBank} />}
                 <ValueRow label="Taxa de Documentação" value={fmtBRL(deal.documentationFee)} />
                 <ValueRow label="Troco ao Cliente"   value={fmtBRL(deal.changeAmount)} />
@@ -1775,9 +1777,9 @@ export default function NegociacaoDetailPage() {
             {/* CONSIGNAÇÃO */}
             {deal.type === 'CONSIGNACAO' && (
               <>
-                <ValueRow label="Valor Mínimo ao Proprietário" value={fmtBRL(deal.consignMinValue)} />
+                <ValueRow label="Valor Mínimo ao Proprietário" value={fmtBRL(deal.consignMinValue)} help={<HelpHint {...DEAL_HINTS.CONSIG_MINIMO} size={12} />} />
                 <ValueRow label="Valor de Anúncio"             value={fmtBRL(deal.saleAmount)} />
-                {deal.consignCommPct != null && <ValueRow label="Comissão da Loja (%)" value={`${Number(deal.consignCommPct)}%`} />}
+                {deal.consignCommPct != null && <ValueRow label="Comissão da Loja (%)" value={`${Number(deal.consignCommPct)}%`} help={<HelpHint {...DEAL_HINTS.CONSIG_COMISSAO} size={12} />} />}
                 {deal.consignDeadline && <ValueRow label="Prazo até" value={new Date(deal.consignDeadline).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })} />}
               </>
             )}
@@ -1885,7 +1887,7 @@ export default function NegociacaoDetailPage() {
                   <thead className="border-b border-gray-100 bg-gray-50">
                     <tr>
                       {['Serviço', 'Tipo', 'Valor', 'Custo', 'Fornecedor', 'Comissão', 'Docs'].map((h) => (
-                        <th key={h} className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500">{h}</th>
+                        <th key={h} className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500"><span className="inline-flex items-center gap-1">{h}{h === 'Custo' && <HelpHint term="COBRADO_CUSTO" />}{h === 'Comissão' && <HelpHint {...DEAL_HINTS.COMISSAO_SERVICO} />}</span></th>
                       ))}
                       {isManager && <th className="px-4 py-3" />}
                     </tr>

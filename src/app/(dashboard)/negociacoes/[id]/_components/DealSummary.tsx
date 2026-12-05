@@ -17,6 +17,8 @@ import { formatBRL, maskCPF, maskCNPJ, maskPhone, maskCEP } from '@/lib/masks'
 import { useDealActions, type DealActionsActor, type DealActionsDeal } from '../_hooks/useDealActions'
 import { dealMainRole, dealVehiclePrice } from '@/lib/negotiation-value'
 import { VehiclePhotoImg } from '@/components/estoque/VehiclePhotoImg'
+import { HelpHint } from '@/components/ui/help-hint'
+import { DEAL_HINTS } from '@/lib/glossary-deals'
 import DealCustomerModal, { type CustomerPerson, type CustomerLegacy } from './DealCustomerModal'
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
@@ -211,6 +213,8 @@ export default function DealSummary({
             <h1 className="font-mono text-lg font-bold tracking-tight text-gray-900">{deal.dealNumber ?? deal.id.slice(0, 8)}</h1>
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_PILL[deal.status] ?? 'bg-gray-100 text-gray-700'}`}>{STATUS_LABEL[deal.status] ?? deal.status}</span>
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${TYPE_PILL[deal.type] ?? 'bg-gray-100 text-gray-700'}`}>{TYPE_LABEL[deal.type] ?? deal.type}</span>
+            {deal.type === 'CONSIGNACAO' && <HelpHint {...DEAL_HINTS.CONSIGNACAO} />}
+            {deal.type === 'TROCA' && <HelpHint {...DEAL_HINTS.TROCA} />}
           </div>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
             {deal.createdAt && <span className="inline-flex items-center gap-1"><CalendarDays size={12} />Criada em {fmtDate(deal.createdAt)}</span>}
@@ -337,10 +341,10 @@ export default function DealSummary({
           <p className="mb-3 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400"><DollarSign size={12} />Resumo financeiro</p>
           <dl className="space-y-1.5 text-sm">
             <Money label={priceLabel} value={fin?.vehicleAmount ?? Number(vValor ?? 0)} />
-            {!!fin?.debtAmount && <Money label="Débitos e despesas" value={fin.debtAmount} sign="+" />}
+            {!!fin?.debtAmount && <Money label="Débitos e despesas" value={fin.debtAmount} sign="+" help={<HelpHint {...DEAL_HINTS.DEBITOS} />} />}
             {!!fin?.serviceAmount && <Money label="Serviços" value={fin.serviceAmount} sign="+" />}
             {!!fin?.warrantyAmount && <Money label="Garantias" value={fin.warrantyAmount} sign="+" />}
-            {!!fin?.feeAmount && <Money label="Documentação" value={fin.feeAmount} sign="+" />}
+            {!!fin?.feeAmount && <Money label="Documentação" value={fin.feeAmount} sign="+" help={<HelpHint term="DOCUMENTACAO_COBRADA" />} />}
             {!!fin?.discountApprovedTotal && <Money label="Descontos" value={fin.discountApprovedTotal} sign="−" tone="text-green-700" />}
             <div className="flex items-baseline justify-between border-t border-gray-100 pt-2">
               <dt className="font-semibold text-gray-800">Total da negociação</dt>
@@ -355,7 +359,7 @@ export default function DealSummary({
               <div className="h-full bg-amber-400" style={{ width: `${pct(rec?.aguardando)}%` }} />
             </div>
             <dl className="mt-3 space-y-1.5 text-sm">
-              <Legend dot="bg-green-500" label="Conciliado pelo financeiro" value={rec?.conciliado ?? 0} />
+              <Legend dot="bg-green-500" label="Conciliado pelo financeiro" value={rec?.conciliado ?? 0} help={<HelpHint {...DEAL_HINTS.CONCILIACAO} />} />
               <Legend dot="bg-amber-400" label="Aguardando conciliação" value={rec?.aguardando ?? 0} />
               <Legend dot="bg-gray-300" label="Falta lançar" value={rec?.faltaLancar ?? 0} />
             </dl>
@@ -365,12 +369,13 @@ export default function DealSummary({
             <span className="flex items-center gap-1.5 text-sm font-medium">
               {rec?.situacao === 'CONCILIADO' ? <CheckCircle2 size={15} /> : rec?.situacao === 'AGUARDANDO_CONCILIACAO' ? <Clock size={15} /> : <ArrowUpCircle size={15} />}
               {rec?.situacao === 'CONCILIADO' ? 'Quitado e conciliado' : rec?.situacao === 'AGUARDANDO_CONCILIACAO' ? 'Falta conciliar' : 'Falta receber'}
+              <HelpHint term="SALDO_NEGOCIACAO" />
             </span>
             <span className="text-lg font-bold tabular-nums">{formatBRL(rec?.naoConciliado ?? 0)}</span>
           </div>
           {!!rec?.excedente && <p className="mt-2 text-xs text-blue-700">Lançado acima do total: <strong className="tabular-nums">{formatBRL(rec.excedente)}</strong></p>}
           {a.releaseBlock && <p className="mt-2 flex items-start gap-1.5 text-[11px] text-gray-500"><Lock size={12} className="mt-0.5 shrink-0" />Veículo só é liberado (finalização e termo de entrega) com tudo conciliado.</p>}
-          {a.balance.totalTroco > 0 && <p className="mt-2 text-xs text-gray-500">Troco a devolver ao cliente: <strong className="tabular-nums">{formatBRL(a.balance.totalTroco)}</strong></p>}
+          {a.balance.totalTroco > 0 && <p className="mt-2 flex items-center gap-1 text-xs text-gray-500">Troco a devolver ao cliente: <strong className="tabular-nums">{formatBRL(a.balance.totalTroco)}</strong><HelpHint {...DEAL_HINTS.TROCO} /></p>}
         </div>
       </div>
 
@@ -417,6 +422,7 @@ function Person({ label, name, hint, empty, badge }: { label: string; name: stri
         <dd className={`truncate text-sm ${name ? 'font-medium text-gray-900' : 'italic text-gray-400'}`}>
           {name ?? empty}
           {badge && <span className="ml-2 rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-medium not-italic text-orange-700">{badge}</span>}
+          {badge && <HelpHint {...DEAL_HINTS.VENDEDOR_PROVISORIO} className="ml-1" />}
         </dd>
         {hint && <dd className="text-xs text-gray-500">{hint}</dd>}
       </div>
@@ -424,19 +430,19 @@ function Person({ label, name, hint, empty, badge }: { label: string; name: stri
   )
 }
 
-function Legend({ dot, label, value }: { dot: string; label: string; value: number }) {
+function Legend({ dot, label, value, help }: { dot: string; label: string; value: number; help?: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <dt className="flex items-center gap-2 text-gray-600"><span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />{label}</dt>
+      <dt className="flex items-center gap-2 text-gray-600"><span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />{label}{help}</dt>
       <dd className="tabular-nums text-gray-900">{formatBRL(value)}</dd>
     </div>
   )
 }
 
-function Money({ label, value, sign, tone }: { label: string; value: number; sign?: '+' | '−'; tone?: string }) {
+function Money({ label, value, sign, tone, help }: { label: string; value: number; sign?: '+' | '−'; tone?: string; help?: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <dt className="text-gray-600">{sign && <span className="mr-1 text-gray-400">{sign}</span>}{label}</dt>
+      <dt className="inline-flex items-center gap-1 text-gray-600">{sign && <span className="text-gray-400">{sign}</span>}{label}{help}</dt>
       <dd className={`tabular-nums ${tone ?? 'text-gray-900'}`}>{formatBRL(value)}</dd>
     </div>
   )
@@ -453,6 +459,7 @@ function ForceFinalizeModal({
         <div className="border-b border-gray-100 px-5 py-3">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-red-700">
             <AlertTriangle size={16} /> Forçar finalização (MASTER)
+            <HelpHint {...DEAL_HINTS.FORCAR_FINALIZACAO} />
           </h3>
         </div>
         <div className="space-y-3 p-5 text-sm">
