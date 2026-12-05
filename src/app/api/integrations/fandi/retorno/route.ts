@@ -17,6 +17,8 @@ const schema = z.object({
   parcelas: z.number().int().positive().max(120).nullish(),
   valorParcela: z.number().positive().max(10_000_000).nullish(),
   motivo: z.string().max(500).nullish(),
+  /** Código da operação no FANDI (lido da tela depois do Enviar), quando a extensão achou. */
+  operacaoId: z.number().int().positive().max(999_999_999).nullish(),
 })
 
 export async function POST(req: Request) {

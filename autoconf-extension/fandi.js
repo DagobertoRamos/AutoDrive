@@ -661,6 +661,16 @@
   //  - MFA / duplo login (contra-senha) não dá para automatizar → avisa.
   // ---------------------------------------------------------------------------
   let minhaAbaId = null
+  /** Código da operação no FANDI ("Cód. 4590281" no cabeçalho, ou Opo_Operacao_Id na URL do iframe). */
+  const codigoOperacao = () => {
+    const m = String(document.body ? document.body.innerText : '').match(/C[óo]d(?:igo)?\.?\s*:?\s*(\d{6,9})\b/i)
+    if (m) return Number(m[1])
+    try {
+      const v = new URLSearchParams(location.search).get('Opo_Operacao_Id')
+      if (v) { const n = Number(/^\d+$/.test(v) ? v : atob(v)); if (n > 0) return n }
+    } catch (e) { /* sem código */ }
+    return null
+  }
   const minhaAba = async () => {
     if (minhaAbaId == null) { const r = await bg({ type: 'fandiMinhaAba' }); minhaAbaId = r && r.ok ? r.tabId : -1 }
     return minhaAbaId
@@ -687,7 +697,7 @@
     if (logando) return true
     const tela = textoTela()
     const { ativo, dona } = await fichaDaSessao()
-    const minhaVez = ativo ? dona : (document.visibilityState === 'visible' && document.hasFocus())
+    let minhaVez = ativo ? dona : (document.visibilityState === 'visible' && document.hasFocus())
 
     // MFA / duplo login: não dá para fazer sozinho.
     if (TOP && (/\/mfa\b|configurar-mfa/.test(location.pathname) || /\/duplo-login/.test(location.pathname))) {
@@ -710,6 +720,8 @@
 
     const senhaEl = [...document.querySelectorAll('input[type=password]')].find(visivel)
     if (!senhaEl) return false
+    // Aba do robô que lê o monitor: sem ficha em andamento, pode entrar sozinha.
+    if (!minhaVez && !ativo && TOP) { const r = await bg({ type: 'fandiMinhaAba' }); minhaVez = !!(r && r.acomp) }
     if (!minhaVez) return true // outra aba está com a ficha: não disputa a sessão
     const cred = await get(K_LOGIN)
     if (!cred || !cred.usuario || !cred.senha || cred.auto === false) {
@@ -888,11 +900,13 @@
             if (falhas.length) return naoEnviei(`confira antes — ${falhas.join(' · ')}. Depois clique em Enviar.`)
             const erros = [...document.querySelectorAll('.field-validation-error, .text-danger, .error, .invalid-feedback')].filter((e) => visivel(e) && norm(e.innerText)).length
             if (erros) return naoEnviei(`${erros} aviso(s) na tela — confira e clique em Enviar.`)
+            const opAntes = codigoOperacao()
             await clicar(['Enviar'], 'Enviar (análise)')
             await sleep(4000)
             const ainda = textoTela().includes('informe as condicoes da venda') && [...document.querySelectorAll('.field-validation-error, .text-danger, .invalid-feedback')].some((e) => visivel(e) && norm(e.innerText))
             if (ainda) return naoEnviei('o FANDI mostrou avisos depois do Enviar — confira a tela.')
-            await retorno(ativo, { enviado: true, parcelas: pz ? Number(pz) : null, valorParcela })
+            const operacaoId = codigoOperacao() || opAntes
+            await retorno(ativo, { enviado: true, parcelas: pz ? Number(pz) : null, valorParcela, operacaoId })
             await rel(`Enviada para análise no FANDI${pz ? ` — ${pz}x` : ''}${valorParcela ? ` de R$ ${q[2]}` : ''}. O AutoDrive foi avisado.`)
           } else await rel('Condições prontas. Modo teste: confira e clique em Enviar no FANDI.')
         })

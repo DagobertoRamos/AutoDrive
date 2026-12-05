@@ -24,6 +24,7 @@ import { Modal } from './ui'
 import { ROLE_LABELS } from '@/lib/permissions'
 import type { UserRole } from '@/lib/permissions'
 import { EditOperationModal, FandiDispatchModal, FandiRoboBanner } from './FichaFandi'
+import { FandiMonitorPanel } from './FichaFandiMonitor'
 import { StatusUpdateModal } from './FichaStatus'
 
 
@@ -165,6 +166,7 @@ export default function FichaView({ id }: { id: string }) {
 
       {actionError && <Alert tone="danger">{actionError}</Alert>}
       <FandiRoboBanner view={v} />
+      <FandiMonitorPanel view={v} canEdit={!!perms.enviarFicha && v.status !== 'CANCELADA'} onDone={load} />
 
       {/* Bancos */}
       <div id="fi-bancos">

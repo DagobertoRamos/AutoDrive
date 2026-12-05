@@ -122,12 +122,16 @@ export async function dispatchFandi(input: FandiDispatchInput): Promise<{ submis
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 /** Resultado avisado pela extensão ao fim do preenchimento no FANDI. */
-export async function recordFandiResult(tenantId: string, d: { tentativa: string; enviado: boolean; parcelas?: number | null; valorParcela?: number | null; motivo?: string | null }) {
+export async function recordFandiResult(tenantId: string, d: { tentativa: string; enviado: boolean; parcelas?: number | null; valorParcela?: number | null; motivo?: string | null; operacaoId?: number | null }) {
   const sub = await prisma.financeProposalSubmission.findFirst({
     where: { id: d.tentativa, tenantId },
-    select: { id: true, proposalId: true, status: true, terms: true, attemptVersion: true },
+    select: { id: true, proposalId: true, status: true, terms: true, attemptVersion: true, externalId: true },
   })
   if (!sub) throw new FiError('Análise não encontrada.', 404)
+  // Código da operação no FANDI: o robô de acompanhamento lê o status por ele.
+  const externalId = d.enviado && d.operacaoId && !sub.externalId
+    ? ((await prisma.financeProposalSubmission.findFirst({ where: { tenantId, externalId: String(d.operacaoId), id: { not: sub.id } }, select: { id: true } })) ? null : String(d.operacaoId))
+    : null
   const terms = { ...((sub.terms as Record<string, unknown>) ?? {}), fandi: { enviado: d.enviado, parcelas: d.parcelas ?? null, valorParcela: d.valorParcela ?? null, em: new Date().toISOString() } }
   // Robô da loja (fila): a execução terminou.
   const robo = (terms as { robo?: { estado?: string } }).robo
@@ -135,11 +139,11 @@ export async function recordFandiResult(tenantId: string, d: { tentativa: string
   if (d.enviado) {
     await prisma.financeProposalSubmission.update({
       where: { id: sub.id },
-      data: { terms: terms as Prisma.InputJsonValue, errorMessage: null, ...(d.parcelas ? { offerInstallments: d.parcelas } : {}), ...(d.valorParcela ? { installmentValue: d.valorParcela } : {}) },
+      data: { terms: terms as Prisma.InputJsonValue, errorMessage: null, ...(externalId ? { externalId } : {}), ...(d.parcelas ? { offerInstallments: d.parcelas } : {}), ...(d.valorParcela ? { installmentValue: d.valorParcela } : {}) },
     })
     await addTimeline(prisma, {
       tenantId, proposalId: sub.proposalId, submissionId: sub.id, type: 'STATUS_CHANGE', status: sub.status, source: 'SISTEMA',
-      message: `Ficha enviada para análise no FANDI${d.parcelas ? ` — ${d.parcelas}x${d.valorParcela ? ` de ${brl(d.valorParcela)}` : ''}` : ''}. Registre a resposta quando o FANDI responder.`,
+      message: `Ficha enviada para análise no FANDI${externalId ? ` (operação ${externalId})` : ''}${d.parcelas ? ` — ${d.parcelas}x${d.valorParcela ? ` de ${brl(d.valorParcela)}` : ''}` : ''}. O robô do FANDI acompanha a resposta e atualiza a ficha sozinho.`,
     })
     await reflectOnCrm(sub.proposalId, 'ANALISE_FANDI', d.parcelas ? `${d.parcelas}x${d.valorParcela ? ` de ${brl(d.valorParcela)}` : ''}` : null)
   } else {

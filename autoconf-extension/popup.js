@@ -1147,17 +1147,22 @@ if (btnChecklist) {
   const ler = () => chrome.runtime.sendMessage({ type: 'fandiRoboEstado' }, (r) => {
     if (!r || !r.ok) return
     if (document.activeElement !== $('roboMaquina')) { $('roboAtivo').checked = !!r.cfg.ativo; $('roboMaquina').value = r.cfg.maquina || '' }
+    if ($('roboAcomp')) $('roboAcomp').checked = r.cfg.acompanhar !== false
     const u = r.ultima || {}
     const linhas = []
     if (!r.cfg.ativo) linhas.push('Desligado neste PC.')
     else if (r.atual) linhas.push(`Enviando agora: ${[r.atual.codigo, r.atual.cliente].filter(Boolean).join(' · ')} (desde ${hora(r.atual.inicio)})`)
     else linhas.push(u.consultaEm ? `Ligado — aguardando fichas (consultou às ${hora(u.consultaEm)}${u.naFila ? `, ${u.naFila} na fila` : ''}).` : 'Ligado — conectando ao AutoDrive…')
     if (u.msg) linhas.push(`${u.ok ? '✓' : '✗'} ${hora(u.at)} ${u.msg}`)
+    const a = r.acomp
+    if (r.cfg.ativo && r.cfg.acompanhar !== false) linhas.push(a ? `Monitor: ${a.ok ? '✓' : '✗'} ${hora(a.at)} ${a.msg}` : 'Monitor: primeira leitura em até 5 min.')
     $('roboStatus').textContent = linhas.join(String.fromCharCode(10))
     $('roboStatus').style.whiteSpace = 'pre-line'
   })
-  $('roboSalvar').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'fandiRoboSalvar', ativo: $('roboAtivo').checked, maquina: $('roboMaquina').value.trim() }, () => setTimeout(ler, 800)))
+  $('roboSalvar').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'fandiRoboSalvar', ativo: $('roboAtivo').checked, maquina: $('roboMaquina').value.trim(), acompanhar: $('roboAcomp') ? $('roboAcomp').checked : undefined }, () => setTimeout(ler, 800)))
   $('roboAtivo').addEventListener('change', () => $('roboSalvar').click())
+  if ($('roboAcomp')) $('roboAcomp').addEventListener('change', () => $('roboSalvar').click())
+  if ($('roboAcompAgora')) $('roboAcompAgora').addEventListener('click', () => { $('roboAcompAgora').disabled = true; chrome.runtime.sendMessage({ type: 'fandiAcompAgora' }, () => { $('roboAcompAgora').disabled = false; ler() }) })
   ler()
   setInterval(ler, 3000)
 })()

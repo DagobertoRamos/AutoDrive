@@ -300,7 +300,12 @@ chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
     unidasApi(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
     return true
   }
-  if (req?.type === 'fandiMinhaAba') { sendResponse({ ok: true, tabId: _sender?.tab?.id ?? null, windowId: _sender?.tab?.windowId ?? null }); return }
+  if (req?.type === 'fandiMinhaAba') {
+    // acomp = esta é a aba do robô que lê o monitor (pode entrar sozinha no FANDI quando não há ficha em andamento).
+    getLocal('fandiAcompAba').then((st) => sendResponse({ ok: true, tabId: _sender?.tab?.id ?? null, windowId: _sender?.tab?.windowId ?? null, acomp: !!(st.fandiAcompAba && st.fandiAcompAba.tabId === _sender?.tab?.id) }))
+    return true
+  }
+  if (req?.type === 'fandiAcompAgora') { fandiAcompTick(true).then(() => sendResponse({ ok: true })).catch((e) => sendResponse({ ok: false, error: String(e) })); return true }
   if (req?.type === 'fandiLoginSalvar') {
     // Login do FANDI fica só neste PC (chrome.storage.local); nunca vai para o AutoDrive.
     const dados = { usuario: String(req.usuario || '').trim().slice(0, 120), senha: String(req.senha || ''), auto: req.auto !== false }
@@ -316,11 +321,11 @@ chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
     return true
   }
   if (req?.type === 'fandiRoboEstado') {
-    getLocal([FANDI_ROBO_CFG, FANDI_ROBO_ATUAL, FANDI_ROBO_LAST]).then((st) => sendResponse({ ok: true, cfg: st[FANDI_ROBO_CFG] || { ativo: false, maquina: '' }, atual: st[FANDI_ROBO_ATUAL] || null, ultima: st[FANDI_ROBO_LAST] || null }))
+    getLocal([FANDI_ROBO_CFG, FANDI_ROBO_ATUAL, FANDI_ROBO_LAST, 'fandiAcompUltima']).then((st) => sendResponse({ ok: true, cfg: st[FANDI_ROBO_CFG] || { ativo: false, maquina: '' }, atual: st[FANDI_ROBO_ATUAL] || null, ultima: st[FANDI_ROBO_LAST] || null, acomp: st.fandiAcompUltima || null }))
     return true
   }
   if (req?.type === 'fandiRoboSalvar') {
-    setLocal({ [FANDI_ROBO_CFG]: { ativo: !!req.ativo, maquina: String(req.maquina || '').slice(0, 60) } })
+    getLocal(FANDI_ROBO_CFG).then((st) => setLocal({ [FANDI_ROBO_CFG]: { ...(st[FANDI_ROBO_CFG] || {}), ativo: !!req.ativo, maquina: String(req.maquina || '').slice(0, 60), ...(typeof req.acompanhar === 'boolean' ? { acompanhar: req.acompanhar } : {}) } }))
       .then(() => fandiRoboAlarme()).then(() => (req.ativo ? fandiRoboTick() : null)).then(() => sendResponse({ ok: true })).catch((e) => sendResponse({ ok: false, error: String(e) }))
     return true
   }
@@ -1084,3 +1089,109 @@ chrome.runtime.onStartup.addListener(() => fandiRoboAlarme().catch(() => {}))
 chrome.runtime.onInstalled.addListener(() => fandiRoboAlarme().catch(() => {}))
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch[FANDI_ROBO_CFG]) fandiRoboAlarme().catch(() => {}) })
 fandiRoboAlarme().catch(() => {})
+
+
+// =============================================================================
+// ROBÔ FANDI — ACOMPANHAMENTO: a cada 5 min lê o Monitor de Operações do FANDI e
+// atualiza o AutoDrive (status, coligadas, histórico, mensagens).
+//  - O AutoDrive diz quais análises acompanhar (/api/integrations/fandi/acompanhar).
+//  - Nada para acompanhar → não abre nada.
+//  - A leitura roda numa aba do FANDI (fandi-monitor.js, só consultas "Obter…"):
+//    uma aba do FANDI já aberta ou, sem nenhuma, uma janela minimizada do robô.
+//  - Nunca durante o envio de uma ficha (espera o robô ficar livre).
+//  - FANDI deslogado → recarrega a aba do robô; o fandi.js entra sozinho (login
+//    salvo) e a leitura volta no ciclo seguinte.
+// =============================================================================
+const FANDI_ACOMP_ALARM = 'fandiAcomp'
+const FANDI_ACOMP_LAST = 'fandiAcompUltima' // { at, ok, msg }
+const FANDI_ACOMP_TAB = 'fandiAcompAba'     // { tabId, windowId } — janela própria do robô
+const FANDI_MONITOR_URL = 'https://grupounidas.fandi.com.br/operacao/monitor'
+let fandiAcompRodando = false
+
+async function fandiAcompAlarme() {
+  const cfg = await fandiRoboCfg()
+  if (cfg.ativo && cfg.acompanhar !== false) chrome.alarms.create(FANDI_ACOMP_ALARM, { periodInMinutes: 5, delayInMinutes: 1 })
+  else chrome.alarms.clear(FANDI_ACOMP_ALARM)
+}
+
+const fandiAcompMsg = (ok, msg, extra = {}) => setLocal({ [FANDI_ACOMP_LAST]: { at: Date.now(), ok, msg, ...extra } })
+const fandiPing = (tabId) => new Promise((r) => {
+  try { chrome.tabs.sendMessage(tabId, { type: 'fandiMonitorPing' }, { frameId: 0 }, (resp) => r(chrome.runtime.lastError ? null : resp)) } catch (e) { r(null) }
+})
+const fandiEsperar = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/** Aba do FANDI para a leitura: a do robô, outra já aberta (fora da janela de envio) ou uma janela minimizada nova. */
+async function fandiAcompAba(janelaEnvio) {
+  const propria = (await getLocal(FANDI_ACOMP_TAB))[FANDI_ACOMP_TAB]
+  if (propria && propria.tabId) {
+    const tab = await chrome.tabs.get(propria.tabId).catch(() => null)
+    if (tab && /fandi\.com\.br/.test(tab.url || '')) {
+      if ((await fandiPing(tab.id))?.ok) return { tabId: tab.id, propria: true }
+    } else await setLocal({ [FANDI_ACOMP_TAB]: null })
+  }
+  const abertas = await chrome.tabs.query({ url: 'https://grupounidas.fandi.com.br/*' })
+  for (const t of abertas) {
+    if (janelaEnvio && t.windowId === janelaEnvio) continue
+    if (/\/login|\/mfa|duplo-login/i.test(t.url || '')) continue
+    if ((await fandiPing(t.id))?.ok) return { tabId: t.id, propria: false }
+  }
+  const win = await chrome.windows.create({ url: FANDI_MONITOR_URL, focused: false, state: 'minimized', type: 'normal' })
+  const tabId = win.tabs && win.tabs[0] ? win.tabs[0].id : null
+  if (!tabId) return null
+  await setLocal({ [FANDI_ACOMP_TAB]: { tabId, windowId: win.id } })
+  for (let i = 0; i < 30; i++) { await fandiEsperar(2000); if ((await fandiPing(tabId))?.ok) return { tabId, propria: true } }
+  return { tabId, propria: true, semResposta: true }
+}
+
+async function fandiAcompTick(forcar = false) {
+  if (fandiAcompRodando) return
+  fandiAcompRodando = true
+  try {
+    const cfg = await fandiRoboCfg()
+    if (!forcar && (!cfg.ativo || cfg.acompanhar === false)) return
+    const st = await getLocal([FANDI_ROBO_ATUAL, 'fandiAtivo', 'fandiLoginErro'])
+    const atual = st[FANDI_ROBO_ATUAL]
+    const manual = st.fandiAtivo && st.fandiAtivo.ficha && Date.now() - st.fandiAtivo.inicio < FANDI_ROBO_MAX_MS
+    if (atual || manual) { await fandiAcompMsg(true, 'Aguardando o envio de uma ficha terminar para ler o monitor.'); return }
+
+    const lista = await fandiApi({ metodo: 'GET', caminho: '/api/integrations/fandi/acompanhar' })
+    if (!lista.ok) { await fandiAcompMsg(false, lista.error || 'AutoDrive não respondeu.'); return }
+    const itens = (lista.data && lista.data.itens) || []
+    if (!itens.length) { await fandiAcompMsg(true, 'Nenhuma ficha do FANDI em aberto para acompanhar.', { fichas: 0 }); return }
+
+    const aba = await fandiAcompAba(atual && atual.windowId)
+    if (!aba) { await fandiAcompMsg(false, 'Não consegui abrir o FANDI para ler o monitor.'); return }
+    if (aba.semResposta) {
+      await fandiAcompMsg(false, st.fandiLoginErro ? 'O FANDI pediu login e a senha salva foi recusada — salve a certa em Robô FANDI.' : 'O FANDI ainda não carregou (login?). Tento de novo no próximo ciclo.')
+      return
+    }
+    const resp = await new Promise((r) => {
+      const t = setTimeout(() => r({ ok: false, error: 'o FANDI demorou mais de 4 min para responder' }), 4 * 60 * 1000)
+      chrome.tabs.sendMessage(aba.tabId, { type: 'fandiLerMonitor', itens }, { frameId: 0 }, (x) => { clearTimeout(t); r(chrome.runtime.lastError ? { ok: false, error: chrome.runtime.lastError.message } : (x || { ok: false, error: 'sem resposta da aba do FANDI' })) })
+    })
+    if (!resp.ok) {
+      if (resp.sessao) {
+        if (aba.propria) chrome.tabs.update(aba.tabId, { url: FANDI_MONITOR_URL }).catch(() => {})
+        else await setLocal({ [FANDI_ACOMP_TAB]: null })
+        await fandiAcompMsg(false, st.fandiLoginErro ? 'FANDI deslogado e a senha salva foi recusada — salve a certa em Robô FANDI.' : 'FANDI deslogado — o robô entra sozinho e lê no próximo ciclo.')
+      } else await fandiAcompMsg(false, `Leitura do monitor falhou: ${resp.error}`)
+      return
+    }
+    const env = await fandiApi({ metodo: 'POST', caminho: '/api/integrations/fandi/acompanhar', corpo: { resultados: resp.resultados } })
+    if (!env.ok) { await fandiAcompMsg(false, `AutoDrive recusou a atualização: ${env.error}`); return }
+    const d = env.data || {}
+    await fandiAcompMsg(true, `${itens.length} ficha(s) acompanhada(s) · ${d.atualizadas || 0} status atualizado(s)${d.avisos ? ` · ${d.avisos} precisa(m) de conferência` : ''}.`, { fichas: itens.length, atualizadas: d.atualizadas || 0 })
+  } catch (e) {
+    await fandiAcompMsg(false, `Erro no acompanhamento: ${String((e && e.message) || e)}`)
+  } finally { fandiAcompRodando = false }
+}
+
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === FANDI_ACOMP_ALARM) fandiAcompTick().catch(() => {}) })
+chrome.runtime.onStartup.addListener(() => fandiAcompAlarme().catch(() => {}))
+chrome.runtime.onInstalled.addListener(() => fandiAcompAlarme().catch(() => {}))
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch[FANDI_ROBO_CFG]) fandiAcompAlarme().catch(() => {}) })
+fandiAcompAlarme().catch(() => {})
+chrome.windows.onRemoved.addListener(async (wid) => {
+  const p = (await getLocal(FANDI_ACOMP_TAB))[FANDI_ACOMP_TAB]
+  if (p && p.windowId === wid) await setLocal({ [FANDI_ACOMP_TAB]: null })
+})
