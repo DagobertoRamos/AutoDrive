@@ -210,6 +210,17 @@ async function getConfigForSend(opts?: SendMailOptions): Promise<ResolvedConfig 
   return await getLegacyEmailSettings()
 }
 
+/** Qual remetente seria usado (sem segredos) — para telas mostrarem se o envio está pronto. */
+export async function describeSender(opts?: SendMailOptions): Promise<{ configured: boolean; fromEmail: string | null; scope: 'LOJA' | 'GLOBAL' | 'LEGADO' | null }> {
+  const purpose  = opts?.purpose  ?? ('SYSTEM' as EmailPurpose)
+  const tenantId = opts?.tenantId ?? null
+  const cfg = await resolveEmailConfig(tenantId, purpose)
+  if (cfg) return { configured: !!cfg.fromEmail, fromEmail: cfg.fromEmail || null, scope: cfg.tenantId ? 'LOJA' : 'GLOBAL' }
+  const legacy = await getLegacyEmailSettings().catch(() => null)
+  if (legacy) return { configured: !!legacy.fromEmail, fromEmail: legacy.fromEmail || null, scope: 'LEGADO' }
+  return { configured: false, fromEmail: null, scope: null }
+}
+
 // ── Envio de e-mail ───────────────────────────────────────────────────────────
 
 export async function sendMail(payload: MailPayload, opts?: SendMailOptions): Promise<MailResult> {

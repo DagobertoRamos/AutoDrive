@@ -68,24 +68,45 @@ function appOrigin(): string {
   return (process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://www.appautodrive.com.br').replace(/\/+$/, '')
 }
 
+async function storeBranding(tenantId: string) {
+  const [tenant, site] = await Promise.all([
+    prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } }),
+    loadSiteConfig(tenantId).catch(() => null),
+  ])
+  return {
+    storeName: site?.identity.name || tenant?.name || 'Loja', brandColor: site?.identity.primaryColor || '#0f766e',
+    whatsappUrl: site ? whatsappLink(site) || null : null,
+  }
+}
+
+async function deliver(tenantId: string, to: string, mail: { subject: string; html: string; text: string }): Promise<{ ok: boolean; error?: string }> {
+  const r = await sendMail({ to, subject: mail.subject, html: mail.html, text: mail.text }, { tenantId, purpose: 'TRANSACTIONAL' })
+  return r.success ? { ok: true } : { ok: false, error: r.errorMessage ?? 'Falha no envio.' }
+}
+
 async function sendStageEmail(p: ProposalRow, stage: TrackerStage, portalToken: string | null): Promise<{ ok: boolean; error?: string }> {
   const to = p.proponent.email?.trim() ?? ''
   if (!EMAIL_RE.test(to)) return { ok: false, error: 'O cliente não tem e-mail válido na ficha.' }
   if (!p.tenantId) return { ok: false, error: 'Ficha sem loja.' }
   try {
-    const [tenant, site] = await Promise.all([
-      prisma.tenant.findUnique({ where: { id: p.tenantId }, select: { name: true } }),
-      loadSiteConfig(p.tenantId).catch(() => null),
-    ])
     const name = (p.proponent.personType === 'PJ' ? p.proponent.razaoSocial : p.proponent.nomeCompleto) ?? ''
     const mail = buildTrackerEmail({
-      storeName: site?.identity.name || tenant?.name || 'Loja', brandColor: site?.identity.primaryColor || '#0f766e',
+      ...(await storeBranding(p.tenantId)),
       firstName: name.trim().split(/\s+/)[0] ?? '', code: p.code, vehicle: p.vehicle, stage,
       portalUrl: portalToken ? `${appOrigin()}/minha-ficha/${portalToken}` : null,
-      whatsappUrl: site ? whatsappLink(site) || null : null,
     })
-    const r = await sendMail({ to, subject: mail.subject, html: mail.html, text: mail.text }, { tenantId: p.tenantId, purpose: 'TRANSACTIONAL' })
-    return r.success ? { ok: true } : { ok: false, error: r.errorMessage ?? 'Falha no envio.' }
+    return await deliver(p.tenantId, to, mail)
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** Exemplo do aviso (tela de configurações): mesmo visual, dados fictícios, para quem está testando. */
+export async function sendTrackerSample(tenantId: string, to: string, firstName: string): Promise<{ ok: boolean; error?: string }> {
+  if (!EMAIL_RE.test(to)) return { ok: false, error: 'Seu usuário não tem e-mail válido.' }
+  try {
+    const mail = buildTrackerEmail({ ...(await storeBranding(tenantId)), firstName, code: 'FI-EXEMPLO', vehicle: 'Veículo de exemplo', stage: 'APROVACAO', portalUrl: null })
+    return await deliver(tenantId, to, { ...mail, subject: `[Exemplo] ${mail.subject}` })
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
@@ -174,20 +195,13 @@ export async function notifyTrackerIfAdvanced(
   return r.ok ? 'SENT' : 'FAILED'
 }
 
-// Liga/desliga do aviso automático por loja (padrão: ligado).
+// Liga/desliga do aviso automático por loja (padrão: ligado) — Configurações › F&I › Avisos ao cliente.
 const SETTING_KEY = 'acompanhamento'
 export async function autoEmailEnabled(tenantId: string | null): Promise<boolean> {
   if (!tenantId) return false
   const row = await prisma.financeTenantSetting.findUnique({ where: { tenantId_key: { tenantId, key: SETTING_KEY } } }).catch(() => null)
   const v = row?.value as { autoEmail?: boolean } | null | undefined
   return v?.autoEmail !== false
-}
-export async function setAutoEmail(tenantId: string, on: boolean) {
-  await prisma.financeTenantSetting.upsert({
-    where: { tenantId_key: { tenantId, key: SETTING_KEY } },
-    create: { tenantId, key: SETTING_KEY, value: json({ autoEmail: on }) },
-    update: { value: json({ autoEmail: on }) },
-  })
 }
 
 /** Rotina: fichas mexidas nos últimos 2 dias que avançaram de etapa. */

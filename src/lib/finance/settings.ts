@@ -64,12 +64,18 @@ export const siteSimulationSchema = z.object({
   minDownPaymentPct: z.number().min(0).max(90).default(0),
 })
 
+// Acompanhamento da ficha — e-mail automático ao cliente quando a etapa avança (padrão: ligado).
+export const acompanhamentoSchema = z.object({
+  autoEmail: z.boolean().default(true),
+})
+
 export const FI_SETTING_KEYS = {
   required_documents:   { schema: requiredDocumentsSchema, default: { TODOS: [], AUTONOMO: [], CLT: [], EMPRESARIO: [], APOSENTADO_PENSIONISTA: [] } },
   permissions:          { schema: permissionsSchema,       default: { enviarFicha: [], aprovar: [], alterarRetorno: [] } },
   bank_required_fields: { schema: bankRequiredFieldsSchema, default: {} },
   lgpd:                 { schema: lgpdSchema,              default: { legalBasis: 'PROCEDIMENTOS_PRELIMINARES_CONTRATO', privacyVersion: '1', documentRetentionDays: 180 } },
   site_simulation:      { schema: siteSimulationSchema,    default: { enabled: false, referenceRate: null, installmentsList: [24, 36, 48, 60], minDownPaymentPct: 0 } },
+  acompanhamento:       { schema: acompanhamentoSchema,    default: { autoEmail: true } },
 } as const
 
 export type FiSettingKey = keyof typeof FI_SETTING_KEYS

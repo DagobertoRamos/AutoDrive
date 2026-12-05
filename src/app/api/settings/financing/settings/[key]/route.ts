@@ -2,7 +2,7 @@
 // /api/settings/financing/settings/[key] — configs genéricas do F&I da loja.
 //   GET : financing.config — retorna a config (ou o default da chave)
 //   PUT : financing.config — valida (por chave) e salva (upsert), auditado
-// Chaves: required_documents | permissions | bank_required_fields | lgpd | site_simulation.
+// Chaves: required_documents | permissions | bank_required_fields | lgpd | site_simulation | acompanhamento.
 // =============================================================================
 
 import { NextResponse } from 'next/server'

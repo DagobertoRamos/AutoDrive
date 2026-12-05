@@ -9,7 +9,7 @@
 
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
-import { Landmark, KeyRound, ListOrdered, Percent, Package, FileCheck2, ShieldCheck, Lock, ClipboardList } from 'lucide-react'
+import { Landmark, KeyRound, ListOrdered, Percent, Package, FileCheck2, ShieldCheck, Lock, ClipboardList, MailCheck } from 'lucide-react'
 
 const CONFIG_ROLES = ['MASTER', 'ADM', 'GERENTE_GERAL', 'GERENTE_ADMINISTRATIVO', 'FINANCEIRO']
 
@@ -21,6 +21,7 @@ const AREAS = [
   { href: '/configuracoes/fi/prioridades', title: 'Prioridade dos bancos', desc: 'Ordem sugerida de envio.', icon: ListOrdered },
   { href: '/configuracoes/fi/produtos', title: 'Produtos F&I', desc: 'Garantia, seguro, proteção, rastreador.', icon: Package },
   { href: '/configuracoes/fi/documentos', title: 'Documentos', desc: 'Documentos pedidos por perfil.', icon: FileCheck2 },
+  { href: '/configuracoes/fi/avisos', title: 'Avisos ao cliente', desc: 'E-mail de acompanhamento da ficha.', icon: MailCheck },
   { href: '/configuracoes/fi/permissoes', title: 'Permissões', desc: 'Quem pode cada ação do F&I.', icon: ShieldCheck },
 ]
 
