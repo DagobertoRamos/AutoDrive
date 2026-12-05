@@ -2,6 +2,8 @@
 // /api/financing/proposals — fichas de financiamento (F&I Core). Multi-loja.
 //   GET  : lista paginada com filtros no servidor
 //          ?status=&etapa=&bankId=&proponentId=&dealId=&q=&page=&pageSize=
+//          &de=AAAA-MM-DD&ate=AAAA-MM-DD (data de criação, fuso de Brasília)
+//          &ordem=recentes|antigas|atualizadas|valor (sem ordem = atualizadas)
 //   POST : cria ficha (nasce como Rascunho, com código FI-AAAA-NNNNNN)
 // Vendedor vê só as próprias fichas. Retorno nunca sai nesta lista.
 // =============================================================================
@@ -53,11 +55,27 @@ export async function GET(req: Request) {
         ...(digits.length >= 3 ? [{ proponent: { is: { cpf: { contains: digits } } } }, { proponent: { is: { cnpj: { contains: digits } } } }] : []),
       ] })
     }
+    // Período pela data de criação da ficha, no fuso de Brasília.
+    const isDay = (v: string | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v)
+    const de = sp.get('de'), ate = sp.get('ate')
+    if (isDay(de) || isDay(ate)) {
+      const createdAt: Prisma.DateTimeFilter = {}
+      if (isDay(de)) createdAt.gte = new Date(`${de}T00:00:00-03:00`)
+      if (isDay(ate)) createdAt.lte = new Date(`${ate}T23:59:59.999-03:00`)
+      and.push({ createdAt })
+    }
+    const ORDERS: Record<string, Prisma.FinanceProposalOrderByWithRelationInput[]> = {
+      recentes: [{ createdAt: 'desc' }, { id: 'desc' }],
+      antigas: [{ createdAt: 'asc' }, { id: 'asc' }],
+      atualizadas: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      valor: [{ amountRequested: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
+    }
+    const orderBy = ORDERS[sp.get('ordem') ?? ''] ?? ORDERS.atualizadas
     const where: Prisma.FinanceProposalWhereInput = { AND: and }
     const [total, rows] = await Promise.all([
       prisma.financeProposal.count({ where }),
       prisma.financeProposal.findMany({
-        where, orderBy: { updatedAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize,
+        where, orderBy, skip: (page - 1) * pageSize, take: pageSize,
         include: {
           proponent: { select: { nomeCompleto: true, razaoSocial: true, personType: true, cpf: true, cnpj: true } },
           bank: { select: { name: true } },
