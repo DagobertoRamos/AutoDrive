@@ -200,7 +200,12 @@
   }
 
   chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
-    if (req?.type === 'fandiMonitorPing') { sendResponse({ ok: true, pronto: document.readyState === 'complete', path: location.pathname }); return }
+    if (req?.type === 'fandiMonitorPing') {
+      // senha = a tela (ou o pop-up "Entre na sua conta") está pedindo login.
+      const senha = [...document.querySelectorAll('input[type=password]')].some((i) => { const r = i.getBoundingClientRect(); return r.width > 2 && r.height > 2 })
+      sendResponse({ ok: true, pronto: document.readyState === 'complete', path: location.pathname, senha })
+      return
+    }
     if (req?.type !== 'fandiLerMonitor') return
     acompanhar(Array.isArray(req.itens) ? req.itens : [])
       .then((r) => sendResponse({ ok: true, ...r }))

@@ -1122,28 +1122,58 @@ const fandiPing = (tabId) => new Promise((r) => {
 })
 const fandiEsperar = (ms) => new Promise((r) => setTimeout(r, ms))
 
-/** Aba do FANDI para a leitura: a do robô, outra já aberta (fora da janela de envio) ou uma janela minimizada nova. */
+const ehLogin = (path) => /\/login|\/mfa|duplo-login|SSOLogin/i.test(path || '')
+
+/** Espera a aba sair do login (o fandi.js entra sozinho com o login salvo) e estar no monitor. */
+async function fandiIrAoMonitor(tabId, maxMs = 120000) {
+  const fim = Date.now() + maxMs
+  let mandou = false
+  while (Date.now() < fim) {
+    const p = await fandiPing(tabId)
+    if (p && p.ok && !ehLogin(p.path) && !p.senha) {
+      if (/\/operacao\/monitor/.test(p.path || '')) return { ok: true }
+      if (!mandou) { mandou = true; await chrome.tabs.update(tabId, { url: FANDI_MONITOR_URL }).catch(() => {}) }
+    }
+    await fandiEsperar(2000)
+  }
+  const p = await fandiPing(tabId)
+  return { ok: false, login: !!(p && (ehLogin(p.path) || p.senha)) }
+}
+
+/**
+ * Aba do FANDI para a leitura: a janela própria do robô, outra aba do FANDI já aberta (fora
+ * da janela de envio) ou, sem nenhuma, abre o FANDI numa janela nova em segundo plano —
+ * entra sozinho se pedir login e vai para o monitor (/operacao/monitor).
+ */
 async function fandiAcompAba(janelaEnvio) {
   const propria = (await getLocal(FANDI_ACOMP_TAB))[FANDI_ACOMP_TAB]
   if (propria && propria.tabId) {
     const tab = await chrome.tabs.get(propria.tabId).catch(() => null)
     if (tab && /fandi\.com\.br/.test(tab.url || '')) {
-      if ((await fandiPing(tab.id))?.ok) return { tabId: tab.id, propria: true }
-    } else await setLocal({ [FANDI_ACOMP_TAB]: null })
+      const ida = await fandiIrAoMonitor(tab.id, 90000)
+      return { tabId: tab.id, propria: true, semResposta: !ida.ok, login: ida.login }
+    }
+    await setLocal({ [FANDI_ACOMP_TAB]: null })
   }
   const abertas = await chrome.tabs.query({ url: 'https://grupounidas.fandi.com.br/*' })
   for (const t of abertas) {
     if (janelaEnvio && t.windowId === janelaEnvio) continue
-    if (/\/login|\/mfa|duplo-login/i.test(t.url || '')) continue
+    if (ehLogin(t.url)) continue
     if ((await fandiPing(t.id))?.ok) return { tabId: t.id, propria: false }
   }
-  const win = await chrome.windows.create({ url: FANDI_MONITOR_URL, focused: false, state: 'minimized', type: 'normal' })
+  // Janela normal sem foco (minimizada o Chrome freia a página e o login fica lento demais).
+  const win = await chrome.windows.create({ url: FANDI_MONITOR_URL, focused: false, state: 'normal', type: 'normal', width: 1200, height: 850 })
   const tabId = win.tabs && win.tabs[0] ? win.tabs[0].id : null
   if (!tabId) return null
   await setLocal({ [FANDI_ACOMP_TAB]: { tabId, windowId: win.id } })
-  for (let i = 0; i < 30; i++) { await fandiEsperar(2000); if ((await fandiPing(tabId))?.ok) return { tabId, propria: true } }
-  return { tabId, propria: true, semResposta: true }
+  const ida = await fandiIrAoMonitor(tabId, 120000)
+  return { tabId, propria: true, semResposta: !ida.ok, login: ida.login }
 }
+
+const fandiLer = (tabId, itens) => new Promise((r) => {
+  const t = setTimeout(() => r({ ok: false, error: 'o FANDI demorou mais de 4 min para responder' }), 4 * 60 * 1000)
+  chrome.tabs.sendMessage(tabId, { type: 'fandiLerMonitor', itens }, { frameId: 0 }, (x) => { clearTimeout(t); r(chrome.runtime.lastError ? { ok: false, error: chrome.runtime.lastError.message } : (x || { ok: false, error: 'sem resposta da aba do FANDI' })) })
+})
 
 async function fandiAcompTick(forcar = false) {
   if (fandiAcompRodando) return
@@ -1164,19 +1194,29 @@ async function fandiAcompTick(forcar = false) {
     const aba = await fandiAcompAba(atual && atual.windowId)
     if (!aba) { await fandiAcompMsg(false, 'Não consegui abrir o FANDI para ler o monitor.'); return }
     if (aba.semResposta) {
-      await fandiAcompMsg(false, st.fandiLoginErro ? 'O FANDI pediu login e a senha salva foi recusada — salve a certa em Robô FANDI.' : 'O FANDI ainda não carregou (login?). Tento de novo no próximo ciclo.')
+      const cred = (await getLocal('fandiLogin')).fandiLogin
+      await fandiAcompMsg(false, st.fandiLoginErro ? 'O FANDI pediu login e a senha salva foi recusada — salve a certa em Robô FANDI.'
+        : aba.login ? (cred && cred.usuario && cred.senha ? 'O FANDI pediu login e ainda não entrou (MFA/duplo login?). Confira a janela do FANDI.' : 'O FANDI pediu login: salve o login e a senha do FANDI em Robô FANDI.')
+        : 'O FANDI não abriu o monitor a tempo. Tento de novo no próximo ciclo.')
       return
     }
-    const resp = await new Promise((r) => {
-      const t = setTimeout(() => r({ ok: false, error: 'o FANDI demorou mais de 4 min para responder' }), 4 * 60 * 1000)
-      chrome.tabs.sendMessage(aba.tabId, { type: 'fandiLerMonitor', itens }, { frameId: 0 }, (x) => { clearTimeout(t); r(chrome.runtime.lastError ? { ok: false, error: chrome.runtime.lastError.message } : (x || { ok: false, error: 'sem resposta da aba do FANDI' })) })
-    })
+    let resp = await fandiLer(aba.tabId, itens)
+    if (!resp.ok && resp.sessao) {
+      // Sessão caiu: recarrega o monitor, o fandi.js entra sozinho e lê de novo neste mesmo ciclo.
+      let tabId = aba.tabId
+      if (aba.propria) await chrome.tabs.update(tabId, { url: FANDI_MONITOR_URL }).catch(() => {})
+      else {
+        const win = await chrome.windows.create({ url: FANDI_MONITOR_URL, focused: false, state: 'normal', type: 'normal', width: 1200, height: 850 })
+        tabId = win.tabs[0].id
+        await setLocal({ [FANDI_ACOMP_TAB]: { tabId, windowId: win.id } })
+      }
+      await fandiEsperar(3000)
+      const ida = await fandiIrAoMonitor(tabId, 120000)
+      resp = ida.ok ? await fandiLer(tabId, itens) : { ok: false, sessao: true, login: ida.login }
+    }
     if (!resp.ok) {
-      if (resp.sessao) {
-        if (aba.propria) chrome.tabs.update(aba.tabId, { url: FANDI_MONITOR_URL }).catch(() => {})
-        else await setLocal({ [FANDI_ACOMP_TAB]: null })
-        await fandiAcompMsg(false, st.fandiLoginErro ? 'FANDI deslogado e a senha salva foi recusada — salve a certa em Robô FANDI.' : 'FANDI deslogado — o robô entra sozinho e lê no próximo ciclo.')
-      } else await fandiAcompMsg(false, `Leitura do monitor falhou: ${resp.error}`)
+      if (resp.sessao) await fandiAcompMsg(false, st.fandiLoginErro ? 'FANDI deslogado e a senha salva foi recusada — salve a certa em Robô FANDI.' : 'O FANDI pediu login e não consegui entrar (login/senha salvos em Robô FANDI?). Tento de novo no próximo ciclo.')
+      else await fandiAcompMsg(false, `Leitura do monitor falhou: ${resp.error}`)
       return
     }
     const env = await fandiApi({ metodo: 'POST', caminho: '/api/integrations/fandi/acompanhar', corpo: { resultados: resp.resultados } })
