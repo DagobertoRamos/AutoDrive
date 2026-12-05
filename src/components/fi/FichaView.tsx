@@ -21,12 +21,14 @@ import { PostApproval } from './PostApproval'
 import { TrackerBar } from './TrackerBar'
 import { DetailsPanel, DocumentsPanel, TechLogs, Timeline } from './FichaTabs'
 import { Modal } from './ui'
+import { ROLE_LABELS } from '@/lib/permissions'
+import type { UserRole } from '@/lib/permissions'
 import { EditOperationModal, FandiDispatchModal, FandiRoboBanner } from './FichaFandi'
 import { StatusUpdateModal } from './FichaStatus'
 
 
 type Perms = Record<string, boolean>
-type ModalKind = null | 'send' | 'preanalysis' | 'adjust' | 'portal' | 'cancel' | 'redo' | 'complete' | 'operacao' | 'fandi' | 'status' | { respond: string }
+type ModalKind = null | 'send' | 'preanalysis' | 'adjust' | 'portal' | 'cancel' | 'cancelDenied' | 'redo' | 'complete' | 'operacao' | 'fandi' | 'status' | { respond: string }
 type Tab = 'historico' | 'cadastro' | 'documentos' | 'detalhes' | 'logs'
 
 export default function FichaView({ id }: { id: string }) {
@@ -82,6 +84,9 @@ export default function FichaView({ id }: { id: string }) {
   const closed = ['CANCELADA', 'RECUSADA', 'EXPIRADA'].includes(v.status)
   const canCancel = !!perms.cancelarProposta && !closed && !['PAGO', 'PAGO_PARCIAL'].includes(v.postApproval.funding.status)
   const canRedo = !!perms.criarFicha && closed && !v.redo.toId
+  // Botão "Cancelar" sempre à vista para ficha aberta: sem a permissão, explica quem pode (em vez de sumir).
+  const showCancel = !closed && !['PAGO', 'PAGO_PARCIAL'].includes(v.postApproval.funding.status)
+  const openCancel = () => setModal(canCancel ? 'cancel' : 'cancelDenied')
   const hasAttempts = v.banks.length > 0
   const selected = v.banks.find((b) => b.current.id === v.selectedSubmissionId)
   const seeReturn = !!perms.verRetorno
@@ -114,7 +119,7 @@ export default function FichaView({ id }: { id: string }) {
           <StatusBadge meta={v.statusMeta} size="md" />
           {v.status !== 'CANCELADA' && <button className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-bold text-white shadow-md hover:bg-brand-700" onClick={() => setModal('status')} title="Aprovado, reprovado, pendente, falha, dados incompletos…"><ClipboardCheck size={16} />Atualizar status</button>}
           {canEditOp && <button className={btnSecondary} onClick={() => setModal('operacao')}><Pencil size={15} />Editar operação</button>}
-          {canCancel && <button className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50" onClick={() => setModal('cancel')} title="Cancelar esta ficha (e, se quiser, subir outra com os dados do cliente)"><Ban size={15} />Cancelar</button>}
+          {showCancel && <button className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50" onClick={openCancel} title="Cancelar esta ficha (e, se quiser, subir outra com os dados do cliente)"><Ban size={15} />Cancelar</button>}
           <div className="relative">
             <button className={btnSecondary} onClick={() => setMenu(!menu)} aria-label="Mais ações" aria-expanded={menu}><MoreHorizontal size={16} /></button>
             {menu && (
@@ -124,7 +129,7 @@ export default function FichaView({ id }: { id: string }) {
                 {perms.acessarDocumentos && v.status !== 'CANCELADA' && <button className="block w-full px-3 py-2 text-left hover:bg-gray-50" onClick={() => { setMenu(false); setModal('portal') }}>Solicitar ao cliente</button>}
                 {canSend && hasAttempts && <button className="block w-full px-3 py-2 text-left hover:bg-gray-50" onClick={() => { setMenu(false); setModal('adjust') }}>Ajustar proposta</button>}
                 {canRedo && <button className="block w-full px-3 py-2 text-left hover:bg-gray-50" onClick={() => { setMenu(false); setModal('redo') }}>Subir nova ficha com este cliente</button>}
-                {canCancel && <button className="block w-full px-3 py-2 text-left text-red-700 hover:bg-red-50" onClick={() => { setMenu(false); setModal('cancel') }}>Cancelar ficha</button>}
+                {showCancel && <button className="block w-full px-3 py-2 text-left text-red-700 hover:bg-red-50" onClick={() => { setMenu(false); openCancel() }}>Cancelar ficha</button>}
                 <button className="block w-full px-3 py-2 text-left hover:bg-gray-50" onClick={() => { setMenu(false); load() }}>Atualizar</button>
               </div>
             )}
@@ -270,6 +275,15 @@ export default function FichaView({ id }: { id: string }) {
       {modal === 'adjust' && <AdjustModal view={v} onClose={() => setModal(null)} onDone={load} />}
       {modal === 'portal' && <PortalModal view={v} onClose={() => setModal(null)} onDone={load} />}
       {modal === 'cancel' && <CancelModal view={v} onClose={() => setModal(null)} onDone={load} />}
+      {modal === 'cancelDenied' && (
+        <Modal title="Cancelar ficha" onClose={() => setModal(null)} footer={<button className={btnSecondary} onClick={() => setModal(null)}>Entendi</button>}>
+          <div className="space-y-2 text-sm text-gray-700">
+            <p>Seu perfil{role ? <> (<b>{ROLE_LABELS[role as UserRole] ?? role}</b>)</> : null} não tem permissão para cancelar fichas.</p>
+            <p>Peça ao gerente para cancelar — ao cancelar, ele já pode subir a nova ficha com os dados deste cliente.</p>
+            <p className="text-gray-500">Para liberar o seu perfil: Configurações › F&amp;I › Permissões › <b>Cancelar proposta</b>.</p>
+          </div>
+        </Modal>
+      )}
       {modal === 'redo' && <RedoModal view={v} onClose={() => setModal(null)} />}
       {modal === 'operacao' && <EditOperationModal view={v} onClose={() => setModal(null)} onDone={load} />}
       {modal === 'status' && <StatusUpdateModal view={v} onClose={() => setModal(null)} onDone={load} />}
