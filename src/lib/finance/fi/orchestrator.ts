@@ -445,6 +445,8 @@ export async function applyDecision(submissionId: string, decision: BankDecision
     else if (out.status === 'RECUSADA') await notifyWatchers(head.proposalId, 'Crédito recusado', `${out.bank} recusou a proposta.`)
     else if (out.status === 'PENDENTE') await notifyWatchers(head.proposalId, 'Banco pediu mais informações', `${out.bank} precisa de documentos para continuar.`)
   }
+  // Acompanhamento do cliente: etapa avançou (pré-aprovado/aprovado) → e-mail ao cliente.
+  if (out.applied && out.proposalStatus && out.proposalStatus !== out.prevProposalStatus) await notifyTrackerAfterChange(head.proposalId, out.prevProposalStatus ? { status: out.prevProposalStatus } : null)
   return { applied: out.applied, status: out.status, reason: out.reason }
 }
 
@@ -740,6 +742,7 @@ export async function advancePostApproval(proposalId: string, kind: PostKind, in
     await notifyRoles(p.tenantId, ['FINANCEIRO', 'GERENTE_ADMINISTRATIVO'], proposalId, 'Banco pagou', `Financiamento ${fresh.code ?? ''} pago pelo banco. Confira a conciliação.`)
   }
   if (kind === 'formalization' && input.to === 'AGUARDANDO_ASSINATURA') await notifyWatchers(proposalId, 'Contrato aguardando assinatura', 'O contrato de financiamento aguarda a assinatura do cliente.')
+  if (kind !== 'lien') await notifyTrackerAfterChange(proposalId, { status: res.cur.status, formalizationStatus: res.cur.formalizationStatus, fundingStatus: res.cur.fundingStatus })
   return { changed: true }
 }
 
@@ -812,6 +815,16 @@ export async function cancelProposal(proposalId: string, reason: string, actor: 
 
 // ── Portal do cliente (link seguro) ──────────────────────────────────────────
 export const hashPortalToken = (token: string) => createHash('sha256').update(token).digest('hex')
+
+/** E-mail de acompanhamento ao cliente; nunca derruba a operação. Import dinâmico: tracker.ts depende deste arquivo. */
+async function notifyTrackerAfterChange(proposalId: string, prev: { status?: string; formalizationStatus?: string; fundingStatus?: string } | null) {
+  try {
+    const { notifyTrackerIfAdvanced } = await import('./tracker')
+    await notifyTrackerIfAdvanced(proposalId, prev)
+  } catch (e) {
+    console.error('[fi/tracker] aviso', proposalId, e instanceof Error ? e.message : e)
+  }
+}
 
 export async function issuePortalLink(proposalId: string, actor: Actor, days = 7): Promise<{ token: string; expiresAt: Date }> {
   const p = await loadFull(proposalId)

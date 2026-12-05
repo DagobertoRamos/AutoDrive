@@ -17,6 +17,7 @@ import { AdjustModal, CancelModal, PortalModal, PreAnalysisModal, RespondModal, 
 import { useSession } from 'next-auth/react'
 import { CadastroForm, internalEndpoints } from './CadastroForm'
 import { PostApproval } from './PostApproval'
+import { TrackerBar } from './TrackerBar'
 import { DetailsPanel, DocumentsPanel, TechLogs, Timeline } from './FichaTabs'
 import { Modal } from './ui'
 import { EditOperationModal, FandiDispatchModal, FandiRoboBanner } from './FichaFandi'
@@ -124,6 +125,9 @@ export default function FichaView({ id }: { id: string }) {
           </div>
         </div>
       </header>
+
+      {/* Acompanhamento do cliente (arrastar para mudar a etapa) */}
+      <TrackerBar proposalId={v.id} tracker={v.tracker} canEdit={!!perms.editarFicha} onChanged={load} />
 
       {/* Próxima ação */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3">

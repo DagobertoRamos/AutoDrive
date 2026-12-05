@@ -19,6 +19,7 @@ import { purgeExpiredDocuments } from './documents'
 import { alertStalledSiteSimulations, runSiteAutoSimulation } from './site-auto'
 import { readResult } from './site-auto-core'
 import { getBankProvider, listBankProviders } from './gateway/registry'
+import { runTrackerNotices } from './tracker'
 
 /** Envio parado em ENVIANDO: na fila do limite do canal (aguardar/reenviar) ou travado (verificar). */
 export function stuckAction(requestPayload: unknown, now: Date): 'VERIFICAR' | 'AGUARDAR' | 'REENVIAR' {
@@ -29,7 +30,7 @@ export function stuckAction(requestPayload: unknown, now: Date): 'VERIFICAR' | '
 }
 
 export async function runFiJobs(now = new Date()) {
-  const out = { stuck: 0, requeued: 0, verified: 0, verifyErrors: 0, polled: 0, expired: 0, purged: 0, siteRetried: 0, siteStalledAlerts: 0 }
+  const out = { stuck: 0, requeued: 0, verified: 0, verifyErrors: 0, polled: 0, expired: 0, purged: 0, siteRetried: 0, siteStalledAlerts: 0, trackerEmails: 0 }
 
   const stuck = await prisma.financeProposalSubmission.findMany({ where: { status: 'ENVIANDO', submittedAt: { lt: new Date(now.getTime() - 2 * 60_000) } }, select: { id: true, requestPayload: true }, take: 100 })
   for (const s of stuck) {
@@ -97,5 +98,7 @@ export async function runFiJobs(now = new Date()) {
     if (out.siteRetried >= 20) break
   }
   out.siteStalledAlerts = await alertStalledSiteSimulations(now).catch((e) => { console.error('[fi/jobs] alerta de parada', e instanceof Error ? e.message : e); return 0 })
+  // 6. Acompanhamento: etapa que avançou sem aviso ao cliente (rede de segurança).
+  out.trackerEmails = await runTrackerNotices(now).catch((e) => { console.error('[fi/jobs] acompanhamento', e instanceof Error ? e.message : e); return 0 })
   return out
 }

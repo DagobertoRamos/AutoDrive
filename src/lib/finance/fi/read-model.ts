@@ -18,6 +18,7 @@ import { bankRequirements, ensureFiCode, personTypeOf } from './orchestrator'
 import { resolveBank } from './gateway/resolve'
 import { CONNECTION_META } from './gateway/registry'
 import { formalizationLinkOf } from './bank-actions'
+import { trackerViewOf } from './tracker'
 
 const num = (v: unknown): number | null => (v == null ? null : Number(v))
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null)
@@ -195,6 +196,7 @@ export async function buildProposalView(proposalId: string, perms: Perms) {
       })(),
     },
     money,
+    tracker: (() => { const t = trackerViewOf(p); return { ...t, customerEmail: t.customerEmail && !perms.acessarDocumentos ? t.customerEmail.replace(/^(.).*(@.*)$/, '$1***$2') : t.customerEmail } })(),
     portal: { active: !!(p.portalTokenHash && p.portalTokenExpiresAt && p.portalTokenExpiresAt > new Date()), expiresAt: iso(p.portalTokenExpiresAt) },
   }
 }

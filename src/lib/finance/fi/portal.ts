@@ -6,6 +6,8 @@
 import { prisma } from '@/lib/prisma'
 import { customerMessage, readResult } from './site-auto-core'
 import { formalizationLinkOf } from './bank-actions'
+import { trackerViewOf } from './tracker'
+import { progressOf, TRACKER_CUSTOMER_TEXT } from './tracker-core'
 
 export interface PortalView {
   store: string
@@ -43,7 +45,7 @@ const CUSTOMER_DOC_LABEL: Record<string, string> = { PENDENTE: 'Pendente', ENVIA
 export async function buildPortalView(proposalId: string): Promise<PortalView> {
   const p = await prisma.financeProposal.findUniqueOrThrow({
     where: { id: proposalId },
-    include: { proponent: { select: { nomeCompleto: true, razaoSocial: true, personType: true } } },
+    include: { proponent: { select: { nomeCompleto: true, razaoSocial: true, personType: true, email: true } } },
   })
   const [tenant, docs, selected, active] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: p.tenantId! }, select: { name: true } }),
@@ -69,14 +71,14 @@ export async function buildPortalView(proposalId: string): Promise<PortalView> {
   else { const sim = readResult(p.simulationResult); if (sim) { const m = customerMessage(sim); headline = m.headline; detail = m.detail } }
 
   // Etapas que o cliente vê (independe de documento pendente, que aparece à parte).
-  const signed = p.formalizationStatus === 'ASSINADA' || p.formalizationStatus === 'CONCLUIDA'
-  let reached = -1
-  if (p.fundingStatus === 'PAGO') reached = 4
-  else if (signed) reached = 3
-  else if (p.status === 'APROVADA') reached = 2
-  else if (p.status === 'PRE_APROVADA') reached = 1
-  const analysing = active.length > 0 || ['ENVIADA', 'EM_ANALISE', 'PRE_APROVADA', 'APROVADA'].includes(p.status) || reached >= 0
-  const progress = step === 'ENCERRADO' ? { reached, current: null } : { reached, current: reached >= 4 ? null : analysing ? reached + 1 : null }
+  const analysing = active.length > 0 || ['ENVIADA', 'EM_ANALISE', 'PRE_APROVADA', 'APROVADA'].includes(p.status) || p.fundingStatus === 'PAGO' || p.formalizationStatus === 'ASSINADA' || p.formalizationStatus === 'CONCLUIDA'
+  // Etapa ajustada pela equipe na ficha (arrastando) manda; senão vale a situação real (mesma regra).
+  const tracker = trackerViewOf(p)
+  const progress = progressOf(tracker.stage, analysing || tracker.manual, step === 'ENCERRADO')
+  if (tracker.manual && !tracker.closed && step !== 'DOCUMENTOS' && step !== 'ASSINATURA' && step !== 'ENCERRADO') {
+    headline = TRACKER_CUSTOMER_TEXT[tracker.stage].headline.replace(/([^.!?])$/, '$1.')
+    detail = TRACKER_CUSTOMER_TEXT[tracker.stage].detail
+  }
 
   const bank = selected?.bankId ? await prisma.financeBank.findUnique({ where: { id: selected.bankId }, select: { name: true } }) : null
   return {
