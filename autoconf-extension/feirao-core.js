@@ -45,12 +45,12 @@ const FEIRAO = (() => {
     // inventado é promessa que a loja não cumpre.
     campanhaAtual: '',
     campanhaAte: '',
-    feiraoNome: 'Feirão 10 Dias Easy',   // nome da campanha, entra nas mensagens
-    feiraoPeriodo: '20 a 30 de agosto',  // como você fala o período em voz alta
-    feiraoAte: '30/08',                  // data-limite citada no follow-up
+    feiraoNome: 'Feirão IPVA 2027 Pago', // nome da campanha, entra nas mensagens
+    feiraoPeriodo: 'até 31 de dezembro', // como você fala o período em voz alta
+    feiraoAte: '31/12',                  // data-limite citada nas mensagens
     anoMinimo: 2018,                     // faixa de destaque da campanha
     // SÓ benefícios efetivamente autorizados. O que não estiver aqui não é citado.
-    beneficios: 'condições especiais de financiamento, jantar e a primeira parcela do seguro, conforme as regras da campanha',
+    beneficios: 'IPVA 2027 pago, descontos especiais e bônus na troca, conforme as regras da campanha',
     // Abre a conversa sozinha quando o cronômetro zera. NÃO envia — o Enter
     // continua sendo seu. Automatizar o envio dentro do WhatsApp Web viola os
     // Termos Comerciais (§5g) e é detectado no servidor da Meta, não no cliente.
@@ -70,7 +70,7 @@ const FEIRAO = (() => {
     // COMPRA dele — serve para mensagem, não para agenda.
     // {placa} {vendedor}
     padraoContato: '{nomeCurto} · {campanha} {mesAnoCampanha} · {modelo}',
-    campanhaCurta: 'AutoDrive',
+    campanhaCurta: 'IPVA 2027',
     // 'nao' | 'auto' (baixa sozinho de tempos em tempos) | 'lote' (você exporta) | 'imediato'
     salvarContatoAuto: 'auto',
     // No modo 'auto', junta N antes de gravar. O número é alto de propósito:
@@ -210,9 +210,16 @@ const FEIRAO = (() => {
     return out
   }
 
+  // Benefícios escritos em config.beneficios são os AUTORIZADOS na campanha.
+  // A regra bonus_individual (REGRA 6) só avisa quando a mensagem cita um
+  // benefício que não está ali — senão "desconto" e "bônus" da campanha
+  // acenderiam o alerta em toda mensagem e o alerta deixaria de significar algo.
+  let beneficiosAutorizados = DEFAULT_CONFIG.beneficios
   async function getConfig() {
     const st = await get(K.config)
-    return sanitizarConfig({ ...DEFAULT_CONFIG, ...(st[K.config] || {}) })
+    const cfg = sanitizarConfig({ ...DEFAULT_CONFIG, ...(st[K.config] || {}) })
+    beneficiosAutorizados = cfg.beneficios || ''
+    return cfg
   }
   async function saveConfig(patch) {
     const cur = await getConfig()
@@ -246,7 +253,7 @@ const FEIRAO = (() => {
   // a gravação no Google está de fato disponível.
   const K_GOOGLE_TOKEN = 'feiraoGoogleToken'
 
-  const MIGRACAO_ATUAL = 5
+  const MIGRACAO_ATUAL = 7
 
   async function migrarConfig() {
     const st = await get(K.config)
@@ -290,6 +297,24 @@ const FEIRAO = (() => {
     if (de < 5) {
       patch.vendedor = DEFAULT_CONFIG.vendedor
       patch.loja = DEFAULT_CONFIG.loja
+    }
+
+    // v6 — Campanha IPVA 2027 Pago. O nome curto entra no contato salvo na
+    // agenda ("Maria · IPVA 2027 12/2026"), o que separa quem veio desta
+    // campanha. Os benefícios passam a ser os da campanha nova.
+    if (de < 6) {
+      patch.feiraoNome = DEFAULT_CONFIG.feiraoNome
+      patch.campanhaCurta = DEFAULT_CONFIG.campanhaCurta
+      patch.beneficios = DEFAULT_CONFIG.beneficios
+    }
+
+    // v7 — a campanha IPVA 2027 Pago vai até 31/12/2026. O prazo entra nas
+    // mensagens e nas respostas prontas ("vai até {feiraoAte}").
+    if (de < 7) {
+      patch.feiraoAte = DEFAULT_CONFIG.feiraoAte
+      patch.feiraoPeriodo = DEFAULT_CONFIG.feiraoPeriodo
+      patch.feiraoNome = DEFAULT_CONFIG.feiraoNome
+      patch.beneficios = DEFAULT_CONFIG.beneficios
     }
 
     await saveConfig(patch)
@@ -774,12 +799,21 @@ const FEIRAO = (() => {
    */
   const DOMINIOS_OFICIAIS = [/(https?:\/\/)?(www\.)?appautodrive\.com\.br\S*/gi]
 
+  /** true quando TODO benefício citado no texto está em config.beneficios. */
+  function beneficioAutorizado(texto) {
+    const sem = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    const autorizados = sem(beneficiosAutorizados)
+    const citados = sem(texto).match(/\b(bonus|desconto|brinde|cortesia)\b/g) || []
+    return citados.length > 0 && citados.every((w) => autorizados.includes(w))
+  }
+
   function validarPolitica(txt) {
     let t = String(txt || '')
     DOMINIOS_OFICIAIS.forEach((re) => { t = t.replace(re, ' ') })
     const violacoes = []
     POLITICA.regras.forEach((r) => {
       const m = t.match(r.teste)
+      if (m && r.id === 'bonus_individual' && beneficioAutorizado(t)) return
       if (m) violacoes.push({ id: r.id, nome: r.nome, gravidade: r.gravidade, trecho: m[0].trim(), porque: r.porque, alternativa: r.alternativa })
     })
     const bloqueios = violacoes.filter((v) => v.gravidade === 'bloqueia')
@@ -947,196 +981,201 @@ const FEIRAO = (() => {
   }
 
   // ===========================================================================
-  // PROSPECÇÃO AUTODRIVE
+  // CAMPANHA IPVA 2027 PAGO (modo prospecção)
   //
-  // Primeiro contato com quem ainda não conhece a loja a fundo. A mensagem tem
-  // começo, meio e fim, cada um sorteado de um banco próprio:
+  // Objetivo da mensagem: fazer a pessoa RESPONDER e abrir vínculo — não
+  // despejar estoque. Por isso cada mensagem tem:
   //
-  //   ABERTURA      quem está falando e de onde — identificação completa na
-  //                 primeira linha, que é o que separa loja de golpe
-  //   APRESENTAÇÃO  a AutoDrive em uma frase: o que ela é e como atende
-  //   SERVIÇOS      tudo o que a loja faz + o endereço do estoque
-  //   CONVITE       pergunta curta que pede uma resposta, não um "ok"
+  //   ABERTURA      quem fala e de onde (identificação na 1ª linha = não é golpe)
+  //   GANCHO        IPVA 2027 pago — a dor concreta do começo de ano
+  //   BENEFÍCIOS    descontos, bônus na troca, único dono, abaixo da tabela
+  //   SITE          o estoque, em linha própria (único link aceito)
+  //   VÍNCULO       "quero ser o seu contato de carro", sem pressão
+  //   PERGUNTA      fácil de responder: escolha entre opções, número, sim/não
   //
-  // Os serviços são descritos como o que a loja FAZ, nunca como resultado
-  // garantido: financiamos veículo de terceiros, mas não prometemos aprovação,
-  // taxa, entrada ou parcela. A política comercial continua valendo aqui.
-  //
-  // O link do estoque é o único que a política aceita num primeiro contato —
-  // é o site da própria empresa (ver DOMINIOS_OFICIAIS).
+  // Benefícios como CONDIÇÃO DA CAMPANHA, nunca como resultado individual:
+  // nada de valor em reais, FIPE, taxa, aprovação ou avaliação garantida — a
+  // política comercial continua valendo. "Abaixo da tabela" fala do preço do
+  // NOSSO estoque; nunca escreva "abaixo da FIPE" nem prometa avaliação.
   // ===========================================================================
   const BLOCOS_PROSPECCAO = {
-    // Apresentação: "Dagoberto, da AutoDrive Veículos". Sem cidade e sem
-    // cargo — é assim que o Beto se apresenta. SEM negrito aqui de propósito:
-    // o painel do WhatsApp confere os primeiros 24 caracteres do que foi
-    // escrito, e asterisco logo no começo pode atrapalhar essa conferência.
+    // SEM negrito no começo: o painel do WhatsApp confere os primeiros 24
+    // caracteres do que foi escrito, e asterisco ali atrapalha a conferência.
     abertura: [
-      `{Oi|Olá}, {primeiroNome}! {saudacao}. Aqui é o {vendedor}, da {loja}.`,
-      `{primeiroNome}, {saudacaoMin}! {vendedor} falando, da {loja}.`,
-      `{Oi|Olá}, {primeiroNome}, tudo bem? Aqui é o {vendedor}, da {loja}.`,
-      `{primeiroNome}, {saudacaoMin}! Quem fala é o {vendedor}, da {loja}.`,
-      `{Oi|Olá}, {primeiroNome}! {saudacao}. Sou o {vendedor}, da {loja}.`,
-      `{primeiroNome}, tudo bem? {vendedor} aqui, da {loja}.`,
-      `{Oi|Olá}, {primeiroNome}! {saudacao}, aqui é o {vendedor}, da {loja}.`,
-      `{primeiroNome}, {saudacaoMin}! É o {vendedor}, da {loja} — {prazer falar com você|prazer em falar com você}.`,
+      `{Oi|Olá}, {primeiroNome}! {saudacao}. Aqui é o {vendedor}.`,
+      `{primeiroNome}, {saudacaoMin}! {vendedor} falando.`,
+      `{Oi|Olá}, {primeiroNome}, tudo bem? Aqui é o {vendedor}.`,
+      `{primeiroNome}, {saudacaoMin}! Quem fala é o {vendedor}.`,
+      `{Oi|Olá}, {primeiroNome}! {saudacao}. Sou o {vendedor}.`,
+      `{primeiroNome}, tudo bem? {vendedor} aqui.`,
+      `{Oi|Olá}, {primeiroNome}! {saudacao}, aqui é o {vendedor}.`,
+      `{primeiroNome}, {saudacaoMin}! É o {vendedor} — {prazer falar com você|prazer em falar com você}.`,
     ],
 
-    // Mini apresentação: uma frase, sem virar institucional e sem cidade.
+    // Gancho: o IPVA de janeiro é uma conta que todo dono de carro sente.
     ponte: [
-      `A {loja} resolve *tudo de carro num lugar só*, com atendimento {próximo|de perto} e sem enrolação.`,
-      `Somos a {loja}: *seminovos com procedência* e uma equipe que cuida de cada etapa do seu negócio com o carro.`,
-      `A {loja} nasceu para *simplificar a vida* de quem compra, vende ou troca de carro — com transparência e atendimento de verdade.`,
-      `Trabalhamos com *seminovos selecionados* e com todos os serviços em volta do carro, para você resolver tudo com uma pessoa só.`,
-      `Na {loja} a ideia é uma só: deixar a compra, a venda e a troca de carro *simples, segura e sem dor de cabeça*.`,
-      `Nosso atendimento é consultivo — *primeiro a gente entende o que você precisa*, depois mostra o carro.`,
-      `A {loja} {une|junta} *estoque de seminovos e todos os serviços do carro* no mesmo atendimento.`,
-      `Aqui na {loja} você tem *um consultor só cuidando de tudo*, do primeiro contato até a documentação pronta.`,
+      `Tenho uma novidade que {pode te interessar|tem tudo a ver com você}: começou a nossa *Campanha IPVA 2027 Pago*, que vai até {feiraoAte}.`,
+      `Sabe aquela conta do IPVA que chega todo começo de ano? Nos carros da nossa campanha, *o IPVA 2027 já vem pago*.`,
+      `Abrimos a *Campanha IPVA 2027 Pago*, até {feiraoAte}: você escolhe o carro e começa o ano *sem a conta do IPVA* pra pagar.`,
+      `Janeiro chega e, com ele, o IPVA, né? Pois quem leva carro na campanha *entra em 2027 com o IPVA pago*.`,
+      `{Separei essa|Guardei essa} pra te contar em primeira mão: estamos com a *Campanha IPVA 2027 Pago* — o carro sai daqui com o imposto do ano que vem *quitado*.`,
+      `Imagina começar 2027 de carro {novo|trocado} e *sem pagar IPVA*? É exatamente essa a nossa campanha, que vai até {feiraoAte}.`,
+      `Começou a minha *Campanha IPVA 2027 Pago*, e {quis te avisar antes de divulgar pra todo mundo|pensei em te avisar primeiro}.`,
+      `Fim de ano é a melhor hora pra trocar de carro — e aqui o seu próximo carro já vem com o *IPVA 2027 pago*.`,
     ],
 
-    // Meio: TODOS os serviços, com os principais em negrito. O link do
-    // estoque sai em linha própria (bloco `site`).
+    // Benefícios da campanha. Descritos como condição da campanha, não como
+    // promessa para aquela pessoa.
     oportunidade: [
-      `Por aqui a gente *compra, vende e troca* veículos, *financia inclusive carro de terceiros*, *vende o seu carro para você* e ainda cuida de *seguro, consórcio e assessoria documental*.`,
-      `Além do nosso estoque, a gente *compra o seu carro*, faz a *troca*, *vende o seu veículo por você*, *financia até carro de terceiros* e resolve *seguro, consórcio e documentação*.`,
-      `Dá para *comprar, vender ou trocar* com a gente, *financiar veículo de terceiros* — até um carro que você achou em outro lugar —, *deixar o seu para a gente vender*, e ainda resolver *seguro, consórcio e documentação*.`,
-      `E se o carro que você quer estiver em outra loja, a gente *financia veículo de terceiros* também — além de *seguro, consórcio, assessoria documental* e da *venda do seu usado*.`,
-      `Um resumo do que fazemos: *compra, venda e troca*; *financiamento, inclusive de veículo de terceiros*; *vendemos o seu carro para você*; *seguros*; *consórcio*; e *assessoria documental*.`,
-      `Quem quer trocar pode *usar o próprio carro na negociação*, e quem quer vender pode *deixar com a gente*. Também *financiamos veículos de terceiros* e fazemos *seguro, consórcio e documentação*.`,
-      `*Compra, venda, troca, financiamento até de carro de terceiros, venda do seu veículo, seguro, consórcio e assessoria documental* — tudo com o mesmo atendimento.`,
-      `Se você pensa em *trocar, vender ou comprar*, a gente cuida disso e também *financia carro de terceiros*, faz *seguro, consórcio* e toda a *parte documental*.`,
+      `E não é só o IPVA: tem *descontos especiais*, *bônus na troca* do seu usado e uma seleção de *carros de único dono*, com *preço abaixo da tabela*.`,
+      `{Selecionei|Separamos} carros *de único dono*, revisados e com *preço abaixo da tabela* — e ainda tem *desconto de campanha* e *bônus pra quem dá o carro na troca*.`,
+      `Os carros da campanha são *de único dono*, com procedência, *abaixo da tabela* — e ainda contam com *descontos* e *bônus na troca*.`,
+      `O que vem junto:\n• *IPVA 2027 pago*\n• *Descontos especiais*\n• *Bônus na troca* do seu usado\n• *Carros de único dono*\n• *Preços abaixo da tabela*`,
+      `Junta tudo: *IPVA 2027 pago*, *desconto*, *bônus na troca* e carro *de único dono* com *preço abaixo da tabela*. Montamos essa condição pra quem quer começar 2027 de carro {novo|melhor}.`,
+      `Dá pra *usar o seu carro na troca* e ganhar *bônus*, aproveitar os *descontos* e ainda levar um *único dono*, *abaixo da tabela*, com o *IPVA 2027 pago*.`,
+      `Os carros *de único dono* da campanha costumam ser os primeiros a sair — e ainda tem *desconto*, *bônus na troca* e *preço abaixo da tabela*.`,
+      `Além do *IPVA 2027 pago*, a campanha tem *descontos*, *bônus na troca* e carros *de único dono* com *preço abaixo da tabela*. Vale até {feiraoAte}, e dá pra financiar também.`,
     ],
 
-    // O site, em linha própria e com emoji. É o único link aceito num
-    // primeiro contato (ver DOMINIOS_OFICIAIS).
+    // O site, em linha própria e com emoji (ver DOMINIOS_OFICIAIS).
     site: [
-      `🚗 *Confira nosso estoque:* {estoque}`,
-      `👉 *Veja os carros disponíveis:* {estoque}`,
-      `🚘 *Nosso estoque completo:* {estoque}`,
+      `🚗 *Veja os carros da campanha:* {estoque}`,
+      `👉 *Confira o estoque com IPVA 2027 pago:* {estoque}`,
+      `🚘 *Os carros estão aqui:* {estoque}`,
       `🔎 *Dá uma olhada no estoque:* {estoque}`,
     ],
 
-    // Gatilho de ajuda: a mensagem deixa claro que o objetivo é ajudar, não
-    // empurrar carro. Nada aqui promete resultado — a política continua
-    // valendo ("pode contar comigo", por exemplo, é verbo de garantia).
+    // Vínculo: a pessoa precisa sentir que tem alguém do lado dela, não um
+    // disparo. Nada aqui promete resultado ("pode contar comigo" é verbo de
+    // garantia para a política — fica de fora).
     ajuda: [
-      `Meu papel aqui é *te ajudar*, não te empurrar carro.`,
-      `Quero *te ajudar de verdade* — sem pressão e sem compromisso.`,
-      `Estou aqui para *facilitar a sua vida* com carro, no que você precisar.`,
-      `Minha ideia é *te ajudar a decidir com calma*, com a informação certa na mão.`,
-      `Se eu puder *te ajudar* em qualquer coisa de carro, vai ser um prazer.`,
-      `Quero ser o seu *contato de confiança* quando o assunto for carro.`,
+      `Não quero te empurrar nada — quero ser *o seu contato de confiança* quando o assunto for carro.`,
+      `Fala comigo sem compromisso: eu te ajudo a achar o carro certo, *do seu jeito*.`,
+      `Prefiro te avisar antes de todo mundo, porque cliente bem atendido volta — e indica.`,
+      `Se fizer sentido pra você, eu mesmo cuido de tudo, *do carro à documentação*.`,
+      `Me conta o que você procura que *eu faço a busca por você*.`,
+      `Comigo é *sem pressão*: você pergunta, eu te explico tudo com calma.`,
     ],
 
-    // Fim: convite com pergunta que pede uma escolha, não um "ok".
+    // Fim: pergunta que pede uma escolha (não um "ok") e é fácil de responder.
     pergunta: [
-      `Hoje você está mais para comprar, vender ou trocar de carro?`,
-      `Qual desses serviços faria mais sentido para você agora?`,
-      `Posso te mostrar duas ou três opções que combinam com o que você procura?`,
-      `Você pensa em trocar ou comprar carro nos próximos meses?`,
-      `Topa passar na loja esta semana para um café e conhecer os carros, sem compromisso?`,
-      `Me conta: tem algum carro, seguro ou financiamento que eu possa cotar para você?`,
-      `Me diz o que você procura: se entrar um carro no seu perfil, posso te avisar por aqui?`,
-      `Faz sentido a gente conversar uns minutinhos sobre o seu próximo carro?`,
-      `O que você está buscando hoje — compra, venda, troca, seguro ou financiamento?`,
-      `Qual período fica melhor para eu te mostrar o estoque, manhã ou tarde?`,
+      `Me conta: hoje você está pensando em *trocar*, *comprar* ou só *pesquisando* por enquanto?`,
+      `Qual carro você tem hoje? Te explico como ele pode entrar na troca da campanha.`,
+      `Se eu te mandar 3 opções no seu perfil, com IPVA 2027 pago, você dá uma olhada?`,
+      `Você é mais de *SUV*, *sedã* ou *hatch*? Já separo as opções da campanha pra você.`,
+      `Responde só com um número que eu já te ajudo:\n*1* — quero trocar\n*2* — quero comprar\n*3* — só curiosidade`,
+      `Quer que eu reserve um horário pra você conhecer os carros, com o café por nossa conta? Manhã ou tarde?`,
+      `Tem algum modelo dos sonhos? Me fala o nome que eu procuro na campanha pra você.`,
+      `Posso te mandar as opções por aqui mesmo?`,
+      `Qual faixa de valor você tem em mente? Assim eu filtro só o que faz sentido pra você.`,
+      `A campanha vai até {feiraoAte}: trocar de carro está nos seus planos pra começo de 2027?`,
     ],
   }
 
   // Modelos completos, para quem prefere escolher um texto inteiro na tela da
-  // campanha. Cada um tem começo, meio e fim. Sem texto fixado, o gerador
-  // monta a partir dos blocos acima.
+  // campanha. IDs novos (ip*) de propósito: texto editado para a campanha
+  // anterior (pr*) não reaparece por cima destes.
   const TEMPLATES_PROSPECCAO = [
     {
-      id: 'pr1',
-      nome: 'Apresentação completa',
+      id: 'ip1',
+      nome: 'IPVA 2027 — campanha completa',
       texto:
-`{Oi|Olá}, {primeiroNome}! {saudacao}. Aqui é o {vendedor}, da {loja}.
+`{Oi|Olá}, {primeiroNome}! {saudacao}. Aqui é o {vendedor}.
 
-A gente resolve *tudo de carro num lugar só*: *compra, venda e troca*, *financiamento inclusive de carro de terceiros*, *venda do seu veículo*, *seguro, consórcio e assessoria documental*.
+Tenho uma novidade que pode te interessar: começou a nossa *Campanha IPVA 2027 Pago*, que vai até {feiraoAte}.
 
-🚗 *Confira nosso estoque:* {estoque}
+• *IPVA 2027 pago*
+• *Descontos especiais*
+• *Bônus na troca* do seu usado
+• *Carros de único dono*
+• *Preços abaixo da tabela*
 
-Meu papel aqui é *te ajudar*, não te empurrar carro. Hoje você está mais para comprar, vender ou trocar?`,
+🚗 *Veja os carros da campanha:* {estoque}
+
+Me conta: hoje você está pensando em *trocar*, *comprar* ou só *pesquisando*?`,
     },
     {
-      id: 'pr2',
-      nome: 'Venda do seu carro',
+      id: 'ip2',
+      nome: 'IPVA 2027 — a conta de janeiro',
       texto:
-`{primeiroNome}, {saudacaoMin}! {vendedor} falando, da {loja}.
+`{primeiroNome}, {saudacaoMin}! {vendedor} falando.
 
-Se você pensa em vender o seu carro sem ter trabalho com anúncio, visita e papelada, *a gente vende para você*. E se quiser trocar, *o seu carro entra na negociação*.
+Sabe aquela conta do IPVA que chega todo começo de ano? Nos carros da nossa campanha, *o IPVA 2027 já vem pago*.
 
-Também *financiamos veículos de terceiros* e cuidamos de *seguro, consórcio e documentação*.
+E ainda tem *desconto*, *bônus na troca* e carros *de único dono* com *preço abaixo da tabela*.
 
-👉 *Veja os carros disponíveis:* {estoque}
+👉 *Confira o estoque:* {estoque}
 
-Quero *te ajudar de verdade*, sem pressão. Faz sentido eu te explicar como funciona?`,
+Qual carro você tem hoje? Te explico como ele pode entrar na troca.`,
     },
     {
-      id: 'pr3',
-      nome: 'Financiamento de terceiros',
+      id: 'ip3',
+      nome: 'IPVA 2027 — resposta com número',
       texto:
-`{Oi|Olá}, {primeiroNome}, tudo bem? Aqui é o {vendedor}, da {loja}.
+`{Oi|Olá}, {primeiroNome}, tudo bem? Aqui é o {vendedor}.
 
-Pouca gente sabe, mas a gente *financia até carro de terceiros* — achou o seu em outro lugar, a gente cuida do financiamento e da documentação. Além disso *compramos, vendemos e trocamos* veículos, e fazemos *seguro e consórcio*.
+Começou a *Campanha IPVA 2027 Pago*, até {feiraoAte}: você escolhe o carro e começa o ano *sem a conta do IPVA*. Tem *descontos*, *bônus na troca* e *únicos donos abaixo da tabela*.
 
-🚘 *Nosso estoque completo:* {estoque}
+🚘 *Os carros estão aqui:* {estoque}
 
-Estou aqui para *facilitar a sua vida* com carro. Tem algum carro em vista que eu possa cotar para você?`,
+Responde só com um número que eu já te ajudo:
+*1* — quero trocar
+*2* — quero comprar
+*3* — só curiosidade`,
     },
     {
-      id: 'pr4',
-      nome: 'Consultor de confiança',
+      id: 'ip4',
+      nome: 'IPVA 2027 — em primeira mão',
       texto:
-`{primeiroNome}, {saudacaoMin}! É o {vendedor}, da {loja}.
+`{primeiroNome}, {saudacaoMin}! É o {vendedor}.
 
-Aqui você tem *um consultor só cuidando de tudo*, do primeiro contato até a documentação pronta: *compra, venda, troca, financiamento, venda do seu carro, seguro, consórcio e assessoria documental*.
+Separei essa pra te contar em primeira mão, antes de divulgar pra todo mundo: os carros *de único dono* da nossa campanha saem com o *IPVA 2027 pago*, *preço abaixo da tabela* e ainda tem *bônus na troca*.
 
 🔎 *Dá uma olhada no estoque:* {estoque}
 
-Quero ser o seu *contato de confiança* quando o assunto for carro. Posso te mostrar duas ou três opções no seu perfil?`,
+Prefiro te avisar primeiro, porque cliente bem atendido volta — e indica. Se eu te mandar 3 opções no seu perfil, você dá uma olhada?`,
     },
     {
-      id: 'pr5',
-      nome: 'Seguro e consórcio',
+      id: 'ip5',
+      nome: 'IPVA 2027 — perfil do carro',
       texto:
-`{Oi|Olá}, {primeiroNome}! {saudacao}. Sou o {vendedor}, da {loja}.
+`{Oi|Olá}, {primeiroNome}! {saudacao}. Sou o {vendedor}.
 
-Além de *comprar, vender e trocar* veículos, a gente cuida do que vem junto: *seguro*, *consórcio*, *financiamento — inclusive de carro de terceiros —* e toda a *assessoria documental*.
+Imagina começar 2027 de carro novo e *sem pagar IPVA*? É a nossa campanha, que vai até {feiraoAte}: *IPVA 2027 pago*, *descontos*, *bônus na troca* e carros *de único dono*, *abaixo da tabela*.
 
-🚗 *Confira nosso estoque:* {estoque}
+🚗 *Veja os carros da campanha:* {estoque}
 
-Se eu puder *te ajudar*, vai ser um prazer. Quer que eu faça uma cotação de seguro ou consórcio para você?`,
+Não quero te empurrar nada — quero ser *o seu contato de confiança* quando o assunto for carro. Você é mais de *SUV*, *sedã* ou *hatch*?`,
     },
     {
-      id: 'pr6',
-      nome: 'Convite para visita',
+      id: 'ip6',
+      nome: 'IPVA 2027 — convite para visita',
       texto:
-`{primeiroNome}, tudo bem? {vendedor} aqui, da {loja}.
+`{primeiroNome}, tudo bem? {vendedor} aqui.
 
-A gente trabalha com *seminovos selecionados* e com todos os serviços do carro no mesmo atendimento: *compra, venda, troca, financiamento de terceiros, venda do seu veículo, seguro, consórcio e documentação*.
+Até {feiraoAte} estamos com a *Campanha IPVA 2027 Pago*: carros *de único dono*, revisados, com *preço abaixo da tabela*, *desconto de campanha* e *bônus pra quem dá o carro na troca*.
 
-👉 *Veja os carros disponíveis:* {estoque}
+👉 *Confira o estoque com IPVA 2027 pago:* {estoque}
 
-Minha ideia é *te ajudar a decidir com calma*. Topa passar na loja esta semana para um café, sem compromisso?`,
+Quer que eu reserve um horário pra você conhecer os carros, com o café por nossa conta? Manhã ou tarde?`,
     },
   ]
 
   const BLOCOS_FOLLOWUP_PROSPECCAO = {
     abertura: [
-      `{primeiroNome}, {tudo bem?|tudo certo?} Só confirmando se minha mensagem chegou.`,
-      `{Oi|Olá}, {primeiroNome}! {Passando rapidinho|Voltando rapidinho} — você chegou a ver minha mensagem?`,
-      `{primeiroNome}, {sei que o dia corre|imagino que a semana esteja corrida} — só queria saber se você viu o que te mandei.`,
+      `{primeiroNome}, {tudo bem?|tudo certo?} Te mandei sobre a *Campanha IPVA 2027 Pago* — chegou aí?`,
+      `{Oi|Olá}, {primeiroNome}! {Passando rapidinho|Voltando rapidinho} — você chegou a ver a campanha do *IPVA 2027 pago*?`,
+      `{primeiroNome}, {sei que o fim de ano é corrido|imagino que a semana esteja corrida} — só queria saber se você viu o que te mandei.`,
     ],
     corpo: [
-      `Se não for o momento, me avisa que eu paro por aqui, tranquilo. Quando quiser, *estou aqui para te ajudar*.\n\n🚗 *Nosso estoque:* {estoque}`,
+      `A campanha vai até {feiraoAte} e os carros *de único dono* estão saindo, e ainda tem *desconto* e *bônus na troca*. Se não for o momento, me avisa que eu paro por aqui, tranquilo.\n\n🚗 *Os carros estão aqui:* {estoque}`,
       `Sem problema se não for a hora. Se preferir que eu não chame mais, é só dizer — a ideia é *te ajudar*, não incomodar.`,
-      `Se você já resolveu de outro jeito, me avisa que eu tiro da lista. Se ainda estiver pensando, *estou por aqui para te ajudar*.`,
+      `Se você já resolveu de outro jeito, me avisa que eu tiro da lista. Se ainda estiver pensando, *estou por aqui pra te ajudar*.`,
     ],
     fecho: [
-      `O que você procura hoje — compra, venda, troca, seguro ou financiamento?`,
+      `Me responde só com *1* (quero ver as opções) ou *2* (agora não) — já me ajuda muito. 🙏`,
       `Prefere que eu te explique por aqui ou te ligo num horário que te atenda?`,
-      `Sigo com você agora ou te procuro mais para a frente?`,
+      `Sigo com você agora ou te procuro mais pra frente?`,
     ],
   }
 
@@ -1485,7 +1524,7 @@ Deixo meu contato salvo aqui — se mudar de ideia, ou se quiser dar uma olhada 
       // "Faz há 4 anos" é erro de português — este é o mesmo tempo sem o "há".
       tempoSem: String(tempoDePosse(contato.dataCompra) || '').replace(/^h[áa]\s+/i, ''),
       mesAno: mesAno(contato.dataCompra),
-      feiraoAte: config.feiraoAte || '',
+      feiraoAte: config.feiraoAte || DEFAULT_CONFIG.feiraoAte,
       feiraoNome: config.feiraoNome || 'feirão',
       feiraoPeriodo: config.feiraoPeriodo || '',
       anoMinimo: config.anoMinimo || 2018,
@@ -1496,6 +1535,7 @@ Deixo meu contato salvo aqui — se mudar de ideia, ou se quiser dar uma olhada 
     // a mensagem no meio do caminho.
     const semente = hashSemente(String((contato && contato.id) || (contato && contato.telefone) || '')
       + '|' + String(variante) + '|' + String(sementeExtra || '') + '|final')
+    if (config && config.modo === 'prospeccao') base = semLoja(base)
     let txt = spin(base, rngDe(semente))
     txt = txt.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m))
     // limpeza: espaços duplos, linhas vazias triplas, sobras de campo faltando
@@ -1579,11 +1619,36 @@ Deixo meu contato salvo aqui — se mudar de ideia, ou se quiser dar uma olhada 
     return b > a + 2
   }
 
+  /**
+   * Na prospecção quem fala é a pessoa, não a loja: "Aqui é o Dagoberto".
+   * Os textos da prospecção já não citam {loja}; isto cobre as respostas
+   * prontas (playbook), que são compartilhadas com o feirão.
+   */
+  function semLoja(txt) {
+    return String(txt || '')
+      .replace(/,?\s*(da|na)\s+\{loja\},\s*aqui\s+de\s+\{cidade\}/g, '')
+      .replace(/aqui\s+na\s+\{loja\}/g, 'aqui na loja')
+      .replace(/com\s+a\s+\{loja\}/g, 'comigo')
+      .replace(/,?\s*(da|na)\s+(equipe\s+da\s+)?\{loja\}/g, '')
+      .replace(/\{loja\}/g, '')
+  }
+
+  const O_QUEM_PROSPECCAO =
+`É o {vendedor}, {primeiroNome}! Trabalho com carros e seu contato ficou salvo comigo — por isso te avisei da campanha do IPVA 2027 pago, que vai até {feiraoAte}.
+
+Se preferir não receber esse tipo de mensagem, me avisa que eu tiro seu contato da lista agora mesmo, sem problema nenhum.`
+
   /** Renderiza um item do playbook com os dados do cliente em atendimento. */
   function montarResposta(contato, config, id) {
     const item = PLAYBOOK.find((r) => r.id === id)
     if (!item) return ''
-    const base = customTpl[item.id] || item.texto
+    let base = customTpl[item.id] || item.texto
+    if (config && config.modo === 'prospeccao') {
+      // Na prospecção a pessoa não comprou com a gente: "foi por aqui que você
+      // comprou" seria mentira. Quem pergunta "quem é você?" ouve só o nome.
+      if (item.id === 'o_quem' && !customTpl[item.id]) base = O_QUEM_PROSPECCAO
+      base = semLoja(base)
+    }
     const c = contato || {}
     const vars = {
       primeiroNome: primeiroNome(c.nome), nome: c.nome || '', saudacao: saudacao(),
@@ -1592,7 +1657,7 @@ Deixo meu contato salvo aqui — se mudar de ideia, ou se quiser dar uma olhada 
       veiculo: c.veiculo || 'seu carro', modelo: modeloCurto(c.veiculo),
       ano: c.ano || '', tempo: tempoDePosse(c.dataCompra), mesAno: mesAno(c.dataCompra),
       feiraoNome: config.feiraoNome || 'feirão', feiraoPeriodo: config.feiraoPeriodo || '',
-      feiraoAte: config.feiraoAte || '', anoMinimo: config.anoMinimo || 2018,
+      feiraoAte: config.feiraoAte || DEFAULT_CONFIG.feiraoAte, anoMinimo: config.anoMinimo || 2018,
     }
     return spin(base).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m))
       .replace(/ {2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim()
