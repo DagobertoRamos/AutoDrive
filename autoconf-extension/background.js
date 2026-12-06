@@ -281,6 +281,13 @@ chrome.runtime.onInstalled.addListener(prepararAlarmes)
 prepararAlarmes()
 
 chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
+  // Pausa do robô (fandi.js) contada AQUI: com a janela do FANDI oculta (PC bloqueado,
+  // janela coberta) o Chrome freia os timers da página — até 1 por minuto — e o
+  // preenchimento "parava" no meio (ex.: depois do Sexo, digitando o Celular).
+  if (req?.type === 'fandiDormir') {
+    setTimeout(() => sendResponse(true), Math.max(0, Math.min(Number(req.ms) || 0, 30000)))
+    return true
+  }
   // FANDI (fandi.js): fichas do AutoDrive para o preenchimento automático.
   if (req?.type === 'fandiApi') {
     fandiApi(req).then(async (resp) => {
@@ -1000,8 +1007,21 @@ async function fandiRoboAlarme() {
   else chrome.alarms.clear(FANDI_ROBO_ALARM)
 }
 
-async function fandiRoboRetorno(tentativa, enviado, motivo) {
-  return fandiApi({ metodo: 'POST', caminho: '/api/integrations/fandi/retorno', corpo: { tentativa, enviado, motivo } })
+async function fandiRoboRetorno(tentativa, enviado, motivo, relatorio = null) {
+  return fandiApi({ metodo: 'POST', caminho: '/api/integrations/fandi/retorno', corpo: { tentativa, enviado, motivo, ...(relatorio ? { relatorio } : {}) } })
+}
+
+/** Mantém a janela do robô viva e o script do FANDI andando mesmo com a janela oculta. */
+async function fandiRoboAcordar(atual) {
+  if (!atual || !atual.windowId) return
+  const win = await chrome.windows.get(atual.windowId).catch(() => null)
+  if (!win) return
+  if (win.state === 'minimized') await chrome.windows.update(atual.windowId, { state: 'normal' }).catch(() => {})
+  const tabs = await chrome.tabs.query({ windowId: atual.windowId }).catch(() => [])
+  for (const tab of tabs) {
+    if (tab.autoDiscardable !== false) chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {})
+    chrome.tabs.sendMessage(tab.id, { type: 'fandiAcordar' }).catch(() => {})
+  }
 }
 
 async function fandiRoboLiberar(atual, ok, msg) {
@@ -1075,10 +1095,11 @@ async function fandiRoboTick() {
       else if (Date.now() - atual.inicio > FANDI_ROBO_MAX_MS) motivo = 'não terminou em 20 min — confira a tela do FANDI no PC do robô.'
       if (motivo) {
         await setLocal({ fandiAtivo: null })
-        await fandiRoboRetorno(atual.tentativa, false, `Robô: ${motivo}`)
+        const relatorio = rel.slice(-25).map((x) => ({ t: x.t, msg: String(x.msg || '').slice(0, 400), ok: x.ok !== false, frame: String(x.frame || '').slice(0, 40) }))
+        await fandiRoboRetorno(atual.tentativa, false, `Robô: ${motivo}`, relatorio)
         await fandiRoboLiberar(atual, false, `NÃO enviada (${[atual.codigo, atual.cliente].filter(Boolean).join(' · ')}): ${motivo}`)
         atual = null
-      }
+      } else await fandiRoboAcordar(atual).catch(() => {})
     }
 
     // Consulta a fila (e avisa que está vivo).

@@ -6,6 +6,8 @@
 // =============================================================================
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import type { Prisma } from '@prisma/client'
+import { prisma } from '@/lib/prisma'
 import { recordFandiResult } from '@/lib/finance/fi/fandi-dispatch'
 import { tenantFromRequest } from '../../unidas/_auth'
 
@@ -19,6 +21,8 @@ const schema = z.object({
   motivo: z.string().max(500).nullish(),
   /** Código da operação no FANDI (lido da tela depois do Enviar), quando a extensão achou. */
   operacaoId: z.number().int().positive().max(999_999_999).nullish(),
+  /** Últimas linhas do registro do robô (falha): permite ver de longe onde parou. */
+  relatorio: z.array(z.object({ t: z.number(), msg: z.string().max(400), ok: z.boolean().nullish(), frame: z.string().max(40).nullish() })).max(40).nullish(),
 })
 
 export async function POST(req: Request) {
@@ -27,7 +31,16 @@ export async function POST(req: Request) {
   const parsed = schema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ success: false, error: 'Dados inválidos.' }, { status: 400 })
   try {
-    await recordFandiResult(tenantId, parsed.data)
+    const { relatorio, ...dados } = parsed.data
+    await recordFandiResult(tenantId, dados)
+    if (relatorio?.length) {
+      const sub = await prisma.financeProposalSubmission.findFirst({ where: { id: dados.tentativa, tenantId }, select: { terms: true } })
+      const terms = (sub?.terms as Record<string, unknown> | null) ?? null
+      if (sub && terms?.robo && typeof terms.robo === 'object') {
+        const robo = { ...(terms.robo as Record<string, unknown>), relatorio }
+        await prisma.financeProposalSubmission.update({ where: { id: dados.tentativa }, data: { terms: { ...terms, robo } as unknown as Prisma.InputJsonValue } }).catch(() => {})
+      }
+    }
     return NextResponse.json({ success: true })
   } catch (err) {
     const status = (err as { status?: number }).status ?? 500

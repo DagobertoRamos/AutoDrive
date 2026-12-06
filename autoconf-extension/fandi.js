@@ -53,7 +53,16 @@
   // ---------------------------------------------------------------------------
   // Utilidades de DOM
   // ---------------------------------------------------------------------------
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+  // Pausa: com a página oculta (PC bloqueado / janela coberta) o Chrome freia os timers
+  // da página e o robô "parava" no meio da ficha. Nesse caso quem conta o tempo é o
+  // background da extensão (não é freado). Se a extensão foi recarregada, volta ao timer.
+  const sleep = (ms) => new Promise((r) => {
+    let feito = false
+    const fim = () => { if (!feito) { feito = true; r() } }
+    if (!document.hidden) { setTimeout(fim, ms); return }
+    try { chrome.runtime.sendMessage({ type: 'fandiDormir', ms }, () => { void chrome.runtime.lastError; fim() }) } catch (e) { setTimeout(fim, ms); return }
+    setTimeout(fim, ms + 15000) // reserva: se o background não responder
+  })
   const norm = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').replace(/[*:]/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
   const visivel = (el) => {
     if (!el || !el.isConnected) return false
@@ -1152,6 +1161,8 @@
   }
   new MutationObserver(agendar).observe(document.documentElement, { childList: true, subtree: true })
   setInterval(agendar, 2000)
+  // O background cutuca a cada 30 s: com a página oculta o setInterval acima fica freado.
+  chrome.runtime.onMessage.addListener((m) => { if (m && m.type === 'fandiAcordar') agendar() })
   chrome.storage.onChanged.addListener((ch) => {
     if (ch[K_ATIVO]) { feitos.clear(); agendar() }
     if (ch.fandiPedirMapa) mapear().catch(() => {})
