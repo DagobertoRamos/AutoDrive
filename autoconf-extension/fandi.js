@@ -321,7 +321,9 @@
     // quem valida é o próprio FANDI no Finalizar (se ele recusar, aparece "não aceitou").
     const desde = (ativo && ativo.inicio) || 0
     const CRITICA = /não aceitou|não avançou|falta escolher|campo\(s\) obrigatório|aviso\(s\) na tela|ficha não tem o carro|Versão: nenhuma|estoque/i
-    const l = ((await get(K_REL)) || []).filter((x) => !x.ok && x.t >= desde && CRITICA.test(String(x.msg)) && !/^NÃO ENVIEI|^Entrada enquadrada|^Parcelas/.test(x.msg))
+    // Quem chama já está na ÚLTIMA tela (condições): um "não avançou" de tela anterior foi superado.
+    const SUPERADO = /não avançou|não consegui avançar/i
+    const l = ((await get(K_REL)) || []).filter((x) => !x.ok && x.t >= desde && CRITICA.test(String(x.msg)) && !SUPERADO.test(String(x.msg)) && !/^NÃO ENVIEI|^Entrada enquadrada|^Parcelas/.test(x.msg))
     return [...new Set(l.map((x) => String(x.msg).replace(/ — mapa:.*$/s, '').slice(0, 90)))].slice(0, 5)
   }
 
@@ -877,14 +879,23 @@
               const jaCadastrado = textoTela().includes('alterar cadastro') && !textoTela().includes('completar cadastro')
               if (jaCadastrado) await clicar(['Próxima', 'Proxima'], `Próxima (cliente já cadastrado)${t > 1 ? ` — tentativa ${t}` : ''}`)
               else await clicar(['Completar cadastro'], `Completar cadastro${t > 1 ? ` — tentativa ${t}` : ''}`)
-              await sleep(4500)
-              // Avançou? (saiu da tela de dados básicos)
-              if (!(textoTela().includes('informe os dados basicos do cliente') && campo(['Nome Completo']))) return
+              // "Completar cadastro" abre o cadastro do cliente no OUTRO quadro (renda, referências, banco…),
+              // que leva 30–60 s. Antes esperava só 4,5 s, clicava de novo e registrava "não avançou" — e no
+              // fim o Enviar era bloqueado por esse aviso falso. Agora espera enquanto o cadastro anda.
+              const clicouEm = Date.now()
+              const aindaAqui = () => textoTela().includes('informe os dados basicos do cliente') && campo(['Nome Completo'])
+              for (let w = 0; w < 80 && aindaAqui(); w++) {
+                await sleep(1500)
+                const l = (await get(K_REL)) || []
+                const cadastroAndando = l.some((x) => x.t >= clicouEm && x.frame !== FRAME && Date.now() - x.t < 12000)
+                if (!cadastroAndando && Date.now() - clicouEm > 15000) break
+              }
+              if (!aindaAqui()) return
               const erros = [...document.querySelectorAll('.v-messages__message, .v-input--error .v-messages')].filter(visivel).map((e) => (e.innerText || '').trim()).filter(Boolean)
-              await rel(`Dados do cliente: o FANDI não avançou (tentativa ${t}/3)${erros.length ? ` — ${erros.slice(0, 3).join('; ')}` : ''}`, false)
+              await rel(`Dados do cliente: ainda na tela, tentando de novo (${t}/3)${erros.length ? ` — ${erros.slice(0, 3).join('; ')}` : ''}`)
               if (t < 3) await sleep(1500)
             }
-            await rel('Dados do cliente: não consegui avançar. Confira Sexo / Possui CNH / Celular e clique em Próxima — eu continuo das próximas telas.', false)
+            if (textoTela().includes('informe os dados basicos do cliente') && campo(['Nome Completo'])) await rel('Dados do cliente: não consegui avançar. Confira Sexo / Possui CNH / Celular e clique em Próxima — eu continuo das próximas telas.', false)
           })
         }
         return

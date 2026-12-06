@@ -1133,9 +1133,16 @@ const ehLogin = (path) => /\/login|\/mfa|duplo-login|SSOLogin/i.test(path || '')
 /** Espera a aba sair do login (o fandi.js entra sozinho com o login salvo) e estar no monitor. */
 async function fandiIrAoMonitor(tabId, maxMs = 120000) {
   const fim = Date.now() + maxMs
-  let mandou = false
+  const inicio = Date.now()
+  let mandou = false, recarregou = false
   while (Date.now() < fim) {
     const p = await fandiPing(tabId)
+    // Aba sem o script da extensão (ex.: a extensão foi recarregada/atualizada): recarrega a aba uma vez.
+    if (!p && !recarregou && Date.now() - inicio > 8000) {
+      recarregou = true
+      const tab = await chrome.tabs.get(tabId).catch(() => null)
+      if (tab && tab.status === 'complete') await chrome.tabs.update(tabId, { url: FANDI_MONITOR_URL }).catch(() => {})
+    }
     if (p && p.ok && !ehLogin(p.path) && !p.senha) {
       if (/\/operacao\/monitor/.test(p.path || '')) return { ok: true }
       if (!mandou) { mandou = true; await chrome.tabs.update(tabId, { url: FANDI_MONITOR_URL }).catch(() => {}) }

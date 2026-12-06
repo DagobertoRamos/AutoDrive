@@ -18,8 +18,7 @@ const op = z.object({
   id: z.number().int().positive(), banco: txt(80), situacao: txt(120), codigo: z.number().int().nullish(), grupo: txt(4),
   parcela: num, prazo: z.number().int().min(0).max(240).nullish(), entrada: num, financiado: num, alteradoEm: txt(40),
 })
-const schema = z.object({
-  resultados: z.array(z.object({
+const item = z.object({
     tentativa: z.string().min(1).max(60),
     nova: z.object({
       operacaoId: z.number().int().positive(), inclusao: txt(40), pdv: txt(120), vendedor: txt(120),
@@ -44,13 +43,15 @@ const schema = z.object({
       coligadas: z.array(op).max(40).optional(),
       aprovacao: z.object({
         id: z.number().int().positive(), banco: txt(80), parcela: num, prazo: z.number().int().min(0).max(240).nullish(), taxa: num,
-        entrada: num, financiado: num, validadeDias: z.number().int().min(0).max(365).nullish(), contrato: txt(60),
+        entrada: num, financiado: num, validadeDias: z.number().int().min(-3650).max(3650).nullish(), contrato: txt(60), // negativa = aprovação vencida
       }).nullish(),
       historico: z.array(z.object({ em: txt(40), situacao: txt(120), etapa: txt(120), usuario: txt(80) })).max(200).nullish(),
       mensagens: z.array(z.object({ id: z.number().int(), em: txt(40), de: txt(80), texto: txt(2000) })).max(200).nullish(),
     }).nullish(),
-  })).max(200),
 })
+// Cada ficha é validada sozinha: uma ficha com dado fora do padrão é pulada (e registrada no log),
+// em vez de derrubar a leitura de TODAS (foi o que travou o acompanhamento em 06/12).
+const schema = z.object({ resultados: z.array(z.unknown()).max(200) })
 
 export async function GET(req: Request) {
   const tenantId = await tenantFromRequest(req)
@@ -65,8 +66,18 @@ export async function POST(req: Request) {
   if (tenantId instanceof NextResponse) return tenantId
   const parsed = schema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ success: false, error: 'Dados inválidos.', detalhe: parsed.error.issues.slice(0, 3) }, { status: 400 })
+  const validos: z.infer<typeof item>[] = []
+  const rejeitados: { tentativa: string; problema: string }[] = []
+  for (const r of parsed.data.resultados) {
+    const ok = item.safeParse(r)
+    if (ok.success) { validos.push(ok.data); continue }
+    const iss = ok.error.issues[0]
+    rejeitados.push({ tentativa: String((r as { tentativa?: unknown } | null)?.tentativa ?? '?').slice(0, 60), problema: `${iss?.path.join('.')}: ${iss?.message}`.slice(0, 200) })
+  }
+  if (rejeitados.length) console.warn('[fandi/acompanhar] fichas puladas por dado inválido', { tenantId, rejeitados: rejeitados.slice(0, 10) })
   try {
-    return NextResponse.json({ success: true, data: await aplicarAcompanhamento(tenantId, parsed.data.resultados) })
+    const data = await aplicarAcompanhamento(tenantId, validos)
+    return NextResponse.json({ success: true, data: { ...data, rejeitadas: rejeitados.length, rejeitadasDetalhe: rejeitados.slice(0, 5) } })
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Erro.' }, { status: 500 })
   }
