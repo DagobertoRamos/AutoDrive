@@ -11,8 +11,9 @@ import { effectiveOrigin, type OriginType } from '@/lib/stock/origin-core'
 import { classifyVideo } from '@/lib/publications/social/video-core'
 import { brandLandings, type BrandLanding } from './seo-core'
 import { brandCounts, brandVariants, type BrandCount } from './brands-core'
-import { effectivePrice, siteVehicleState, SITE_VISIBLE_STOCK, vehicleIdFromSlug, vehicleSlug, vehicleTitle, type SiteVehicleState } from './listing-core'
+import { effectivePrice, fuelLabel, siteVehicleState, transmissionLabel, SITE_VISIBLE_STOCK, vehicleIdFromSlug, vehicleSlug, vehicleTitle, type SiteVehicleState } from './listing-core'
 import { realPhotoUrls } from '@/lib/vehicle-placeholder'
+import { BODY_TYPES, bodyCategory, colorKey, isAutomatic, matchesQuery, searchHaystack, transmissionMatches } from './search-core'
 
 export const SITE_PAGE_SIZE = 24
 
@@ -21,6 +22,8 @@ export interface SiteVehicle {
   brand: string; model: string; version: string
   year: number | null; modelYear: number | null; km: number | null
   fuel: string; transmission: string; color: string; doors: number | null; bodyType: string; vehicleType: string | null
+  /** Carroceria unificada (slug de BODY_TYPES: suv, hatch, sedan...) — deduzida do modelo quando a loja não gravou. */
+  body: string | null
   price: number | null; oldPrice: number | null
   state: SiteVehicleState; featured: boolean; promo: boolean
   /** Cautelar/perícia aprovada no estoque: selo Periciado. */
@@ -39,6 +42,11 @@ export interface SiteFilters {
   yearMin?: number; yearMax?: number; priceMin?: number; priceMax?: number
   type?: 'cars' | 'motorcycles'; sort?: string; page?: number
   uf?: string; city?: string
+  /** Carrocerias (slugs) — qualquer uma delas. */
+  body?: string[]
+  color?: string; kmMax?: number
+  /** Só em promoção / só periciados. */
+  promo?: boolean; inspected?: boolean
 }
 
 const SELECT = {
@@ -80,6 +88,7 @@ function toSiteVehicle(r: Row | ListRow): SiteVehicle {
     brand: r.brand ?? '', model: r.model ?? '', version: r.version ?? '',
     year: r.year, modelYear: r.modelYear, km: r.km,
     fuel: r.fuel ?? '', transmission: r.transmission ?? '', color: r.color ?? '', doors: r.doors, bodyType: r.bodyType ?? '', vehicleType: r.vehicleType,
+    body: bodyCategory(r),
     price, oldPrice, state, featured: !!l?.featured, promo: oldPrice != null, inspected: r.cautelarStatus === 'APROVADA',
     origin: effectiveOrigin(r),
     photos, cover: photos[0] ?? null,
@@ -108,6 +117,17 @@ const SITE_REFRESH_S = 6 * 60 * 60
 
 interface CatalogEntry { v: SiteVehicle; createdAt: number; rawBrand: string | null }
 
+// Texto da busca livre de cada carro (calculado 1x por carro e reaproveitado).
+const hayCache = new WeakMap<SiteVehicle, string>()
+function haystack(v: SiteVehicle): string {
+  let h = hayCache.get(v)
+  if (h == null) {
+    h = searchHaystack([v.brand, v.model, v.version, v.title, v.modelYear, v.year, colorKey(v.color), fuelLabel(v.fuel), transmissionLabel(v.transmission), v.city, v.uf], v.body, isAutomatic(v.transmission))
+    hayCache.set(v, h)
+  }
+  return h
+}
+
 const siteVehiclesTag = (tenantId: string) => `site-vehicles:${tenantId}`
 
 async function loadCatalog(tenantId: string): Promise<CatalogEntry[]> {
@@ -125,7 +145,7 @@ const memo = new Map<string, { at: number; data: Promise<CatalogEntry[]> }>()
 function catalog(tenantId: string): Promise<CatalogEntry[]> {
   const hit = memo.get(tenantId)
   if (hit && Date.now() - hit.at < MEMO_MS) return hit.data
-  const data = unstable_cache(() => loadCatalog(tenantId), ['site-catalog-v3', tenantId], { revalidate: SITE_REFRESH_S, tags: [siteVehiclesTag(tenantId)] })()
+  const data = unstable_cache(() => loadCatalog(tenantId), ['site-catalog-v4', tenantId], { revalidate: SITE_REFRESH_S, tags: [siteVehiclesTag(tenantId)] })()
     .catch(() => loadCatalog(tenantId)) // fora do Next (scripts/testes) ou cache indisponível
   memo.set(tenantId, { at: Date.now(), data })
   data.catch(() => { if (memo.get(tenantId)?.data === data) memo.delete(tenantId) })
@@ -140,14 +160,18 @@ export function refreshSiteVehicles(tenantId: string) {
 
 const eqi = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
-function matches(e: CatalogEntry, f: SiteFilters, brandIn: string[] | null): boolean {
+function matches(e: CatalogEntry, f: SiteFilters, brandIn: string[] | null, skipBody = false): boolean {
   const v = e.v
-  const q = f.q?.trim().toLowerCase()
-  if (q && ![v.brand, v.model, v.version].some((x) => x.toLowerCase().includes(q))) return false
+  if (f.q?.trim() && !matchesQuery(haystack(v), f.q)) return false
+  if (!skipBody && f.body?.length && !(v.body && f.body.includes(v.body))) return false
+  if (f.color && colorKey(v.color) !== f.color) return false
+  if (f.kmMax && !(v.km != null && v.km <= f.kmMax)) return false
+  if (f.promo && !v.promo) return false
+  if (f.inspected && !v.inspected) return false
   // Marca: todas as grafias do estoque que são a mesma marca ("VW - VolksWagen" = Volkswagen).
   if (f.brand && !(brandIn?.length ? brandIn.includes(e.rawBrand ?? '') : eqi(v.brand, f.brand))) return false
   if (f.fuel && !eqi(v.fuel, f.fuel)) return false
-  if (f.transmission && !eqi(v.transmission, f.transmission)) return false
+  if (f.transmission && !transmissionMatches(f.transmission, v.transmission)) return false
   if (f.yearMin && !(v.modelYear != null && v.modelYear >= f.yearMin)) return false
   if (f.yearMax && !(v.modelYear != null && v.modelYear <= f.yearMax)) return false
   if (f.type === 'motorcycles' && v.vehicleType !== 'MOTORCYCLE') return false
@@ -173,16 +197,31 @@ function sortRows(list: SiteVehicle[], sort: string | undefined, created: Map<st
 }
 
 /** Lista paginada. A ordenação (publicado → destaque → critério) é feita em memória: estoque de loja é pequeno. */
-export async function listSiteVehicles(tenantId: string, f: SiteFilters = {}): Promise<{ items: SiteVehicle[]; total: number }> {
+export async function listSiteVehicles(tenantId: string, f: SiteFilters = {}): Promise<{ items: SiteVehicle[]; total: number; bodies: BodyCount[] }> {
   const entries = await catalog(tenantId)
   const brandIn = f.brand ? brandVariants(f.brand, entries.map((e) => e.rawBrand ?? '')) : null
-  const rows = entries.filter((e) => matches(e, f, brandIn))
-  const created = new Map(rows.map((e) => [e.v.id, e.createdAt]))
   // Faixa de preço sobre o preço exibido (promoção vigente), não o de venda.
   const inPrice = (v: SiteVehicle) => (!f.priceMin || (v.price != null && v.price >= f.priceMin)) && (!f.priceMax || (v.price != null && v.price <= f.priceMax))
-  const all = sortRows(rows.map((e) => e.v).filter((v) => v.state !== 'HIDDEN' && inPrice(v)), f.sort, created)
+  // Sem o filtro de carroceria: dá a contagem de cada carroceria com os demais filtros (atalhos "SUV (120)").
+  const base = entries.filter((e) => e.v.state !== 'HIDDEN' && inPrice(e.v) && matches(e, f, brandIn, true))
+  const rows = f.body?.length ? base.filter((e) => e.v.body && f.body!.includes(e.v.body)) : base
+  const created = new Map(rows.map((e) => [e.v.id, e.createdAt]))
+  const all = sortRows(rows.map((e) => e.v), f.sort, created)
   const page = Math.max(1, f.page ?? 1)
-  return { items: all.slice((page - 1) * SITE_PAGE_SIZE, page * SITE_PAGE_SIZE), total: all.length }
+  return { items: all.slice((page - 1) * SITE_PAGE_SIZE, page * SITE_PAGE_SIZE), total: all.length, bodies: countBodies(base.map((e) => e.v)) }
+}
+
+export interface BodyCount { slug: string; label: string; count: number; moto: boolean }
+
+function countBodies(list: SiteVehicle[]): BodyCount[] {
+  const n = new Map<string, number>()
+  for (const v of list) if (v.body) n.set(v.body, (n.get(v.body) ?? 0) + 1)
+  return BODY_TYPES.filter((b) => n.has(b.slug)).map((b) => ({ slug: b.slug, label: b.label, count: n.get(b.slug)!, moto: !!b.moto }))
+}
+
+/** Carrocerias com carro no site (atalhos da página inicial). */
+export async function siteBodyCounts(tenantId: string): Promise<BodyCount[]> {
+  return countBodies((await catalog(tenantId)).map((e) => e.v).filter((v) => v.state !== 'HIDDEN'))
 }
 
 /** Marcas com carro no site, já unificadas, com logo e quantidade (carrossel de marcas). */
@@ -207,7 +246,7 @@ export async function findSiteVehicle(tenantId: string, slug: string): Promise<S
     const row = await prisma.vehicle.findFirst({ where: { ...baseWhere(tenantId), id }, select: SELECT })
     return row ? toSiteVehicle(row) : null
   }
-  const v = await unstable_cache(load, ['site-vehicle-v1', tenantId, id], { revalidate: SITE_REFRESH_S, tags: [siteVehiclesTag(tenantId)] })()
+  const v = await unstable_cache(load, ['site-vehicle-v2', tenantId, id], { revalidate: SITE_REFRESH_S, tags: [siteVehiclesTag(tenantId)] })()
   return v && v.state !== 'HIDDEN' ? v : null
 }
 
@@ -225,8 +264,14 @@ export async function siteFilterOptions(tenantId: string) {
   const uniq = (xs: (string | number | null)[]) => [...new Set(xs.filter((x): x is string | number => x != null && x !== ''))]
   return {
     brands: brandCounts(rows.map((e) => e.rawBrand)).map((b) => ({ value: b.slug, label: b.label })),
-    fuels: (uniq(rows.map((e) => e.v.fuel)) as string[]).sort(),
-    transmissions: (uniq(rows.map((e) => e.v.transmission)) as string[]).sort(),
+    // Uma opção por combustível/câmbio mesmo com grafias diferentes ("Flex" e "FLEX").
+    fuels: [...new Map(rows.filter((e) => e.v.fuel).map((e) => [e.v.fuel.toUpperCase(), e.v.fuel])).values()].sort(),
+    transmissions: [...new Map(rows.filter((e) => e.v.transmission).map((e) => [e.v.transmission.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase(), e.v.transmission])).values()].sort(),
+    hasAutomatic: rows.some((e) => isAutomatic(e.v.transmission)),
+    colors: [...new Set(rows.map((e) => colorKey(e.v.color)).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    hasPromo: rows.some((e) => e.v.promo),
+    hasInspected: rows.some((e) => e.v.inspected),
+    hasKm: rows.some((e) => e.v.km != null),
     years: (uniq(rows.map((e) => e.v.modelYear)) as number[]).sort((a, b) => b - a),
     ufs: (uniq(rows.map((e) => e.v.uf)) as string[]).sort(),
     cities: [...new Map(rows.filter((e) => e.v.city && e.v.uf).map((e) => [`${e.v.uf}|${e.v.city!.toLowerCase()}`, { city: e.v.city!, uf: e.v.uf! }])).values()]

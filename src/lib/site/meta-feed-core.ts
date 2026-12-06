@@ -7,6 +7,7 @@
 
 import type { SiteVehicle } from './vehicles'
 import { fuelLabel, transmissionLabel } from './listing-core'
+import { bodyLabel } from './search-core'
 
 export const META_FEED_HEADERS = [
   'id', 'title', 'description', 'availability', 'condition', 'price', 'sale_price', 'link', 'image_link', 'additional_image_link',
@@ -43,7 +44,7 @@ const isHttps = (u: string) => /^https:\/\//i.test(u)
 
 function description(v: SiteVehicle, city: string): string {
   const facts = [v.version, v.year || v.modelYear ? `${v.year ?? '—'}/${v.modelYear ?? '—'}` : '', v.km != null ? `${v.km.toLocaleString('pt-BR')} km` : '',
-    transmissionLabel(v.transmission), fuelLabel(v.fuel), v.bodyType, v.color, city].map((x) => String(x ?? '').trim()).filter(Boolean)
+    transmissionLabel(v.transmission), fuelLabel(v.fuel), v.bodyType || bodyLabel(v.body), v.color, city].map((x) => String(x ?? '').trim()).filter(Boolean)
   const parts = [plainText(v.description) || v.title, facts.join(' · ')]
   if (v.options.length) parts.push(`Opcionais: ${v.options.join(', ')}`)
   return parts.filter(Boolean).join('\n').slice(0, 5000)
@@ -78,7 +79,7 @@ export function buildMetaFeed(vehicles: SiteVehicle[], o: MetaFeedOptions): Meta
       mileage: v.km != null ? `${v.km} km` : '',
       transmission: transmissionLabel(v.transmission),
       fuel_type: fuelLabel(v.fuel),
-      body_style: v.bodyType,
+      body_style: v.bodyType || bodyLabel(v.body),
       color: v.color,
       // Carro de parceiro em outra cidade (ex.: loja Unidas): a cidade é a da loja dele.
       city: v.city ?? o.city,

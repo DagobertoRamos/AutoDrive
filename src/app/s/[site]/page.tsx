@@ -5,7 +5,7 @@
 import Link from 'next/link'
 import { ArrowRight, BadgeCheck, CarFront, CheckCircle2, CircleDollarSign, HandCoins, Handshake, HelpCircle, Info, Mail, MapPin, MessageCircle, Search, ShieldCheck, Star, Store } from 'lucide-react'
 import { getSiteContext, type SiteContext } from '@/lib/site/context'
-import { listSiteVehicles, siteBrandCounts, type SiteVehicle } from '@/lib/site/vehicles'
+import { listSiteVehicles, siteBrandCounts, type BodyCount, type SiteVehicle } from '@/lib/site/vehicles'
 import type { BrandCount } from '@/lib/site/brands-core'
 import { SiteBrandStrip } from '@/components/site/SiteBrandStrip'
 import { SiteVehicleCard } from '@/components/site/SiteVehicleCard'
@@ -17,9 +17,11 @@ import { ACTION_DEFS, type ActionKind, type HomeBlock } from '@/lib/site/layout-
 const BENEFIT_ICONS = [ShieldCheck, CircleDollarSign, CarFront, BadgeCheck]
 const ACTION_ICONS: Record<ActionKind, typeof CarFront> = { comprar: CarFront, vender: HandCoins, buscar: Search, parceiro: Handshake, financiaFacil: CircleDollarSign, financiamento: CircleDollarSign, sobre: Store }
 
-interface Parts { ctx: SiteContext; items: SiteVehicle[]; brands: BrandCount[]; wa: string; address: string[] }
+interface Parts { ctx: SiteContext; items: SiteVehicle[]; brands: BrandCount[]; bodies: BodyCount[]; wa: string; address: string[] }
 
-function Hero({ ctx, wa, withBanners }: { ctx: SiteContext; wa: string; withBanners: boolean }) {
+const QUICK_PRICES = [40000, 60000, 80000, 100000, 150000, 200000]
+
+function Hero({ ctx, wa, withBanners, bodies }: { ctx: SiteContext; wa: string; withBanners: boolean; bodies: BodyCount[] }) {
   const { home } = ctx.config
   const banners = withBanners ? activeBanners(ctx.config) : []
   return (
@@ -33,6 +35,20 @@ function Hero({ ctx, wa, withBanners }: { ctx: SiteContext; wa: string; withBann
             <Link className="button" href={ctx.href('/veiculos')}><CarFront size={19} aria-hidden="true" />Ver carros disponíveis</Link>
             {wa && <a className="button button-outline hero-outline" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={19} aria-hidden="true" />Falar com a equipe</a>}
           </div>
+          {/* Busca rápida: leva para o estoque já filtrado. */}
+          <form className="hero-search" action={ctx.href('/veiculos')} role="search">
+            <input name="q" placeholder="Marca, modelo, ano..." aria-label="Buscar veículo" />
+            {bodies.length > 1
+              ? <select name="body" defaultValue="" aria-label="Carroceria"><option value="">Carroceria</option>{bodies.map((b) => <option key={b.slug} value={b.slug}>{b.label}</option>)}</select>
+              : <select name="transmission" defaultValue="" aria-label="Câmbio"><option value="">Câmbio</option><option value="auto">Automático</option><option value="MANUAL">Manual</option></select>}
+            <select name="priceMax" defaultValue="" aria-label="Preço até"><option value="">Preço até</option>{QUICK_PRICES.map((p) => <option key={p} value={p}>R$ {p / 1000} mil</option>)}</select>
+            <button type="submit" className="button"><Search size={17} aria-hidden="true" />Buscar</button>
+          </form>
+          {bodies.length > 1 && (
+            <nav className="hero-body-links" aria-label="Buscar por carroceria">
+              {bodies.filter((b) => !b.moto).slice(0, 6).map((b) => <Link key={b.slug} href={ctx.href(`/veiculos?body=${b.slug}`)}>{b.label}</Link>)}
+            </nav>
+          )}
           {home.trust.length > 0 && <div className="hero-trust">{home.trust.map((t) => <span key={t}><CheckCircle2 size={16} aria-hidden="true" />{t}</span>)}</div>}
         </div>
         {banners.length > 0 && <div className="hero-banner-frame"><SiteBannerCarousel banners={banners} intervalSeconds={ctx.config.banners.intervalSeconds} /></div>}
@@ -47,12 +63,12 @@ function Heading({ b }: { b: HomeBlock }) {
 }
 
 function renderBlock(b: HomeBlock, i: number, blocks: HomeBlock[], p: Parts) {
-  const { ctx, items, brands, wa, address } = p
+  const { ctx, items, brands, bodies, wa, address } = p
   const { home, contact, identity } = ctx.config
   switch (b.type) {
     case 'hero': {
       const next = blocks[i + 1]
-      return <Hero key="hero" ctx={ctx} wa={wa} withBanners={!!next && next.type === 'banners' && ctx.on('banners')} />
+      return <Hero key="hero" ctx={ctx} wa={wa} withBanners={!!next && next.type === 'banners' && ctx.on('banners')} bodies={bodies} />
     }
     case 'banners': {
       // Logo depois do topo, os banners já foram dentro dele.
@@ -221,11 +237,11 @@ export default async function SiteHome({ params }: { params: Promise<{ site: str
   const { site } = await params
   const ctx = await getSiteContext(site)
   const { contact } = ctx.config
-  const [{ items }, brands] = await Promise.all([
-    listSiteVehicles(ctx.tenantId, { page: 1 }).catch(() => ({ items: [] as SiteVehicle[] })),
+  const [{ items, bodies }, brands] = await Promise.all([
+    listSiteVehicles(ctx.tenantId, { page: 1 }).catch(() => ({ items: [] as SiteVehicle[], bodies: [] as BodyCount[] })),
     siteBrandCounts(ctx.tenantId).catch(() => [] as BrandCount[]),
   ])
-  const parts: Parts = { ctx, items, brands, wa: ctx.whatsapp(), address: [contact.addressLine1, contact.addressLine2].filter(Boolean) }
+  const parts: Parts = { ctx, items, brands, bodies, wa: ctx.whatsapp(), address: [contact.addressLine1, contact.addressLine2].filter(Boolean) }
   const blocks = ctx.config.homeBlocks.filter((b) => b.visible)
   return <>{blocks.map((b, i) => renderBlock(b, i, blocks, parts))}</>
 }

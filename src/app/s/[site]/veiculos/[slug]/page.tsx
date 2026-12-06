@@ -9,6 +9,7 @@ import { getSiteContext } from '@/lib/site/context'
 import { findSiteVehicle, listSiteVehicles } from '@/lib/site/vehicles'
 import { SiteTrackView } from '@/components/site/SiteTracking'
 import { fuelLabel, money, transmissionLabel } from '@/lib/site/listing-core'
+import { bodyLabel } from '@/lib/site/search-core'
 import { SiteVehicleGallery } from '@/components/site/SiteVehicleGallery'
 import { SiteVehicleCard } from '@/components/site/SiteVehicleCard'
 import { SiteVehicleLeadActions } from '@/components/site/SiteVehicleLeadActions'
@@ -40,12 +41,18 @@ export default async function SiteVehiclePage({ params }: Props) {
     }
     notFound()
   }
-  const suggestions = (await listSiteVehicles(ctx.tenantId, { brand: v.brand }).catch(() => ({ items: [] }))).items.filter((x) => x.id !== v.id).slice(0, 3)
+  // Sugestões: mesma marca; se faltar, mesma carroceria (quem vê um SUV quer ver SUVs).
+  const [sameBrand, sameBody] = await Promise.all([
+    listSiteVehicles(ctx.tenantId, { brand: v.brand }).catch(() => ({ items: [] as typeof v[] })),
+    v.body ? listSiteVehicles(ctx.tenantId, { body: [v.body] }).catch(() => ({ items: [] as typeof v[] })) : { items: [] as typeof v[] },
+  ])
+  const suggestions = [...new Map([...sameBrand.items, ...sameBody.items].filter((x) => x.id !== v.id).map((x) => [x.id, x])).values()].slice(0, 3)
+  const body = bodyLabel(v.body) || v.bodyType
   const specs = [
     ['⚙️', transmissionLabel(v.transmission) || 'Consulte'],
     ['📅', v.year || v.modelYear ? `${v.year ?? '—'}/${v.modelYear ?? '—'}` : ''],
     ['🛣️', v.km != null ? `${v.km.toLocaleString('pt-BR')} km` : ''],
-    ['🎨', v.color], ['🚪', v.doors ? `${v.doors} portas` : ''], ['🚗', v.bodyType || fuelLabel(v.fuel)], ['⛽', v.bodyType ? fuelLabel(v.fuel) : ''],
+    ['🎨', v.color], ['🚪', v.doors ? `${v.doors} portas` : ''], ['🚗', body || fuelLabel(v.fuel)], ['⛽', body ? fuelLabel(v.fuel) : ''],
   ].filter(([, t]) => t)
   const paragraphs = v.description.split(/\n+/).filter((p) => p.trim())
 
