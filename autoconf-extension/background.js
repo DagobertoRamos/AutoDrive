@@ -1267,3 +1267,26 @@ chrome.windows.onRemoved.addListener(async (wid) => {
   const p = (await getLocal(FANDI_ACOMP_TAB))[FANDI_ACOMP_TAB]
   if (p && p.windowId === wid) await setLocal({ [FANDI_ACOMP_TAB]: null })
 })
+
+// =============================================================================
+// AUTO-ATUALIZAÇÃO: a extensão é carregada da pasta (sem a loja do Chrome). A cada
+// minuto confere a versão do manifest.json NO DISCO; mudou e o robô está livre
+// (sem ficha sendo enviada nem leitura do monitor) → recarrega sozinha. Assim uma
+// correção publicada na pasta entra no PC do robô sem ninguém clicar em recarregar.
+// =============================================================================
+const AUTO_UPDATE_ALARM = 'autoUpdate'
+async function autoAtualizar() {
+  try {
+    const r = await fetch(chrome.runtime.getURL('manifest.json') + `?t=${Date.now()}`, { cache: 'no-store' })
+    const disco = (await r.json()).version
+    const atual = chrome.runtime.getManifest().version
+    if (!disco || disco === atual) return
+    const st = await getLocal([FANDI_ROBO_ATUAL, 'fandiAtivo'])
+    const ocupado = !!st[FANDI_ROBO_ATUAL] || !!(st.fandiAtivo && st.fandiAtivo.ficha && Date.now() - st.fandiAtivo.inicio < FANDI_ROBO_MAX_MS) || fandiAcompRodando || fandiRoboRodando
+    if (ocupado) return
+    await setLocal({ autoUpdateUltimo: { de: atual, para: disco, em: Date.now() } })
+    chrome.runtime.reload()
+  } catch (e) { /* arquivo no meio da gravação: tenta no próximo minuto */ }
+}
+chrome.alarms.create(AUTO_UPDATE_ALARM, { periodInMinutes: 1, delayInMinutes: 1 })
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === AUTO_UPDATE_ALARM) autoAtualizar() })
