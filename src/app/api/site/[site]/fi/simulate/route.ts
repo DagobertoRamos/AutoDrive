@@ -26,6 +26,7 @@ import { issuePortalLink, nextFiCode } from '@/lib/finance/fi/orchestrator'
 import { addTimeline, reflectOnCrm } from '@/lib/finance/fi/events'
 import { keepPreviousPortalLink, runSiteAutoSimulation } from '@/lib/finance/fi/site-auto'
 import { customerMessage } from '@/lib/finance/fi/site-auto-core'
+import { docWhere, openProponent, sealProponent } from '@/lib/finance/fi/pii'
 
 export const dynamic = 'force-dynamic'
 
@@ -89,15 +90,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ site: s
     const proposal = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`fi:site:${tenantId}:${id.value.cpf}`}))`
       // Mesmo CPF: completa só o que estiver vazio (nunca sobrescreve em silêncio).
-      let person = await tx.financeProponent.findFirst({ where: { tenantId, cpf: id.value.cpf }, orderBy: { updatedAt: 'desc' } })
+      let person = await tx.financeProponent.findFirst({ where: { tenantId, anonymizedAt: null, ...docWhere('cpf', id.value.cpf) }, orderBy: { updatedAt: 'desc' } })
       if (person) {
+        person = openProponent(person)
         const fill: Prisma.FinanceProponentUpdateInput = {}
         if (!person.dataNascimento) fill.dataNascimento = id.value.birthDate
         if (!person.celular) fill.celular = id.value.phone
         if (!person.email && id.value.email) fill.email = id.value.email
-        if (Object.keys(fill).length) person = await tx.financeProponent.update({ where: { id: person.id }, data: fill })
+        if (Object.keys(fill).length) person = await tx.financeProponent.update({ where: { id: person.id }, data: sealProponent(fill) })
       } else {
-        person = await tx.financeProponent.create({ data: { tenantId, personType: 'PF', nomeCompleto: id.value.name, cpf: id.value.cpf, dataNascimento: id.value.birthDate, celular: id.value.phone, email: id.value.email } })
+        person = await tx.financeProponent.create({ data: sealProponent({ tenantId, personType: 'PF', nomeCompleto: id.value.name, cpf: id.value.cpf, dataNascimento: id.value.birthDate, celular: id.value.phone, email: id.value.email }) })
       }
       const originMeta = { label: SITE_ORIGIN_LABEL, ipHash, ...tracking } as Prisma.InputJsonValue
       // Mesma simulação nos últimos 7 dias (mesmo cliente e veículo) é atualizada, não duplicada.

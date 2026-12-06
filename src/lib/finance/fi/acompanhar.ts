@@ -15,6 +15,7 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { hashPortalToken } from './orchestrator'
 import { buildPortalView, type PortalView } from './portal'
+import { docWhere, openProponent, PII_SELECT } from './pii'
 
 export const ACOMPANHAR_TTL_MS = 2 * 60 * 60 * 1000
 
@@ -27,11 +28,13 @@ const sameDay = (d: Date | null, ymd: string) => !!d && (d.toISOString().slice(0
 export async function findProposalForCustomer(tenantId: string, cpfRaw: string, nascimento: string) {
   const cpf = onlyDigits(cpfRaw)
   if (cpf.length !== 11 || !/^\d{4}-\d{2}-\d{2}$/.test(nascimento)) return null
+  // CPF cifrado em repouso (LGPD): busca pelo índice cego (docWhere) + legado formatado
+  // ainda não migrado; nascimento é decifrado para comparar.
   const people = await prisma.financeProponent.findMany({
-    where: { tenantId, cpf: { in: [cpf, fmtCpf(cpf)] } },
-    select: { id: true, dataNascimento: true }, take: 10,
+    where: { tenantId, OR: [docWhere('cpf', cpf), { cpf: fmtCpf(cpf) }] },
+    select: { id: true, dataNascimento: true, ...PII_SELECT }, take: 10,
   })
-  const ids = people.filter((p) => sameDay(p.dataNascimento, nascimento)).map((p) => p.id)
+  const ids = people.map((p) => openProponent(p)).filter((p) => sameDay(p.dataNascimento, nascimento)).map((p) => p.id)
   if (!ids.length) return null
   return prisma.financeProposal.findFirst({
     where: { tenantId, proponentId: { in: ids }, status: { not: 'CANCELADA' } },

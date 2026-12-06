@@ -10,6 +10,7 @@ import { prisma } from '@/lib/prisma'
 import { findByPortalToken } from '@/lib/finance/fi/orchestrator'
 import { addTimeline, reflectOnCrm } from '@/lib/finance/fi/events'
 import { buildPortalView } from '@/lib/finance/fi/portal'
+import { openProponent, sealProponent } from '@/lib/finance/fi/pii'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,7 +27,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ token:
   const recent = await prisma.financeProposalEvent.count({ where: { proposalId: p.id, source: 'PORTAL', createdAt: { gte: new Date(Date.now() - 3_600_000) } } })
   if (recent >= 30) return NextResponse.json({ success: false, error: 'Muitas alterações em pouco tempo. Tente mais tarde.' }, { status: 429 })
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>
-  const person = await prisma.financeProponent.findUniqueOrThrow({ where: { id: p.proponentId } })
+  const person = openProponent(await prisma.financeProponent.findUniqueOrThrow({ where: { id: p.proponentId } }))
   const data: Record<string, unknown> = {}
   for (const k of COMPLEMENT) {
     const raw = b[k]
@@ -42,7 +43,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ token:
     data[k] = String(raw).trim().slice(0, 160)
   }
   if (!Object.keys(data).length) return NextResponse.json({ success: true, data: { updated: 0 } })
-  await prisma.financeProponent.update({ where: { id: person.id }, data })
+  await prisma.financeProponent.update({ where: { id: person.id }, data: sealProponent(data) })
   await prisma.financeProposal.update({ where: { id: p.id }, data: { status: 'PREENCHENDO', revision: { increment: 1 } } })
   await addTimeline(prisma, { tenantId: p.tenantId, proposalId: p.id, type: 'PORTAL', source: 'PORTAL', message: `Cliente completou ${Object.keys(data).length} informação(ões) da ficha.` })
   await reflectOnCrm(p.id, 'FICHA_PREENCHIDA')

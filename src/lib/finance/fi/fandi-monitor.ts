@@ -20,6 +20,7 @@ import { ATTEMPT_OPEN, deriveProposalStatus, type AttemptStatus } from './status
 import { ensureFandiBank, FANDI_BANK_CODE } from './fandi-dispatch'
 import { dataFandi, inclusaoFandi, mensagemRuido, operacaoAnteriorAFicha, placaNorm, resumirFandi, type FandiAprovacao, type FandiOp } from './fandi-monitor-core'
 import { importarFichaFandi, NOVA_PREFIXO, type FandiNova } from './fandi-importar'
+import { openProponent } from './pii'
 
 export const ACOMPANHAR_DIAS = 45
 const MAX_COLIGADAS = 20, MAX_HISTORICO = 60, MAX_MENSAGENS = 40, MAX_IDS_VISTOS = 300
@@ -102,7 +103,8 @@ export async function listarAcompanhamento(tenantId: string): Promise<Acompanhar
   })
   const vIds = [...new Set([...subs.map((r) => r.proposal.vehicleId), ...fichas.map((f) => f.vehicleId)].filter(Boolean) as string[])]
   const placas = new Map((vIds.length ? await prisma.vehicle.findMany({ where: { id: { in: vIds } }, select: { id: true, plate: true } }) : []).map((v) => [v.id, v.plate]))
-  const docDe = (pp: { personType: string; cpf: string | null; cnpj: string | null }) => digits(pp.personType === 'PJ' ? (pp.cnpj ?? pp.cpf) : pp.cpf) || null
+  // CPF/CNPJ ficam cifrados em repouso (LGPD): decifra antes de comparar com o monitor.
+  const docDe = (raw: { personType: string; cpf: string | null; cnpj: string | null }) => { const pp = openProponent(raw); return digits(pp.personType === 'PJ' ? (pp.cnpj ?? pp.cpf) : pp.cpf) || null }
   const placaDe = (vehicleId: string | null) => placaNorm(vehicleId ? placas.get(vehicleId) : null) || null
   const itens: AcompanharItem[] = subs.map((r) => {
     const m = monitorOf(r.terms)

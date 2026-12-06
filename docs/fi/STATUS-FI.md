@@ -76,9 +76,13 @@ Documento de referência do módulo de financiamento de veículos (F&I). Diz o q
 
 ## 5. Pendências técnicas conhecidas
 
-- **CPF e renda sem cifra no banco de dados.** Hoje só são mascarados na saída. Cifrar em coluna exige migração e índice cego para a busca.
-- **Consentimento apagado junto com o proponente** (`onDelete: Cascade`). A evidência deveria sobreviver, o que exige migração.
-- **Sem pedido do titular** (acesso, correção, eliminação) e sem anonimização após o prazo legal.
+- ~~CPF e renda sem cifra~~ — **resolvido (15/10/2026).** CPF, CNPJ, RG, CPF do cônjuge e do representante, renda e data de nascimento ficam cifrados (AES-256-GCM, `FINANCE_ENCRYPTION_KEY`). Busca e deduplicação usam índice cego HMAC (`src/lib/finance/fi/pii.ts`). Roteiro de produção: `docs/fi/LGPD-ROTEIRO-PRODUCAO.md`.
+- ~~Consentimento apagado com o proponente~~ — **resolvido.** A FK virou `SET NULL`; a evidência fica ligada a `subjectDocHash`.
+- ~~Sem pedido do titular~~ — **resolvido para acesso e eliminação.** Exportação e anonimização ficam em `src/lib/finance/fi/lgpd.ts`, com botão na ficha do cliente (só gestores). Há anonimização automática ao fim do prazo de guarda e retenção do conteúdo bruto dos webhooks. Correção continua pela edição normal da ficha.
+- **LGPD — ainda em texto puro:**
+  - CPF dos sócios dentro de `socios` (JSON), renda do cônjuge e faturamento;
+  - fora do F&I, cadastros de `Customer`/`Person` e leads do CRM. A anonimização do F&I não alcança esses cadastros.
+  - Também não há tela para configurar `anonymizeAfterDays` e `webhookPayloadRetentionDays`; valem os padrões.
 - **BV sem consulta de status.** Uma tentativa que estoura o tempo depende do webhook ou de registro manual.
 - **Webhook ainda aceita o cabeçalho legado `x-webhook-secret`** com a chave da plataforma, e não checa carimbo de tempo.
 - **Código legado sem uso:** `src/lib/finance/adapters/*`, `resolve-adapter.ts` e `FinanceRoutingRule`.

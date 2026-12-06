@@ -18,6 +18,7 @@ import { findByPortalToken } from '@/lib/finance/fi/orchestrator'
 import { addTimeline, reflectOnCrm } from '@/lib/finance/fi/events'
 import { FIELDS, FIELD_BY_KEY, isFilled } from '@/lib/finance/fi/fields-core'
 import { monthsSince, normalizeField } from '@/lib/finance/fi/field-input'
+import { openProponent, sealProponent } from '@/lib/finance/fi/pii'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,7 +57,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
       } : null,
     }, { headers: NO_STORE })
   }
-  const person = await prisma.financeProponent.findUniqueOrThrow({ where: { id: p.proponentId } })
+  const person = openProponent(await prisma.financeProponent.findUniqueOrThrow({ where: { id: p.proponentId } }))
   const rec = person as unknown as Record<string, unknown>
   const filled = FIELDS.map((f) => f.key).filter((k) => isFilled(k, plain(rec[k])) || BLOCKED.has(k))
   const values = Object.fromEntries(PUBLIC_KEYS.map((k) => [k, rec[k] ?? null]))
@@ -78,7 +79,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ token:
   const cnh = parseCnh(parsed.data.fields.possuiCnh)
   let cnhSaved = 0
   if (cnh && !cnhOf(p.originMeta)) { await prisma.financeProposal.update({ where: { id: p.id }, data: { originMeta: withCnh(p.originMeta, cnh) } }); cnhSaved = 1 }
-  const person = await prisma.financeProponent.findUniqueOrThrow({ where: { id: p.proponentId } })
+  const person = openProponent(await prisma.financeProponent.findUniqueOrThrow({ where: { id: p.proponentId } }))
   const rec = person as unknown as Record<string, unknown>
   const data: Record<string, unknown> = {}
   const errors: Record<string, string> = {}
@@ -99,7 +100,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ token:
   }
   const n = Object.keys(data).length
   if (!n) return NextResponse.json({ success: true, data: { updated: cnhSaved } })
-  await prisma.financeProponent.update({ where: { id: person.id }, data: data as Prisma.FinanceProponentUpdateInput })
+  await prisma.financeProponent.update({ where: { id: person.id }, data: sealProponent(data) as Prisma.FinanceProponentUpdateInput })
   await prisma.financeProposal.update({ where: { id: p.id }, data: { status: 'PREENCHENDO', revision: { increment: 1 } } })
   await addTimeline(prisma, { tenantId: p.tenantId, proposalId: p.id, type: 'PORTAL', source: 'PORTAL', message: `Cliente completou ${n} ${n === 1 ? 'informação' : 'informações'} da ficha pelo link.` })
   await reflectOnCrm(p.id, 'FI_ATUALIZACAO', `Cliente completou ${n} ${n === 1 ? 'informação' : 'informações'} da ficha pelo link`)

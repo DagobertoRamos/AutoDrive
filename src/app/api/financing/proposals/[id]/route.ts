@@ -13,6 +13,9 @@ import { tenantRefError } from '@/lib/finance/tenant-refs'
 import { addTimeline, reflectOnCrm } from '@/lib/finance/fi/events'
 import { parseCnh, withCnh, withManterEntrada } from '@/lib/finance/fi/cnh'
 import { fiAuth, fiErrorResponse, findScopedProposal, notFoundFicha } from '@/lib/finance/fi/route'
+import { isFiAllowed } from '@/lib/finance/fi-permissions'
+import { maskDoc } from '@/lib/finance/fi/read-model'
+import { openProponent } from '@/lib/finance/fi/pii'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -23,7 +26,13 @@ export async function GET(req: Request, { params }: Ctx) {
   try {
     if (!(await findScopedProposal(auth, id))) return notFoundFicha()
     const p = await prisma.financeProposal.findUniqueOrThrow({ where: { id }, include: { proponent: true, bank: true } })
-    return NextResponse.json({ success: true, data: { ...p, portalTokenHash: undefined, amountRequested: num(p.amountRequested), downPayment: num(p.downPayment), approvedValue: num(p.approvedValue), monthlyPayment: num(p.monthlyPayment), vehicleValue: num(p.vehicleValue) } })
+    // CPF/CNPJ, RG e renda só inteiros para quem pode acessar documentos (LGPD).
+    const person = openProponent(p.proponent)
+    const full = await isFiAllowed(auth.tenantId, 'acessarDocumentos', auth.user.role)
+    const proponent = full
+      ? { ...person, renda: person.renda == null ? null : num(person.renda) }
+      : { ...person, cpf: maskDoc(person.cpf), cnpj: maskDoc(person.cnpj), rg: null, renda: null, conjugeCpf: maskDoc(person.conjugeCpf), representanteCpf: maskDoc(person.representanteCpf) }
+    return NextResponse.json({ success: true, data: { ...p, proponent, portalTokenHash: undefined, amountRequested: num(p.amountRequested), downPayment: num(p.downPayment), approvedValue: num(p.approvedValue), monthlyPayment: num(p.monthlyPayment), vehicleValue: num(p.vehicleValue) } })
   } catch (err) { return fiErrorResponse(err) }
 }
 

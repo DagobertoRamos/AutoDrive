@@ -11,6 +11,7 @@ import { createSafeAuditLog } from '@/lib/auth-guards'
 import { normalizeField } from '@/lib/finance/fi/field-input'
 import { FiError } from '@/lib/finance/fi/orchestrator'
 import { fiAuth, fiErrorResponse } from '@/lib/finance/fi/route'
+import { docWhere, sealProponent } from '@/lib/finance/fi/pii'
 
 const schema = z.object({
   personType: z.enum(['PF', 'PJ']).default('PF'),
@@ -40,9 +41,9 @@ export async function POST(req: Request) {
     if (d.personType === 'PJ') {
       const razaoSocial = take('razaoSocial', d.razaoSocial) as string
       const cnpj = take('cnpj', d.cnpj) as string
-      const existing = await prisma.financeProponent.findFirst({ where: { tenantId: auth.tenantId, cnpj }, select: { id: true } })
+      const existing = await prisma.financeProponent.findFirst({ where: { tenantId: auth.tenantId, anonymizedAt: null, ...docWhere('cnpj', cnpj) }, select: { id: true } })
       if (existing) { await prisma.financeProponent.updateMany({ where: { id: existing.id, email: null }, data: { email } }); return NextResponse.json({ success: true, data: { id: existing.id, existing: true } }) }
-      const p = await prisma.financeProponent.create({ data: { tenantId: auth.tenantId, personType: 'PJ', nomeCompleto: razaoSocial, razaoSocial, cnpj, celular, email, createdById: auth.user.id } })
+      const p = await prisma.financeProponent.create({ data: sealProponent({ tenantId: auth.tenantId, personType: 'PJ', nomeCompleto: razaoSocial, razaoSocial, cnpj, celular, email, createdById: auth.user.id }) })
       await createSafeAuditLog({ userId: auth.user.id, tenantId: auth.tenantId, action: 'CREATE', entity: 'FinanceProponent', entityId: p.id, userName: auth.user.name, userRole: auth.user.role })
       return NextResponse.json({ success: true, data: { id: p.id, existing: false } }, { status: 201 })
     }
@@ -50,9 +51,9 @@ export async function POST(req: Request) {
     if (nomeCompleto.split(' ').length < 2) throw new FiError('Informe o nome completo.', 422)
     const cpf = take('cpf', d.cpf) as string
     const dataNascimento = take('dataNascimento', d.dataNascimento) as Date
-    const existing = await prisma.financeProponent.findFirst({ where: { tenantId: auth.tenantId, cpf }, orderBy: { updatedAt: 'desc' }, select: { id: true } })
+    const existing = await prisma.financeProponent.findFirst({ where: { tenantId: auth.tenantId, anonymizedAt: null, ...docWhere('cpf', cpf) }, orderBy: { updatedAt: 'desc' }, select: { id: true } })
     if (existing) { await prisma.financeProponent.updateMany({ where: { id: existing.id, email: null }, data: { email } }); return NextResponse.json({ success: true, data: { id: existing.id, existing: true } }) }
-    const p = await prisma.financeProponent.create({ data: { tenantId: auth.tenantId, personType: 'PF', nomeCompleto, cpf, dataNascimento, celular, email, createdById: auth.user.id } })
+    const p = await prisma.financeProponent.create({ data: sealProponent({ tenantId: auth.tenantId, personType: 'PF', nomeCompleto, cpf, dataNascimento, celular, email, createdById: auth.user.id }) })
     await createSafeAuditLog({ userId: auth.user.id, tenantId: auth.tenantId, action: 'CREATE', entity: 'FinanceProponent', entityId: p.id, userName: auth.user.name, userRole: auth.user.role })
     return NextResponse.json({ success: true, data: { id: p.id, existing: false } }, { status: 201 })
   } catch (err) { return fiErrorResponse(err) }

@@ -19,6 +19,7 @@ import { nextFiCode } from '@/lib/finance/fi/orchestrator'
 import { addTimeline, reflectOnCrm } from '@/lib/finance/fi/events'
 import { PROPOSAL_STATUS, PROPOSAL_STATUS_META, FUNDING_META, FORMALIZATION_META, type ProposalStatus } from '@/lib/finance/fi/status-core'
 import { maskDoc } from '@/lib/finance/fi/read-model'
+import { docWhere, openProponent } from '@/lib/finance/fi/pii'
 import { fiAuth, fiErrorResponse, proposalScope } from '@/lib/finance/fi/route'
 
 const STAGES: Record<string, Prisma.FinanceProposalWhereInput> = {
@@ -52,7 +53,9 @@ export async function GET(req: Request) {
         { vehicle: { contains: q, mode: 'insensitive' } },
         { proponent: { is: { nomeCompleto: { contains: q, mode: 'insensitive' } } } },
         { proponent: { is: { razaoSocial: { contains: q, mode: 'insensitive' } } } },
-        ...(digits.length >= 3 ? [{ proponent: { is: { cpf: { contains: digits } } } }, { proponent: { is: { cnpj: { contains: digits } } } }] : []),
+        // CPF/CNPJ cifrados: busca pelo número completo (índice cego).
+        ...(digits.length === 11 ? [{ proponent: { is: docWhere('cpf', digits) } }] : []),
+        ...(digits.length === 14 ? [{ proponent: { is: docWhere('cnpj', digits) } }] : []),
       ] })
     }
     // Período pela data de criação da ficha, no fuso de Brasília.
@@ -83,7 +86,7 @@ export async function GET(req: Request) {
         },
       }),
     ])
-    const data = rows.map((p) => ({
+    const data = rows.map((r) => ({ ...r, proponent: openProponent(r.proponent) })).map((p) => ({
       id: p.id, code: p.code, status: p.status, statusLabel: PROPOSAL_STATUS_META[p.status as ProposalStatus]?.label ?? p.status,
       statusTone: PROPOSAL_STATUS_META[p.status as ProposalStatus]?.tone ?? 'neutral',
       vehicle: p.vehicle, installments: p.installments, amountRequested: num(p.amountRequested), downPayment: num(p.downPayment),

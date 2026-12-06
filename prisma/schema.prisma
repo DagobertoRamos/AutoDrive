@@ -862,8 +862,8 @@ model VehicleFile {
   fileName       String
   mimeType       String
   fileSize       Int
-  data           Bytes?   // null quando o conteúdo está no Google Drive
-  driveFileId    String?  // arquivo no Drive (lib/storage/drive)
+  data           Bytes? // null quando o conteúdo está no Google Drive
+  driveFileId    String? // arquivo no Drive (lib/storage/drive)
   uploadedById   String?
   uploadedByName String?
   createdAt      DateTime @default(now())
@@ -3778,8 +3778,8 @@ model EvaluationFile {
   fileName     String
   mimeType     String
   fileSize     Int
-  data         Bytes?   // null quando o conteúdo está no Google Drive
-  driveFileId  String?  // arquivo no Drive (lib/storage/drive)
+  data         Bytes? // null quando o conteúdo está no Google Drive
+  driveFileId  String? // arquivo no Drive (lib/storage/drive)
   createdAt    DateTime @default(now())
 
   @@index([evaluationId])
@@ -4652,6 +4652,14 @@ model FinanceProponent {
   faturamentoAnual      Decimal?             @db.Decimal(16, 2)
   numeroFuncionarios    Int?
   referenciasComerciais Json? // [{ nome, telefone, cnpj }]
+  // ── LGPD: dados pessoais cifrados em repouso (src/lib/finance/fi/pii.ts) ──
+  // cpf/cnpj/rg/conjugeCpf/representanteCpf guardam "enc1:<AES-256-GCM>".
+  // renda/dataNascimento ficam vazias: o valor cifrado mora em *Enc.
+  cpfHash               String? // índice cego (HMAC) para busca/deduplicação
+  cnpjHash              String?
+  rendaEnc              String?
+  dataNascimentoEnc     String?
+  anonymizedAt          DateTime? // titular anonimizado (pedido ou fim do prazo legal)
   // ── Meta ─────────────────────────────────────────────────────────────────
   notes                 String?
   createdById           String?
@@ -4665,8 +4673,8 @@ model FinanceProponent {
   documents   FinanceProposalDocument[]
 
   @@index([tenantId])
-  @@index([cpf])
-  @@index([cnpj])
+  @@index([tenantId, cpfHash])
+  @@index([tenantId, cnpjHash])
   @@index([nomeCompleto])
   @@map("finance_proponents")
 }
@@ -4935,11 +4943,13 @@ model FinanceProductSale {
 }
 
 model FinanceConsent {
-  id             String           @id @default(cuid())
+  id             String            @id @default(cuid())
   tenantId       String
-  proponentId    String
+  // Evidência sobrevive ao proponente: apagar o cliente só desliga o vínculo.
+  proponentId    String?
+  subjectDocHash String? // índice cego do CPF/CNPJ do titular (prova sem guardar o documento)
   type           String // TRATAMENTO_DADOS | ENVIO_BANCO
-  granted        Boolean          @default(false)
+  granted        Boolean           @default(false)
   grantedAt      DateTime?
   ip             String?
   notes          String?
@@ -4951,11 +4961,12 @@ model FinanceConsent {
   origin         String? // SITE | PORTAL | INTERNO
   userAgent      String?
   sharedWith     Json? // instituições com quem os dados foram compartilhados
-  createdAt      DateTime         @default(now())
-  proponent      FinanceProponent @relation(fields: [proponentId], references: [id], onDelete: Cascade)
+  createdAt      DateTime          @default(now())
+  proponent      FinanceProponent? @relation(fields: [proponentId], references: [id], onDelete: SetNull)
 
   @@index([tenantId])
   @@index([proponentId])
+  @@index([subjectDocHash])
   @@map("finance_consents")
 }
 
@@ -5099,19 +5110,20 @@ model FinanceProposalDocument {
 }
 
 model FinanceWebhookEvent {
-  id             String    @id @default(cuid())
-  tenantId       String?
-  provider       String?
-  externalId     String?
-  signatureValid Boolean?
-  payload        Json
-  processed      Boolean   @default(false)
-  error          String?
-  createdAt      DateTime  @default(now())
+  id              String    @id @default(cuid())
+  tenantId        String?
+  provider        String?
+  externalId      String?
+  signatureValid  Boolean?
+  payload         Json
+  processed       Boolean   @default(false)
+  error           String?
+  createdAt       DateTime  @default(now())
   // F&I Core: deduplicação (webhook repetido não muda a operação duas vezes)
-  eventId        String?
-  submissionId   String?
-  processedAt    DateTime?
+  eventId         String?
+  submissionId    String?
+  processedAt     DateTime?
+  payloadPurgedAt DateTime? // LGPD: conteúdo bruto apagado pela retenção (fica só o registro técnico)
 
   @@unique([provider, eventId])
   @@index([processed])

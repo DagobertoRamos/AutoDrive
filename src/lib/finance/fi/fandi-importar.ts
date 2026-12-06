@@ -25,6 +25,7 @@ import { ensureFandiBank, FANDI_BANK_CODE } from './fandi-dispatch'
 import { dataFandi, operacaoAnteriorAFicha, placaNorm, resumirFandi } from './fandi-monitor-core'
 import type { FandiFicha } from './fandi-monitor'
 import { autoStage } from './tracker-core'
+import { docWhere, openProponent, sealProponent } from './pii'
 
 export const NOVA_PREFIXO = 'nova:'
 export const ORIGEM_FANDI = 'FANDI'
@@ -165,7 +166,10 @@ export async function importarFichaFandi(tenantId: string, nova: FandiNova, fich
 
   return prisma.$transaction(async (tx) => {
     // ── Proponente: acha pelo documento; só preenche o que estiver vazio ──────
-    let pp = await tx.financeProponent.findFirst({ where: { tenantId, ...(pj ? { cnpj: doc } : { cpf: doc }) }, orderBy: { updatedAt: 'desc' } })
+    // Documento cifrado em repouso (LGPD): acha pelo índice cego (+ legado com máscara ainda não migrado).
+    const kind = pj ? 'cnpj' : 'cpf'
+    const achado = await tx.financeProponent.findFirst({ where: { tenantId, OR: [docWhere(kind, doc), { [kind]: docMask }] }, orderBy: { updatedAt: 'desc' } })
+    let pp = achado ? openProponent(achado) : null
     const fill: Prisma.FinanceProponentUpdateInput = {}
     const dados = {
       celular: foneOk(celular) ? celular : null, email: emailOk(email) ? email : null,
@@ -175,14 +179,14 @@ export async function importarFichaFandi(tenantId: string, nova: FandiNova, fich
       for (const [k, val] of Object.entries(dados)) if (val && !(pp as Record<string, unknown>)[k]) (fill as Record<string, unknown>)[k] = val
       if (!pj && nascimento && !pp.dataNascimento) fill.dataNascimento = nascimento
       if (!pp.customerId && customer) fill.customerId = customer.id
-      if (Object.keys(fill).length) pp = await tx.financeProponent.update({ where: { id: pp.id }, data: fill })
+      if (Object.keys(fill).length) pp = openProponent(await tx.financeProponent.update({ where: { id: pp.id }, data: sealProponent(fill) }))
     } else {
-      pp = await tx.financeProponent.create({
-        data: {
+      pp = openProponent(await tx.financeProponent.create({
+        data: sealProponent({
           tenantId, personType: pj ? 'PJ' : 'PF', nomeCompleto: titulo(nome), ...(pj ? { cnpj: doc, razaoSocial: titulo(nome) } : { cpf: doc, dataNascimento: nascimento }),
           ...dados, customerId: customer?.id ?? null, createdById: vendedor?.userId ?? null,
-        },
-      })
+        }),
+      }))
     }
 
     // ── Ficha aberta do cliente sem análise FANDI em andamento? Usa ela ───────
