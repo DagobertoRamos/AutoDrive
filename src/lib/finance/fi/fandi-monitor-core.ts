@@ -157,3 +157,30 @@ export function inclusaoFandi(f: { lider: FandiOp; coligadas?: FandiOp[] | null;
 export function operacaoAnteriorAFicha(inclusao: Date | null, fichaCriadaEm: Date): boolean {
   return !!inclusao && inclusao.getTime() < fichaCriadaEm.getTime() - FOLGA_INCLUSAO_MS
 }
+
+const VERBO: Record<FandiGrupo, string> = { F: 'entrou na fila', A: 'em análise', R: 'recusou', AP: 'aprovou', FT: 'pagou/faturou', C: 'cancelou' }
+
+/**
+ * O que mudou banco a banco entre duas leituras (para avisar a loja na hora).
+ * Só conta o que interessa: aprovou, recusou, pagou, cancelou e pendência.
+ * Banco novo (coligada criada pela mesa) só conta se já chegou com resposta.
+ */
+export function mudancasBancos(antes: FandiOp[] = [], agora: FandiOp[] = []): string[] {
+  const ant = new Map(antes.filter((o) => o && typeof o.id === 'number').map((o) => [o.id, o]))
+  const out: string[] = []
+  for (const o of agora) {
+    if (!o || typeof o.id !== 'number' || ehOriginal(o)) continue
+    const g = grupoDe(o)
+    if (!g) continue
+    const a = ant.get(o.id)
+    const ga = a ? grupoDe(a) : null
+    const pend = g === 'A' && /PENDENT/.test(norm(o.situacao))
+    const pendAntes = !!a && ga === 'A' && /PENDENT/.test(norm(a.situacao))
+    if (g === ga && pend === pendAntes) continue
+    if (!['R', 'AP', 'FT', 'C'].includes(g) && !pend) continue
+    const nome = banco(o) ?? `operação ${o.id}`
+    const cond = g === 'AP' && o.parcela ? ` — ${o.prazo ? `${o.prazo}x de ` : 'parcela '}${brl(o.parcela)}` : ''
+    out.push(pend ? `${nome}: pendência (${o.situacao})` : `${nome} ${VERBO[g]}${cond}`)
+  }
+  return out
+}

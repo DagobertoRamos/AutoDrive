@@ -109,12 +109,12 @@ async function watchers(proposalId: string): Promise<{ tenantId: string | null; 
   return { tenantId: p.tenantId, code: p.code, userIds: [...ids] }
 }
 
-export async function notifyWatchers(proposalId: string, title: string, message: string) {
+export async function notifyWatchers(proposalId: string, title: string, message: string, type = 'INFO') {
   try {
     const w = await watchers(proposalId)
     if (!w.userIds.length) return
     await Promise.all(w.userIds.map((userId) => notify({
-      userId, tenantId: w.tenantId, type: 'INFO', title, message,
+      userId, tenantId: w.tenantId, type, title, message,
       actionUrl: `/financiamento/fichas/${proposalId}`, metadata: { entityType: 'FinanceProposal', entityId: proposalId, module: 'fi' },
     })))
   } catch (err) {

@@ -80,7 +80,7 @@ export function FandiMonitorPanel({ view, canEdit, onDone }: { view: ProposalVie
         <span className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
           <span>
             {m?.operacaoId ? <>Operação <b className="text-gray-700">{m.operacaoId}</b> · </> : null}
-            {m?.lidoEm ? `lido pelo robô ${haQuanto(m.lidoEm)}` : 'aguardando a primeira leitura do robô (a cada 5 min)'}
+            {m?.lidoEm ? `lido pelo robô ${haQuanto(m.lidoEm)}` : 'aguardando a primeira leitura do robô (a cada 1 min)'}
           </span>
           {canEdit && <button className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline disabled:opacity-50" disabled={busy || pedido} onClick={conferir}><RefreshCw size={12} />{pedido ? 'Pedido enviado' : 'Conferir no FANDI agora'}</button>}
         </span>

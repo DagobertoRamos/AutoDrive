@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dataFandi, grupoDe, inclusaoFandi, mensagemRuido, operacaoAnteriorAFicha, placaNorm, resumirFandi, type FandiOp } from './fandi-monitor-core'
+import { dataFandi, grupoDe, inclusaoFandi, mensagemRuido, mudancasBancos, operacaoAnteriorAFicha, placaNorm, resumirFandi, type FandiOp } from './fandi-monitor-core'
 
 // Casos tirados do monitor real do FANDI (Unidas), dez/2026.
 const original: FandiOp = { id: 4590129, banco: 'Empresa', situacao: 'ORIGINAL', parcela: 1742.05 }
@@ -82,4 +82,20 @@ describe('operação do FANDI pertence a qual ficha', () => {
     expect(inclusaoFandi({ lider, historico: [{ em: '2026-12-06 10:00:00' }] })?.getTime()).toBe(dataFandi('2026-12-06 10:00:00')?.getTime())
     expect(inclusaoFandi({ lider, coligadas: [{ id: 2, situacao: 'X', alteradoEm: '2026-12-06 09:00:00' }] })?.getTime()).toBe(dataFandi('2026-12-06 09:00:00')?.getTime())
   })
+})
+
+describe('mudanças banco a banco (avisos)', () => {
+  const fila = (id: number, banco: string): FandiOp => ({ id, banco, situacao: 'NA FILA', grupo: 'F' })
+  it('avisa recusa, aprovação e pendência; ignora fila→análise e a ORIGINAL', () => {
+    const antes = [original, fila(1, 'BRADESCO'), fila(2, 'SANTANDER'), fila(3, 'PAN'), fila(4, 'BV')]
+    const agora = [original, recusa(1, 'BRADESCO'), { id: 2, banco: 'SANTANDER', situacao: 'APROVADA', grupo: 'AP', prazo: 48, parcela: 1500 },
+      { id: 3, banco: 'PAN', situacao: 'EM ANALISE', grupo: 'A' }, { id: 4, banco: 'BV', situacao: 'PENDENTE DOC', grupo: 'A' }]
+    const m = mudancasBancos(antes, agora)
+    expect(m).toHaveLength(3)
+    expect(m[0]).toBe('BRADESCO recusou')
+    expect(m[1]).toMatch(/^SANTANDER aprovou — 48x de R\$\s?1\.500,00$/)
+    expect(m[2]).toBe('BV: pendência (PENDENTE DOC)')
+  })
+  it('sem mudança, nada a avisar', () => expect(mudancasBancos([recusa(1, 'BV')], [recusa(1, 'BV')])).toEqual([]))
+  it('banco novo que já chega recusado conta', () => expect(mudancasBancos([], [recusa(9, 'ITAU')])).toEqual(['ITAU recusou']))
 })

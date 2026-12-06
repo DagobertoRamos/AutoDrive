@@ -364,7 +364,7 @@ export async function verifyAttempt(submissionId: string, actor?: Actor | null):
 }
 
 // ── Aplicar resposta do banco (API, webhook ou registro manual) ──────────────
-export interface ApplyOptions { source: 'API' | 'WEBHOOK' | 'MANUAL' | 'SISTEMA'; actorId?: string | null; errorMessage?: string | null; message?: string | null }
+export interface ApplyOptions { source: 'API' | 'WEBHOOK' | 'MANUAL' | 'SISTEMA'; actorId?: string | null; errorMessage?: string | null; message?: string | null; /** Quem chamou avisa a loja com a própria mensagem (ex.: robô FANDI). */ silent?: boolean }
 export interface ApplyResult { applied: boolean; status: string; reason?: string }
 
 const MILESTONE_BY_STATUS: Partial<Record<AttemptStatus, CrmMilestone>> = {
@@ -440,7 +440,8 @@ export async function applyDecision(submissionId: string, decision: BankDecision
   if (out.applied && isAttemptStatus(out.status)) {
     const m = MILESTONE_BY_STATUS[out.status]
     if (m) await reflectOnCrm(head.proposalId, m, [out.bank, decision.reason].filter(Boolean).join(' — '))
-    if (out.status === 'APROVADA') await notifyWatchers(head.proposalId, 'Crédito aprovado', `${out.bank} aprovou o financiamento.`)
+    if (opts.silent) { /* quem chamou avisa */ }
+    else if (out.status === 'APROVADA') await notifyWatchers(head.proposalId, 'Crédito aprovado', `${out.bank} aprovou o financiamento.`)
     else if (out.status === 'PRE_APROVADA') await notifyWatchers(head.proposalId, 'Crédito pré-aprovado', `${out.bank} pré-aprovou o financiamento.`)
     else if (out.status === 'RECUSADA') await notifyWatchers(head.proposalId, 'Crédito recusado', `${out.bank} recusou a proposta.`)
     else if (out.status === 'PENDENTE') await notifyWatchers(head.proposalId, 'Banco pediu mais informações', `${out.bank} precisa de documentos para continuar.`)

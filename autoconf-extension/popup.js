@@ -1155,7 +1155,7 @@ if (btnChecklist) {
     else linhas.push(u.consultaEm ? `Ligado — aguardando fichas (consultou às ${hora(u.consultaEm)}${u.naFila ? `, ${u.naFila} na fila` : ''}).` : 'Ligado — conectando ao AutoDrive…')
     if (u.msg) linhas.push(`${u.ok ? '✓' : '✗'} ${hora(u.at)} ${u.msg}`)
     const a = r.acomp
-    if (r.cfg.ativo && r.cfg.acompanhar !== false) linhas.push(a ? `Monitor: ${a.ok ? '✓' : '✗'} ${hora(a.at)} ${a.msg}` : 'Monitor: primeira leitura em até 5 min.')
+    if (r.cfg.ativo && r.cfg.acompanhar !== false) linhas.push(a ? `Monitor: ${a.ok ? '✓' : '✗'} ${hora(a.at)} ${a.msg}` : 'Monitor: primeira leitura em até 1 min.')
     $('roboStatus').textContent = linhas.join(String.fromCharCode(10))
     $('roboStatus').style.whiteSpace = 'pre-line'
   })

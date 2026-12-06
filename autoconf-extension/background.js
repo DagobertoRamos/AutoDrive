@@ -1002,6 +1002,8 @@ async function fandiRoboViuRetorno(corpo, resp) {
   const msg = corpo.enviado ? `Enviada ao FANDI: ${quem}` : `NÃO enviada (${quem}): ${corpo.motivo || 'sem motivo'}`
   await fandiRoboLiberar(atual, !!corpo.enviado && resp && resp.ok, msg)
   setTimeout(() => fandiRoboTick().catch(() => {}), 3000) // já pega a próxima da fila
+  // Ficha acabou de entrar no FANDI: lê o monitor logo (liga a operação e mostra "na fila/em análise").
+  if (corpo.enviado) setTimeout(() => fandiAcompTick(true).catch(() => {}), 20000)
 }
 
 async function fandiRoboTick() {
@@ -1094,7 +1096,7 @@ fandiRoboAlarme().catch(() => {})
 
 
 // =============================================================================
-// ROBÔ FANDI — ACOMPANHAMENTO: a cada 5 min lê o Monitor de Operações do FANDI e
+// ROBÔ FANDI — ACOMPANHAMENTO: a cada 1 min (o AutoDrive manda o intervalo) lê o Monitor de Operações do FANDI e
 // atualiza o AutoDrive (status, coligadas, histórico, mensagens).
 //  - O AutoDrive diz quais análises acompanhar (/api/integrations/fandi/acompanhar).
 //  - Nada para acompanhar → não abre nada.
@@ -1107,13 +1109,17 @@ fandiRoboAlarme().catch(() => {})
 const FANDI_ACOMP_ALARM = 'fandiAcomp'
 const FANDI_ACOMP_LAST = 'fandiAcompUltima' // { at, ok, msg }
 const FANDI_ACOMP_TAB = 'fandiAcompAba'     // { tabId, windowId } — janela própria do robô
+const FANDI_ACOMP_INTERVALO = 'fandiAcompIntervalo' // minutos entre leituras (o AutoDrive manda; padrão 1)
 const FANDI_MONITOR_URL = 'https://grupounidas.fandi.com.br/operacao/monitor'
 let fandiAcompRodando = false
 
 async function fandiAcompAlarme() {
   const cfg = await fandiRoboCfg()
-  if (cfg.ativo && cfg.acompanhar !== false) chrome.alarms.create(FANDI_ACOMP_ALARM, { periodInMinutes: 5, delayInMinutes: 1 })
-  else chrome.alarms.clear(FANDI_ACOMP_ALARM)
+  const min = Math.min(30, Math.max(0.5, Number((await getLocal(FANDI_ACOMP_INTERVALO))[FANDI_ACOMP_INTERVALO]) || 1))
+  if (cfg.ativo && cfg.acompanhar !== false) {
+    const atual = await chrome.alarms.get(FANDI_ACOMP_ALARM).catch(() => null)
+    if (!atual || atual.periodInMinutes !== min) chrome.alarms.create(FANDI_ACOMP_ALARM, { periodInMinutes: min, delayInMinutes: Math.min(min, 1) })
+  } else chrome.alarms.clear(FANDI_ACOMP_ALARM)
 }
 
 const fandiAcompMsg = (ok, msg, extra = {}) => setLocal({ [FANDI_ACOMP_LAST]: { at: Date.now(), ok, msg, ...extra } })
@@ -1189,6 +1195,12 @@ async function fandiAcompTick(forcar = false) {
     const lista = await fandiApi({ metodo: 'GET', caminho: '/api/integrations/fandi/acompanhar' })
     if (!lista.ok) { await fandiAcompMsg(false, lista.error || 'AutoDrive não respondeu.'); return }
     const dl = lista.data || {}
+    // O AutoDrive decide o intervalo das leituras (ex.: 1 min).
+    const intervalo = Number(dl.intervaloMin)
+    if (intervalo > 0) {
+      const salvo = (await getLocal(FANDI_ACOMP_INTERVALO))[FANDI_ACOMP_INTERVALO]
+      if (salvo !== intervalo) { await setLocal({ [FANDI_ACOMP_INTERVALO]: intervalo }); fandiAcompAlarme().catch(() => {}) }
+    }
     const itens = dl.itens || []
     // importar: também traz as fichas digitadas à mão no FANDI que o AutoDrive ainda não tem.
     const pedido = { itens, importar: dl.importar === true, conhecidas: dl.conhecidas || [], ignoradas: dl.ignoradas || {} }

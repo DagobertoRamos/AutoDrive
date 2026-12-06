@@ -16,7 +16,7 @@
 
   const FIM = `https://fimanager-${location.host.split('.')[0]}.fandi.com.br/Services/FANDI360/`
   const DIAS = 45
-  const DETALHE_MAX_MS = 30 * 60 * 1000 // ficha sem mudança: relê coligadas/mensagens a cada 30 min
+  const DETALHE_MAX_MS = 10 * 60 * 1000 // ficha sem mudança: relê coligadas/mensagens a cada 10 min (mensagens não mudam a linha)
   const NOVAS_MAX = 12 // fichas digitadas à mão no FANDI importadas por leitura (a 1ª carga vai em partes)
   const RASCUNHO = /RASCUNHO|CONDICOES|QUEST\.|MENU\.?SELL|SOLIC\. ?TAXA/
   const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim()
@@ -192,6 +192,15 @@
     const porOp = new Map()
     for (const r of linhas) { porOp.set(r.Opo_Operacao_Id, r); if (r.Opo_OperacaoInicial_Id && !porOp.has(r.Opo_OperacaoInicial_Id)) porOp.set(r.Opo_OperacaoInicial_Id, r) }
     const grupoDaLinha = (r) => r.Opo_OperacaoInicial_Id || r.Opo_Operacao_Id
+    // Assinatura do GRUPO inteiro (líder + uma linha por banco): um banco que recusa/aprova
+    // muda a assinatura na hora — antes só a linha líder contava e a mudança esperava 30 min.
+    const linhasDoGrupo = new Map()
+    for (const r of linhas) { const k = grupoDaLinha(r); if (!linhasDoGrupo.has(k)) linhasDoGrupo.set(k, []); linhasDoGrupo.get(k).push(r) }
+    const assinaturaGrupo = (r) => (linhasDoGrupo.get(grupoDaLinha(r)) || [r])
+      .map((x) => [x.Opo_Operacao_Id, x.Sto_SituacaoOperacao_Id, x.Opo_FluxoAlteracao, x.Opo_PossuiFilhos].join('|'))
+      .sort().join(';')
+    const hash = (t) => { let a = 5381, b = 52711; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = (a * 33) ^ c; b = (b * 31 + c) | 0 } return (a >>> 0).toString(36) + (b >>> 0).toString(36) }
+    const assinaturaFicha = (r) => { const t = assinaturaGrupo(r); return t.length <= 120 ? t : `g${hash(t)}` }
     // Fichas do FANDI já ligadas a alguma análise: não servem para outra.
     const usados = new Set()
     for (const it of itens) if (it.operacaoId) { const r = porOp.get(it.operacaoId); if (r) usados.add(grupoDaLinha(r)) }
@@ -224,7 +233,7 @@
         vinculo = 'CPF'
       }
       usados.add(grupoDaLinha(r))
-      const assinatura = [r.Opo_Operacao_Id, r.Sto_SituacaoOperacao_Id, r.Opo_FluxoAlteracao, r.Opo_PossuiFilhos].join('|')
+      const assinatura = assinaturaFicha(r)
       const operacaoId = it.operacaoId || grupoDaLinha(r)
       const precisa = assinatura !== it.assinatura || !it.detalheEm || Date.now() - Date.parse(it.detalheEm) > DETALHE_MAX_MS
       if (!precisa) { resultados.push({ tentativa: it.tentativa, operacaoId, vinculo, ficha: { assinatura, detalhe: false, lider: opDaLinha(g, r) } }); continue }

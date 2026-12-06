@@ -57,7 +57,7 @@ export async function GET(req: Request) {
   if (tenantId instanceof NextResponse) return tenantId
   const [itens, conhecidas, ignoradas] = await Promise.all([listarAcompanhamento(tenantId), operacoesConhecidas(tenantId), lerIgnoradas(tenantId)])
   // importar = o robô também traz as fichas digitadas à mão no FANDI que o AutoDrive não conhece.
-  return NextResponse.json({ success: true, data: { itens, conhecidas, ignoradas, importar: true, intervaloMin: 5 } })
+  return NextResponse.json({ success: true, data: { itens, conhecidas, ignoradas, importar: true, intervaloMin: 1 } })
 }
 
 export async function POST(req: Request) {

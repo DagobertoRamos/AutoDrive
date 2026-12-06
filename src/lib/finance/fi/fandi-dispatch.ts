@@ -147,12 +147,15 @@ export async function recordFandiResult(tenantId: string, d: { tentativa: string
       message: `Ficha enviada para análise no FANDI${externalId ? ` (operação ${externalId})` : ''}${d.parcelas ? ` — ${d.parcelas}x${d.valorParcela ? ` de ${brl(d.valorParcela)}` : ''}` : ''}. O robô do FANDI acompanha a resposta e atualiza a ficha sozinho.`,
     })
     await reflectOnCrm(sub.proposalId, 'ANALISE_FANDI', d.parcelas ? `${d.parcelas}x${d.valorParcela ? ` de ${brl(d.valorParcela)}` : ''}` : null)
+    await notifyWatchers(sub.proposalId, 'Ficha enviada ao FANDI', `A ficha entrou no FANDI${externalId ? ` (operação ${externalId})` : ''}. Você será avisado a cada resposta dos bancos.`)
+    // Lê o monitor já: liga a operação e mostra "na fila / em análise" sem esperar o ciclo.
+    await pedirLeituraMonitor(tenantId, 'ficha acabou de entrar no FANDI').catch(() => {})
   } else {
     const motivo = (d.motivo ?? 'A extensão não concluiu o envio.').slice(0, 280)
     await prisma.financeProposalSubmission.update({ where: { id: sub.id }, data: { terms: terms as Prisma.InputJsonValue, status: 'FALHA_ENVIO', errorMessage: motivo, statusReason: motivo } })
     await addTimeline(prisma, { tenantId, proposalId: sub.proposalId, submissionId: sub.id, type: 'STATUS_CHANGE', status: 'FALHA_ENVIO', source: 'SISTEMA', message: `FANDI: ficha NÃO enviada — ${motivo}` })
     await reflectOnCrm(sub.proposalId, 'FALHA_ENVIO', `FANDI: ${motivo}`)
-    await notifyWatchers(sub.proposalId, 'Ficha não foi enviada ao FANDI', motivo)
+    await notifyWatchers(sub.proposalId, 'Ficha não foi enviada ao FANDI', motivo, 'ERRO_ENVIO')
     // Pode ter entrado no FANDI mesmo assim (janela fechada depois do Enviar, travou na volta…): o robô confere no monitor.
     await pedirLeituraMonitor(tenantId, `falha no envio: ${motivo}`).catch(() => {})
   }

@@ -14,11 +14,11 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { addTimeline, reflectOnCrm } from './events'
+import { addTimeline, notifyWatchers, reflectOnCrm } from './events'
 import { applyDecision } from './orchestrator'
 import { ATTEMPT_OPEN, deriveProposalStatus, type AttemptStatus } from './status-core'
 import { ensureFandiBank, FANDI_BANK_CODE } from './fandi-dispatch'
-import { dataFandi, inclusaoFandi, mensagemRuido, operacaoAnteriorAFicha, placaNorm, resumirFandi, type FandiAprovacao, type FandiOp } from './fandi-monitor-core'
+import { dataFandi, inclusaoFandi, mensagemRuido, mudancasBancos, operacaoAnteriorAFicha, placaNorm, resumirFandi, type FandiAprovacao, type FandiOp } from './fandi-monitor-core'
 import { importarFichaFandi, NOVA_PREFIXO, type FandiNova } from './fandi-importar'
 
 export const ACOMPANHAR_DIAS = 45
@@ -181,6 +181,43 @@ async function salvarMonitor(id: string, patch: (m: FandiMonitor) => FandiMonito
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
+/** Linha "lida e nada mudou" não é regravada a cada leitura (o robô lê a cada 1 min). */
+const REGRAVAR_LIDO_MS = 3 * 60_000
+const lidoRecente = (m: FandiMonitor) => !!m.lidoEm && Date.now() - Date.parse(m.lidoEm) < REGRAVAR_LIDO_MS
+
+type TipoAviso = 'INFO' | 'RESPOSTA' | 'ERRO_ENVIO'
+/** Título e tipo do aviso quando o status da análise muda pelo FANDI. */
+const AVISO_STATUS: Partial<Record<AttemptStatus, { titulo: string; tipo: TipoAviso }>> = {
+  ENVIADA: { titulo: 'Ficha na fila do FANDI', tipo: 'INFO' },
+  EM_ANALISE: { titulo: 'Ficha em análise nos bancos', tipo: 'INFO' },
+  PENDENTE: { titulo: 'Pendência no FANDI', tipo: 'ERRO_ENVIO' },
+  PRE_APROVADA: { titulo: 'Crédito pré-aprovado no FANDI', tipo: 'RESPOSTA' },
+  APROVADA: { titulo: 'Crédito aprovado no FANDI', tipo: 'RESPOSTA' },
+  RECUSADA: { titulo: 'Crédito recusado no FANDI', tipo: 'ERRO_ENVIO' },
+}
+
+/** Junta tudo o que mudou numa ficha nesta leitura num aviso só (o de maior peso dá o título). */
+class AvisoFicha {
+  private titulo: string | null = null
+  private tipo: TipoAviso = 'INFO'
+  private peso = -1
+  private linhas: string[] = []
+  constructor(private proposalId: string, private rotulo: string) {}
+  marcar(titulo: string, tipo: TipoAviso, peso: number, ...linhas: (string | null | undefined)[]) {
+    if (peso > this.peso) { this.titulo = titulo; this.tipo = tipo; this.peso = peso }
+    for (const l of linhas) if (l && !this.linhas.includes(l)) this.linhas.push(l)
+  }
+  async enviar() {
+    if (!this.titulo) return
+    await notifyWatchers(this.proposalId, `${this.titulo} — ${this.rotulo}`.slice(0, 140), (this.linhas.join(' · ') || this.titulo).slice(0, 480), this.tipo)
+  }
+}
+const rotuloFicha = (p: { code: string | null; proponent: { personType: string; nomeCompleto: string | null; razaoSocial: string | null } | null }) => {
+  const nome = p.proponent ? (p.proponent.personType === 'PJ' ? (p.proponent.razaoSocial ?? p.proponent.nomeCompleto) : p.proponent.nomeCompleto) : null
+  const curto = nome ? (p.proponent?.personType === 'PJ' ? nome : nome.trim().split(/\s+/)[0]) : null
+  return [p.code ? `ficha ${p.code}` : 'ficha', curto].filter(Boolean).join(' · ')
+}
+
 /** Aplica o que o robô leu no FANDI. Devolve quantas análises mudaram de status. */
 export async function aplicarAcompanhamento(tenantId: string, resultados: FandiResultado[]): Promise<{ lidas: number; atualizadas: number; avisos: number; importadas: number; ligadas: number }> {
   let atualizadas = 0, avisos = 0, lidas = 0, importadas = 0, ligadas = 0
@@ -206,9 +243,10 @@ export async function aplicarAcompanhamento(tenantId: string, resultados: FandiR
     }
     const sub = await prisma.financeProposalSubmission.findFirst({
       where: { id: res.tentativa, tenantId },
-      select: { id: true, proposalId: true, status: true, active: true, externalId: true, respondedAt: true, terms: true, proposal: { select: { createdAt: true } } },
+      select: { id: true, proposalId: true, status: true, active: true, externalId: true, respondedAt: true, terms: true, proposal: { select: { createdAt: true, code: true, proponent: { select: { personType: true, nomeCompleto: true, razaoSocial: true } } } } },
     })
     if (!sub) continue
+    const aviso = new AvisoFicha(sub.proposalId, rotuloFicha(sub.proposal))
     const eraFalha = sub.status === 'FALHA_ENVIO'
     lidas++
     const agora = new Date().toISOString()
@@ -220,12 +258,16 @@ export async function aplicarAcompanhamento(tenantId: string, resultados: FandiR
       const m0 = monitorOf(sub.terms)
       if ((m0.candidatos ?? []).join(',') !== ids.join(',')) {
         await addTimeline(prisma, { tenantId, proposalId: sub.proposalId, submissionId: sub.id, type: 'SYSTEM', source: 'SISTEMA', message: `Robô FANDI: achei ${ids.length} fichas no FANDI para este cliente (${ids.join(', ')}). Informe o código certo em "Acompanhamento FANDI".` })
+        aviso.marcar('Confira a ficha no FANDI', 'ERRO_ENVIO', 1, `Achei ${ids.length} fichas no FANDI para este cliente — informe qual é a certa em "Acompanhamento FANDI".`)
+        await aviso.enviar()
       }
       await salvarMonitor(sub.id, (m) => ({ ...m, aviso: `Achei ${ids.length} fichas no FANDI para este cliente. Informe qual é a certa.`, candidatos: ids, lidoEm: agora }))
       avisos++
       continue
     }
     if (res.naoAchou && !res.ficha) {
+      const m0 = monitorOf(sub.terms)
+      if (lidoRecente(m0) && (sub.externalId ? !!m0.aviso : !!m0.naoAchouEm)) continue // já registrado, nada mudou
       if (!sub.externalId) await salvarMonitor(sub.id, (m) => ({ ...m, naoAchouEm: agora, lidoEm: agora, aviso: m.aviso && m.candidatos?.length ? m.aviso : 'Ainda não achei esta ficha no monitor do FANDI.' }))
       else await salvarMonitor(sub.id, (m) => ({ ...m, lidoEm: agora, aviso: `A operação ${sub.externalId} não apareceu no monitor do FANDI dos últimos ${ACOMPANHAR_DIAS} dias.` }))
       continue
@@ -268,6 +310,8 @@ export async function aplicarAcompanhamento(tenantId: string, resultados: FandiR
         // Parou no meio do cadastro: continua como falha, com o motivo certo, e não confere mais.
         await salvarMonitor(sub.id, (m) => ({ ...m, operacaoId: op, falhaConferida: true, rascunho: !!resumo.rascunho, lidoEm: agora, texto: resumo.texto, lider: f.lider }))
         await addTimeline(prisma, { tenantId, proposalId: sub.proposalId, submissionId: sub.id, type: 'SYSTEM', source: 'SISTEMA', message: `Robô FANDI conferiu o monitor: ${resumo.texto}` })
+        aviso.marcar(resumo.rascunho ? 'Ficha parada em rascunho no FANDI' : 'Ficha não foi enviada no FANDI', 'ERRO_ENVIO', 4, resumo.texto)
+        await aviso.enviar()
         continue
       }
       await prisma.$transaction(async (tx) => {
@@ -286,6 +330,7 @@ export async function aplicarAcompanhamento(tenantId: string, resultados: FandiR
       sub.status = 'ENVIADA'
       sub.respondedAt = null
       atualizadas++
+      aviso.marcar('Ficha entrou no FANDI', 'INFO', 2, `Apesar do aviso de falha, a ficha está no FANDI (operação ${externalId ?? op}).`)
     }
 
     // ── Mensagens novas do banco/mesa viram notas na linha do tempo ────────────
@@ -295,6 +340,7 @@ export async function aplicarAcompanhamento(tenantId: string, resultados: FandiR
     for (const msg of relevantes.slice(-5)) {
       await addTimeline(prisma, { tenantId, proposalId: sub.proposalId, submissionId: sub.id, type: 'NOTE', source: 'API', message: `FANDI — ${msg.de || 'mensagem'}: ${String(msg.texto ?? '').slice(0, 400)}` })
     }
+    for (const msg of relevantes.slice(-2)) aviso.marcar('Nova mensagem no FANDI', 'INFO', 1, `Mensagem${msg.de ? ` de ${msg.de}` : ''}: ${String(msg.texto ?? '').slice(0, 160)}`)
     if (relevantes.length > 5) await addTimeline(prisma, { tenantId, proposalId: sub.proposalId, submissionId: sub.id, type: 'NOTE', source: 'API', message: `FANDI: mais ${relevantes.length - 5} mensagem(ns) — veja em "Acompanhamento FANDI".` })
 
     // ── Status ──────────────────────────────────────────────────────────────────
@@ -319,13 +365,31 @@ export async function aplicarAcompanhamento(tenantId: string, resultados: FandiR
         const motivo = alvo === 'RECUSADA'
           ? [resumo.texto, relevantes.length ? relevantes[relevantes.length - 1].texto : null].filter(Boolean).join(' — ').slice(0, 400)
           : resumo.texto
-        const r = await applyDecision(sub.id, { status: alvo, reason: motivo, externalId, offer }, { source: 'API', message: `Robô FANDI: ${resumo.texto}.` }).catch((e) => ({ applied: false, status: sub.status, reason: String(e) }))
-        if (r.applied) { atualizadas++; aplicadoEm = new Date().toISOString() }
+        const r = await applyDecision(sub.id, { status: alvo, reason: motivo, externalId, offer }, { source: 'API', message: `Robô FANDI: ${resumo.texto}.`, silent: true }).catch((e) => ({ applied: false, status: sub.status, reason: String(e) }))
+        if (r.applied) {
+          atualizadas++; aplicadoEm = new Date().toISOString()
+          const a = AVISO_STATUS[alvo]
+          if (a) aviso.marcar(a.titulo, a.tipo, 5, resumo.texto)
+        }
       }
     }
     if (resumo.faturada && !anterior.faturada) {
       await addTimeline(prisma, { tenantId, proposalId: sub.proposalId, submissionId: sub.id, type: 'FUNDING', source: 'API', message: `FANDI: ${resumo.texto}.` })
+      aviso.marcar('Financiamento pago/faturado no FANDI', 'RESPOSTA', 6, resumo.texto)
     }
+    // Cancelada no FANDI: o status não muda sozinho (pode ter sido substituída), mas a loja fica sabendo.
+    if (!resumo.status && /^Cancelada/.test(resumo.texto) && anterior.texto !== resumo.texto) aviso.marcar('Ficha cancelada no FANDI', 'ERRO_ENVIO', 4, resumo.texto)
+    // Banco a banco (só a partir da 2ª leitura completa, para não despejar o histórico de uma ficha antiga).
+    if (detalhe && anterior.detalheEm) {
+      const antes = [...(anterior.lider ? [anterior.lider] : []), ...(anterior.coligadas ?? [])]
+      const bancos = mudancasBancos(antes, [f.lider, ...coligadas])
+      if (bancos.length) aviso.marcar('Resposta de banco no FANDI', bancos.some((b) => / recusou| cancelou|pendência/.test(b)) && !bancos.some((b) => / aprovou| pagou/.test(b)) ? 'ERRO_ENVIO' : 'RESPOSTA', 3, ...bancos.slice(0, 6))
+    }
+    await aviso.enviar()
+
+    // Nada mudou desde uma leitura recente: não regrava (o robô lê a cada 1 min).
+    if (!detalhe && !eraFalha && f.assinatura === anterior.assinatura && aplicadoEm === (anterior.aplicadoEm ?? null)
+      && resumo.status === (anterior.statusFandi ?? null) && !anterior.aviso && !anterior.naoAchouEm && !(anterior.candidatos?.length) && lidoRecente(anterior)) continue
 
     const aprov = f.aprovacao ?? null
     await salvarMonitor(sub.id, (m) => ({
