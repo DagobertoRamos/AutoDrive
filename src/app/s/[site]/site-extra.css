@@ -321,6 +321,58 @@
 .autodrive-site .fin-how span { color: var(--muted); font-size: .86rem; line-height: 1.45; }
 .autodrive-site .fin-aside-safe { margin: 0; color: var(--muted); font-size: .8rem; }
 
+/* Etapas 2–5: simulação à esquerda, ficha à direita, "Como funciona" em faixa abaixo. */
+.autodrive-site .fin-layout-sim { grid-template-columns: minmax(280px, .62fr) minmax(0, 1.38fr); grid-template-areas: "sim card" "how how"; }
+.autodrive-site .fin-layout-sim > .fin-sim-col { grid-area: sim; align-self: stretch; min-width: 0; }
+.autodrive-site .fin-layout-sim > .vlead-card { grid-area: card; }
+.autodrive-site .fin-layout-sim > .fin-how-strip { grid-area: how; }
+.autodrive-site .fin-how-strip { position: static; padding: 22px 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+.autodrive-site .fin-how-strip .fin-how { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.autodrive-site .fin-how-foot { display: grid; gap: 10px; }
+.autodrive-site .fin-how-strip .fin-how-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.autodrive-site .fin-how-strip .acp-aside-btn { width: auto; }
+
+.autodrive-site .fin-sim { position: sticky; top: 96px; display: grid; gap: 14px; padding: 20px; border: 1px solid color-mix(in srgb, var(--brand) 25%, var(--line)); border-radius: 14px; background: #fff; box-shadow: 0 10px 30px rgba(15, 30, 45, .08); }
+.autodrive-site .fin-sim-empty { margin: 0; color: var(--muted); }
+.autodrive-site .fin-sim-head { display: grid; gap: 2px; }
+.autodrive-site .fin-sim-head small { color: var(--brand); font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.autodrive-site .fin-sim-car { color: var(--ink); font-size: .9rem; font-weight: 700; line-height: 1.3; }
+.autodrive-site .fin-sim-main { display: grid; gap: 4px; padding: 16px; border-radius: 12px; background: linear-gradient(145deg, var(--brand), color-mix(in srgb, var(--brand) 70%, #000)); color: #fff; }
+.autodrive-site .fin-sim-label { font-size: .78rem; font-weight: 700; opacity: .85; }
+.autodrive-site .fin-sim-value { font-size: 1.85rem; line-height: 1.1; color: #fff; }
+.autodrive-site .fin-sim-value em { font-style: normal; font-size: 1rem; font-weight: 700; opacity: .9; }
+.autodrive-site .fin-sim-sub { font-size: .78rem; opacity: .85; }
+.autodrive-site .fin-sim-terms { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.autodrive-site .fin-sim-terms > * { display: grid; gap: 2px; justify-items: center; padding: 8px 4px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; text-align: center; }
+.autodrive-site .fin-sim-terms button { cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.autodrive-site .fin-sim-terms button:hover { border-color: var(--brand); }
+.autodrive-site .fin-sim-terms b { font-size: .85rem; }
+.autodrive-site .fin-sim-terms span { color: var(--muted); font-size: .68rem; font-weight: 600; white-space: nowrap; }
+.autodrive-site .fin-sim-terms .on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, #fff); }
+.autodrive-site .fin-sim-terms .on b, .autodrive-site .fin-sim-terms .on span { color: var(--brand); }
+.autodrive-site .fin-sim-tip, .autodrive-site .fin-sim-perk { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border-radius: 10px; font: inherit; font-size: .84rem; line-height: 1.45; text-align: left; }
+.autodrive-site .fin-sim-tip { border: 1px dashed color-mix(in srgb, var(--brand) 45%, #fff); background: color-mix(in srgb, var(--brand) 5%, #fff); color: var(--ink); cursor: pointer; }
+.autodrive-site .fin-sim-tip svg, .autodrive-site .fin-sim-perk svg { flex: 0 0 auto; color: var(--brand); margin-top: 1px; }
+.autodrive-site .fin-sim-tip u { color: var(--brand); font-weight: 700; }
+.autodrive-site .fin-sim-perk { border: 1px solid #f0dca0; background: #fffaeb; color: #4a3b10; }
+.autodrive-site .fin-sim-perk svg { color: #b7861a; }
+.autodrive-site .fin-sim-progress { display: grid; gap: 6px; color: var(--ink); font-size: .8rem; font-weight: 700; }
+.autodrive-site .fin-sim-bar { height: 7px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.autodrive-site .fin-sim-bar span { display: block; height: 100%; border-radius: inherit; background: var(--brand); transition: width .4s ease; }
+.autodrive-site .fin-sim-more { display: inline-flex; align-items: center; gap: 4px; justify-self: start; padding: 0; border: 0; background: none; color: var(--brand); font: inherit; font-size: .84rem; font-weight: 700; cursor: pointer; }
+.autodrive-site .fin-sim-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.autodrive-site .fin-sim-detail { display: grid; gap: 6px; margin: 0; padding: 12px; border-radius: 10px; background: var(--soft); font-size: .8rem; }
+.autodrive-site .fin-sim-detail div { display: flex; justify-content: space-between; gap: 10px; }
+.autodrive-site .fin-sim-detail dt { color: var(--muted); }
+.autodrive-site .fin-sim-detail dd { margin: 0; color: var(--ink); font-weight: 700; white-space: nowrap; }
+.autodrive-site .fin-sim-detail .tot { padding-top: 6px; border-top: 1px solid var(--line); }
+.autodrive-site .fin-sim-warn { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: #f4f6f8; color: var(--muted); }
+.autodrive-site .fin-sim-warn svg { flex: 0 0 auto; margin-top: 2px; }
+.autodrive-site .fin-sim-warn p { margin: 0; font-size: .76rem; line-height: 1.5; }
+.autodrive-site .fin-sim-warn b { color: var(--ink); }
+.autodrive-site .fin-sim-safe { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: .76rem; }
+.autodrive-site .fin-sim-safe svg { color: var(--brand); }
+
 .autodrive-site .fin-flow { display: grid; gap: 16px; padding: 18px 22px 0; }
 .autodrive-site .fin-flow > .vlead-form { padding: 0 0 4px; }
 .autodrive-site .fin-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
@@ -370,8 +422,15 @@
   .autodrive-site .fin-layout { grid-template-columns: 1fr; gap: 24px; }
   .autodrive-site .fin-layout > .vlead-card { order: -1; }
   .autodrive-site .fin-aside { position: static; }
+  .autodrive-site .fin-layout-sim { grid-template-columns: 1fr; grid-template-areas: "sim" "card" "how"; }
+  .autodrive-site .fin-layout-sim > .vlead-card { order: 0; }
+  .autodrive-site .fin-sim { position: static; }
+  .autodrive-site .fin-how-strip .fin-how { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 620px) {
+  .autodrive-site .fin-how-strip .fin-how { grid-template-columns: 1fr; }
+  .autodrive-site .fin-sim-terms { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .autodrive-site .fin-sim-value { font-size: 1.6rem; }
   .autodrive-site .fin-flow { padding: 14px 14px 0; }
   .autodrive-site .fin-steps .lbl { display: none; }
   .autodrive-site .fin-steps li.current .lbl { display: block; position: absolute; top: 34px; white-space: nowrap; }

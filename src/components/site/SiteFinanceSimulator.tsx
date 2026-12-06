@@ -14,23 +14,27 @@
 // =============================================================================
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CheckCircle2, MessageCircle } from 'lucide-react'
+import { BadgePercent, CheckCircle2, ChevronDown, Info, MessageCircle, ShieldCheck, TrendingDown } from 'lucide-react'
 import { Chips, FormCard, Section, onMoney, onPhone } from './SiteFormKit'
 import { maskCPF } from '@/lib/masks'
 import { FinStepper, SiteFichaWizard } from './SiteFichaWizard'
 import { SiteDateInput } from './SiteDateInput'
+import { SIM_TERMS, simulate, type SimBreakdown } from '@/lib/site/finance-sim'
 
 /** Financiamento só para maiores de 18: último nascimento aceito. */
 const adultMax = () => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 export interface SiteSimResult { status: string; headline: string; detail: string; pending: number; quotes: { bank: string; installments: number; installmentValue: number; rateMonthly: number | null }[] }
 export interface SimVehicle { id: string; label: string; price: number | null; /** Marca, modelo, versão e ano — para a busca. */ search?: string }
-interface Estimate { installments: number; installmentValue: number }
 
 const toNumber = (s: string) => Number(s.replace(/[^\d,]/g, '').replace(',', '.')) || 0
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const fmtInput = (n: number | null) => (n ? n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '')
-const TERMS = ['24x', '36x', '48x', '60x']
+const TERMS = SIM_TERMS.map((n) => `${n}x`)
+const brl0 = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+const pct = (r: number) => `${(r * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })}% a.m.`
+/** Etapas da ficha (stepper): Veículo, Seus dados, Pessoais, Endereço, Renda. */
+const TOTAL_STEPS = 5
 
 function utm() {
   if (typeof window === 'undefined') return {}
@@ -38,15 +42,13 @@ function utm() {
   return { pageUrl: window.location.href.slice(0, 400), utmSource: q.get('utm_source') ?? undefined, utmMedium: q.get('utm_medium') ?? undefined, utmCampaign: q.get('utm_campaign') ?? undefined, referrer: document.referrer || undefined }
 }
 
-export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, privacyHref, whatsappHref }: { simulateUrl: string; vehicles: SimVehicle[]; preselected?: string; privacyHref: string; whatsappHref?: string }) {
+export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, privacyHref, whatsappHref, trackHref }: { simulateUrl: string; vehicles: SimVehicle[]; preselected?: string; privacyHref: string; whatsappHref?: string; trackHref: string }) {
   const initial = vehicles.find((v) => v.id === preselected || v.label === preselected) ?? null
   const [vehicleId, setVehicleId] = useState(initial?.id ?? '')
   const [value, setValue] = useState(fmtInput(initial?.price ?? null))
   const [down, setDown] = useState('')
   const [term, setTerm] = useState('48x')
   const [step, setStep] = useState<1 | 2 | 3>(1)
-  const [estimate, setEstimate] = useState<Estimate[] | null>(null)
-  const [note, setNote] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
   const [done, setDone] = useState<{ protocol: string | null; code: string | null; portalUrl: string; portalToken: string | null; simulation: SiteSimResult | null } | null>(null)
@@ -66,8 +68,8 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
   const goValues = async (e: React.FormEvent) => {
     e.preventDefault(); setError(''); setSending(true)
     try {
-      const d = await post({ step: 'valores', ...values })
-      setEstimate(d.estimate); setNote(d.estimateNote); setStep(2)
+      await post({ step: 'valores', ...values })
+      setStep(2)
     } catch (err) { setError((err as Error).message) } finally { setSending(false) }
   }
 
@@ -85,11 +87,31 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
     } catch (err) { setError((err as Error).message) } finally { setSending(false) }
   }
 
+  const layout = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (step === 1) return
+    const el = layout.current
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [step])
+  const sims = useMemo(() => SIM_TERMS.map((n) => simulate(values.vehicleValue, values.downPayment, n)), [values.vehicleValue, values.downPayment])
+  const current = sims.find((x) => x.installments === values.installments) ?? simulate(values.vehicleValue, values.downPayment, values.installments)
+  const doneSteps = step === 2 ? 1 : 2 + fichaStep
+  const withSim = (card: React.ReactNode) => (
+    <div className="fin-layout fin-layout-sim" ref={layout}>
+      <div className="fin-sim-col">
+        <SimPanel vehicle={chosen?.label ?? null} sims={sims} current={current} editable={step === 2} remaining={Math.max(0, TOTAL_STEPS - doneSteps)} done={fichaOk}
+          onTerm={(n) => setTerm(`${n}x`)} onDown={(v) => setDown(fmtInput(v))} />
+      </div>
+      {card}
+      <HowItWorks trackHref={trackHref} horizontal />
+    </div>
+  )
+
   const head = { eyebrow: 'Simulação de financiamento', title: chosen ? chosen.label : 'Simule seu financiamento', subtitle: 'Sem compromisso. A aprovação é feita pelo banco.' }
 
   if (step === 3 && done) {
     const wa = whatsappHref ? `${whatsappHref.split('?')[0]}?text=${encodeURIComponent(`Olá! Fiz uma simulação de financiamento pelo site${done.protocol ? ` (protocolo ${done.protocol})` : ''}.`)}` : ''
-    return (
+    return withSim(
       <FormCard {...head}>
         <div className="fin-flow">
           <FinStepper current={2 + fichaStep} />
@@ -97,15 +119,10 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
             <div className="fin-received">
               <CheckCircle2 size={22} aria-hidden="true" />
               <div>
-                <strong>{done.simulation?.headline ?? 'Simulação recebida'}{done.protocol ? ` · protocolo ${done.protocol}` : ''}</strong>
-                <span>{done.simulation?.quotes.length ? 'Veja as parcelas abaixo. ' : ''}Agora complete sua ficha: são os dados que os bancos exigem para aprovar o crédito.</span>
+                <strong>Simulação recebida{done.protocol ? ` · protocolo ${done.protocol}` : ''}</strong>
+                <span>Agora complete sua ficha: são os dados que os bancos exigem para aprovar o crédito e liberar a sua proposta real.</span>
               </div>
             </div>
-          )}
-          {done.simulation && done.simulation.quotes.length > 0 && !fichaOk && (
-            <ul className="fin-quotes">
-              {done.simulation.quotes.map((q) => <li key={q.bank}><span>{q.bank}</span><b>{q.installments}x de {brl(q.installmentValue)}</b></li>)}
-            </ul>
           )}
           {done.portalToken
             ? <SiteFichaWizard token={done.portalToken} onStep={setFichaStep} onComplete={() => setFichaOk(true)} />
@@ -120,20 +137,11 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
   }
 
   if (step === 2) {
-    return (
+    return withSim(
       <FormCard {...head}>
         <div className="fin-flow"><FinStepper current={1} /></div>
         <form key="identificacao" className="vlead-form" method="post" onSubmit={goIdentity}>
-          {estimate && estimate.length > 0 ? (
-            <Section legend="Parcelas estimadas">
-              <ul className="vlead-full" style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
-                {estimate.map((e) => <li key={e.installments} style={{ display: 'flex', justifyContent: 'space-between', fontWeight: e.installments === values.installments ? 700 : 400 }}><span>{e.installments}x</span><span>{brl(e.installmentValue)}</span></li>)}
-              </ul>
-              {note && <p className="vlead-full" style={{ fontSize: 12, opacity: .75 }}>{note}</p>}
-            </Section>
-          ) : (
-            <p className="vlead-lead">Financiando {brl(Math.max(0, values.vehicleValue - values.downPayment))} em {values.installments}x. Para ver as condições dos bancos, informe seus dados.</p>
-          )}
+          <p className="vlead-lead">Sua simulação está pronta. Informe seus dados para levarmos a proposta aos bancos parceiros e buscar a melhor condição para o seu CPF.</p>
           <Section legend="Seus dados">
             <label className="vlead-full">Nome completo *<input name="name" required minLength={5} maxLength={120} autoComplete="name" /></label>
             <label>CPF *<input name="cpf" autoComplete="off" required inputMode="numeric" maxLength={14} placeholder="000.000.000-00" onInput={(e) => { e.currentTarget.value = maskCPF(e.currentTarget.value) }} /></label>
@@ -154,6 +162,8 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
   }
 
   return (
+    <div className="fin-layout" ref={layout}>
+    <HowItWorks trackHref={trackHref} />
     <FormCard {...head}>
       <div className="fin-flow"><FinStepper current={0} /></div>
       <form key="valores" className="vlead-form" method="post" onSubmit={goValues}>
@@ -170,6 +180,112 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
         {error && <p className="form-status error" role="alert">{error}</p>}
       </form>
     </FormCard>
+    </div>
+  )
+}
+
+/** "Como funciona": coluna à esquerda na 1ª etapa; faixa horizontal sob a ficha nas demais. */
+function HowItWorks({ trackHref, horizontal }: { trackHref: string; horizontal?: boolean }) {
+  return (
+    <aside className={horizontal ? 'fin-aside fin-how-strip' : 'fin-aside'}>
+      <h2>Como funciona</h2>
+      <ol className="fin-how">
+        <li><b>Escolha o carro</b><span>Do nosso estoque, com entrada e prazo.</span></li>
+        <li><b>Seus dados</b><span>Nome, CPF, nascimento, contato e a autorização de consulta de crédito.</span></li>
+        <li><b>Ficha cadastral</b><span>Documento, endereço, renda e referências: o que os bancos exigem para aprovar.</span></li>
+        <li><b>Análise nos bancos</b><span>Nossa equipe confere e envia. Você recebe o retorno pelo WhatsApp.</span></li>
+      </ol>
+      {!horizontal && <div className="notice"><strong>Crédito responsável</strong><p>Valores estimados não são aprovação. As condições finais dependem da análise dos bancos.</p></div>}
+      <div className="fin-how-foot">
+        <a className="button acp-aside-btn" href={trackHref}>Acompanhe seu financiamento</a>
+        <p className="fin-aside-safe">Dados protegidos pela LGPD e usados só para a sua análise de crédito.</p>
+      </div>
+    </aside>
+  )
+}
+
+/** Mais entrada → parcela menor: sugere o próximo degrau "redondo". */
+function downStep(financedBase: number) {
+  if (financedBase <= 0) return 0
+  if (financedBase > 80000) return 10000
+  if (financedBase > 30000) return 5000
+  return 2000
+}
+
+/**
+ * Painel da simulação (à esquerda nas etapas 2–5). Mostra só a ESTIMATIVA da
+ * loja — nunca é aprovação — com o que segura o cliente no funil: parcela em
+ * destaque, troca de prazo, atalho de entrada maior, quanto falta para a
+ * proposta real e a promessa (verdadeira) de pedir taxa especial após aprovar.
+ */
+function SimPanel({ vehicle, sims, current, editable, remaining, done, onTerm, onDown }: {
+  vehicle: string | null; sims: SimBreakdown[]; current: SimBreakdown; editable: boolean; remaining: number; done: boolean
+  onTerm: (n: number) => void; onDown: (v: number) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const stepDown = downStep(current.base)
+  const better = stepDown && current.downPayment + stepDown < current.vehicleValue ? simulate(current.vehicleValue, current.downPayment + stepDown, current.installments) : null
+  const progress = Math.round(((TOTAL_STEPS - remaining) / TOTAL_STEPS) * 100)
+  if (current.base <= 0) return <aside className="fin-sim"><p className="fin-sim-empty">Informe o valor do veículo para ver a simulação.</p></aside>
+  return (
+    <aside className="fin-sim" aria-label="Sua simulação">
+      <div className="fin-sim-head">
+        <small>Sua simulação</small>
+        {vehicle && <span className="fin-sim-car">{vehicle}</span>}
+      </div>
+      <div className="fin-sim-main">
+        <span className="fin-sim-label">Parcela estimada</span>
+        <strong className="fin-sim-value"><em>{current.installments}x de</em> {brl(current.installmentValue)}</strong>
+        <span className="fin-sim-sub">Entrada de {brl(current.downPayment)} · taxa de referência {pct(current.rate)}</span>
+      </div>
+
+      <div className="fin-sim-terms" role={editable ? 'radiogroup' : undefined} aria-label="Outros prazos">
+        {sims.map((x) => {
+          const on = x.installments === current.installments
+          return editable
+            ? <button type="button" key={x.installments} role="radio" aria-checked={on} className={on ? 'on' : ''} onClick={() => onTerm(x.installments)}><b>{x.installments}x</b><span>{brl0(x.installmentValue)}</span></button>
+            : <div key={x.installments} className={on ? 'on' : ''}><b>{x.installments}x</b><span>{brl0(x.installmentValue)}</span></div>
+        })}
+      </div>
+
+      {editable && better && (
+        <button type="button" className="fin-sim-tip" onClick={() => onDown(current.downPayment + stepDown)}>
+          <TrendingDown size={18} aria-hidden="true" />
+          <span>Com <b>{brl(stepDown)}</b> a mais de entrada, a parcela cai para <b>{brl(better.installmentValue)}</b>. <u>Aplicar</u></span>
+        </button>
+      )}
+
+      <div className="fin-sim-perk">
+        <BadgePercent size={18} aria-hidden="true" />
+        <span><b>Aprovou? A gente negocia por você.</b> Depois da aprovação podemos solicitar ao banco uma <b>taxa especial</b> para melhorar a sua parcela.</span>
+      </div>
+
+      <div className="fin-sim-progress">
+        <div className="fin-sim-bar"><span style={{ width: `${progress}%` }} /></div>
+        <span>{done ? 'Ficha completa! Nossa equipe já vai levar sua proposta aos bancos.' : remaining <= 1 ? 'Última etapa para receber a proposta real dos bancos.' : `Faltam ${remaining} etapas para receber a proposta real dos bancos.`}</span>
+      </div>
+
+      <button type="button" className="fin-sim-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+        Como chegamos nesse valor <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      {open && (
+        <dl className="fin-sim-detail">
+          <div><dt>Valor do veículo</dt><dd>{brl(current.vehicleValue)}</dd></div>
+          <div><dt>Entrada</dt><dd>− {brl(current.downPayment)}</dd></div>
+          <div><dt>Seguro prestamista (7%)</dt><dd>{brl(current.prestamista)}</dd></div>
+          <div><dt>Tarifas (cadastro, registro e avaliação)</dt><dd>{brl(current.fees)}</dd></div>
+          <div><dt>IOF estimado</dt><dd>{brl(current.iof)}</dd></div>
+          <div className="tot"><dt>Valor financiado</dt><dd>{brl(current.financed)}</dd></div>
+          <div><dt>Taxa de referência</dt><dd>{pct(current.rate)}</dd></div>
+        </dl>
+      )}
+
+      <div className="fin-sim-warn">
+        <Info size={16} aria-hidden="true" />
+        <p><b>É apenas uma simulação, para você ter ideia da parcela.</b> A taxa varia entre os bancos e conforme o seu CPF, a entrada e a quantidade de parcelas, então os valores podem mudar — para mais ou para menos — depois da análise e aprovação.</p>
+      </div>
+      <p className="fin-sim-safe"><ShieldCheck size={14} aria-hidden="true" />Simular não tem custo nem compromisso.</p>
+    </aside>
   )
 }
 
