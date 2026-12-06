@@ -5,10 +5,11 @@
 //   • Dados que cada banco exige (além do conjunto comum) — enquanto o banco
 //     não tem integração oficial, a loja informa o que o banco pede.
 //   • Privacidade (LGPD): base legal, versão do aviso e retenção de documentos.
-//   • Simulação do site: estimativa com taxa de referência (nunca aprovação).
+//   • Simulação do site: mudou para Configurações › F&I › Taxas e simulação.
 // Seções recolhidas; só abre o que for mexer.
 // =============================================================================
 
+import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronDown, ChevronRight, Save } from 'lucide-react'
 import { FieldLabel } from '@/components/ui/field'
@@ -17,7 +18,6 @@ import { Alert, api, btnPrimary, inputClass, PageHeader } from '@/components/fi/
 
 interface Bank { id: string; name: string; active: boolean }
 interface Lgpd { legalBasis: string; privacyVersion: string; privacyUrl?: string; documentRetentionDays: number }
-interface SiteSim { enabled: boolean; referenceRate: number | null; installmentsList: number[]; minDownPaymentPct: number }
 
 const LEGAL: { value: string; label: string }[] = [
   { value: 'PROCEDIMENTOS_PRELIMINARES_CONTRATO', label: 'Pedido do cliente para contratar o financiamento' },
@@ -46,20 +46,18 @@ export default function FiRulesPage() {
   const [req, setReq] = useState<Record<string, string[]>>({})
   const [bank, setBank] = useState<string>('')
   const [lgpd, setLgpd] = useState<Lgpd | null>(null)
-  const [sim, setSim] = useState<SiteSim | null>(null)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
-    const [b, r, l, s] = await Promise.all([
+    const [b, r, l] = await Promise.all([
       api<Bank[]>('/api/financing/banks?active=true'),
       api<Record<string, string[]>>('/api/settings/financing/settings/bank_required_fields'),
       api<Lgpd>('/api/settings/financing/settings/lgpd'),
-      api<SiteSim>('/api/settings/financing/settings/site_simulation'),
     ])
-    setBanks(b.data ?? []); setReq(r.data ?? {}); setLgpd(l.data); setSim(s.data)
+    setBanks(b.data ?? []); setReq(r.data ?? {}); setLgpd(l.data)
     setBank((cur) => cur || b.data?.[0]?.id || '')
-    const err = [b, r, l, s].find((x) => !x.ok)
+    const err = [b, r, l].find((x) => !x.ok)
     if (err) setMsg({ ok: false, text: err.error ?? 'Não foi possível carregar.' })
   }, [])
   useEffect(() => { const t = setTimeout(() => void load(), 0); return () => clearTimeout(t) }, [load])
@@ -113,19 +111,7 @@ export default function FiRulesPage() {
         )}
       </Block>
 
-      <Block title="Simulação no site" open={open === 'site'} onToggle={() => setOpen(open === 'site' ? null : 'site')}>
-        {sim && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="flex items-center gap-2 text-sm text-gray-700 sm:col-span-2"><input type="checkbox" className="h-4 w-4 rounded border-gray-300" checked={sim.enabled} onChange={(e) => setSim({ ...sim, enabled: e.target.checked })} />Mostrar parcela estimada ao cliente</label>
-            <div><FieldLabel helpText="Taxa usada só para a estimativa do site. O cliente vê que é estimativa e que a aprovação é do banco.">Taxa de referência (% ao mês)</FieldLabel><input className={inputClass} inputMode="decimal" value={sim.referenceRate ?? ''} onChange={(e) => setSim({ ...sim, referenceRate: e.target.value === '' ? null : Number(e.target.value.replace(',', '.')) })} /></div>
-            <div><FieldLabel>Entrada mínima (%)</FieldLabel><input type="number" min={0} max={90} className={inputClass} value={sim.minDownPaymentPct} onChange={(e) => setSim({ ...sim, minDownPaymentPct: Number(e.target.value) })} /></div>
-            <div className="sm:col-span-2"><FieldLabel>Prazos oferecidos</FieldLabel>
-              <div className="flex flex-wrap gap-2">{[12, 18, 24, 36, 48, 60, 72].map((n) => { const on = sim.installmentsList.includes(n); return <button key={n} type="button" aria-pressed={on} onClick={() => setSim({ ...sim, installmentsList: on ? sim.installmentsList.filter((x) => x !== n) : [...sim.installmentsList, n].sort((a, b) => a - b) })} className={`rounded-full border px-3 py-1 text-xs ${on ? 'border-brand-500 bg-brand-50 font-medium text-brand-800' : 'border-gray-200 text-gray-600'}`}>{n}x</button> })}</div>
-            </div>
-            <div className="flex justify-end sm:col-span-2"><button className={btnPrimary} disabled={saving || (sim.enabled && !sim.referenceRate)} onClick={() => save('site_simulation', sim)}><Save size={15} />Salvar</button></div>
-          </div>
-        )}
-      </Block>
+      <p className="text-sm text-gray-500">A simulação do site agora fica em <Link href="/configuracoes/fi/taxas" className="font-medium text-brand-700 hover:underline">Taxas e simulação</Link>.</p>
     </div>
   )
 }

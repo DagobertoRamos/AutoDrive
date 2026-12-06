@@ -156,6 +156,7 @@ export const SYSTEM_MODULES: SystemModule[] = [
       { key: 'financing', label: 'F&I — financiamento' },
       { key: 'financing.manage', label: 'Criar/editar proponentes, bancos e fichas' },
       { key: 'financing.config', label: 'Configurar F&I da loja' },
+      { key: 'financing.rates', label: 'Configurar taxas e simulação', level: 2, sensitive: true },
     ] },
   ] },
   { id: 'goals', label: 'Metas', root: 'goals', description: 'Metas da equipe.', parts: [

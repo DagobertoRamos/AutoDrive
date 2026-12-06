@@ -321,16 +321,20 @@
 .autodrive-site .fin-how span { color: var(--muted); font-size: .86rem; line-height: 1.45; }
 .autodrive-site .fin-aside-safe { margin: 0; color: var(--muted); font-size: .8rem; }
 
-/* Etapas 2–5: simulação à esquerda, ficha à direita, "Como funciona" em faixa abaixo. */
-.autodrive-site .fin-layout-sim { grid-template-columns: minmax(280px, .62fr) minmax(0, 1.38fr); grid-template-areas: "sim card" "how how"; }
+/* Etapas 2–5: simulação à esquerda, ficha à direita. */
+.autodrive-site .fin-layout-sim { grid-template-columns: minmax(280px, .62fr) minmax(0, 1.38fr); grid-template-areas: "sim card"; }
+.autodrive-site .fin-layout-solo { grid-template-columns: minmax(0, 1fr); }
+
+/* Topo da página: título + "Como funciona" em 4 passos. */
+.autodrive-site .fin-hero-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 32px; }
+.autodrive-site .fin-hero-head h1 { margin-bottom: 8px; }
+.autodrive-site .page-hero .fin-hero-sub { max-width: 640px; }
+.autodrive-site .fin-how-hero { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 26px; }
+.autodrive-site .fin-how-hero li { align-content: start; padding: 16px 16px 16px 60px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+.autodrive-site .fin-how-hero li::before { left: 16px; top: 16px; }
+.autodrive-site .page-hero .fin-hero-note { margin-top: 14px; font-size: .8rem; }
 .autodrive-site .fin-layout-sim > .fin-sim-col { grid-area: sim; align-self: stretch; min-width: 0; }
 .autodrive-site .fin-layout-sim > .vlead-card { grid-area: card; }
-.autodrive-site .fin-layout-sim > .fin-how-strip { grid-area: how; }
-.autodrive-site .fin-how-strip { position: static; padding: 22px 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
-.autodrive-site .fin-how-strip .fin-how { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
-.autodrive-site .fin-how-foot { display: grid; gap: 10px; }
-.autodrive-site .fin-how-strip .fin-how-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
-.autodrive-site .fin-how-strip .acp-aside-btn { width: auto; }
 
 .autodrive-site .fin-sim { position: sticky; top: 96px; display: grid; gap: 14px; padding: 20px; border: 1px solid color-mix(in srgb, var(--brand) 25%, var(--line)); border-radius: 14px; background: #fff; box-shadow: 0 10px 30px rgba(15, 30, 45, .08); }
 .autodrive-site .fin-sim-empty { margin: 0; color: var(--muted); }
@@ -370,6 +374,8 @@
 .autodrive-site .fin-sim-warn svg { flex: 0 0 auto; margin-top: 2px; }
 .autodrive-site .fin-sim-warn p { margin: 0; font-size: .76rem; line-height: 1.5; }
 .autodrive-site .fin-sim-warn b { color: var(--ink); }
+.autodrive-site .fin-layout-sim.no-sim { grid-template-columns: minmax(0, 1fr); grid-template-areas: "card"; }
+.autodrive-site .fin-sim-issue { margin: 0; padding: 9px 12px; border-radius: 10px; background: #fff4e5; color: #8a4b00; font-size: .8rem; font-weight: 600; }
 .autodrive-site .fin-sim-safe { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: .76rem; }
 .autodrive-site .fin-sim-safe svg { color: var(--brand); }
 
@@ -422,13 +428,13 @@
   .autodrive-site .fin-layout { grid-template-columns: 1fr; gap: 24px; }
   .autodrive-site .fin-layout > .vlead-card { order: -1; }
   .autodrive-site .fin-aside { position: static; }
-  .autodrive-site .fin-layout-sim { grid-template-columns: 1fr; grid-template-areas: "sim" "card" "how"; }
+  .autodrive-site .fin-layout-sim { grid-template-columns: 1fr; grid-template-areas: "sim" "card"; }
   .autodrive-site .fin-layout-sim > .vlead-card { order: 0; }
   .autodrive-site .fin-sim { position: static; }
-  .autodrive-site .fin-how-strip .fin-how { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .autodrive-site .fin-how-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 620px) {
-  .autodrive-site .fin-how-strip .fin-how { grid-template-columns: 1fr; }
+  .autodrive-site .fin-how-hero { grid-template-columns: 1fr; }
   .autodrive-site .fin-sim-terms { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .autodrive-site .fin-sim-value { font-size: 1.6rem; }
   .autodrive-site .fin-flow { padding: 14px 14px 0; }

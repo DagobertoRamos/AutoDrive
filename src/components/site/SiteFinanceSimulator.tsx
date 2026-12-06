@@ -19,19 +19,19 @@ import { Chips, FormCard, Section, onMoney, onPhone } from './SiteFormKit'
 import { maskCPF } from '@/lib/masks'
 import { FinStepper, SiteFichaWizard } from './SiteFichaWizard'
 import { SiteDateInput } from './SiteDateInput'
-import { SIM_TERMS, simulate, type SimBreakdown } from '@/lib/site/finance-sim'
+import { availableTerms, DEFAULT_RATE_TABLE, simulateWith, vehicleAge, type RateTable, type SimResult } from '@/lib/finance/fi/rate-table-core'
 
 /** Financiamento só para maiores de 18: último nascimento aceito. */
 const adultMax = () => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 export interface SiteSimResult { status: string; headline: string; detail: string; pending: number; quotes: { bank: string; installments: number; installmentValue: number; rateMonthly: number | null }[] }
-export interface SimVehicle { id: string; label: string; price: number | null; /** Marca, modelo, versão e ano — para a busca. */ search?: string }
+export interface SimVehicle { id: string; label: string; price: number | null; /** Marca, modelo, versão e ano — para a busca. */ search?: string; /** Ano do modelo — política de idade da tabela de taxas. */ modelYear?: number | null }
 
 const toNumber = (s: string) => Number(s.replace(/[^\d,]/g, '').replace(',', '.')) || 0
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const fmtInput = (n: number | null) => (n ? n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '')
-const TERMS = SIM_TERMS.map((n) => `${n}x`)
 const brl0 = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+const pctYear = (r: number | null) => (r == null ? '' : `${(r * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% a.a.`)
 const pct = (r: number) => `${(r * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })}% a.m.`
 /** Etapas da ficha (stepper): Veículo, Seus dados, Pessoais, Endereço, Renda. */
 const TOTAL_STEPS = 5
@@ -42,7 +42,7 @@ function utm() {
   return { pageUrl: window.location.href.slice(0, 400), utmSource: q.get('utm_source') ?? undefined, utmMedium: q.get('utm_medium') ?? undefined, utmCampaign: q.get('utm_campaign') ?? undefined, referrer: document.referrer || undefined }
 }
 
-export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, privacyHref, whatsappHref, trackHref }: { simulateUrl: string; vehicles: SimVehicle[]; preselected?: string; privacyHref: string; whatsappHref?: string; trackHref: string }) {
+export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, privacyHref, whatsappHref, rates = DEFAULT_RATE_TABLE }: { simulateUrl: string; vehicles: SimVehicle[]; preselected?: string; privacyHref: string; whatsappHref?: string; rates?: RateTable }) {
   const initial = vehicles.find((v) => v.id === preselected || v.label === preselected) ?? null
   const [vehicleId, setVehicleId] = useState(initial?.id ?? '')
   const [value, setValue] = useState(fmtInput(initial?.price ?? null))
@@ -55,8 +55,12 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
   const [fichaOk, setFichaOk] = useState(false)
   const [fichaStep, setFichaStep] = useState(0)
   const chosen = vehicles.find((v) => v.id === vehicleId) ?? null
+  const modelYear = chosen?.modelYear ?? null
+  const allowed = useMemo(() => availableTerms(rates, vehicleAge(modelYear)), [rates, modelYear])
+  const offered = allowed.length ? allowed : rates.rates.filter((r) => r.active).map((r) => r.installments).sort((a, b) => a - b)
+  const termN = offered.includes(Number(term.replace('x', ''))) ? Number(term.replace('x', '')) : (offered.includes(48) ? 48 : offered[offered.length - 1] ?? 48)
 
-  const values = useMemo(() => ({ vehicleId: vehicleId || undefined, vehicleValue: toNumber(value), downPayment: toNumber(down), installments: Number(term.replace('x', '')) }), [vehicleId, value, down, term])
+  const values = useMemo(() => ({ vehicleId: vehicleId || undefined, vehicleValue: toNumber(value), downPayment: toNumber(down), installments: termN }), [vehicleId, value, down, termN])
 
   const post = async (body: Record<string, unknown>) => {
     const res = await fetch(simulateUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -93,17 +97,18 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
     const el = layout.current
     if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [step])
-  const sims = useMemo(() => SIM_TERMS.map((n) => simulate(values.vehicleValue, values.downPayment, n)), [values.vehicleValue, values.downPayment])
-  const current = sims.find((x) => x.installments === values.installments) ?? simulate(values.vehicleValue, values.downPayment, values.installments)
+  const sim = (n: number, downPayment = values.downPayment) => simulateWith(rates, { vehicleValue: values.vehicleValue, downPayment, installments: n, modelYear })
+  const sims = allowed.map((n) => sim(n))
+  const current = sims.find((x) => x.installments === values.installments) ?? sim(values.installments)
   const doneSteps = step === 2 ? 1 : 2 + fichaStep
   const withSim = (card: React.ReactNode) => (
-    <div className="fin-layout fin-layout-sim" ref={layout}>
-      <div className="fin-sim-col">
-        <SimPanel vehicle={chosen?.label ?? null} sims={sims} current={current} editable={step === 2} remaining={Math.max(0, TOTAL_STEPS - doneSteps)} done={fichaOk}
+    <div className={`fin-layout fin-layout-sim${rates.site.enabled ? '' : ' no-sim'}`} ref={layout}>
+      {rates.site.enabled && <div className="fin-sim-col">
+        <SimPanel rates={rates} vehicle={chosen?.label ?? null} sims={sims} current={current} outOfPolicy={allowed.length === 0} editable={step === 2} remaining={Math.max(0, TOTAL_STEPS - doneSteps)} done={fichaOk}
+          better={(extra) => sim(current.installments, values.downPayment + extra)}
           onTerm={(n) => setTerm(`${n}x`)} onDown={(v) => setDown(fmtInput(v))} />
-      </div>
+      </div>}
       {card}
-      <HowItWorks trackHref={trackHref} horizontal />
     </div>
   )
 
@@ -162,8 +167,7 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
   }
 
   return (
-    <div className="fin-layout" ref={layout}>
-    <HowItWorks trackHref={trackHref} />
+    <div className="fin-layout fin-layout-solo" ref={layout}>
     <FormCard {...head}>
       <div className="fin-flow"><FinStepper current={0} /></div>
       <form key="valores" className="vlead-form" method="post" onSubmit={goValues}>
@@ -174,33 +178,13 @@ export function SiteFinanceSimulator({ simulateUrl, vehicles, preselected, priva
           <label>Valor do veículo *<input required inputMode="numeric" placeholder="R$ 0,00" value={value} onChange={(e) => { onMoney(e); setValue(e.currentTarget.value) }} /></label>
           <label>Entrada<input inputMode="numeric" placeholder="R$ 0,00" value={down} onChange={(e) => { onMoney(e); setDown(e.currentTarget.value) }} />
             {values.vehicleValue > 0 && <small className="fin-hint">Recomendado: a partir de {brl(Math.ceil(values.vehicleValue * 0.2))} (20%).</small>}</label>
-          <Chips name="installments" label="Prazo" options={TERMS} value={term} onChange={setTerm} />
+          <Chips name="installments" label="Prazo" options={offered.map((n) => `${n}x`)} value={`${termN}x`} onChange={setTerm} />
         </Section>
         <button className="button vlead-submit" disabled={sending}>{sending ? 'Calculando...' : 'Simular parcelas'}</button>
         {error && <p className="form-status error" role="alert">{error}</p>}
       </form>
     </FormCard>
     </div>
-  )
-}
-
-/** "Como funciona": coluna à esquerda na 1ª etapa; faixa horizontal sob a ficha nas demais. */
-function HowItWorks({ trackHref, horizontal }: { trackHref: string; horizontal?: boolean }) {
-  return (
-    <aside className={horizontal ? 'fin-aside fin-how-strip' : 'fin-aside'}>
-      <h2>Como funciona</h2>
-      <ol className="fin-how">
-        <li><b>Escolha o carro</b><span>Do nosso estoque, com entrada e prazo.</span></li>
-        <li><b>Seus dados</b><span>Nome, CPF, nascimento, contato e a autorização de consulta de crédito.</span></li>
-        <li><b>Ficha cadastral</b><span>Documento, endereço, renda e referências: o que os bancos exigem para aprovar.</span></li>
-        <li><b>Análise nos bancos</b><span>Nossa equipe confere e envia. Você recebe o retorno pelo WhatsApp.</span></li>
-      </ol>
-      {!horizontal && <div className="notice"><strong>Crédito responsável</strong><p>Valores estimados não são aprovação. As condições finais dependem da análise dos bancos.</p></div>}
-      <div className="fin-how-foot">
-        <a className="button acp-aside-btn" href={trackHref}>Acompanhe seu financiamento</a>
-        <p className="fin-aside-safe">Dados protegidos pela LGPD e usados só para a sua análise de crédito.</p>
-      </div>
-    </aside>
   )
 }
 
@@ -218,15 +202,30 @@ function downStep(financedBase: number) {
  * destaque, troca de prazo, atalho de entrada maior, quanto falta para a
  * proposta real e a promessa (verdadeira) de pedir taxa especial após aprovar.
  */
-function SimPanel({ vehicle, sims, current, editable, remaining, done, onTerm, onDown }: {
-  vehicle: string | null; sims: SimBreakdown[]; current: SimBreakdown; editable: boolean; remaining: number; done: boolean
-  onTerm: (n: number) => void; onDown: (v: number) => void
+function SimPanel({ rates, vehicle, sims, current, outOfPolicy, editable, remaining, done, better: betterFor, onTerm, onDown }: {
+  rates: RateTable; vehicle: string | null; sims: SimResult[]; current: SimResult; outOfPolicy: boolean; editable: boolean; remaining: number; done: boolean
+  better: (extraDown: number) => SimResult; onTerm: (n: number) => void; onDown: (v: number) => void
 }) {
   const [open, setOpen] = useState(false)
   const stepDown = downStep(current.base)
-  const better = stepDown && current.downPayment + stepDown < current.vehicleValue ? simulate(current.vehicleValue, current.downPayment + stepDown, current.installments) : null
+  const better = rates.site.showDownTip && stepDown && current.downPayment + stepDown < current.vehicleValue ? betterFor(stepDown) : null
   const progress = Math.round(((TOTAL_STEPS - remaining) / TOTAL_STEPS) * 100)
+  const progressBox = (
+    <div className="fin-sim-progress">
+      <div className="fin-sim-bar"><span style={{ width: `${progress}%` }} /></div>
+      <span>{done ? 'Ficha completa! Nossa equipe já vai levar sua proposta aos bancos.' : remaining <= 1 ? 'Última etapa para receber a proposta real dos bancos.' : `Faltam ${remaining} etapas para receber a proposta real dos bancos.`}</span>
+    </div>
+  )
   if (current.base <= 0) return <aside className="fin-sim"><p className="fin-sim-empty">Informe o valor do veículo para ver a simulação.</p></aside>
+  if (outOfPolicy) {
+    return (
+      <aside className="fin-sim" aria-label="Sua simulação">
+        <div className="fin-sim-head"><small>Sua simulação</small>{vehicle && <span className="fin-sim-car">{vehicle}</span>}</div>
+        <div className="fin-sim-main"><span className="fin-sim-label">Condição sob consulta</span><strong className="fin-sim-value" style={{ fontSize: '1.25rem' }}>Analisamos caso a caso</strong><span className="fin-sim-sub">Para este ano de veículo, as condições dependem do banco. Complete a ficha que levamos sua proposta.</span></div>
+        {progressBox}
+      </aside>
+    )
+  }
   return (
     <aside className="fin-sim" aria-label="Sua simulação">
       <div className="fin-sim-head">
@@ -255,15 +254,16 @@ function SimPanel({ vehicle, sims, current, editable, remaining, done, onTerm, o
         </button>
       )}
 
-      <div className="fin-sim-perk">
-        <BadgePercent size={18} aria-hidden="true" />
-        <span><b>Aprovou? A gente negocia por você.</b> Depois da aprovação podemos solicitar ao banco uma <b>taxa especial</b> para melhorar a sua parcela.</span>
-      </div>
+      {current.issues.length > 0 && <p className="fin-sim-issue">{current.issues.join(' ')}</p>}
 
-      <div className="fin-sim-progress">
-        <div className="fin-sim-bar"><span style={{ width: `${progress}%` }} /></div>
-        <span>{done ? 'Ficha completa! Nossa equipe já vai levar sua proposta aos bancos.' : remaining <= 1 ? 'Última etapa para receber a proposta real dos bancos.' : `Faltam ${remaining} etapas para receber a proposta real dos bancos.`}</span>
-      </div>
+      {rates.site.showSpecialRate && (
+        <div className="fin-sim-perk">
+          <BadgePercent size={18} aria-hidden="true" />
+          <span><b>Aprovou? A gente negocia por você.</b> Depois da aprovação podemos solicitar ao banco uma <b>taxa especial</b> para melhorar a sua parcela.</span>
+        </div>
+      )}
+
+      {progressBox}
 
       <button type="button" className="fin-sim-more" aria-expanded={open} onClick={() => setOpen(!open)}>
         Como chegamos nesse valor <ChevronDown size={16} aria-hidden="true" />
@@ -272,17 +272,18 @@ function SimPanel({ vehicle, sims, current, editable, remaining, done, onTerm, o
         <dl className="fin-sim-detail">
           <div><dt>Valor do veículo</dt><dd>{brl(current.vehicleValue)}</dd></div>
           <div><dt>Entrada</dt><dd>− {brl(current.downPayment)}</dd></div>
-          <div><dt>Seguro prestamista (7%)</dt><dd>{brl(current.prestamista)}</dd></div>
-          <div><dt>Tarifas (cadastro, registro e avaliação)</dt><dd>{brl(current.fees)}</dd></div>
-          <div><dt>IOF estimado</dt><dd>{brl(current.iof)}</dd></div>
+          {current.prestamista > 0 && <div><dt>Seguro prestamista ({rates.prestamista.pct.toLocaleString('pt-BR')}%, opcional)</dt><dd>{brl(current.prestamista)}</dd></div>}
+          {current.feeItems.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{brl(f.amount)}</dd></div>)}
+          {current.iof > 0 && <div><dt>IOF estimado</dt><dd>{brl(current.iof)}</dd></div>}
           <div className="tot"><dt>Valor financiado</dt><dd>{brl(current.financed)}</dd></div>
           <div><dt>Taxa de referência</dt><dd>{pct(current.rate)}</dd></div>
+          {current.cetMonthly != null && <div><dt>CET estimado</dt><dd>{pct(current.cetMonthly)} · {pctYear(current.cetYearly)}</dd></div>}
         </dl>
       )}
 
       <div className="fin-sim-warn">
         <Info size={16} aria-hidden="true" />
-        <p><b>É apenas uma simulação, para você ter ideia da parcela.</b> A taxa varia entre os bancos e conforme o seu CPF, a entrada e a quantidade de parcelas, então os valores podem mudar — para mais ou para menos — depois da análise e aprovação.</p>
+        <p><b>É apenas uma simulação, para você ter ideia da parcela.</b> A taxa varia entre os bancos e conforme o seu CPF, a entrada e a quantidade de parcelas, então os valores podem mudar — para mais ou para menos — depois da análise e aprovação.{rates.site.disclaimer ? ` ${rates.site.disclaimer}` : ''}</p>
       </div>
       <p className="fin-sim-safe"><ShieldCheck size={14} aria-hidden="true" />Simular não tem custo nem compromisso.</p>
     </aside>

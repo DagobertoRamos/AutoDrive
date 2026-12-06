@@ -225,6 +225,7 @@ export const NAV_GROUPS: NavItem[] = [
       { label: 'Aguardando pagamento', href: '/financiamento/aguardando-pagamento', icon: Wallet,          module: 'financing' },
       { label: 'Bancos',               href: '/financiamento/bancos',               icon: Landmark,        module: 'financing' },
       { label: 'Produtos',             href: '/configuracoes/fi/produtos',          icon: FileCheck2,      module: 'financing.config' },
+      { label: 'Taxas e simulação',    href: '/configuracoes/fi/taxas',             icon: Calculator,      module: 'financing.rates' },
       { label: 'Relatórios',           href: '/financiamento/relatorios',           icon: BarChart3,       module: 'financing' },
       { label: 'Configurações',        href: '/configuracoes/fi',                   icon: Settings,        module: 'financing.config' },
     ],

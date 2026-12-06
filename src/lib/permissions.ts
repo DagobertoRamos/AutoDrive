@@ -88,6 +88,7 @@ export type Module =
   | 'finance.period'              // fechar/reabrir período — só ADM/MASTER por padrão
   | 'financing'                   // módulo financiamento (FN): proponentes, fichas, simulações
   | 'financing.manage'            // criar/editar proponentes, bancos, fichas
+  | 'financing.rates'             // taxas e simulação do F&I (gerente de F&I, financeiro, ADM)
   | 'financing.config'            // configurar F&I da loja (bancos, credenciais, prioridades, retornos) — ADM/gestão/financeiro
   | 'ai'                          // usar a IA controlada (chat de ajuda, ler/resumir documentos) — loja
   | 'marketing'                             // módulo Marketing (Mesa SDR/pré-vendas + telefonia) — base
@@ -455,6 +456,12 @@ const MODULE_PERMISSIONS: Record<Module, ModulePermission> = {
   'financing.config': {
     roles: ['MASTER', 'ADM', 'GERENTE_GERAL', 'GERENTE_ADMINISTRATIVO', 'FINANCEIRO'],
     actions: ['read', 'create', 'update', 'delete'],
+  },
+  // Taxas e simulação do F&I — quem EDITA decide a capacidade 'configurarTaxas'
+  // (Permissões do F&I) ou a liberação individual do colaborador.
+  'financing.rates': {
+    roles: ['MASTER', 'ADM', 'GERENTE_GERAL', 'GERENTE_ADMINISTRATIVO', 'GERENTE', 'FINANCEIRO'],
+    actions: ['read', 'update'],
   },
   // IA controlada — uso pela loja (chat de ajuda, ler/resumir documentos).
   ai: {

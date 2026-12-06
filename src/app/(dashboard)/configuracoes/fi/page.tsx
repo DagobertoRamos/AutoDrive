@@ -9,14 +9,15 @@
 
 import Link from 'next/link'
 import { useSession } from 'next-auth/react'
-import { Landmark, KeyRound, ListOrdered, Percent, Package, FileCheck2, ShieldCheck, Lock, ClipboardList, MailCheck } from 'lucide-react'
+import { Landmark, KeyRound, ListOrdered, Percent, Package, FileCheck2, ShieldCheck, Lock, ClipboardList, MailCheck, Calculator } from 'lucide-react'
 
 const CONFIG_ROLES = ['MASTER', 'ADM', 'GERENTE_GERAL', 'GERENTE_ADMINISTRATIVO', 'FINANCEIRO']
 
 const AREAS = [
   { href: '/financiamento/bancos', title: 'Bancos', desc: 'Bancos da loja, canal e conexão.', icon: Landmark },
   { href: '/configuracoes/fi/integracoes', title: 'Credenciais', desc: 'Acesso da loja a cada banco.', icon: KeyRound },
-  { href: '/configuracoes/fi/regras', title: 'Exigências e privacidade', desc: 'Dados por banco, LGPD e simulação do site.', icon: ClipboardList },
+  { href: '/configuracoes/fi/taxas', title: 'Taxas e simulação', desc: 'Taxa por prazo, política, prestamista, tarifas e IOF.', icon: Calculator },
+  { href: '/configuracoes/fi/regras', title: 'Exigências e privacidade', desc: 'Dados por banco e LGPD.', icon: ClipboardList },
   { href: '/configuracoes/fi/retornos', title: 'Regras comerciais', desc: 'Retorno por banco e prazo.', icon: Percent },
   { href: '/configuracoes/fi/prioridades', title: 'Prioridade dos bancos', desc: 'Ordem sugerida de envio.', icon: ListOrdered },
   { href: '/configuracoes/fi/produtos', title: 'Produtos F&I', desc: 'Garantia, seguro, proteção, rastreador.', icon: Package },

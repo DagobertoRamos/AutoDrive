@@ -13,7 +13,7 @@ import { FI_ROLES } from './settings'
 export type FiCapability =
   | 'criarFicha' | 'editarFicha' | 'enviarFicha' | 'aprovar' | 'atualizarStatus' | 'verResultado'
   | 'verRetorno' | 'verComissao' | 'alterarRetorno' | 'acessarDocumentos'
-  | 'formalizar' | 'cancelarProposta' | 'verLogsTecnicos' | 'configurarBancos'
+  | 'formalizar' | 'cancelarProposta' | 'verLogsTecnicos' | 'configurarBancos' | 'configurarTaxas'
 
 const ALL = [...FI_ROLES] as string[]
 const MANAGERS = ['ADM', 'GERENTE_GERAL', 'GERENTE_ADMINISTRATIVO', 'GERENTE', 'FINANCEIRO']
@@ -33,6 +33,7 @@ export const FI_CAPABILITIES: { key: FiCapability; label: string; hint: string; 
   { key: 'cancelarProposta', label: 'Cancelar proposta', hint: 'Cancelar a ficha e as propostas abertas.', defaults: [...MANAGERS, 'VENDEDOR_LIDER'] },
   { key: 'verLogsTecnicos', label: 'Ver logs técnicos', hint: 'Ver registros técnicos das integrações (sem dados pessoais).', defaults: ['ADM', 'GERENTE_GERAL'] },
   { key: 'configurarBancos', label: 'Configurar bancos', hint: 'Conectar bancos e cadastrar credenciais da loja.', defaults: ['ADM', 'GERENTE_GERAL', 'GERENTE_ADMINISTRATIVO', 'FINANCEIRO'] },
+  { key: 'configurarTaxas', label: 'Configurar taxas e simulação', hint: 'Tabela de taxas por prazo, ajustes, prestamista, tarifas e IOF usados na simulação (site e sistema).', defaults: ['ADM', 'GERENTE_GERAL', 'GERENTE_ADMINISTRATIVO', 'FINANCEIRO'] },
 ]
 const LEGACY = new Set<FiCapability>(['enviarFicha', 'aprovar', 'alterarRetorno'])
 const DEF = Object.fromEntries(FI_CAPABILITIES.map((c) => [c.key, c])) as Record<FiCapability, (typeof FI_CAPABILITIES)[number]>

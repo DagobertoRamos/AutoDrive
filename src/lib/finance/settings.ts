@@ -41,6 +41,7 @@ export const permissionsSchema = z.object({
   cancelarProposta:  roleList.optional(),
   verLogsTecnicos:   roleList.optional(),
   configurarBancos:  roleList.optional(),
+  configurarTaxas:   roleList.optional(),
 })
 
 // F&I Core — campos extras por banco (bankId → chaves da ficha universal),
