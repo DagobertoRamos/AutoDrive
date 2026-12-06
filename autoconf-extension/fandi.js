@@ -240,12 +240,33 @@
   }
 
   /** Opção de rádio/checkbox pelo texto ao lado (ex.: "Masculino"). */
+  /**
+   * Texto da PRÓPRIA opção (rádio/caixa). Não usa rotuloDe(): ele pega o texto que vem ANTES
+   * do input — para o "Não" isso é o "Sim" da opção anterior (era o bug do "sem CNH").
+   */
+  function textoDaOpcao(r) {
+    if (r.tagName !== 'INPUT' && norm(r.innerText)) return r.innerText
+    if (r.id) { const l = document.querySelector(`label[for="${CSS.escape(r.id)}"]`); if (l && norm(l.innerText)) return l.innerText }
+    const lab = r.closest('label'); if (lab && norm(lab.innerText)) return lab.innerText
+    const aria = r.getAttribute('aria-label'); if (aria) return aria
+    // Sobe enquanto o container tiver só esta opção (ex.: .v-radio, .form-check).
+    let a = r
+    for (let i = 0; i < 4 && a; i++) {
+      a = a.parentElement
+      if (!a || a.querySelectorAll('input[type=radio], input[type=checkbox]').length > 1) break
+      if (norm(a.innerText)) return a.innerText
+    }
+    // Texto logo depois do input (irmão), sem outra opção dentro.
+    const prox = r.nextElementSibling || r.parentElement?.nextElementSibling
+    if (prox && norm(prox.innerText) && !prox.querySelector('input[type=radio], input[type=checkbox]')) return prox.innerText
+    return ''
+  }
   function opcaoPorTexto(texto, tipo, perto) {
     const t = norm(texto)
     const base = perto ? (campoGrupo(perto) || document) : document
     const inputs = [...base.querySelectorAll(`input[type=${tipo}], [role=${tipo}]`)]
-    return inputs.find((i) => norm(rotuloDe(i)) === t || norm(i.value) === t || norm(i.closest('label')?.innerText) === t)
-      || inputs.find((i) => norm(rotuloDe(i)).includes(t) || norm(i.closest('label, div')?.innerText).includes(t))
+    return inputs.find((i) => norm(textoDaOpcao(i)) === t || norm(i.value) === t)
+      || inputs.find((i) => norm(textoDaOpcao(i)).includes(t))
   }
   function campoGrupo(rotulo) {
     const r = norm(rotulo)
@@ -562,7 +583,7 @@
     }
     return [...out]
   }
-  const textoOpcao = (r) => norm(rotuloDe(r) || r.value || r.closest('label')?.innerText || r.parentElement?.nextElementSibling?.innerText || r.parentElement?.parentElement?.innerText)
+  const textoOpcao = (r) => norm(textoDaOpcao(r) || r.value)
   function opcaoDoGrupo(grupo, valor) {
     const v = norm(valor)
     const rs = radiosDoGrupo(grupo)
@@ -571,13 +592,16 @@
   }
   /** O resumo lateral do FANDI mostra "Possui CNH: Sim" — confere por ele também. */
   function resumoDiz(grupo, valor) {
-    const g = norm(grupo), v = norm(valor)
+    const g = norm(grupo).replace(/\?/g, ''), v = norm(valor)
     return [...document.querySelectorAll('div, span, p, li')].some((x) => x.children.length <= 2 && norm(x.innerText) === `${g} ${v}`)
   }
   /** A opção do grupo está marcada? */
   function radioMarcado(grupo, valor) {
     const r = opcaoDoGrupo(grupo, valor)
-    return !!(r && marcado(r))
+    if (!r || !marcado(r)) return false
+    // Nunca dá como certo se a opção contrária (ex.: "Não" na CNH) é a que está marcada.
+    const v = norm(valor), oposto = v === 'sim' ? 'nao' : v === 'nao' ? 'sim' : null
+    return !(oposto && radiosDoGrupo(grupo).some((o) => o !== r && marcado(o) && textoOpcao(o) === oposto))
   }
   /** Clica no texto "Sim"/"Não" visível mais perto da pergunta (último recurso). */
   async function clicarTextoPerto(grupo, valor) {
