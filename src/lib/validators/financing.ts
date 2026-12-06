@@ -231,6 +231,9 @@ export const createSimulationSchema = z.object({
   downPayment:  z.number({ invalid_type_error: 'Entrada inválida.' }).nonnegative().nullish(),
   installments: z.number().int().positive('Informe o número de parcelas.'),
   notes:        optStr,
+  /** Soma seguro prestamista, tarifas e IOF da Tabela de taxas da loja ao valor financiado. */
+  includeCosts: z.boolean().optional(),
+  modelYear:    z.number().int().min(1950).max(2100).nullish(),
   options: z.array(z.object({
     bankId: z.string().cuid('Banco inválido.'),
     rate:   z.number({ invalid_type_error: 'Taxa inválida.' }).nonnegative().max(50).nullish(),

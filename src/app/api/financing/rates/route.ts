@@ -12,6 +12,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse, createSafeAuditLog } from '@/lib/auth-guards'
 import { resolveActingTenant, actingTenantError } from '@/lib/acting-tenant'
 import { assertModuleEnabled } from '@/lib/tenant-modules'
+import { canAccessModule } from '@/lib/permissions'
 import { handlePrismaError } from '@/lib/prisma-errors'
 import { zodErrorResponse } from '@/lib/finance/finance-service'
 import { rateTableSchema, diffSummary } from '@/lib/finance/fi/rate-table-core'
@@ -33,6 +34,12 @@ async function guard(req: Request) {
 export async function GET(req: Request) {
   const g = await guard(req)
   if ('res' in g) return g.res
+  // Simulador interno (Simular): qualquer um do F&I lê só a tabela, sem histórico.
+  if (new URL(req.url).searchParams.get('uso') === 'simulador') {
+    if (!canAccessModule(g.user.role, 'financing')) return forbiddenResponse('Sem acesso ao F&I.')
+    const cur = await loadRateTable(g.tenantId)
+    return NextResponse.json({ success: true, data: { table: cur.table, saved: cur.saved } })
+  }
   if (!g.access.canView) return forbiddenResponse('Sem acesso às taxas do F&I.')
   try {
     const [cur, history] = await Promise.all([loadRateTable(g.tenantId), loadRateHistory(g.tenantId)])

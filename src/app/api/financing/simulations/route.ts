@@ -17,6 +17,8 @@ import { createSimulationSchema } from '@/lib/validators/financing'
 import { zodErrorResponse, num } from '@/lib/finance/finance-service'
 import { financedAmount, computeOption, type ReturnRuleLike } from '@/lib/finance/simulation-service'
 import { assertModuleEnabled } from '@/lib/tenant-modules'
+import { loadRateTable } from '@/lib/finance/fi/rate-table'
+import { simulateWith } from '@/lib/finance/fi/rate-table-core'
 
 export async function GET(req: Request) {
   const user = await getSessionUser()
@@ -76,14 +78,23 @@ export async function POST(req: Request) {
       minInstallments: r.minInstallments, maxInstallments: r.maxInstallments, active: r.active,
     }))
 
-    const financed = financedAmount(d.vehicleValue ?? 0, d.downPayment ?? 0)
+    // Com custos: valor financiado = liberado + prestamista + tarifas + IOF (Tabela de taxas da loja).
+    let financed = financedAmount(d.vehicleValue ?? 0, d.downPayment ?? 0)
+    let costNote: string | null = null
+    if (d.includeCosts && financed > 0) {
+      const { table } = await loadRateTable(tenantId)
+      const c = simulateWith(table, { vehicleValue: d.vehicleValue ?? 0, downPayment: d.downPayment ?? 0, installments: d.installments, modelYear: d.modelYear ?? null })
+      const b = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+      financed = Math.round(c.financed * 100) / 100
+      costNote = `Custos da tabela da loja: prestamista ${b(c.prestamista)}, tarifas ${b(c.fees)}, IOF ${b(c.iof)} (liberado ${b(c.base)}).`
+    }
     const computed = options.map((o) => computeOption(financed, d.installments, { bankId: o.bankId, rate: o.rate ?? null }, rules))
 
     const sim = await prisma.financeSimulation.create({
       data: {
         tenantId, proponentId: d.proponentId ?? null, vehicle: d.vehicle ?? null,
         vehicleValue: d.vehicleValue ?? null, downPayment: d.downPayment ?? null, financedAmount: financed,
-        installments: d.installments, notes: d.notes ?? null, createdById: user.id,
+        installments: d.installments, notes: [d.notes, costNote].filter(Boolean).join(' · ') || null, createdById: user.id,
         options: { create: computed.map((c) => ({ bankId: c.bankId, installments: c.installments, installmentValue: c.installmentValue, rate: c.rate, estimatedReturn: c.estimatedReturn })) },
       },
     })
