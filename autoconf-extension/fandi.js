@@ -269,7 +269,10 @@
   }
   function opcaoPorTexto(texto, tipo, perto) {
     const t = norm(texto)
-    const base = perto ? (campoGrupo(perto) || document) : document
+    // Com pergunta (perto) e sem achá-la, NÃO procura na página toda: o 1º "Não" da página é o da
+    // "Possui CNH" — era assim que o "Parente politicamente exposto: Não" virava CNH = Não (06/12).
+    const base = perto ? campoGrupo(perto) : document
+    if (!base) return null
     const inputs = [...base.querySelectorAll(`input[type=${tipo}], [role=${tipo}]`)]
     return inputs.find((i) => norm(textoDaOpcao(i)) === t || norm(i.value) === t)
       || inputs.find((i) => norm(textoDaOpcao(i)).includes(t))
@@ -562,7 +565,8 @@
 
   async function radio(grupo, valor, nome) {
     if (!valor) return
-    const r = opcaoPorTexto(valor, 'radio', grupo)
+    // Só opções da PRÓPRIA pergunta (nunca o "Sim/Não" de outra, ex.: Possui CNH).
+    const r = opcaoDoGrupo(grupo, valor)
     if (!r) { await rel(`${nome}: opção "${valor}" não encontrada`, false); return }
     const ok = await marcar(r)
     await rel(ok ? `${nome} ✓` : `${nome}: não marcou`, ok)
@@ -979,6 +983,8 @@
               versaoOk = await escolherVersao(versaoSel, v)
             }
           }
+          // Valor/entrada/km/placa/cor só aparecem depois da versão (às vezes 10 s): espera antes de preencher.
+          for (let w = 0; w < 30 && !campo(['Valor do veículo', 'Valor do veiculo']); w++) await sleep(500)
           await preencher(['Valor do veículo', 'Valor do veiculo'], v.valor, 'Valor do veículo', { mascara: true })
           await preencher(['Valor da entrada (R$)', 'Valor da entrada'], v.entrada, 'Valor da entrada', { mascara: true })
           if (v.entradaEnquadrada) await rel(`Entrada enquadrada em 20%: R$ ${v.entrada} (cliente informou ${v.entradaReal ? 'R$ ' + v.entradaReal : 'nada'})`, false)
