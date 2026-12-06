@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bodyCategory, bodyFromStored, colorKey, isAutomatic, matchesQuery, parseBodies, searchHaystack, transmissionMatches } from './search-core'
+import { bodyCategory, bodyFromStored, colorKey, isAutomatic, parseBodies, queryScore, searchDoc, transmissionMatches } from './search-core'
 
 describe('bodyCategory', () => {
   const car = (model: string, version = '', bodyType: string | null = null, brand = '') => bodyCategory({ model, version, bodyType, brand, vehicleType: 'CAR' })
@@ -68,15 +68,54 @@ describe('cor, câmbio e busca', () => {
     expect(transmissionMatches('manual', 'MANUAL')).toBe(true)
     expect(transmissionMatches('AUTOMATICO', 'Automático')).toBe(true)
   })
+  const virtus = searchDoc({ brand: 'Volkswagen', model: 'Virtus', others: ['Highline 1.0 200 TSI', 2022, 'Branco'], body: 'sedan', automatic: true })
+  const tcross = searchDoc({ brand: 'VW - VolksWagen', model: 'T-Cross', others: ['Comfortline 1.0 TSI', 2023, 'Preto'], body: 'suv', automatic: true })
+  const onix = searchDoc({ brand: 'GM - Chevrolet', model: 'Onix', others: ['LT 1.0 Turbo', 2021, 'Prata'], body: 'hatch', automatic: false })
   it('todas as palavras, em qualquer ordem, com sinônimos', () => {
-    const h = searchHaystack(['Volkswagen', 'Virtus', 'Highline', 2022, 'Branco'], 'sedan', true)
-    expect(matchesQuery(h, 'sedan automático 2022')).toBe(true)
-    expect(matchesQuery(h, 'virtus branco')).toBe(true)
-    expect(matchesQuery(h, 'virtus preto')).toBe(false)
-    expect(matchesQuery(h, '')).toBe(true)
+    expect(queryScore(virtus, 'sedan automático 2022')).toBeGreaterThan(0)
+    expect(queryScore(virtus, 'virtus branco')).toBeGreaterThan(0)
+    expect(queryScore(virtus, 'virtus preto')).toBe(0)
+    expect(queryScore(virtus, '')).toBeGreaterThan(0)
+  })
+  it('grafias do modelo e apelidos de marca', () => {
+    for (const q of ['t-cross', 'tcross', 't cross', 'T-CROSS', 'vw tcross', 'volks t-cross']) expect(queryScore(tcross, q), q).toBeGreaterThan(0)
+    expect(queryScore(onix, 'gm onix')).toBeGreaterThan(0)
+    expect(queryScore(onix, 'chevrolet onix 1.0')).toBeGreaterThan(0)
+    expect(queryScore(virtus, 'vw virtus')).toBeGreaterThan(0)
+  })
+  it('não casa por letra ou pedaço solto', () => {
+    expect(queryScore(virtus, 'cross')).toBe(0)
+    expect(queryScore(onix, 't')).toBe(0)
+    expect(queryScore(virtus, 'suv')).toBe(0)
+    expect(queryScore(onix, '2022')).toBe(0)
+  })
+  it('tolera um erro de digitação', () => {
+    expect(queryScore(virtus, 'virtos')).toBeGreaterThan(0)
+  })
+  it('modelo exato pontua mais que versão', () => {
+    const polo = searchDoc({ brand: 'Volkswagen', model: 'Polo', others: ['Track'], body: 'hatch', automatic: false })
+    const virtusPolo = searchDoc({ brand: 'Volkswagen', model: 'Virtus', others: ['Polo Sedan'], body: 'sedan', automatic: false })
+    expect(queryScore(polo, 'polo')).toBeGreaterThan(queryScore(virtusPolo, 'polo'))
   })
   it('lista de carrocerias da URL', () => {
     expect(parseBodies('suv,sedan,xx')).toEqual(['suv', 'sedan'])
     expect(parseBodies(['suv', 'hatch'])).toEqual(['suv', 'hatch'])
+  })
+})
+
+describe('busca sem falso acerto', () => {
+  it('"s10" não casa com "TSI 1.0"; "hb20" casa com "HB 20"', () => {
+    const tcross = searchDoc({ brand: 'Volkswagen', model: 'T-Cross', others: ['1.0 200 TSI Total Flex'], body: 'suv', automatic: true })
+    expect(queryScore(tcross, 's10')).toBe(0)
+    const hb = searchDoc({ brand: 'Hyundai', model: 'HB 20', others: ['1.0 Sense'], body: 'hatch', automatic: false })
+    expect(queryScore(hb, 'hb20')).toBeGreaterThan(0)
+  })
+})
+
+describe('erro de digitação só no modelo', () => {
+  it('"mobi" não casa com Mogi das Cruzes', () => {
+    const polo = searchDoc({ brand: 'Volkswagen', model: 'Polo', others: ['1.0 TSI', 'Mogi das Cruzes', 'SP'], body: 'hatch', automatic: false })
+    expect(queryScore(polo, 'mobi')).toBe(0)
+    expect(queryScore(polo, 'mogi')).toBeGreaterThan(0)
   })
 })

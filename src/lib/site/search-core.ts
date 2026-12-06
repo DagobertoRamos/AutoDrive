@@ -9,19 +9,19 @@
 export interface BodyDef { slug: string; label: string; moto?: boolean; aliases: string[] }
 
 export const BODY_TYPES: BodyDef[] = [
-  { slug: 'suv', label: 'SUV', aliases: ['suv', 'utilitario esportivo', 'crossover', 'jipe'] },
+  { slug: 'suv', label: 'SUV', aliases: ['suv'] },
   { slug: 'hatch', label: 'Hatch', aliases: ['hatch', 'hatchback'] },
   { slug: 'sedan', label: 'Sedã', aliases: ['seda', 'sedan'] },
-  { slug: 'picape', label: 'Picape', aliases: ['picape', 'pickup', 'pick up', 'caminhonete'] },
-  { slug: 'utilitario', label: 'Van/Utilitário', aliases: ['utilitario', 'van', 'furgao', 'carga'] },
-  { slug: 'minivan', label: 'Minivan', aliases: ['minivan', 'monovolume'] },
-  { slug: 'perua', label: 'Perua/SW', aliases: ['perua', 'wagon', 'sw', 'station'] },
-  { slug: 'cupe', label: 'Cupê/Conversível', aliases: ['cupe', 'coupe', 'conversivel', 'cabrio', 'esportivo'] },
+  { slug: 'picape', label: 'Picape', aliases: ['picape', 'pickup', 'caminhonete'] },
+  { slug: 'utilitario', label: 'Van/Utilitário', aliases: ['utilitario', 'van', 'furgao'] },
+  { slug: 'minivan', label: 'Minivan', aliases: ['minivan'] },
+  { slug: 'perua', label: 'Perua/SW', aliases: ['perua', 'wagon'] },
+  { slug: 'cupe', label: 'Cupê/Conversível', aliases: ['cupe', 'coupe', 'conversivel'] },
   { slug: 'scooter', label: 'Scooter', moto: true, aliases: ['scooter'] },
-  { slug: 'street', label: 'Street', moto: true, aliases: ['street', 'naked'] },
-  { slug: 'trail', label: 'Trail', moto: true, aliases: ['trail', 'big trail', 'off road'] },
+  { slug: 'street', label: 'Street', moto: true, aliases: ['street'] },
+  { slug: 'trail', label: 'Trail', moto: true, aliases: ['trail'] },
   { slug: 'custom', label: 'Custom', moto: true, aliases: ['custom'] },
-  { slug: 'esportiva', label: 'Esportiva', moto: true, aliases: ['esportiva', 'sport'] },
+  { slug: 'esportiva', label: 'Esportiva', moto: true, aliases: ['esportiva'] },
 ]
 
 const BODY_BY_SLUG = new Map(BODY_TYPES.map((b) => [b.slug, b]))
@@ -147,19 +147,89 @@ export function transmissionMatches(filter: string, raw: string | null | undefin
 }
 
 // ── Texto livre ──────────────────────────────────────────────────────────────
+// Busca por palavras, não por pedaço de texto: "t" ou "1" soltos não podem
+// casar com qualquer carro. Hífen/ponto juntam ("T-Cross" = "tcross", "1.0" = "10").
+
+/** Normaliza p/ busca: sem acento, minúsculo, junta hífen/ponto/barra, resto vira espaço. */
+export const searchNorm = (s: string | null | undefined) =>
+  String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-./']+/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+
+// Apelidos de marca que o cliente digita ("vw polo", "gm onix").
+const BRAND_SYNONYMS: [RegExp, string][] = [
+  [/volks|\bvw\b/, 'vw volks volkswagen'], [/chevrolet|\bgm\b/, 'gm chevrolet chevy'], [/mercedes|benz/, 'mercedes benz mb'],
+  [/land ?rover/, 'landrover land rover'], [/chery/, 'chery caoa'], [/citroen/, 'citroen'], [/mitsubishi/, 'mitsubishi mitsu'],
+  [/\bram\b|dodge/, 'ram dodge'], [/harley/, 'harley davidson'], [/byd/, 'byd'], [/\bgwm\b|great wall|haval/, 'gwm haval'],
+]
+
+export interface SearchDoc { primary: Set<string>; words: string[]; joined: string[] }
+
 /**
- * Texto onde a busca procura: marca, modelo, versão, ano, cor, câmbio,
- * combustível, carroceria (com sinônimos: "sedan", "suv", "automatico"...) e cidade.
+ * Documento de busca do carro. primary = marca + modelo (valem mais na ordem);
+ * words = tudo (versão, ano, cor, câmbio, combustível, carroceria, cidade).
  */
-export function searchHaystack(parts: (string | number | null | undefined)[], body: string | null, automatic: boolean): string {
-  const extra = [...(body ? BODY_BY_SLUG.get(body)?.aliases ?? [] : []), automatic ? 'automatico automatica' : '']
-  return ` ${norm([...parts.map((p) => (p == null ? '' : String(p))), ...extra].join(' '))} `
+export function searchDoc(v: { brand: string; model: string; others: (string | number | null | undefined)[]; body: string | null; automatic: boolean }): SearchDoc {
+  const brand = searchNorm(v.brand)
+  const syn = BRAND_SYNONYMS.filter(([re]) => re.test(brand)).map(([, w]) => w).join(' ')
+  const primaryText = `${brand} ${syn} ${searchNorm(v.model)}`
+  const extra = [...(v.body ? BODY_BY_SLUG.get(v.body)?.aliases ?? [] : []), v.automatic ? 'automatico automatica' : '']
+  const allText = `${primaryText} ${v.others.map((o) => searchNorm(o == null ? '' : String(o))).join(' ')} ${extra.join(' ')}`
+  const seq = allText.split(' ').filter(Boolean)
+  const words = [...new Set(seq)]
+  // Só 2–3 palavras vizinhas coladas ("hb 20" → "hb20"); colar o texto todo criava
+  // falsos acertos ("TSI 1.0" → "tsi10" contém "s10").
+  const joined = [...new Set(seq.flatMap((w, i) => [seq.slice(i, i + 2), seq.slice(i, i + 3)].filter((g) => g.length > 1).map((g) => g.join(''))))]
+  return { primary: new Set(primaryText.split(' ').filter(Boolean)), words, joined }
 }
 
-/** Todas as palavras digitadas precisam aparecer (em qualquer ordem): "suv automatico 2022". */
-export function matchesQuery(haystack: string, q: string | null | undefined): boolean {
-  const tokens = norm(q).split(' ').filter(Boolean)
-  return tokens.every((t) => haystack.includes(t))
+/** Distância de edição ≤ 1 (uma letra trocada, sobrando ou faltando): "corola" ~ "corolla". */
+function oneEdit(a: string, b: string): boolean {
+  if (a === b) return true
+  if (Math.abs(a.length - b.length) > 1) return false
+  let i = 0, j = 0, diff = 0
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue }
+    if (++diff > 1) return false
+    if (a.length > b.length) i++
+    else if (b.length > a.length) j++
+    else { i++; j++ }
+  }
+  return diff + (a.length - i) + (b.length - j) <= 1
+}
+
+function tokenScore(doc: SearchDoc, t: string): number {
+  const num = /^\d+$/.test(t)
+  let best = 0
+  for (const w of doc.words) {
+    const p = doc.primary.has(w)
+    let sc = 0
+    if (w === t) sc = p ? 10 : 6
+    else if (t.length > 1 && w.startsWith(t)) sc = p ? 7 : 4
+    // Pedaço de palavra e erro de digitação só na marca/modelo: na cidade/versão
+    // davam falso acerto ("mobi" ~ "Mogi das Cruzes").
+    else if (p && !num && t.length >= 3 && w.includes(t)) sc = 4
+    else if (p && !num && t.length >= 4 && !/\d/.test(w) && oneEdit(w, t)) sc = 3
+    if (sc > best) best = sc
+    if (best === 10) break
+  }
+  return best
+}
+
+/**
+ * Pontuação da busca (0 = não serve). Todas as palavras precisam casar.
+ * Se não casar palavra a palavra, tenta palavras vizinhas coladas ("hb 20" = "hb20", "t cross" = "tcross").
+ */
+export function queryScore(doc: SearchDoc, q: string | null | undefined): number {
+  const tokens = searchNorm(q).split(' ').filter(Boolean)
+  if (!tokens.length) return 1
+  let total = 0
+  for (const t of tokens) {
+    const sc = tokenScore(doc, t)
+    if (!sc) { total = 0; break }
+    total += sc
+  }
+  if (total) return total
+  const compact = tokens.join('')
+  return compact.length >= 3 && doc.joined.some((j) => j.startsWith(compact)) ? 5 : 0
 }
 
 /** Lista de carrocerias da URL ("suv,sedan" ou repetido) só com slugs válidos. */

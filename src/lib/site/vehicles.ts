@@ -13,7 +13,7 @@ import { brandLandings, type BrandLanding } from './seo-core'
 import { brandCounts, brandVariants, type BrandCount } from './brands-core'
 import { effectivePrice, fuelLabel, siteVehicleState, transmissionLabel, SITE_VISIBLE_STOCK, vehicleIdFromSlug, vehicleSlug, vehicleTitle, type SiteVehicleState } from './listing-core'
 import { realPhotoUrls } from '@/lib/vehicle-placeholder'
-import { BODY_TYPES, bodyCategory, colorKey, isAutomatic, matchesQuery, searchHaystack, transmissionMatches } from './search-core'
+import { BODY_TYPES, bodyCategory, colorKey, isAutomatic, queryScore, searchDoc, transmissionMatches, type SearchDoc } from './search-core'
 
 export const SITE_PAGE_SIZE = 24
 
@@ -118,14 +118,17 @@ const SITE_REFRESH_S = 6 * 60 * 60
 interface CatalogEntry { v: SiteVehicle; createdAt: number; rawBrand: string | null }
 
 // Texto da busca livre de cada carro (calculado 1x por carro e reaproveitado).
-const hayCache = new WeakMap<SiteVehicle, string>()
-function haystack(v: SiteVehicle): string {
-  let h = hayCache.get(v)
-  if (h == null) {
-    h = searchHaystack([v.brand, v.model, v.version, v.title, v.modelYear, v.year, colorKey(v.color), fuelLabel(v.fuel), transmissionLabel(v.transmission), v.city, v.uf], v.body, isAutomatic(v.transmission))
-    hayCache.set(v, h)
+const docCache = new WeakMap<SiteVehicle, SearchDoc>()
+function doc(v: SiteVehicle): SearchDoc {
+  let d = docCache.get(v)
+  if (!d) {
+    d = searchDoc({
+      brand: v.brand, model: v.model, body: v.body, automatic: isAutomatic(v.transmission),
+      others: [v.version, v.title, v.modelYear, v.year, colorKey(v.color), fuelLabel(v.fuel), transmissionLabel(v.transmission), v.city, v.uf],
+    })
+    docCache.set(v, d)
   }
-  return h
+  return d
 }
 
 const siteVehiclesTag = (tenantId: string) => `site-vehicles:${tenantId}`
@@ -162,7 +165,6 @@ const eqi = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 function matches(e: CatalogEntry, f: SiteFilters, brandIn: string[] | null, skipBody = false): boolean {
   const v = e.v
-  if (f.q?.trim() && !matchesQuery(haystack(v), f.q)) return false
   if (!skipBody && f.body?.length && !(v.body && f.body.includes(v.body))) return false
   if (f.color && colorKey(v.color) !== f.color) return false
   if (f.kmMax && !(v.km != null && v.km <= f.kmMax)) return false
@@ -203,10 +205,20 @@ export async function listSiteVehicles(tenantId: string, f: SiteFilters = {}): P
   // Faixa de preço sobre o preço exibido (promoção vigente), não o de venda.
   const inPrice = (v: SiteVehicle) => (!f.priceMin || (v.price != null && v.price >= f.priceMin)) && (!f.priceMax || (v.price != null && v.price <= f.priceMax))
   // Sem o filtro de carroceria: dá a contagem de cada carroceria com os demais filtros (atalhos "SUV (120)").
-  const base = entries.filter((e) => e.v.state !== 'HIDDEN' && inPrice(e.v) && matches(e, f, brandIn, true))
+  // Busca digitada: pontua cada carro (marca/modelo valem mais) e, na ordem padrão, os mais parecidos vêm primeiro.
+  const q = f.q?.trim()
+  const score = new Map<string, number>()
+  const byQuery = (e: CatalogEntry) => { if (!q) return true; const sc = queryScore(doc(e.v), q); if (sc) score.set(e.v.id, sc); return sc > 0 }
+  const base = entries.filter((e) => e.v.state !== 'HIDDEN' && inPrice(e.v) && matches(e, f, brandIn, true) && byQuery(e))
   const rows = f.body?.length ? base.filter((e) => e.v.body && f.body!.includes(e.v.body)) : base
   const created = new Map(rows.map((e) => [e.v.id, e.createdAt]))
-  const all = sortRows(rows.map((e) => e.v), f.sort, created)
+  let all = sortRows(rows.map((e) => e.v), f.sort, created)
+  if (q && (!f.sort || f.sort === 'recent')) {
+    // Só os mais relevantes na frente: um "polo" exato vem antes de quem só tem "polo" na versão.
+    const top = Math.max(0, ...score.values())
+    const rel = (v: SiteVehicle) => ((score.get(v.id) ?? 0) >= top * 0.8 ? 0 : 1)
+    all = all.map((v, i) => [v, i] as const).sort((a, b) => rel(a[0]) - rel(b[0]) || a[1] - b[1]).map(([v]) => v)
+  }
   const page = Math.max(1, f.page ?? 1)
   return { items: all.slice((page - 1) * SITE_PAGE_SIZE, page * SITE_PAGE_SIZE), total: all.length, bodies: countBodies(base.map((e) => e.v)) }
 }
