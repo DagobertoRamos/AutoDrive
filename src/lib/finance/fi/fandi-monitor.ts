@@ -300,9 +300,11 @@ export async function aplicarAcompanhamento(tenantId: string, resultados: FandiR
 
     const f = res.ficha
     const anterior = monitorOf(sub.terms)
-    const coligadas = (f.coligadas ?? []).slice(0, MAX_COLIGADAS)
-    const resumo = resumirFandi(f.lider, coligadas)
     const detalhe = f.detalhe !== false
+    // Leitura rápida (só a linha do monitor): os bancos são os da última leitura completa. Sem isso o
+    // status/texto era calculado só com a linha líder e alternava a cada ciclo (aviso de "cancelada" repetido).
+    const coligadas = (detalhe ? (f.coligadas ?? []) : (anterior.coligadas ?? []).filter((c) => c.id !== f.lider.id)).slice(0, MAX_COLIGADAS)
+    const resumo = resumirFandi(f.lider, coligadas)
 
     // ── "Não foi possível enviar", mas a ficha está no FANDI ────────────────────
     if (eraFalha) {
