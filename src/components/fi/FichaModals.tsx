@@ -126,9 +126,9 @@ const RESP_OPTIONS = [
   { value: 'RECUSADA', label: 'Recusada' }, { value: 'EXPIRADA', label: 'Expirada' }, { value: 'CANCELADA', label: 'Cancelada' },
 ]
 
-export function RespondModal({ view, attemptId, onClose, onDone, canSeeReturn }: { view: View; attemptId: string; onClose: () => void; onDone: () => void; canSeeReturn: boolean }) {
+export function RespondModal({ view, attemptId, onClose, onDone, canSeeReturn, manual = false }: { view: View; attemptId: string; onClose: () => void; onDone: () => void; canSeeReturn: boolean; manual?: boolean }) {
   const bank = view.banks.find((b) => b.current.id === attemptId)
-  const [status, setStatus] = useState('APROVADA')
+  const [status, setStatus] = useState(manual ? 'EM_ANALISE' : 'APROVADA')
   const [f, setF] = useState<{ approvedAmount: number | null; downPayment: number | null; installments: number; installmentValue: number | null; rateMonthly: string; cetMonthly: string; cetYearly: string; tacValue: number | null; totalAmount: number | null; expiresAt: string; reason: string; externalId: string; docs: string; returnPercent: string }>({
     approvedAmount: view.terms.amount, downPayment: view.terms.downPayment, installments: view.terms.installments ?? 48, installmentValue: null,
     rateMonthly: '', cetMonthly: '', cetYearly: '', tacValue: null, totalAmount: null, expiresAt: '', reason: '', externalId: '', docs: '', returnPercent: '',
@@ -143,7 +143,9 @@ export function RespondModal({ view, attemptId, onClose, onDone, canSeeReturn }:
     if (status === 'PENDENTE' && !f.docs.trim()) { setError('Informe o que o banco pediu.'); return }
     setBusy(true); setError(null)
     const body = {
-      action: 'RESPOSTA', status, reason: f.reason.trim() || null, externalId: f.externalId.trim() || null,
+      action: 'RESPOSTA', status,
+      reason: f.reason.trim() || (manual ? `Ficha enviada manualmente para análise no ${bank?.bankName ?? 'banco'}.` : null),
+      externalId: f.externalId.trim() || null,
       offer: withOffer ? { approvedAmount: f.approvedAmount, downPayment: f.downPayment, installments: f.installments, installmentValue: f.installmentValue, rateMonthly: num(f.rateMonthly), cetMonthly: num(f.cetMonthly), cetYearly: num(f.cetYearly), tacValue: f.tacValue, totalAmount: f.totalAmount, expiresAt: f.expiresAt || null } : null,
       pendingItems: status === 'PENDENTE' ? f.docs.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean).slice(0, 15).map((label) => ({ key: label.toUpperCase().replace(/\W+/g, '_').slice(0, 60), label, kind: 'DOCUMENTO' })) : undefined,
       ...(canSeeReturn && f.returnPercent.trim() ? { returnPercent: num(f.returnPercent) } : {}),
@@ -155,8 +157,9 @@ export function RespondModal({ view, attemptId, onClose, onDone, canSeeReturn }:
   }
 
   return (
-    <Modal title={`Resposta do ${bank?.bankName ?? 'banco'}`} onClose={onClose} wide footer={<><button className={btnSecondary} onClick={onClose}>Cancelar</button><button className={btnPrimary} onClick={save} disabled={busy}>{busy ? 'Salvando…' : 'Registrar resposta'}</button></>}>
+    <Modal title={manual ? `Análise manual — ${bank?.bankName ?? 'banco'}` : `Resposta do ${bank?.bankName ?? 'banco'}`} onClose={onClose} wide footer={<><button className={btnSecondary} onClick={onClose}>Cancelar</button><button className={btnPrimary} onClick={save} disabled={busy}>{busy ? 'Salvando…' : manual ? 'Confirmar análise manual' : 'Registrar resposta'}</button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
+        {manual && <p className="rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-900 sm:col-span-2">O envio automático não foi concluído. Se você subiu a ficha direto no portal do banco, confirme aqui: a proposta passa para <strong>Em análise</strong> e você registra a resposta depois. Se o banco já respondeu, escolha a resposta abaixo.</p>}
         <div className="sm:col-span-2"><FieldLabel required>O que o banco respondeu?</FieldLabel>
           <select className={inputClass} value={status} onChange={(e) => setStatus(e.target.value)}>{RESP_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
         </div>
@@ -174,6 +177,7 @@ export function RespondModal({ view, attemptId, onClose, onDone, canSeeReturn }:
           {canSeeReturn && <div><FieldLabel helpTerm="RETORNO_PREVISTO">Retorno (%)</FieldLabel><input className={inputClass} inputMode="decimal" value={f.returnPercent} onChange={(e) => setF({ ...f, returnPercent: e.target.value })} /></div>}
         </>}
         {status === 'PENDENTE' && <div className="sm:col-span-2"><FieldLabel required>Documentos pedidos</FieldLabel><input className={inputClass} placeholder="Ex.: CNH, comprovante de renda" value={f.docs} onChange={(e) => setF({ ...f, docs: e.target.value })} /></div>}
+        {manual && status === 'EM_ANALISE' && <div className="sm:col-span-2"><FieldLabel>Observação</FieldLabel><input className={inputClass} placeholder="Ex.: subi pelo portal do FANDI às 10h" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></div>}
         {(status === 'RECUSADA' || status === 'CANCELADA') && <div className="sm:col-span-2"><FieldLabel>Motivo informado</FieldLabel><input className={inputClass} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></div>}
         <div className="sm:col-span-2"><FieldLabel>Número da proposta no banco</FieldLabel><input className={inputClass} value={f.externalId} onChange={(e) => setF({ ...f, externalId: e.target.value })} /></div>
         {error && <p className="text-sm text-red-600 sm:col-span-2" role="alert">{error}</p>}

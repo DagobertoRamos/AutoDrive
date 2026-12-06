@@ -29,6 +29,12 @@ describe('tentativa por banco — máquina de estados', () => {
     expect(checkAttemptTransition('VERIFICANDO', 'APROVADA').ok).toBe(true)
     expect(checkAttemptTransition('VERIFICANDO', 'ENVIANDO').ok).toBe(false)
   })
+  it('falha de envio pode virar análise manual (ficha subida no portal do banco)', () => {
+    expect(checkAttemptTransition('FALHA_ENVIO', 'EM_ANALISE').ok).toBe(true)
+    expect(checkAttemptTransition('FALHA_ENVIO', 'APROVADA').ok).toBe(true)
+    expect(checkAttemptTransition('FALHA_ENVIO', 'ENVIANDO').ok).toBe(false)
+    expect(deriveProposalStatus('SIMULACAO', [{ status: 'EM_ANALISE' }])).toBe('EM_ANALISE')
+  })
   it('status desconhecido nunca vira sucesso', () => {
     const r = checkAttemptTransition('ENVIADA', 'FUNDED')
     expect(r.ok).toBe(false)

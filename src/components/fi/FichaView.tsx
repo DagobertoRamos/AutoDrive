@@ -29,7 +29,7 @@ import { StatusUpdateModal } from './FichaStatus'
 
 
 type Perms = Record<string, boolean>
-type ModalKind = null | 'send' | 'preanalysis' | 'adjust' | 'portal' | 'cancel' | 'cancelDenied' | 'redo' | 'complete' | 'operacao' | 'fandi' | 'status' | { respond: string }
+type ModalKind = null | 'send' | 'preanalysis' | 'adjust' | 'portal' | 'cancel' | 'cancelDenied' | 'redo' | 'complete' | 'operacao' | 'fandi' | 'status' | { respond: string; manual?: boolean }
 type Tab = 'historico' | 'cadastro' | 'documentos' | 'detalhes' | 'logs'
 
 export default function FichaView({ id }: { id: string }) {
@@ -216,7 +216,8 @@ export default function FichaView({ id }: { id: string }) {
                           <td className="whitespace-nowrap px-4 py-2.5 text-right">
                             {b.canCheckStatus && a.active && a.mode === 'API' && ['ENVIADA', 'EM_ANALISE', 'PENDENTE', 'PRE_APROVADA'].includes(a.status) && <button className="text-xs font-medium text-brand-700 hover:underline disabled:opacity-50" disabled={busy === a.id} onClick={() => run(a.id, `/api/financing/submissions/${a.id}`, { action: 'VERIFICAR' })}><RefreshCw size={12} className="mr-1 inline" />Atualizar situação</button>}
                             {a.status === 'VERIFICANDO' && a.mode === 'API' && <button className="text-xs font-medium text-brand-700 hover:underline disabled:opacity-50" disabled={busy === a.id} onClick={() => run(a.id, `/api/financing/submissions/${a.id}`, { action: 'VERIFICAR' })}><RefreshCw size={12} className="mr-1 inline" />Verificar agora</button>}
-                            {perms.aprovar && a.active && ['ENVIADA', 'EM_ANALISE', 'PENDENTE', 'PRE_APROVADA', 'VERIFICANDO'].includes(a.status) && (a.mode === 'MANUAL' || a.status === 'VERIFICANDO') && <button className="ml-2 text-xs font-medium text-brand-700 hover:underline" onClick={() => setModal({ respond: a.id })}>Registrar resposta</button>}
+                            {perms.aprovar && a.active && ['ENVIADA', 'EM_ANALISE', 'PENDENTE', 'PRE_APROVADA', 'VERIFICANDO'].includes(a.status) && (a.mode === 'MANUAL' || a.status === 'VERIFICANDO' || !b.canCheckStatus) && <button className="ml-2 text-xs font-medium text-brand-700 hover:underline" onClick={() => setModal({ respond: a.id })}>Registrar resposta</button>}
+                            {(perms.aprovar || perms.enviarFicha) && a.active && a.status === 'FALHA_ENVIO' && <button className="ml-2 rounded-md border border-brand-200 px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50" onClick={() => setModal({ respond: a.id, manual: true })}>Subi para análise manual</button>}
                             {perms.enviarFicha && a.status === 'APROVADA' && !v.selectedSubmissionId && <button className="ml-2 rounded-md bg-green-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50" disabled={busy === `sel-${a.id}`} onClick={() => run(`sel-${a.id}`, `/api/financing/proposals/${v.id}/select`, { submissionId: a.id })}>Escolher</button>}
                           </td>
                         </tr>
@@ -290,7 +291,7 @@ export default function FichaView({ id }: { id: string }) {
       {modal === 'operacao' && <EditOperationModal view={v} onClose={() => setModal(null)} onDone={load} />}
       {modal === 'status' && <StatusUpdateModal view={v} onClose={() => setModal(null)} onDone={load} />}
       {modal === 'fandi' && <FandiDispatchModal view={v} onClose={() => setModal(null)} onDone={load} />}
-      {modal && typeof modal === 'object' && <RespondModal view={v} attemptId={modal.respond} onClose={() => setModal(null)} onDone={load} canSeeReturn={seeReturn} />}
+      {modal && typeof modal === 'object' && <RespondModal view={v} attemptId={modal.respond} manual={!!modal.manual} onClose={() => setModal(null)} onDone={load} canSeeReturn={seeReturn} />}
       {modal === 'complete' && (
         <Modal title={`Ficha cadastral — ${v.customer.name}`} onClose={() => { setModal(null); load() }} xl>
           <CadastroPane proponentId={v.customer.proponentId} role={role} onSaved={load} highlight />

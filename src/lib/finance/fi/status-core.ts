@@ -57,7 +57,9 @@ const ATTEMPT_DECISIONS: AttemptStatus[] = ['ENVIADA', 'EM_ANALISE', 'PENDENTE',
 const ATTEMPT_TRANSITIONS: Record<AttemptStatus, AttemptStatus[]> = {
   ENVIANDO:     ['VERIFICANDO', 'FALHA_ENVIO', ...ATTEMPT_DECISIONS],
   VERIFICANDO:  ['FALHA_ENVIO', ...ATTEMPT_DECISIONS],
-  FALHA_ENVIO:  ['CANCELADA'],
+  // Falha no envio automático → o operador pode subir a ficha à mão no portal do
+  // banco e informar ao sistema ("Subi para análise manual") ou registrar a resposta.
+  FALHA_ENVIO:  ['EM_ANALISE', 'PENDENTE', 'PRE_APROVADA', 'APROVADA', 'RECUSADA', 'CANCELADA'],
   ENVIADA:      ['EM_ANALISE', 'PENDENTE', 'PRE_APROVADA', 'APROVADA', 'RECUSADA', 'EXPIRADA', 'CANCELADA'],
   EM_ANALISE:   ['PENDENTE', 'PRE_APROVADA', 'APROVADA', 'RECUSADA', 'EXPIRADA', 'CANCELADA'],
   PENDENTE:     ['EM_ANALISE', 'PRE_APROVADA', 'APROVADA', 'RECUSADA', 'EXPIRADA', 'CANCELADA'],
