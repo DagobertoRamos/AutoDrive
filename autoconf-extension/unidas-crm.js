@@ -10,10 +10,12 @@
 //      campo — quem aperta Enter é você;
 //   4. "Registrar contato" grava no AutoDrive, agenda o próximo passo da
 //      cadência e devolve o resumo, que o botão "Colar no CRM" põe na caixa
-//      de observação aberta (sem salvar nada na Unidas por você).
+//      de observação aberta;
+//   5. "WhatsApp enviado", "Liguei, não atendeu" e "Sem interesse" (com a
+//      opção "Lançar na Unidas" marcada) também lançam na Ficha Única: 👎 "ok"
+//      no agendamento pendente e nova Ligação agendada — ou, sem interesse /
+//      cadência esgotada, finaliza (Motivos → fila de Resgate, com o resumo).
 // Nas outras telas do CRM: mostra a agenda (atrasados e de hoje).
-//
-// Só LÊ a página da Unidas. Não clica em botões de salvar/agendar de lá.
 // =============================================================================
 (() => {
   'use strict'
@@ -270,7 +272,7 @@
       btnWa.disabled = true; dizer('Abrindo o WhatsApp Web...')
       const r = await bg({ type: 'unidasAbrirWhatsapp', telefone: f.telefone, nome: f.nome, texto: texto.value })
       btnWa.disabled = false
-      if (r.ok) { dizer('Conversa aberta com o texto no campo. Confira e aperte Enter lá. Depois registre o contato abaixo.', '#047857'); resultado.value = 'WHATSAPP_ENVIADO' }
+      if (r.ok) { dizer('Conversa aberta com o texto no campo. Confira e aperte Enter lá. Depois registre o contato abaixo.', '#047857'); resultado.value = 'WHATSAPP_ENVIADO'; resultado.dispatchEvent(new Event('change')) }
       else dizer(r.error || 'Não consegui abrir o WhatsApp Web.', '#b0003a')
     } }, 'Abrir no WhatsApp')
     const btnCopiar = h('button', { onclick: () => copiar(texto.value, dizer, 'Mensagem copiada.') }, 'Copiar')
@@ -281,6 +283,18 @@
     const visitaEmBox = h('div', { style: 'display:none' }, h('label', {}, 'Data e hora da visita'), visitaEm)
     resultado.addEventListener('change', () => { visitaEmBox.style.display = resultado.value === 'VISITA_AGENDADA' ? '' : 'none' })
     const obs = h('input', { placeholder: 'Observação (opcional): o que o cliente disse' })
+    // Sem interesse: motivo da finalização na Unidas (Resultado da Negociação → Motivos).
+    const motivoFim = h('select', {}, MOTIVOS_UNIDAS.map((m) => h('option', { value: m, selected: m === 'Vou fazer contato futuro' }, m)))
+    const motivoFimBox = h('div', { style: 'display:none' }, h('label', {}, 'Motivo para finalizar na Unidas'), motivoFim)
+    const lancar = h('input', { type: 'checkbox', checked: true })
+    const lancarBox = h('label', { class: 'mut', style: 'display:flex;gap:6px;align-items:center;font-weight:normal' }, lancar, 'Lançar na Unidas (👎 "ok" no agendamento pendente + agendar ou finalizar)')
+    const ajustarUnidas = () => {
+      motivoFimBox.style.display = resultado.value === 'SEM_INTERESSE' && lancar.checked ? '' : 'none'
+      lancarBox.style.display = LANCA_NA_UNIDAS.includes(resultado.value) ? 'flex' : 'none'
+      btnReg.textContent = LANCA_NA_UNIDAS.includes(resultado.value) && lancar.checked ? 'Registrar e lançar na Unidas' : 'Registrar contato'
+    }
+    resultado.addEventListener('change', ajustarUnidas)
+    lancar.addEventListener('change', ajustarUnidas)
     const rec = h('div', { class: 'rec', style: 'display:none' })
     const btnColar = h('button', { class: 'ok', style: 'display:none', title: 'Preenche o agendamento da Unidas: Ligação, amanhã, 23:00 e o resumo. Não salva.', onclick: () => colarNoCrm(rec.textContent, dizer) }, 'Colar no CRM')
     const btnCopRec = h('button', { style: 'display:none', onclick: () => copiar(rec.textContent, dizer, 'Registro copiado.') }, 'Copiar registro')
@@ -301,6 +315,18 @@
       // Atualiza o estado sem redesenhar: o resumo e o "Colar no CRM" ficam na tela.
       pill.className = 'pill ' + (r.next ? 'ok' : '')
       pill.textContent = r.next ? 'Próx. ' + fmt(r.next.dueAt) : 'encerrado'
+      if (LANCA_NA_UNIDAS.includes(resultado.value) && lancar.checked) {
+        const acao = acaoDoResultado(resultado.value, r, { motivo: motivoFim.value, obs: obs.value.trim(), tentativas: (e.tentativasSemResposta || 0) + 1 })
+        btnReg.disabled = true
+        dizer(acao.finalizar ? `Registrado no AutoDrive. Finalizando na Unidas (${acao.finalizar.motivo})...` : 'Registrado no AutoDrive. Lançando na Unidas (👎 + agendamento)...')
+        const u = await executarAcao(acao).catch((x) => ({ ok: false, erro: String((x && x.message) || x) }))
+        btnReg.disabled = false
+        if (u.deslogado) dizer('A Unidas pediu login. Entre de novo e clique em "Colar no CRM".', '#b0003a')
+        else if (!u.ok) dizer(`Registrado no AutoDrive, mas na Unidas: ${u.erro || 'falhou'}. Faça esse passo à mão (ou use "Colar no CRM").`, '#b0003a')
+        else dizer(acao.finalizar
+          ? `Pronto: 👎 "ok" no agendamento pendente e lead finalizado na Unidas (${acao.finalizar.motivo}, enviado à fila de Resgate).`
+          : `Pronto: 👎 "ok" no agendamento pendente e nova Ligação agendada na Unidas para ${fmt(acao.agendar.quando)}.`, '#047857')
+      }
     } }, 'Registrar contato')
 
     const corpo = [
@@ -313,11 +339,41 @@
       h('label', {}, 'Modelo'), sel, quando, visitaBox, texto,
       h('div', { class: 'row' }, btnWa, btnCopiar),
       h('hr'),
-      h('label', {}, 'Resultado do contato'), resultado, visitaEmBox, obs,
+      h('label', {}, 'Resultado do contato'), resultado, visitaEmBox, motivoFimBox, obs, lancarBox,
       h('div', { class: 'row' }, btnReg, btnColar, btnCopRec), rec, aviso,
     ]
     moldura('AutoDrive', pill, corpo)
     atualizarTexto()
+    ajustarUnidas()
+  }
+
+  // ---- Resultado do contato → ação na Ficha Única ---------------------------
+  // Motivos do "Resultado da Negociação" da Unidas (mapeados em 06/12/2026).
+  const MOTIVOS_UNIDAS = ['Vou fazer contato futuro', 'Cliente parou de responder', 'Sem sucesso no contato após 3 dias', 'Estoque não atende',
+    'Condição de pagamento não atende', 'Telefone não existe', 'Anúncio Falso', 'Inatividade do vendedor']
+  const LANCA_NA_UNIDAS = ['WHATSAPP_ENVIADO', 'LIGACAO_SEM_RESPOSTA', 'SEM_INTERESSE']
+
+  /**
+   * WhatsApp enviado / liguei e não atendeu: 👎 "ok" no agendamento pendente e
+   * nova Ligação no dia do próximo contato da cadência, às 23:00 (regra do Beto).
+   * Cadência esgotada (sem retorno): finaliza com "Sem sucesso no contato após 3 dias".
+   * Sem interesse: 👎 "ok" e finaliza com o motivo escolhido + resumo.
+   */
+  function acaoDoResultado(res, r, { motivo, obs, tentativas }) {
+    const base = { id: 'painel-' + Date.now(), manual: true, contato: 'NAO', textoThumb: 'ok' }
+    const frase = (t) => (obs ? `${t} ${obs.replace(/[.\s]+$/, '')}.` : t)
+    if (res === 'SEM_INTERESSE') {
+      const texto = { 'Estoque não atende': 'Cliente informou que o estoque não atende o que procura.', 'Condição de pagamento não atende': 'Cliente informou que a condição de pagamento não atende.',
+        'Cliente parou de responder': 'Tentei contato e o cliente parou de responder.', 'Sem sucesso no contato após 3 dias': 'Várias tentativas de contato sem sucesso.',
+        'Telefone não existe': 'Telefone do cadastro não existe.' }[motivo] || 'Cliente informou que não tem interesse no momento.'
+      return { ...base, finalizar: { motivo, texto: frase(texto) } }
+    }
+    if (!r.next) {
+      return { ...base, finalizar: { motivo: 'Sem sucesso no contato após 3 dias', texto: frase(`Tentei contato e não tive retorno: ${tentativas} tentativa(s) por ligação e WhatsApp sem sucesso.`) } }
+    }
+    const quando = new Date(r.next.dueAt); quando.setHours(23, 0, 0, 0)
+    const descricao = res === 'WHATSAPP_ENVIADO' ? frase('Enviei mensagem no WhatsApp, aguardando retorno. Nova tentativa de contato.') : frase('Liguei e o cliente não atendeu. Nova tentativa de contato.')
+    return { ...base, agendar: { forma: 'LIGACAO', quando: quando.toISOString(), descricao } }
   }
 
   // ---- Agenda (board e demais telas) ---------------------------------------
@@ -749,7 +805,7 @@
     // 👍/👎 automático (só o encerramento do lead fecha tudo).
     const quandoPend = dataDoPendente(up || down)
     const futuro = !!(quandoPend && quandoPend.getTime() > Date.now())
-    if (futuro && !acao.finalizar) {
+    if (futuro && !acao.finalizar && !acao.manual) {
       if (String(acao.id || '').startsWith('emdia-')) return { ok: true } // já está em dia
       if (acao.agendar) {
         const alvo = new Date(acao.agendar.quando)
@@ -763,7 +819,7 @@
       }
       if (!acao.agendar && !acao.comentario) return { ok: true }
     }
-    const precisaResolver = !(futuro && !acao.finalizar) && (up || down) && (acao.contato || (acao.agendar && realizar()?.disabled))
+    const precisaResolver = !(futuro && !acao.finalizar && !acao.manual) && (up || down) && (acao.contato || (acao.agendar && realizar()?.disabled))
     if (precisaResolver) {
       const alvo = (acao.contato || 'NAO') === 'SIM' ? up : down
       if (!alvo) return { ok: false, erro: 'botão 👍/👎 não encontrado' }
@@ -777,7 +833,7 @@
       if (janela) {
         // Regra da Unidas (Beto): o texto é só "Sucesso" (👍) ou "Insucesso" (👎).
         // Data e horário do contato já vêm preenchidos — não mexe neles.
-        const motivo = (acao.contato || 'NAO') === 'SIM' ? 'Sucesso' : 'Insucesso'
+        const motivo = acao.textoThumb || ((acao.contato || 'NAO') === 'SIM' ? 'Sucesso' : 'Insucesso')
         const campoTexto = () => janela.querySelector('textarea') ||
           [...janela.querySelectorAll('input')].find((i) => !['hidden', 'date', 'time', 'datetime-local'].includes(i.type) &&
             !i.hasAttribute('matdatepicker') && !i.getAttribute('aria-haspopup') && !/data|hor[aá]rio/i.test(i.closest('mat-form-field')?.innerText || ''))
