@@ -17,6 +17,7 @@ import { DEAL_HINTS } from '@/lib/glossary-deals'
 import { RequiredMark } from '@/components/ui/field'
 import { credentialSpecFor } from '@/lib/finance/fi/gateway/credential-specs'
 import { CredereCard } from '@/components/fi/CredereCard'
+import { SignatureSettings } from '@/components/fi/SignatureSettings'
 
 const CONFIG_ROLES = ['MASTER', 'ADM', 'GERENTE_GERAL', 'GERENTE_ADMINISTRATIVO', 'FINANCEIRO']
 
@@ -215,6 +216,8 @@ export default function FiCredentialsPage() {
           </table>
         </div>
       </div>
+
+      <SignatureSettings cryptoReady={cryptoReady} />
 
       {modal && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4">

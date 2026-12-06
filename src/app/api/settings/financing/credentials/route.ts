@@ -18,6 +18,7 @@ import { encryptSecrets, maskSecret, isCryptoConfigured } from '@/lib/finance/cr
 import { assertModuleEnabled } from '@/lib/tenant-modules'
 import { EXTRA_CREDENTIAL_KEYS, credentialSpecFor } from '@/lib/finance/fi/gateway/credential-specs'
 import { tenantWebhookKey, tenantWebhookUrl } from '@/lib/finance/fi/gateway/webhook-keys'
+import { SIGNATURE_LABEL_PREFIX } from '@/lib/finance/fi/signature/specs'
 
 // Monta os hints de exibição: usuário/clientId/storeCode visíveis; segredos mascarados.
 function buildHints(d: Record<string, string | null | undefined>, expiresAt?: string | null) {
@@ -56,7 +57,8 @@ export async function GET(req: Request) {
   try {
     const tenantId = tid
     const rows = await prisma.financeCredential.findMany({
-      where: { tenantId },
+      // A credencial de assinatura eletrônica (sem banco) tem tela própria.
+      where: { tenantId, NOT: { bankId: null, label: { startsWith: SIGNATURE_LABEL_PREFIX } } },
       orderBy: { createdAt: 'desc' },
       select: { id: true, bankId: true, environment: true, label: true, maskedHints: true, updatedAt: true },
     })

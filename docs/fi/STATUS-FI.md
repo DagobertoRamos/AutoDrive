@@ -70,7 +70,7 @@ Documento de referência do módulo de financiamento de veículos (F&I). Diz o q
 | Santander, Itaú, Bradesco, C6, Safra, Daycoval, Omni, bancos de montadora, Porto, Mercado Pago, Creditas | Nenhum publica API de financiamento de veículo | Contrato de parceria com cada banco ou com um agregador (Credere, QI Tech, Serasa MOVA). O conector entra no gateway sem mudar telas. |
 | PAN em produção | Credencial de sandbox (pedido em bancopanprd@service-now.com com aval do gerente comercial) e homologação | Validar os TODOs em `gateway/pan*.ts`: lista de status, URL de produção, versão Molicar |
 | BV em produção | Credenciamento F&I e certificado mTLS da loja | Homologar com o BV |
-| Assinatura eletrônica própria (contratos da loja) | Conta da loja no provedor | Clicksign, ZapSign, D4Sign, Autentique e DocuSign têm API pública com sandbox. A integração é a próxima etapa. |
+| Assinatura eletrônica em produção (contratos da loja) | Conta da loja na ZapSign com plano de API | Conector ZapSign pronto (seção 6). Validar no sandbox antes; Clicksign, D4Sign, Autentique e DocuSign entram pelo mesmo contrato. |
 | Gravame / registro de contrato | Só a instituição credora registra (Res. CONTRAN 807/2020) | O SaaS acompanha o status; não registra |
 | Open Finance | Não serve para originar financiamento de veículo | Pode servir para dados de crédito com consentimento, numa etapa futura |
 
@@ -82,3 +82,40 @@ Documento de referência do módulo de financiamento de veículos (F&I). Diz o q
 - **BV sem consulta de status.** Uma tentativa que estoura o tempo depende do webhook ou de registro manual.
 - **Webhook ainda aceita o cabeçalho legado `x-webhook-secret`** com a chave da plataforma, e não checa carimbo de tempo.
 - **Código legado sem uso:** `src/lib/finance/adapters/*`, `resolve-adapter.ts` e `FinanceRoutingRule`.
+
+## 6. Assinatura eletrônica do contrato da loja (BYOC)
+
+Cada loja usa a própria conta no provedor de assinatura. O primeiro conector é a **ZapSign**. Ela devolve o link de assinatura de cada signatário já na criação, e esse link vai direto para o portal do cliente. A Clicksign v3 só entrega esse link pelo widget incorporado, por isso ficou para depois.
+
+- **Código:** `src/lib/finance/fi/signature/`.
+  - `types.ts`: contrato `SignatureProvider` (criar envelope com documento e signatários, consultar, cancelar, testar conexão, cadastrar webhook, validar e ler o webhook).
+  - `zapsign-core.ts` (montadores puros) e `zapsign.ts` (transporte).
+  - `service.ts`: o fluxo da ficha.
+  - `webhook.ts`: o receptor.
+  - `credentials.ts`: a credencial da loja.
+- **Credencial:**
+  - Fica em `FinanceCredential` sem banco (`bankId` nulo, `label = "assinatura:<provedor>"`), cifrada.
+  - Uma por ambiente. Fica em Configurações › F&I › Credenciais › Assinatura eletrônica, com "Testar conexão" e "Cadastrar webhook".
+- **Fluxo na ficha** (formalização, depois da proposta aprovada escolhida):
+  - o PDF do contrato (anexado à ficha ou enviado na hora, guardado como documento `CONTRATO`) vai para o comprador e o co-comprador;
+  - o link aparece no portal (`signUrl`) e a formalização passa a "Aguardando assinatura";
+  - assinado por todos, a formalização vira ASSINADA via `advancePostApproval`, que leva à negociação e ao CRM;
+  - recusa ou prazo vencido levam a COM_PENDENCIA; cancelar volta para EM_ANDAMENTO.
+- **Webhook:**
+  - Endereço: `/api/webhook/signature/<provedor>?l=<loja>`.
+  - A ZapSign não assina o corpo, então a loja cadastra o cabeçalho `x-autodrive-key` com a chave da loja, derivada de `FINANCE_WEBHOOK_SECRET`.
+  - Toda situação é **confirmada no provedor** com o token da loja antes de mudar a ficha: um webhook forjado não marca contrato como assinado.
+  - Eventos repetidos são deduplicados em `FinanceWebhookEvent` (`provider = "assinatura:<provedor>"`).
+- **Registro:** cada passo vai para a linha do tempo (FORMALIZATION), a auditoria (`FI_ASSINATURA_*`) e o log técnico (`adapterKey = "assinatura:<provedor>"`).
+- **Banco de dados:** sem migração. O estado do envelope fica em `FinanceProposal.originMeta.assinatura`.
+- **Próximo provedor:**
+  1. Implementar `SignatureProvider`.
+  2. Registrar em `signature/registry.ts`.
+  3. Pôr os campos em `signature/specs.ts` com `integrated: true`.
+- **Validar no sandbox da ZapSign:**
+  - criar o documento com `base64_pdf` e confirmar se `sign_url` vem em todos os signatários;
+  - consultar o documento: os valores de status do documento recusado e do signatário (`new`, `link-opened`, `signed`);
+  - cancelar com `/api/v1/refuse/`;
+  - cadastrar o webhook e o cabeçalho pela API (o formato da resposta do cadastro de cabeçalho não está documentado);
+  - ver o payload real de `doc_expired` (o exemplo oficial vem sem `event_type`).
+

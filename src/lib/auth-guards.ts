@@ -175,7 +175,9 @@ export async function createSafeAuditLog(data: {
   try {
     await prisma.auditLog.create({
       data: {
-        userId:   data.userId,
+        // "sistema" = ação automática (webhook/rotina), sem usuário: grava sem o vínculo
+        // (senão a FK de usuário derruba o registro e a ação some da auditoria).
+        userId:   data.userId === 'sistema' ? null : data.userId,
         tenantId: data.tenantId  ?? null,
         action:   data.action,
         entity:   data.entity,
