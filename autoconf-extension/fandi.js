@@ -819,6 +819,8 @@
     if (ocupado) return
     const ativo = await get(K_ATIVO)
     if (!ativo || !ativo.ficha || Date.now() - ativo.inicio > VALIDADE_MS) return
+    // Só a aba dona da ficha preenche: outra aba do FANDI aberta fazia tudo em dobro (e podia enviar duas vezes).
+    if (ativo.abaId) { const eu = await minhaAba(); if (eu > 0 && eu !== ativo.abaId) return }
     const f = { ...ativo.ficha, ...FIXOS } // dados fixos sempre por cima da ficha
     const cfg = (await get(K_CFG)) || { marcarAceites: true }
     const tela = textoTela()
@@ -943,10 +945,18 @@
             const erros = [...document.querySelectorAll('.field-validation-error, .text-danger, .error, .invalid-feedback')].filter((e) => visivel(e) && norm(e.innerText)).length
             if (erros) return naoEnviei(`${erros} aviso(s) na tela — confira e clique em Enviar.`)
             const opAntes = codigoOperacao()
-            await clicar(['Enviar'], 'Enviar (análise)')
-            await sleep(4000)
-            const ainda = textoTela().includes('informe as condicoes da venda') && [...document.querySelectorAll('.field-validation-error, .text-danger, .invalid-feedback')].some((e) => visivel(e) && norm(e.innerText))
-            if (ainda) return naoEnviei('o FANDI mostrou avisos depois do Enviar — confira a tela.')
+            // O Enviar costuma trocar a página deste quadro na hora — o script morre antes de avisar o
+            // AutoDrive (era o "parou na última etapa" com a ficha já no FANDI). Por isso o background
+            // fica sabendo ANTES do clique e conclui sozinho se este quadro sumir.
+            const resumoEnvio = { tentativa: ativo.tentativa, parcelas: pz ? Number(pz) : null, valorParcela, valorTexto: q ? q[2] : null, operacaoId: opAntes }
+            await bg({ type: 'fandiEnviando', ...resumoEnvio })
+            if (!(await clicar(['Enviar'], 'Enviar (análise)'))) { await bg({ type: 'fandiEnviandoCancelar', tentativa: ativo.tentativa }); return naoEnviei('o botão Enviar não apareceu — clique em Enviar no FANDI.') }
+            let ainda = false
+            for (let w = 0; w < 16 && !ainda; w++) {
+              await sleep(250)
+              ainda = textoTela().includes('informe as condicoes da venda') && [...document.querySelectorAll('.field-validation-error, .text-danger, .invalid-feedback')].some((e) => visivel(e) && norm(e.innerText))
+            }
+            if (ainda) { await bg({ type: 'fandiEnviandoCancelar', tentativa: ativo.tentativa }); return naoEnviei('o FANDI mostrou avisos depois do Enviar — confira a tela.') }
             const operacaoId = codigoOperacao() || opAntes
             await retorno(ativo, { enviado: true, parcelas: pz ? Number(pz) : null, valorParcela, operacaoId })
             await rel(`Enviada para análise no FANDI${pz ? ` — ${pz}x` : ''}${valorParcela ? ` de R$ ${q[2]}` : ''}. O AutoDrive foi avisado.`)

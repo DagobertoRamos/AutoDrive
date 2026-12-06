@@ -289,6 +289,8 @@ chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
         // A ficha terminou (enviada ou não): o preenchimento automático acaba aqui.
         const at = (await getLocal('fandiAtivo')).fandiAtivo
         if (at && req.corpo && at.tentativa === req.corpo.tentativa) await setLocal({ fandiAtivo: null })
+        const env = (await getLocal(FANDI_ENVIANDO))[FANDI_ENVIANDO]
+        if (env && req.corpo && env.tentativa === req.corpo.tentativa) await setLocal({ [FANDI_ENVIANDO]: null })
         await fandiRoboViuRetorno(req.corpo, resp).catch(() => {})
       }
       sendResponse(resp)
@@ -298,6 +300,20 @@ chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
   // Leads Unidas (unidas-crm.js): chamadas ao AutoDrive e abertura no WhatsApp.
   if (req?.type === 'unidasSync' || req?.type === 'unidasContato' || req?.type === 'unidasAgenda' || req?.type === 'unidasImportar') {
     unidasApi(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
+    return true
+  }
+  // O fandi.js vai clicar em Enviar: se o quadro sumir depois (o FANDI troca de página), o background avisa o AutoDrive.
+  if (req?.type === 'fandiEnviando') {
+    setLocal({ [FANDI_ENVIANDO]: { tentativa: req.tentativa || null, parcelas: req.parcelas ?? null, valorParcela: req.valorParcela ?? null, valorTexto: req.valorTexto || null, operacaoId: req.operacaoId || null, em: Date.now() } })
+      .then(() => { setTimeout(() => fandiEnviandoConcluir().catch(() => {}), FANDI_ENVIANDO_MS + 500); sendResponse({ ok: true }) })
+    return true
+  }
+  if (req?.type === 'fandiEnviandoCancelar') {
+    getLocal(FANDI_ENVIANDO).then(async (st) => {
+      const env = st[FANDI_ENVIANDO]
+      if (env && env.tentativa === (req.tentativa || null)) await setLocal({ [FANDI_ENVIANDO]: null })
+      sendResponse({ ok: true })
+    })
     return true
   }
   if (req?.type === 'fandiMinhaAba') {
@@ -1006,7 +1022,32 @@ async function fandiRoboViuRetorno(corpo, resp) {
   if (corpo.enviado) setTimeout(() => fandiAcompTick(true).catch(() => {}), 20000)
 }
 
+const FANDI_ENVIANDO = 'fandiEnviando'   // { tentativa, parcelas, valorParcela, valorTexto, operacaoId, em }
+const FANDI_ENVIANDO_MS = 12 * 1000
+
+/**
+ * O fandi.js clicou em Enviar e o quadro dele sumiu antes de avisar o AutoDrive (o FANDI troca de página
+ * no envio). Sem aviso de erro em 12 s = a ficha entrou: avisa o AutoDrive e pede a leitura do monitor,
+ * que liga a operação e confirma o status (se não entrou, o acompanhamento mostra).
+ */
+async function fandiEnviandoConcluir() {
+  const env = (await getLocal(FANDI_ENVIANDO))[FANDI_ENVIANDO]
+  if (!env || Date.now() - env.em < FANDI_ENVIANDO_MS) return
+  await setLocal({ [FANDI_ENVIANDO]: null })
+  if (!env.tentativa) return
+  const corpo = { tentativa: env.tentativa, enviado: true, parcelas: env.parcelas, valorParcela: env.valorParcela, operacaoId: env.operacaoId || null }
+  const resp = await fandiApi({ metodo: 'POST', caminho: '/api/integrations/fandi/retorno', corpo })
+  const msg = resp && resp.ok
+    ? `Enviada para análise no FANDI${env.parcelas ? ` — ${env.parcelas}x` : ''}${env.valorTexto ? ` de R$ ${env.valorTexto}` : ''}. O AutoDrive foi avisado.`
+    : `Enviei ao FANDI, mas não consegui avisar o AutoDrive: ${(resp && resp.error) || 'sem resposta'}`
+  const st = await getLocal(['fandiRelatorio', 'fandiAtivo'])
+  await setLocal({ fandiRelatorio: [...(st.fandiRelatorio || []), { t: Date.now(), frame: 'background', msg, ok: !!(resp && resp.ok) }].slice(-80) })
+  if (st.fandiAtivo && st.fandiAtivo.tentativa === env.tentativa) await setLocal({ fandiAtivo: null })
+  await fandiRoboViuRetorno(corpo, resp).catch(() => {})
+}
+
 async function fandiRoboTick() {
+  await fandiEnviandoConcluir().catch(() => {})
   if (fandiRoboRodando) return
   fandiRoboRodando = true
   try {
