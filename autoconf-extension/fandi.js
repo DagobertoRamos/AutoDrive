@@ -207,17 +207,23 @@
       fld.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); fld.click()
       await sleep(500)
       const inp = vs.querySelector('input:not([type=hidden])')
+      const itens = () => [...document.querySelectorAll('.v-overlay--active .v-list-item')].filter(visivel).filter((x) => !/nenhum dado dispon/i.test(x.innerText))
+      let o = null
       if (vs.classList.contains('v-autocomplete') && inp) {
-        // Filtra pela palavra mais longa (ex.: "BRADESCO" acha "Banco Bradesco S.A. 237"); sem blur, a lista continua aberta.
-        const termo = String(valor).split(/\s+/).sort((a, b) => b.length - a.length)[0] || String(valor)
+        // Lista virtual (ex.: 645 cidades de SP): só filtrando a opção aparece. O texto vai INTEIRO de uma vez —
+        // letra por letra o Vue perde caracteres e a lista fica "Nenhum dado disponível" (06/12: Cidade de nascimento).
+        // O filtro do FANDI diferencia acento: tenta o valor exato, a palavra mais longa e sem acento.
+        const v = String(valor)
+        const semAc = v.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        const longa = v.split(/\s+/).sort((a, b) => b.length - a.length)[0] || v
         inp.focus()
-        setNativo(inp, '')
-        inp.dispatchEvent(new Event('input', { bubbles: true }))
-        for (const ch of termo) { setNativo(inp, inp.value + ch); inp.dispatchEvent(new InputEvent('input', { bubbles: true, data: ch, inputType: 'insertText' })); await sleep(15) }
-        await sleep(900)
-      }
-      const lista = [...document.querySelectorAll('.v-overlay--active .v-list-item')].filter(visivel)
-      const o = escolherOpcao(lista, valor)
+        for (const termo of [...new Set([v, longa, semAc])]) {
+          setNativo(inp, termo)
+          inp.dispatchEvent(new InputEvent('input', { bubbles: true, data: termo.slice(-1), inputType: 'insertText' }))
+          for (let w = 0; w < 8 && !o; w++) { await sleep(250); o = escolherOpcao(itens(), valor) }
+          if (o) break
+        }
+      } else o = escolherOpcao(itens(), valor)
       if (!o) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return false }
       o.click()
       await sleep(350)
@@ -1042,6 +1048,13 @@
             const erros = [...document.querySelectorAll('.v-messages__message, .v-input--error .v-messages')].filter(visivel).length
             if (erros) { await rel(`${erros} campo(s) com erro na tela — confira antes de avançar`, false); return }
             await clicar(['Próximo', 'Proximo'], 'Próximo (Renda e Referências)')
+            // O FANDI só valida no Próximo: se ficou na mesma tela, diz QUAIS campos (antes o robô ficava 4 min parado).
+            await sleep(3500)
+            if (campo(['Nome da mãe', 'Nome da mae']) && !textoTela().includes('vinculo empregaticio')) {
+              const ruins = [...document.querySelectorAll('.v-input--error')].filter(visivel)
+                .map((e) => norm((e.querySelector('label') || {}).innerText || rotuloDe(e.querySelector('input, select') || e))).filter(Boolean)
+              await rel(`Cadastro do cliente: o FANDI não aceitou${ruins.length ? ` — ${[...new Set(ruins)].slice(0, 5).join(', ')}` : ''}. Confira e clique em Próximo.`, false)
+            }
           })
         } else {
           await passo('renda', async () => {
