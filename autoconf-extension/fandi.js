@@ -866,16 +866,13 @@
             // O FANDI busca o CPF e redesenha a tela com os dados do cliente: espera assentar
             // (senão a marcação de Sexo/CNH é apagada pelo redesenho — causa do "travou sem CNH").
             await esperarAssentar(6000)
-            const cnhAlvo = 'Sim' // regra do Beto: toda ficha vai ao FANDI com CNH = Sim
+            // CNH: não mexe — o FANDI já vem com "Sim" marcado por padrão (evita mudança indesejada).
             for (let t = 1; t <= 3; t++) {
               await preencher(['Nome Completo'], f.nome, 'Nome')
               await preencher(['Data de Nascimento'], f.nascimento, 'Nascimento', { mascara: true })
               await garantirRadio('Sexo', f.sexo, 'Sexo')
-              await garantirRadio('Possui CNH?', cnhAlvo, 'Possui CNH')
               await preencher(['Celular'], f.celular, 'Celular', { mascara: true })
               await sleep(600)
-              // Última conferência: o redesenho pode ter limpado a CNH depois do Celular.
-              if (!radioMarcado('Possui CNH?', cnhAlvo)) await garantirRadio('Possui CNH?', cnhAlvo, 'Possui CNH (de novo)')
               // Cliente que já existe: a tela mostra "Alterar cadastro" (o cadastro já foi completado na tela do cliente) → segue.
               const jaCadastrado = textoTela().includes('alterar cadastro') && !textoTela().includes('completar cadastro')
               if (jaCadastrado) await clicar(['Próxima', 'Proxima'], `Próxima (cliente já cadastrado)${t > 1 ? ` — tentativa ${t}` : ''}`)
@@ -1010,7 +1007,6 @@
             await preencher(['N° do documento', 'Nº do documento', 'No do documento', 'Número do documento'], f.rg, 'RG', { em: 'Documento' })
             await preencherUf(f.rgUf || f.naturalidadeUf, 'Documento', 'UF do RG', ['Estado de emissão'])
             await preencher(['Data de emissão'], f.rgEmissao, 'Emissão do RG', { mascara: true, em: 'Documento' })
-            await garantirRadio('Possui CNH?', 'Sim', 'Possui CNH') // regra do Beto: sempre Sim
             await preencher(['E-mail', 'Email'], f.email, 'E-mail', { em: 'Contato' })
             await preencher(['Celular'], f.celular, 'Celular', { mascara: true, em: 'Contato' })
             await preencher(['CEP'], f.cep, 'CEP', { mascara: true, em: 'Endereço' })
