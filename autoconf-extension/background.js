@@ -1024,7 +1024,9 @@ async function fandiRoboAcordar(atual) {
   if (!atual || !atual.windowId) return
   const win = await chrome.windows.get(atual.windowId).catch(() => null)
   if (!win) return
-  if (win.state === 'minimized') await chrome.windows.update(atual.windowId, { state: 'normal' }).catch(() => {})
+  // Janela coberta (ex.: outro programa maximizado por cima) conta como oculta para o Chrome:
+  // as listas do cadastro não abrem. Durante a ficha, a janela do robô volta para a frente.
+  await chrome.windows.update(atual.windowId, { ...(win.state === 'minimized' ? { state: 'normal' } : {}), focused: true }).catch(() => {})
   const tabs = await chrome.tabs.query({ windowId: atual.windowId }).catch(() => [])
   for (const tab of tabs) {
     if (tab.autoDiscardable !== false) chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {})
