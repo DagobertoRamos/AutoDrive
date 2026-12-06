@@ -139,3 +139,21 @@ export const mensagemRuido = (texto: string | null | undefined) => /^opera[cç][
 
 /** Placa sem traço/espaço, maiúscula. */
 export const placaNorm = (s: string | null | undefined) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+
+/** Folga entre digitar no FANDI e abrir a ficha no AutoDrive (a ficha pode nascer um pouco depois). */
+export const FOLGA_INCLUSAO_MS = 30 * 60_000
+
+/** Quando a operação entrou no FANDI (1º histórico; senão a alteração mais antiga). */
+export function inclusaoFandi(f: { lider: FandiOp; coligadas?: FandiOp[] | null; historico?: { em?: string | null }[] | null }): Date | null {
+  if (f.historico?.length) { const d = dataFandi(f.historico[0].em); if (d) return d }
+  const datas = [f.lider, ...(f.coligadas ?? [])].map((o) => dataFandi(o.alteradoEm)).filter((d): d is Date => !!d)
+  return datas.length ? new Date(Math.min(...datas.map((d) => d.getTime()))) : null
+}
+
+/**
+ * Cada ficha tem a SUA operação no FANDI. Achada só pelo CPF, a operação não pode
+ * ser de antes da ficha existir (era de outra ficha do mesmo cliente).
+ */
+export function operacaoAnteriorAFicha(inclusao: Date | null, fichaCriadaEm: Date): boolean {
+  return !!inclusao && inclusao.getTime() < fichaCriadaEm.getTime() - FOLGA_INCLUSAO_MS
+}

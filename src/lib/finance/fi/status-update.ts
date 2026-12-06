@@ -1,11 +1,11 @@
 // =============================================================================
 // "Atualizar status" da ficha — um botão só, na linguagem da loja.
 //
-//   APROVADO · REPROVADO · PRÉ-APROVADO · PENDENTE · FALHA · DADOS INCOMPLETOS ·
+//   EM ANÁLISE · APROVADO · REPROVADO · PRÉ-APROVADO · PENDENTE · FALHA · DADOS INCOMPLETOS ·
 //   DADOS INVÁLIDOS · OUTROS
 //
 // Traduz para a máquina de estados das tentativas (banco):
-//   APROVADO→APROVADA · REPROVADO→RECUSADA · PRÉ-APROVADO→PRE_APROVADA ·
+//   EM ANÁLISE→EM_ANALISE · APROVADO→APROVADA · REPROVADO→RECUSADA · PRÉ-APROVADO→PRE_APROVADA ·
 //   PENDENTE→PENDENTE · DADOS INCOMPLETOS/INVÁLIDOS→PENDENTE com os campos errados ·
 //   FALHA→FALHA_ENVIO · OUTROS→só anotação.
 // Sem análise aberta no banco (ex.: ficha enviada à mão no portal, ou a anterior
@@ -20,12 +20,13 @@ import { addTimeline, notifyWatchers, reflectOnCrm } from './events'
 import { recordManualResponse, FiError, type Actor } from './orchestrator'
 import { ATTEMPT_OPEN, deriveProposalStatus, type AttemptStatus } from './status-core'
 import { ensureFandiBank } from './fandi-dispatch'
+import { clearTrackerManual } from './tracker'
 import { CAMPO_LABEL, STATUS_LOJA, STATUS_LOJA_LABEL, montarMotivo, type StatusLoja } from './status-update-core'
 
 export { STATUS_LOJA, type StatusLoja }
 
 const TO_ATTEMPT: Partial<Record<StatusLoja, AttemptStatus>> = {
-  APROVADO: 'APROVADA', REPROVADO: 'RECUSADA', PRE_APROVADO: 'PRE_APROVADA', PENDENTE: 'PENDENTE',
+  EM_ANALISE: 'EM_ANALISE', APROVADO: 'APROVADA', REPROVADO: 'RECUSADA', PRE_APROVADO: 'PRE_APROVADA', PENDENTE: 'PENDENTE',
   DADOS_INCOMPLETOS: 'PENDENTE', DADOS_INVALIDOS: 'PENDENTE',
 }
 
@@ -112,6 +113,7 @@ export async function atualizarStatusFicha(input: StatusUpdateInput): Promise<St
   const r = await recordManualResponse(sub.id, { status: to, reason, offer, pendingItems }, input.actor)
   if (!r.applied && r.reason && r.reason !== 'Sem mudança.') throw new FiError(r.reason, 409)
   if (pendingItems?.length) await reflectOnCrm(p.id, 'DADOS_CORRIGIR', reason)
+  await clearTrackerManual(p.id)
   const after = await prisma.financeProposal.findUnique({ where: { id: p.id }, select: { status: true } })
   await audit(input, sub.id)
   return { status: input.status, submissionId: sub.id, createdAttempt: created, proposalStatus: after?.status ?? null }

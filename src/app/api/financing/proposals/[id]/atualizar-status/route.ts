@@ -1,5 +1,5 @@
 // POST /api/financing/proposals/[id]/atualizar-status — botão "Atualizar status"
-// da ficha: Aprovado, Reprovado, Pré-aprovado, Pendente, Falha, Dados incompletos,
+// da ficha: Em análise, Aprovado, Reprovado, Pré-aprovado, Pendente, Falha, Dados incompletos,
 // Dados inválidos, Outros (+ campos errados e observação). Vai para a linha do
 // tempo da ficha e para o lead no CRM. Permissão: "Atualizar status da ficha" (todos, por padrão).
 import { NextResponse } from 'next/server'

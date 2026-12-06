@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dataFandi, grupoDe, mensagemRuido, placaNorm, resumirFandi, type FandiOp } from './fandi-monitor-core'
+import { dataFandi, grupoDe, inclusaoFandi, mensagemRuido, operacaoAnteriorAFicha, placaNorm, resumirFandi, type FandiOp } from './fandi-monitor-core'
 
 // Casos tirados do monitor real do FANDI (Unidas), dez/2026.
 const original: FandiOp = { id: 4590129, banco: 'Empresa', situacao: 'ORIGINAL', parcela: 1742.05 }
@@ -65,4 +65,21 @@ describe('utilidades', () => {
     expect(mensagemRuido('Para que sejam gerados os documentos…')).toBe(false)
   })
   it('placa normalizada', () => expect(placaNorm('gtn-6e76')).toBe('GTN6E76'))
+})
+
+describe('operação do FANDI pertence a qual ficha', () => {
+  const ficha = new Date('2026-12-06T12:33:25Z')
+  it('entrou no FANDI antes da ficha existir: é de outra ficha do cliente', () => {
+    expect(operacaoAnteriorAFicha(new Date('2026-12-05T20:37:00Z'), ficha)).toBe(true)
+  })
+  it('entrou depois da ficha (ou pouco antes, dentro da folga): é desta ficha', () => {
+    expect(operacaoAnteriorAFicha(new Date('2026-12-06T14:00:00Z'), ficha)).toBe(false)
+    expect(operacaoAnteriorAFicha(new Date('2026-12-06T12:10:00Z'), ficha)).toBe(false)
+  })
+  it('sem data da operação, não bloqueia', () => expect(operacaoAnteriorAFicha(null, ficha)).toBe(false))
+  it('inclusão = 1º histórico; sem histórico, a alteração mais antiga', () => {
+    const lider: FandiOp = { id: 1, situacao: 'RECUSADA', alteradoEm: '2026-12-06 11:00:00' }
+    expect(inclusaoFandi({ lider, historico: [{ em: '2026-12-06 10:00:00' }] })?.getTime()).toBe(dataFandi('2026-12-06 10:00:00')?.getTime())
+    expect(inclusaoFandi({ lider, coligadas: [{ id: 2, situacao: 'X', alteradoEm: '2026-12-06 09:00:00' }] })?.getTime()).toBe(dataFandi('2026-12-06 09:00:00')?.getTime())
+  })
 })

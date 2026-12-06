@@ -22,7 +22,7 @@ import { addTimeline } from './events'
 import { nextFiCode } from './orchestrator'
 import { ATTEMPT_OPEN, deriveProposalStatus } from './status-core'
 import { ensureFandiBank, FANDI_BANK_CODE } from './fandi-dispatch'
-import { dataFandi, placaNorm, resumirFandi } from './fandi-monitor-core'
+import { dataFandi, operacaoAnteriorAFicha, placaNorm, resumirFandi } from './fandi-monitor-core'
 import type { FandiFicha } from './fandi-monitor'
 import { autoStage } from './tracker-core'
 
@@ -189,10 +189,12 @@ export async function importarFichaFandi(tenantId: string, nova: FandiNova, fich
     const desde = new Date(Date.now() - 45 * 864e5)
     const candidatas = await tx.financeProposal.findMany({
       where: { tenantId, proponentId: pp.id, status: { notIn: ['CANCELADA', 'EXPIRADA'] }, selectedSubmissionId: null, createdAt: { gte: desde } },
-      orderBy: { createdAt: 'desc' }, take: 5, select: { id: true, status: true, code: true },
+      orderBy: { createdAt: 'desc' }, take: 5, select: { id: true, status: true, code: true, createdAt: true },
     })
     let proposal: { id: string; status: string; code: string | null } | null = null
     for (const p of candidatas) {
+      // Cada ficha tem a sua operação: a que entrou no FANDI antes da ficha existir não é dela.
+      if (operacaoAnteriorAFicha(inclusao, p.createdAt)) continue
       const fandiAberta = await tx.financeProposalSubmission.findFirst({ where: { proposalId: p.id, bankId: bank.id, active: true, status: { in: ATTEMPT_OPEN } }, select: { id: true } })
       if (!fandiAberta) { proposal = p; break }
     }
