@@ -1005,6 +1005,14 @@ async function fandiRoboAlarme() {
   const cfg = await fandiRoboCfg()
   if (cfg.ativo) chrome.alarms.create(FANDI_ROBO_ALARM, { periodInMinutes: 0.5, delayInMinutes: 0.1 })
   else chrome.alarms.clear(FANDI_ROBO_ALARM)
+  fandiRoboTelaAcesa(!!cfg.ativo)
+}
+
+// Robô ligado = monitor sempre aceso neste PC. Com o monitor apagado (energia do
+// Windows, 10 min sem uso) o Chrome trata a janela do FANDI como oculta: as listas
+// do cadastro (vínculo, ramo, banco, tipo de conta) não abrem e a ficha falha.
+function fandiRoboTelaAcesa(ligar) {
+  try { if (ligar) chrome.power.requestKeepAwake('display'); else chrome.power.releaseKeepAwake() } catch (e) { /* sem permissão power */ }
 }
 
 async function fandiRoboRetorno(tentativa, enviado, motivo, relatorio = null) {
@@ -1142,6 +1150,7 @@ async function fandiRoboTick() {
     if (anterior) { await setLocal({ [FANDI_ROBO_FECHAR]: null }); chrome.windows.remove(anterior.windowId).catch(() => {}) }
     const ultimaFalha = (await getLocal('fandiRoboJanelaFalha')).fandiRoboJanelaFalha
     if (ultimaFalha) { chrome.windows.remove(ultimaFalha).catch(() => {}); await setLocal({ fandiRoboJanelaFalha: null }) }
+    fandiRoboTelaAcesa(true)
     const win = await chrome.windows.create({ url: t.url, focused: true, type: 'normal', state: 'normal', width: 1280, height: 900 })
     await setLocal({
       [FANDI_ROBO_ATUAL]: { tentativa: t.tentativa, cliente: t.cliente || null, codigo: t.codigo || null, inicio: Date.now(), windowId: win.id },
