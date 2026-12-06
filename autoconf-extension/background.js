@@ -290,7 +290,14 @@ chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
   }
   // FANDI (fandi.js): fichas do AutoDrive para o preenchimento automático.
   if (req?.type === 'fandiApi') {
-    fandiApi(req).then(async (resp) => {
+    (async () => {
+      // Resultado da ficha (enviada ou não) leva o fim do registro do robô: dá para ver de longe o que houve.
+      if (req.caminho === '/api/integrations/fandi/retorno' && req.corpo && !req.corpo.relatorio) {
+        const relatorio = await fandiRelatorioRecente().catch(() => null)
+        if (relatorio) req = { ...req, corpo: { ...req.corpo, relatorio } }
+      }
+      return fandiApi(req)
+    })().then(async (resp) => {
       // Resultado da ficha que o robô deste PC está fazendo → libera o robô para a próxima.
       if (req.caminho === '/api/integrations/fandi/retorno') {
         // A ficha terminou (enviada ou não): o preenchimento automático acaba aqui.
@@ -1020,6 +1027,14 @@ async function fandiRoboRetorno(tentativa, enviado, motivo, relatorio = null) {
 }
 
 /** Mantém a janela do robô viva e o script do FANDI andando mesmo com a janela oculta. */
+/** Últimas 25 linhas do registro desta ficha (desde o início da ficha do robô, se houver). */
+async function fandiRelatorioRecente() {
+  const st = await getLocal(['fandiRelatorio', FANDI_ROBO_ATUAL, 'fandiAtivo'])
+  const ini = (st[FANDI_ROBO_ATUAL] && st[FANDI_ROBO_ATUAL].inicio) || (st.fandiAtivo && st.fandiAtivo.inicio) || 0
+  const rel = (st.fandiRelatorio || []).filter((x) => x.t >= ini).slice(-25)
+  return rel.length ? rel.map((x) => ({ t: x.t, msg: String(x.msg || '').slice(0, 400), ok: x.ok !== false, frame: String(x.frame || '').slice(0, 40) })) : null
+}
+
 async function fandiRoboAcordar(atual) {
   if (!atual || !atual.windowId) return
   const win = await chrome.windows.get(atual.windowId).catch(() => null)
@@ -1053,7 +1068,7 @@ async function fandiRoboViuRetorno(corpo, resp) {
 }
 
 const FANDI_ENVIANDO = 'fandiEnviando'   // { tentativa, parcelas, valorParcela, valorTexto, operacaoId, em }
-const FANDI_ENVIANDO_MS = 12 * 1000
+const FANDI_ENVIANDO_MS = 25 * 1000 // > os 15 s que o fandi.js espera a tela sair das condições
 
 /**
  * O fandi.js clicou em Enviar e o quadro dele sumiu antes de avisar o AutoDrive (o FANDI troca de página
@@ -1065,7 +1080,8 @@ async function fandiEnviandoConcluir() {
   if (!env || Date.now() - env.em < FANDI_ENVIANDO_MS) return
   await setLocal({ [FANDI_ENVIANDO]: null })
   if (!env.tentativa) return
-  const corpo = { tentativa: env.tentativa, enviado: true, parcelas: env.parcelas, valorParcela: env.valorParcela, operacaoId: env.operacaoId || null }
+  const relatorio = await fandiRelatorioRecente().catch(() => null)
+  const corpo = { tentativa: env.tentativa, enviado: true, parcelas: env.parcelas, valorParcela: env.valorParcela, operacaoId: env.operacaoId || null, ...(relatorio ? { relatorio } : {}) }
   const resp = await fandiApi({ metodo: 'POST', caminho: '/api/integrations/fandi/retorno', corpo })
   const msg = resp && resp.ok
     ? `Enviada para análise no FANDI${env.parcelas ? ` — ${env.parcelas}x` : ''}${env.valorTexto ? ` de R$ ${env.valorTexto}` : ''}. O AutoDrive foi avisado.`

@@ -960,12 +960,24 @@
             const resumoEnvio = { tentativa: ativo.tentativa, parcelas: pz ? Number(pz) : null, valorParcela, valorTexto: q ? q[2] : null, operacaoId: opAntes }
             await bg({ type: 'fandiEnviando', ...resumoEnvio })
             if (!(await clicar(['Enviar'], 'Enviar (análise)'))) { await bg({ type: 'fandiEnviandoCancelar', tentativa: ativo.tentativa }); return naoEnviei('o botão Enviar não apareceu — clique em Enviar no FANDI.') }
-            let ainda = false
-            for (let w = 0; w < 16 && !ainda; w++) {
+            // Janelinhas/balões do FANDI (ex.: "Usar aqui", confirmação, erro) não eram vistos
+            // e o robô dava "enviada" sem a operação existir (FI-2026-000089, 06/12).
+            const textoAviso = () => [...document.querySelectorAll('[role=dialog], [role=alertdialog], .v-dialog, .v-overlay--active .v-card, .swal2-popup, .modal.show, .v-snackbar__content, .Vue-Toastification__toast, .toast')]
+              .filter(visivel).map((e) => (e.innerText || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | ').slice(0, 300)
+            let ainda = false, aviso = ''
+            for (let w = 0; w < 60 && !ainda; w++) { // até 15 s
               await sleep(250)
-              ainda = textoTela().includes('informe as condicoes da venda') && [...document.querySelectorAll('.field-validation-error, .text-danger, .invalid-feedback')].some((e) => visivel(e) && norm(e.innerText))
+              aviso = textoAviso() || aviso
+              ainda = textoTela().includes('informe as condicoes da venda') && [...document.querySelectorAll('.field-validation-error, .text-danger, .invalid-feedback, .v-messages__message')].some((e) => visivel(e) && norm(e.innerText))
+              if (!textoTela().includes('informe as condicoes da venda')) break // saiu da tela: o FANDI aceitou
             }
-            if (ainda) { await bg({ type: 'fandiEnviandoCancelar', tentativa: ativo.tentativa }); return naoEnviei('o FANDI mostrou avisos depois do Enviar — confira a tela.') }
+            if (aviso) await rel(`Depois do Enviar o FANDI mostrou: ${aviso}`)
+            if (ainda) { await bg({ type: 'fandiEnviandoCancelar', tentativa: ativo.tentativa }); return naoEnviei(`o FANDI mostrou avisos depois do Enviar${aviso ? `: ${aviso}` : ''} — confira a tela.`) }
+            // 15 s depois ainda na tela de condições = não entrou (se tiver entrado, a leitura do monitor corrige para "enviada").
+            if (textoTela().includes('informe as condicoes da venda') && botao(['Enviar'])) {
+              await bg({ type: 'fandiEnviandoCancelar', tentativa: ativo.tentativa })
+              return naoEnviei(`cliquei em Enviar mas o FANDI continuou na tela de condições${aviso ? ` (${aviso})` : ''} — confira e clique em Enviar.`)
+            }
             const operacaoId = codigoOperacao() || opAntes
             await retorno(ativo, { enviado: true, parcelas: pz ? Number(pz) : null, valorParcela, operacaoId })
             await rel(`Enviada para análise no FANDI${pz ? ` — ${pz}x` : ''}${valorParcela ? ` de R$ ${q[2]}` : ''}. O AutoDrive foi avisado.`)
