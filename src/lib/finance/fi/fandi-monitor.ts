@@ -18,7 +18,7 @@ import { addTimeline, reflectOnCrm } from './events'
 import { applyDecision } from './orchestrator'
 import { ATTEMPT_OPEN, deriveProposalStatus, type AttemptStatus } from './status-core'
 import { ensureFandiBank, FANDI_BANK_CODE } from './fandi-dispatch'
-import { dataFandi, mensagemRuido, placaNorm, resumirFandi, type FandiAprovacao, type FandiOp } from './fandi-monitor-core'
+import { dataFandi, inclusaoFandi, mensagemRuido, operacaoAnteriorAFicha, placaNorm, resumirFandi, type FandiAprovacao, type FandiOp } from './fandi-monitor-core'
 import { importarFichaFandi, NOVA_PREFIXO, type FandiNova } from './fandi-importar'
 
 export const ACOMPANHAR_DIAS = 45
@@ -125,8 +125,9 @@ export async function listarAcompanhamento(tenantId: string): Promise<Acompanhar
 
 /** Ficha do AutoDrive achada no monitor do FANDI: cria a análise FANDI (manual) já ligada à operação. */
 async function criarAnaliseDoMonitor(tenantId: string, proposalId: string, operacaoId: number, inclusao: Date | null): Promise<string | null> {
-  const p = await prisma.financeProposal.findFirst({ where: { id: proposalId, tenantId, status: { notIn: ['CANCELADA', 'EXPIRADA'] } }, select: { id: true, status: true } })
+  const p = await prisma.financeProposal.findFirst({ where: { id: proposalId, tenantId, status: { notIn: ['CANCELADA', 'EXPIRADA'] } }, select: { id: true, status: true, createdAt: true } })
   if (!p) return null
+  if (operacaoAnteriorAFicha(inclusao, p.createdAt)) return null // operação de outra ficha do cliente
   const usada = await prisma.financeProposalSubmission.findFirst({ where: { tenantId, externalId: String(operacaoId) }, select: { id: true } })
   if (usada) return null
   const bank = await ensureFandiBank(tenantId)
@@ -198,15 +199,14 @@ export async function aplicarAcompanhamento(tenantId: string, resultados: FandiR
       const op = res.ficha ? (res.operacaoId ?? res.ficha.lider.id) : null
       if (!op || !res.ficha) continue
       if (!resumirFandi(res.ficha.lider, res.ficha.coligadas ?? []).status) continue // rascunho/cancelada no FANDI: não é análise
-      const datas = [res.ficha.lider, ...(res.ficha.coligadas ?? [])].map((o) => dataFandi(o.alteradoEm)).filter((d): d is Date => !!d)
-      const inclusao = res.ficha.historico?.length ? dataFandi(res.ficha.historico[0].em) : (datas.length ? new Date(Math.min(...datas.map((d) => d.getTime()))) : null)
+      const inclusao = inclusaoFandi(res.ficha)
       const novo = await criarAnaliseDoMonitor(tenantId, res.tentativa.slice(FICHA_PREFIXO.length), op, inclusao)
       if (!novo) continue
       res = { ...res, tentativa: novo, operacaoId: op, vinculo: 'CPF' }
     }
     const sub = await prisma.financeProposalSubmission.findFirst({
       where: { id: res.tentativa, tenantId },
-      select: { id: true, proposalId: true, status: true, active: true, externalId: true, respondedAt: true, terms: true },
+      select: { id: true, proposalId: true, status: true, active: true, externalId: true, respondedAt: true, terms: true, proposal: { select: { createdAt: true } } },
     })
     if (!sub) continue
     const eraFalha = sub.status === 'FALHA_ENVIO'
@@ -236,9 +236,18 @@ export async function aplicarAcompanhamento(tenantId: string, resultados: FandiR
     const op = res.operacaoId ?? res.ficha.lider.id
     let externalId = sub.externalId
     if (!externalId && op) {
-      const outra = await prisma.financeProposalSubmission.findFirst({ where: { tenantId, externalId: String(op), id: { not: sub.id }, requestPayload: { path: ['canal'], equals: 'FANDI' } }, select: { id: true } })
+      // Já é de outra análise (de qualquer ficha, inclusive registrada à mão): não puxa.
+      const outra = await prisma.financeProposalSubmission.findFirst({ where: { tenantId, externalId: String(op), id: { not: sub.id } }, select: { id: true } })
       if (outra) {
+        if (eraFalha) { await salvarMonitor(sub.id, (m) => ({ ...m, lidoEm: agora })); continue } // segue como falha
         await salvarMonitor(sub.id, (m) => ({ ...m, aviso: `A operação ${op} do FANDI já está ligada a outra análise. Informe o código certo.`, lidoEm: agora }))
+        avisos++
+        continue
+      }
+      // Achada pelo CPF, mas entrou no FANDI antes desta ficha existir: é de outra ficha do cliente.
+      if (res.vinculo !== 'CODIGO' && operacaoAnteriorAFicha(inclusaoFandi(res.ficha), sub.proposal.createdAt)) {
+        if (eraFalha) { await salvarMonitor(sub.id, (m) => ({ ...m, lidoEm: agora })); continue }
+        await salvarMonitor(sub.id, (m) => ({ ...m, aviso: `A operação ${op} do FANDI é de antes desta ficha (de outra ficha do cliente). Informe o código certo, se for esta.`, lidoEm: agora }))
         avisos++
         continue
       }

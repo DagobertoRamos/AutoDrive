@@ -1,10 +1,10 @@
 // Status da ficha na linguagem da loja + campos que podem estar errados (sem dependências de servidor: usado também na tela).
 
-export const STATUS_LOJA = ['APROVADO', 'REPROVADO', 'PRE_APROVADO', 'PENDENTE', 'FALHA', 'DADOS_INCOMPLETOS', 'DADOS_INVALIDOS', 'OUTROS'] as const
+export const STATUS_LOJA = ['EM_ANALISE', 'APROVADO', 'REPROVADO', 'PRE_APROVADO', 'PENDENTE', 'FALHA', 'DADOS_INCOMPLETOS', 'DADOS_INVALIDOS', 'OUTROS'] as const
 export type StatusLoja = typeof STATUS_LOJA[number]
 
 export const STATUS_LOJA_LABEL: Record<StatusLoja, string> = {
-  APROVADO: 'Aprovado', REPROVADO: 'Reprovado', PRE_APROVADO: 'Pré-aprovado', PENDENTE: 'Pendente',
+  EM_ANALISE: 'Em análise', APROVADO: 'Aprovado', REPROVADO: 'Reprovado', PRE_APROVADO: 'Pré-aprovado', PENDENTE: 'Pendente',
   FALHA: 'Falha', DADOS_INCOMPLETOS: 'Dados incompletos', DADOS_INVALIDOS: 'Dados inválidos', OUTROS: 'Outros',
 }
 

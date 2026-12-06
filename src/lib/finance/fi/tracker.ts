@@ -48,9 +48,12 @@ export interface TrackerView {
 export function trackerViewOf(p: Pick<ProposalRow, 'status' | 'formalizationStatus' | 'fundingStatus' | 'selectedSubmissionId' | 'originMeta'> & { proponent: { email: string | null } }): TrackerView {
   const t = readTracker(p.originMeta)
   const auto = autoStage(p)
-  const stage = effectiveStage(auto, t)
+  const closed = isClosed(p.status)
+  // Ficha encerrada (recusada, cancelada, vencida) mostra só a situação real dela:
+  // uma etapa marcada à mão antes não pode dizer "aprovado" numa ficha recusada.
+  const stage = closed ? auto : effectiveStage(auto, t)
   const email = p.proponent.email?.trim() ?? ''
-  return { stage, auto, manual: stage !== auto, closed: isClosed(p.status), customerEmail: EMAIL_RE.test(email) ? email : null, notified: t.notified, history: t.history.slice(-15).reverse() }
+  return { stage, auto, manual: stage !== auto, closed, customerEmail: EMAIL_RE.test(email) ? email : null, notified: t.notified, history: t.history.slice(-15).reverse() }
 }
 
 /** Novo link seguro do portal para o e-mail, mantendo o link que o cliente já tem. */
@@ -144,6 +147,20 @@ export async function moveTrackerStage(proposalId: string, stage: TrackerStage, 
     message: `Acompanhamento: ${TRACKER_LABEL[before]} → ${TRACKER_LABEL[stage]}${notify ? (email?.sent ? ' · cliente avisado por e-mail' : ` · e-mail não enviado (${email?.error ?? 'erro'})`) : ''}.`,
   }).catch(() => {})
   return { ...trackerViewOf({ ...p, originMeta: meta as Prisma.JsonValue }), email }
+}
+
+/**
+ * A equipe acabou de dar o status real da ficha (Atualizar status): a etapa
+ * marcada à mão antes deixa de valer e o acompanhamento segue esse status.
+ */
+export async function clearTrackerManual(proposalId: string): Promise<void> {
+  const p = await prisma.financeProposal.findUnique({ where: { id: proposalId }, select: { originMeta: true } })
+  if (!p) return
+  const t = readTracker(p.originMeta)
+  if (!t.manual) return
+  const meta = metaOf(p.originMeta)
+  meta.acompanhamento = { ...t, manual: null, autoAt: null }
+  await prisma.financeProposal.update({ where: { id: proposalId }, data: { originMeta: json(meta) } }).catch(() => {})
 }
 
 /**

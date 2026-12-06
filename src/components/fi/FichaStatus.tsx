@@ -1,18 +1,19 @@
 'use client'
 
 // =============================================================================
-// Ficha › Atualizar status — um botão, oito situações na linguagem da loja.
+// Ficha › Atualizar status — um botão, nove situações na linguagem da loja.
 // Dados incompletos / inválidos: marcar o que está errado (vira pendência da ficha).
 // Tudo vai para a linha do tempo da ficha e para o lead do cliente no CRM.
 // =============================================================================
 
 import { useState } from 'react'
-import { AlertTriangle, CheckCircle2, CircleDashed, Clock, FileWarning, HelpCircle, ThumbsDown, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Search, CircleDashed, Clock, FileWarning, HelpCircle, ThumbsDown, XCircle } from 'lucide-react'
 import type { ProposalView } from '@/lib/finance/fi/read-model'
 import { CAMPOS_FICHA, STATUS_LOJA_LABEL, type StatusLoja } from '@/lib/finance/fi/status-update-core'
 import { Alert, api, btnPrimary, btnSecondary, Modal } from './ui'
 
 const OPCOES: { key: StatusLoja; icon: typeof CheckCircle2; cls: string; hint: string }[] = [
+  { key: 'EM_ANALISE', icon: Search, cls: 'border-sky-500 bg-sky-50 text-sky-800', hint: 'Banco está analisando' },
   { key: 'APROVADO', icon: CheckCircle2, cls: 'border-emerald-500 bg-emerald-50 text-emerald-800', hint: 'Banco aprovou' },
   { key: 'PRE_APROVADO', icon: CircleDashed, cls: 'border-teal-500 bg-teal-50 text-teal-800', hint: 'Aprovado com condição' },
   { key: 'PENDENTE', icon: Clock, cls: 'border-amber-500 bg-amber-50 text-amber-800', hint: 'Banco pediu algo' },
@@ -66,7 +67,7 @@ export function StatusUpdateModal({ view, onClose, onDone }: { view: ProposalVie
   return (
     <Modal title="Atualizar status da ficha" onClose={onClose} xl>
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {OPCOES.map(({ key, icon: Icon, cls, hint }) => (
             <button key={key} type="button" onClick={() => { setStatus(key); setError(null) }}
               className={`flex flex-col items-start gap-1 rounded-xl border-2 px-3 py-2.5 text-left transition ${status === key ? cls + ' shadow-md' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'}`}>
@@ -88,7 +89,7 @@ export function StatusUpdateModal({ view, onClose, onDone }: { view: ProposalVie
           <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">Não há análise aberta: vou registrar uma análise no FANDI com este status.</p>
         )}
 
-        {status && status !== 'APROVADO' && status !== 'PRE_APROVADO' && status !== 'OUTROS' && (
+        {status && status !== 'APROVADO' && status !== 'PRE_APROVADO' && status !== 'OUTROS' && status !== 'EM_ANALISE' && (
           <div>
             <p className="mb-1.5 text-xs font-medium text-gray-600">{precisaCampos ? 'O que está faltando ou errado? (obrigatório)' : 'Apontar o que está errado (opcional)'}</p>
             <div className="flex flex-wrap gap-1.5">
