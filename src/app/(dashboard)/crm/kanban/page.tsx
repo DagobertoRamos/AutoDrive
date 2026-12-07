@@ -437,7 +437,8 @@ export default function CrmKanbanPage() {
     <div className="kanban-root flex flex-col" style={{ margin: '-0.75rem', height: 'calc(100dvh - 56px)' }}>
       {closing && (
         <CloseReasonModal
-          outcome={closing.outcome} leadName={closing.row.name}
+          outcome={closing.outcome} leadName={closing.row.name} phone={closing.row.phone}
+          replyCtx={{ nome: closing.row.name, vendedor: closing.row.assignedToUserName, carro: closing.row.vehicle ? [closing.row.vehicle.brand, closing.row.vehicle.model].filter(Boolean).join(' ') : null }}
           onClose={() => setClosing(null)}
           onConfirm={(reason) => { const c = closing; setClosing(null); void moveLead(c.row, c.target, reason) }}
         />

@@ -8,12 +8,17 @@ import { X } from 'lucide-react'
 import { useCrmSettings } from '@/hooks/useCrmSettings'
 import { reasonsFor, type CloseOutcome } from '@/lib/crm/settings-core'
 import { RequiredMark } from '@/components/ui/field'
+import { FatalQuestion } from '@/components/crm/QuickReplies'
+import type { ReplyContext } from '@/lib/crm/reply-library'
 
 const TITLES: Record<CloseOutcome, string> = { LOST: 'Motivo da perda', DISCARDED: 'Motivo da desqualificação', RECYCLED: 'Motivo da reciclagem' }
 
-export default function CloseReasonModal({ outcome, leadName, onClose, onConfirm }: {
+export default function CloseReasonModal({ outcome, leadName, phone, replyCtx, onClose, onConfirm }: {
   outcome: CloseOutcome
   leadName?: string | null
+  /** Com telefone, oferece a pergunta fatal antes de encerrar. */
+  phone?: string | null
+  replyCtx?: ReplyContext
   onClose: () => void
   onConfirm: (reason: string) => void
 }) {
@@ -22,6 +27,7 @@ export default function CloseReasonModal({ outcome, leadName, onClose, onConfirm
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
   const [err, setErr] = useState('')
+  const [fatalOpen, setFatalOpen] = useState(false)
 
   const confirm = () => {
     if (!reason) { setErr('Escolha o motivo.'); return }
@@ -36,6 +42,11 @@ export default function CloseReasonModal({ outcome, leadName, onClose, onConfirm
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" aria-label="Fechar"><X size={16} /></button>
         </div>
         {leadName && <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">{leadName}</p>}
+        {phone && (fatalOpen
+          ? <FatalQuestion ctx={replyCtx ?? { nome: leadName }} phone={phone} className="mt-3" hint="A última tentativa antes de encerrar." />
+          : <button type="button" onClick={() => setFatalOpen(true)} className="mt-3 w-full rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-left text-[11px] font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-300">
+              Antes de encerrar: mandar a pergunta fatal?
+            </button>)}
         <label className="mt-3 block">
           <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-gray-400">Motivo <RequiredMark /></span>
           <select value={reason} onChange={(e) => { setReason(e.target.value); setErr('') }} className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-white/20 dark:bg-slate-700 dark:text-white">

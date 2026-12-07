@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest'
+import {
+  COMMERCIAL_SUMMARY_TEMPLATES, CONTACT_RESULT_GROUPS, CONTACT_RESULT_LABELS, FATAL_QUESTIONS, QUICK_SUMMARIES,
+  REPLY_CATEGORIES, RESULT_SUMMARIES, contactResultLabel, fillReply, isNoResponseResult,
+} from '@/lib/crm/reply-library'
+
+describe('fillReply', () => {
+  it('preenche nome, vendedor e carro', () => {
+    expect(fillReply('Oi {nome}, aqui é {vendedor}. O {carro} está aqui.', { nome: 'MARIA souza', vendedor: 'joão', carro: 'Onix 2020' }))
+      .toBe('Oi Maria, aqui é João. O Onix 2020 está aqui.')
+  })
+  it('sem nome o texto continua natural', () => {
+    expect(fillReply('Oi {nome}, tudo bem?')).toBe('Oi, tudo bem?')
+    expect(fillReply('Bom dia, {nome}! Hoje é o dia.')).toBe('Bom dia! Hoje é o dia.')
+    expect(fillReply('{nome}, o {carro} ainda está disponível!')).toBe('O carro ainda está disponível!')
+    expect(fillReply('Claro, {nome}, é uma decisão importante.')).toBe('Claro, é uma decisão importante.')
+  })
+  it('nenhum modelo sobra com variável sem trocar', () => {
+    const all = [
+      ...REPLY_CATEGORIES.flatMap((c) => c.templates.map((t) => t.text)),
+      ...FATAL_QUESTIONS.map((t) => t.text), ...QUICK_SUMMARIES, ...Object.values(RESULT_SUMMARIES),
+      ...COMMERCIAL_SUMMARY_TEMPLATES.map((t) => t.text),
+    ]
+    for (const t of all) {
+      expect(fillReply(t)).not.toMatch(/[{}]/)
+      expect(fillReply(t, { nome: 'Ana', vendedor: 'Beto', carro: 'HB20' })).not.toMatch(/[{}]/)
+    }
+  })
+})
+
+describe('biblioteca', () => {
+  it('cobre as situações pedidas', () => {
+    const ids = REPLY_CATEGORIES.map((c) => c.id)
+    for (const id of ['primeiro', 'followup', 'financiamento', 'troca', 'visita', 'posvisita', 'frio', 'preco', 'objecoes']) expect(ids).toContain(id)
+    expect(FATAL_QUESTIONS.length).toBeGreaterThanOrEqual(4)
+    expect(FATAL_QUESTIONS[0].text).toMatch(/posso encerrar seu atendimento/)
+  })
+  it('ids de modelos e resultados são únicos', () => {
+    const tIds = [...REPLY_CATEGORIES.flatMap((c) => c.templates.map((t) => t.id)), ...FATAL_QUESTIONS.map((t) => t.id)]
+    expect(new Set(tIds).size).toBe(tIds.length)
+    const rIds = CONTACT_RESULT_GROUPS.flatMap((g) => g.results.map((r) => r.value))
+    expect(new Set(rIds).size).toBe(rIds.length)
+  })
+  it('mantém os resultados antigos (registros já salvos)', () => {
+    for (const v of ['NO_ANSWER', 'INVALID_NUMBER', 'MESSAGE_SENT', 'AWAITING_RESPONSE', 'CONTACT_MADE', 'PROPOSAL_SENT', 'VISIT_SCHEDULED', 'VISIT_DONE', 'FINANCING_STARTED', 'NO_INTEREST', 'LOST', 'CONVERTED', 'OTHER'])
+      expect(CONTACT_RESULT_LABELS[v]).toBeTruthy()
+  })
+  it('"cliente não responde" sugere a pergunta fatal (menos número errado)', () => {
+    expect(isNoResponseResult('SEEN_NO_REPLY')).toBe(true)
+    expect(isNoResponseResult('NO_ANSWER')).toBe(true)
+    expect(isNoResponseResult('INVALID_NUMBER')).toBe(false)
+    expect(isNoResponseResult('CONTACT_MADE')).toBe(false)
+    expect(isNoResponseResult(null)).toBe(false)
+  })
+  it('rótulo cai no código quando desconhecido', () => {
+    expect(contactResultLabel('VOICEMAIL')).toBe('Caixa postal')
+    expect(contactResultLabel('XYZ')).toBe('XYZ')
+    expect(contactResultLabel(null)).toBe(null)
+  })
+})

@@ -9,12 +9,14 @@
 import Link from 'next/link'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowLeft, Check, CheckCheck, Clock, ExternalLink, Loader2, MessageSquare, Phone, Search, Send, UserCheck, X } from 'lucide-react'
+import { useSession } from 'next-auth/react'
+import { ArrowLeft, Check, CheckCheck, Clock, ExternalLink, Loader2, MessageSquare, Phone, Search, Send, UserCheck, X, Zap } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { HelpHint } from '@/components/ui/help-hint'
 import { channelInfo, waDigits } from '@/lib/inbox/inbox-core'
 import { crmSourceLabel, crmStageLabel } from '@/lib/crm/shared'
 import { touchLabel, type Attribution } from '@/lib/crm/attribution-core'
+import { FatalQuestion, ReplyLibrary } from '@/components/crm/QuickReplies'
 
 type Filter = 'todos' | 'meus' | 'nao_respondidos' | 'pendentes'
 const FILTERS: { key: Filter; label: string }[] = [
@@ -148,6 +150,8 @@ function Thread({ id, onBack, onChanged }: { id: string; onBack: () => void; onC
   const [d, setD] = useState<Detail | null>(null)
   const [error, setError] = useState('')
   const [text, setText] = useState('')
+  const [showReplies, setShowReplies] = useState(false)
+  const { data: session } = useSession()
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
@@ -224,6 +228,19 @@ function Thread({ id, onBack, onChanged }: { id: string; onBack: () => void; onC
         </div>
 
         <footer className="border-t border-gray-200 p-2.5 dark:border-white/10">
+          {showReplies && (() => {
+            const ctx = { nome: c.contactName, vendedor: session?.user?.name || d.assignee?.name, carro: d.vehicle ? [d.vehicle.brand, d.vehicle.model].filter(Boolean).join(' ') : null }
+            const pick = c.reply.ok ? (t: string) => { setText(t); setShowReplies(false) } : undefined
+            return (
+              <div className="mb-2 max-h-72 overflow-y-auto rounded-lg border border-gray-200 p-2.5 dark:border-white/10">
+                <FatalQuestion ctx={ctx} phone={c.contactPhone} onPick={pick} className="mb-2" />
+                <ReplyLibrary ctx={ctx} phone={c.contactPhone} onPick={pick} />
+              </div>
+            )
+          })()}
+          <button type="button" onClick={() => setShowReplies(v => !v)} aria-expanded={showReplies} className="mb-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-brand-600 hover:underline dark:text-brand-400">
+            <Zap size={11} />{showReplies ? 'Fechar respostas prontas' : 'Respostas prontas'}
+          </button>
           {c.reply.ok ? (
             <div className="flex items-end gap-2">
               <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder="Escreva a resposta"

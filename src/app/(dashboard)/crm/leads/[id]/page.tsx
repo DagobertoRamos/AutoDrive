@@ -17,7 +17,7 @@ import { useSession } from 'next-auth/react'
 import {
   ArrowLeft, Banknote, Calendar, Car, CheckCircle2, ChevronRight,
   Clock, FileText, Handshake, Loader2, MessageSquare, MoreVertical,
-  Plus, RefreshCw, User, X,
+  Plus, RefreshCw, User, X, Zap,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { RequiredMark } from '@/components/ui/field'
@@ -29,6 +29,11 @@ import { DealPeekLink } from '@/components/deals/DealPeek'
 import { DealSearchPicker, type DealOption } from '@/components/crm/DealSearchPicker'
 import { HelpHint, WithHint } from '@/components/ui/help-hint'
 import { opsHint, opsText } from '@/lib/glossary-ops'
+import { FatalQuestion, ReplyLibrary } from '@/components/crm/QuickReplies'
+import {
+  COMMERCIAL_SUMMARY_TEMPLATES, CONTACT_RESULT_GROUPS, QUICK_SUMMARIES, RESULT_SUMMARIES,
+  contactResultLabel, fillReply, isNoResponseResult, type ReplyContext,
+} from '@/lib/crm/reply-library'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface LeadTag    { id: string; name: string; color: string | null }
@@ -76,11 +81,18 @@ const TABS: { id: Tab; label: string }[] = [
 
 const INT_TYPES = ['CALL','WHATSAPP','EMAIL','NOTE','VISIT','PROPOSAL','FINANCING','NEGOTIATION','ATTENDANCE','NO_CONTACT','OTHER']
 const INT_LABELS: Record<string,string> = { EVALUATION:'Avaliação', CALL:'Ligação', WHATSAPP:'WhatsApp', EMAIL:'E-mail', NOTE:'Nota interna', VISIT:'Visita', PROPOSAL:'Proposta', FINANCING:'Financiamento', NEGOTIATION:'Negociação', ATTENDANCE:'Atendimento presencial', NO_CONTACT:'Sem contato', OTHER:'Outro' }
-const INT_RESULTS = ['NO_ANSWER','INVALID_NUMBER','MESSAGE_SENT','AWAITING_RESPONSE','CONTACT_MADE','PROPOSAL_SENT','VISIT_SCHEDULED','VISIT_DONE','FINANCING_STARTED','NO_INTEREST','LOST','CONVERTED','OTHER']
-const RESULT_LABELS: Record<string,string> = { NO_ANSWER:'Não atendeu', INVALID_NUMBER:'Número inválido', MESSAGE_SENT:'Mensagem enviada', AWAITING_RESPONSE:'Aguardando resposta', CONTACT_MADE:'Contato realizado', PROPOSAL_SENT:'Proposta enviada', VISIT_SCHEDULED:'Visita agendada', VISIT_DONE:'Visita realizada', FINANCING_STARTED:'Financiamento iniciado', NO_INTEREST:'Sem interesse', LOST:'Perdido para concorrente', CONVERTED:'Convertido', OTHER:'Outro' }
 const TRANSFER_REASONS = [['CLIENT_REQUEST','Solicitação do cliente'],['SELLER_EXPERTISE','Especialidade do vendedor'],['ABSENCE','Ausência'],['UNIT_CHANGE','Mudança de unidade'],['OVERLOAD','Sobrecarga'],['DISTRIBUTION_ERROR','Erro de distribuição'],['MANAGEMENT_REQUEST','Solicitação gerencial'],['OTHER','Outro']]
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+/** Nome, vendedor e carro principal do lead para preencher as mensagens prontas. */
+function replyContextOf(lead: LeadDetail, workspace?: Workspace | null, sender?: string | null): ReplyContext {
+  const live = (workspace?.vehicleInterests ?? []).filter(v => !v.removedAt)
+  const v = live.find(x => x.isPrimary) ?? live[0]
+  const carro = v ? [v.brand, v.model].filter(Boolean).join(' ') : ''
+  return { nome: lead.name, vendedor: sender || lead.assignedToUserName, carro }
+}
+const interactionTitle = (i: Interaction) => [INT_LABELS[i.type] ?? i.type, contactResultLabel(i.result)].filter(Boolean).join(' · ')
+
 const fmtDT = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', year:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—'
 
@@ -151,7 +163,7 @@ function TransferModal({ leadId, currentName, onClose, onDone }: { leadId: strin
 }
 
 // ── Interaction form ───────────────────────────────────────────────────────────
-function InteractionForm({ leadId, onSaved }: { leadId: string; onSaved: () => void }) {
+function InteractionForm({ leadId, ctx, phone, onSaved }: { leadId: string; ctx: ReplyContext; phone: string | null; onSaved: () => void }) {
   const [type, setType] = useState('NOTE')
   const [result, setResult] = useState('')
   const [summary, setSummary] = useState('')
@@ -159,6 +171,14 @@ function InteractionForm({ leadId, onSaved }: { leadId: string; onSaved: () => v
   const [nextActionAt, setNextActionAt] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+
+  // Escolher o resultado já sugere o resumo (só se o vendedor ainda não escreveu).
+  const autoSummary = useRef('')
+  const pickResult = (r: string) => {
+    setResult(r)
+    const next = r && RESULT_SUMMARIES[r] ? fillReply(RESULT_SUMMARIES[r], ctx) : ''
+    if (!summary.trim() || summary === autoSummary.current) { setSummary(next); autoSummary.current = next }
+  }
 
   const save = async () => {
     if (!summary.trim()) { setErr('Descreva a interação.'); return }
@@ -184,13 +204,27 @@ function InteractionForm({ leadId, onSaved }: { leadId: string; onSaved: () => v
         </div>
         <div>
           <label className="mb-1 block text-[10px] font-semibold uppercase text-gray-400">Resultado</label>
-          <select value={result} onChange={e => setResult(e.target.value)} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-sm dark:border-white/10 dark:bg-slate-700 dark:text-white">
+          <select value={result} onChange={e => pickResult(e.target.value)} className="w-full rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-sm dark:border-white/10 dark:bg-slate-700 dark:text-white">
             <option value="">— opcional —</option>
-            {INT_RESULTS.map(r => <option key={r} value={r}>{RESULT_LABELS[r] ?? r}</option>)}
+            {CONTACT_RESULT_GROUPS.map(g => (
+              <optgroup key={g.id} label={g.label}>
+                {g.results.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+              </optgroup>
+            ))}
           </select>
         </div>
       </div>
-      <label className="block text-[10px] font-semibold uppercase text-gray-400">Resumo <RequiredMark /></label>
+      {isNoResponseResult(result) && (
+        <FatalQuestion ctx={ctx} phone={phone} hint="Cliente sumido? Mande a última tentativa — quem responde volta pro jogo." />
+      )}
+      <div className="flex items-center justify-between gap-2">
+        <label className="block text-[10px] font-semibold uppercase text-gray-400">Resumo <RequiredMark /></label>
+        <select value="" onChange={e => { const t = e.target.value; if (t) setSummary(s => s.trim() ? `${s.trim()} ${t}` : t) }} aria-label="Resumo pronto"
+          className="max-w-[60%] rounded-md border border-gray-200 bg-white px-2 py-1 text-[11px] text-gray-600 dark:border-white/10 dark:bg-slate-700 dark:text-gray-300">
+          <option value="">Resumo pronto…</option>
+          {QUICK_SUMMARIES.map(q => { const t = fillReply(q, ctx); return <option key={q} value={t}>{t}</option> })}
+        </select>
+      </div>
       <textarea rows={3} value={summary} onChange={e => setSummary(e.target.value)} placeholder="O que aconteceu" className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-700 dark:text-white dark:placeholder-gray-500" />
       <div className="grid gap-3 sm:grid-cols-2">
         <input value={nextAction} onChange={e => setNextAction(e.target.value)} placeholder="Próxima ação" className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-700 dark:text-white" />
@@ -214,6 +248,8 @@ function SummaryTab({ leadId, lead, workspace, tasks, interactions, timeline, re
   onRefresh: () => void
 }) {
   const { settings } = useCrmSettings()
+  const { data: session } = useSession()
+  const replyCtx = replyContextOf(lead, workspace, session?.user?.name)
   // Resumo comercial
   const [narrative, setNarrative] = useState('')
   const [savingNarr, setSavingNarr] = useState(false)
@@ -427,6 +463,14 @@ function SummaryTab({ leadId, lead, workspace, tasks, interactions, timeline, re
           )}
 
           {/* Caixa de nova entrada */}
+          <div className="mb-1.5 flex flex-wrap gap-1">
+            {COMMERCIAL_SUMMARY_TEMPLATES.map(t => (
+              <button key={t.id} type="button" onClick={() => setNarrative(n => n.trim() ? `${n.trimEnd()}\n\n${fillReply(t.text, replyCtx)}` : fillReply(t.text, replyCtx))}
+                className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600 hover:bg-gray-200 dark:bg-slate-700 dark:text-gray-300 dark:hover:bg-slate-600">
+                + {t.title}
+              </button>
+            ))}
+          </div>
           <textarea
             rows={4}
             value={narrative}
@@ -462,7 +506,7 @@ function SummaryTab({ leadId, lead, workspace, tasks, interactions, timeline, re
           {/* Linha do tempo unificada (interações + timeline) */}
           <div className="space-y-0">
             {[
-              ...interactions.map(i => ({ id:'i_'+i.id, at: i.occurredAt, type: i.type, title: INT_LABELS[i.type] ?? i.type, detail: i.summary, actorName: i.authorName })),
+              ...interactions.map(i => ({ id:'i_'+i.id, at: i.occurredAt, type: i.type, title: interactionTitle(i), detail: i.summary, actorName: i.authorName })),
               ...(timeline ?? [])
             ].sort((a,b) => new Date(b.at).getTime() - new Date(a.at).getTime()).map((ev, idx, arr) => (
               <div key={ev.id+idx} className="flex gap-2.5">
@@ -661,7 +705,9 @@ function DealsTab({ leadId, workspace, lead, onRefresh }: { leadId: string; work
 
 // ── ActionModal (Fase D/E — conversão, insucesso, reciclar, arquivar, unificar) ─
 
-function ActionModal({ action, lead, onClose, onDone }: { action: string; lead: LeadDetail; onClose: () => void; onDone: () => void }) {
+function ActionModal({ action, lead, workspace, onClose, onDone }: { action: string; lead: LeadDetail; workspace: Workspace; onClose: () => void; onDone: () => void }) {
+  const [fatalOpen, setFatalOpen] = useState(false)
+  const { data: session } = useSession()
   const { settings } = useCrmSettings()
   const reasonOptions = reasonsFor(settings, action === 'recycle' ? 'RECYCLED' : 'LOST').map(r => r.label)
   const [reason, setReason] = useState('')
@@ -716,6 +762,13 @@ function ActionModal({ action, lead, onClose, onDone }: { action: string; lead: 
         </div>
 
         <div className="space-y-3">
+          {(action === 'lose' || action === 'recycle' || action === 'archive') && lead.phone && (
+            fatalOpen
+              ? <FatalQuestion ctx={replyContextOf(lead, workspace, session?.user?.name)} phone={lead.phone} hint="Antes de encerrar, a última tentativa: muitos clientes respondem a esta pergunta." />
+              : <button type="button" onClick={() => setFatalOpen(true)} className="flex w-full items-center justify-between rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-left text-[11px] font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-300">
+                  Antes de encerrar: mandar a pergunta fatal?<ChevronRight size={13} />
+                </button>
+          )}
           {action === 'convert' && (
             <>
               <p className="text-[12px] text-gray-500 dark:text-gray-400">Sucesso = conversão em negociação. Não libera comissão ou ranking.</p>
@@ -1034,6 +1087,7 @@ export default function LeadWorkspacePage({ params }: { params: Promise<{ id: st
   const [showTransfer, setShowTransfer] = useState(false)
   const [activeAction, setActiveAction] = useState<string | null>(null)
   const [showInteraction, setShowInteraction] = useState(false)
+  const [showReplies, setShowReplies] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const [assuming, setAssuming] = useState(false)
@@ -1116,6 +1170,7 @@ export default function LeadWorkspacePage({ params }: { params: Promise<{ id: st
   )
 
   const { lead, tags, availableTags, workspace, tasks, timeline, relations } = payload
+  const replyCtx = replyContextOf(lead, workspace, session?.user?.name)
   const temp = temperatureOf(settings, lead.temperature)
   const pendingTasks = tasks?.filter(t => t.status === 'PENDING') ?? []
   const hasTemp = lead.temperature && lead.temperature !== 'UNCLASSIFIED'
@@ -1124,7 +1179,7 @@ export default function LeadWorkspacePage({ params }: { params: Promise<{ id: st
     <div className="space-y-4">
       {closing && (
         <CloseReasonModal
-          outcome={closing.outcome} leadName={lead.name}
+          outcome={closing.outcome} leadName={lead.name} phone={lead.phone} replyCtx={replyCtx}
           onClose={() => setClosing(null)}
           onConfirm={(reason) => { const c = closing; setClosing(null); void patchLead({ ...c.target, lostReason: reason }) }}
         />
@@ -1172,6 +1227,9 @@ export default function LeadWorkspacePage({ params }: { params: Promise<{ id: st
             </button>
             <button onClick={() => { setShowInteraction(v => !v); setTab('summary') }} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700">
               <MessageSquare size={13} />Interação
+            </button>
+            <button onClick={() => setShowReplies(v => !v)} aria-expanded={showReplies} className={cn('flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium', showReplies ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-700 dark:bg-brand-950/30 dark:text-brand-300' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:bg-slate-800 dark:text-gray-300')}>
+              <Zap size={13} />Respostas
             </button>
             <button onClick={() => setTab('activities')} className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-white/10 dark:bg-slate-800 dark:text-gray-300">
               <Calendar size={13} />Visita
@@ -1307,11 +1365,21 @@ export default function LeadWorkspacePage({ params }: { params: Promise<{ id: st
         </div>
       </div>
 
+      {/* ── Respostas prontas (colapsável) ── */}
+      {showReplies && (
+        <div className="relative rounded-xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-slate-800">
+          <button onClick={() => setShowReplies(false)} className="absolute right-3 top-3 text-gray-400 hover:text-gray-600" aria-label="Fechar"><X size={14} /></button>
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white"><Zap size={15} />Respostas prontas</h3>
+          <FatalQuestion ctx={replyCtx} phone={lead.phone} className="mb-3" hint="Cliente não responde? Use antes de encerrar o lead." />
+          <ReplyLibrary ctx={replyCtx} phone={lead.phone} />
+        </div>
+      )}
+
       {/* ── Interação rápida (colapsável) ── */}
       {showInteraction && (
         <div className="relative">
           <button onClick={() => setShowInteraction(false)} className="absolute right-3 top-3 z-10 text-gray-400 hover:text-gray-600"><X size={14} /></button>
-          <InteractionForm leadId={leadId} onSaved={() => { setShowInteraction(false); void load() }} />
+          <InteractionForm leadId={leadId} ctx={replyCtx} phone={lead.phone} onSaved={() => { setShowInteraction(false); void load() }} />
         </div>
       )}
 
@@ -1338,7 +1406,7 @@ export default function LeadWorkspacePage({ params }: { params: Promise<{ id: st
           {/* ── Tab: Histórico ── */}
           {tab === 'history' && (
             <div className="space-y-2">
-              {[...interactions.map(i => ({ id: 'i_'+i.id, at: i.occurredAt, type: i.type, title: INT_LABELS[i.type] ?? i.type, detail: i.summary, actorName: i.authorName })),
+              {[...interactions.map(i => ({ id: 'i_'+i.id, at: i.occurredAt, type: i.type, title: interactionTitle(i), detail: i.summary, actorName: i.authorName })),
                 ...(timeline ?? [])
               ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).map((ev, idx) => (
                 <div key={ev.id+idx} className="flex gap-3">
@@ -1376,7 +1444,7 @@ export default function LeadWorkspacePage({ params }: { params: Promise<{ id: st
 
       {/* ── Modais D/E (conversão, insucesso, arquivo, unificação) ── */}
       {activeAction && (
-        <ActionModal action={activeAction} lead={lead} onClose={() => setActiveAction(null)} onDone={() => { setActiveAction(null); void load() }} />
+        <ActionModal action={activeAction} lead={lead} workspace={workspace} onClose={() => setActiveAction(null)} onDone={() => { setActiveAction(null); void load() }} />
       )}
     </div>
   )
