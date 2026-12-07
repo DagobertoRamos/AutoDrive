@@ -11,6 +11,7 @@ import { FieldLabel } from '@/components/ui/field'
 import { HelpHint } from '@/components/ui/help-hint'
 import { maskCNPJ, maskCPF, maskPhone } from '@/lib/masks'
 import { api, brl, btnPrimary, btnSecondary, inputClass, Modal } from './ui'
+import { VehiclePicker } from './VehiclePicker'
 
 interface PersonHit { id: string; nomeCompleto: string; cpf: string | null }
 
@@ -113,6 +114,7 @@ export function NewProposalModal({ onClose, dealId }: { onClose: () => void; dea
   const [co, setCo] = useState<PersonHit | null>(null)
   const [withCo, setWithCo] = useState(false)
   const [vehicle, setVehicle] = useState('')
+  const [vehicleId, setVehicleId] = useState<string | null>(null)
   const [vehicleValue, setVehicleValue] = useState<number | null>(null)
   const [downPayment, setDownPayment] = useState<number | null>(null)
   const [installments, setInstallments] = useState(48)
@@ -127,7 +129,7 @@ export function NewProposalModal({ onClose, dealId }: { onClose: () => void; dea
     setBusy(true); setErr(null)
     const r = await api<{ id: string }>('/api/financing/proposals', {
       method: 'POST',
-      body: { proponentId: person.id, coProponentId: withCo ? co?.id ?? null : null, vehicle: vehicle || null, vehicleValue, downPayment: downPayment ?? 0, installments, dealId: dealId ?? null },
+      body: { proponentId: person.id, coProponentId: withCo ? co?.id ?? null : null, vehicle: vehicle || null, vehicleId, vehicleValue, downPayment: downPayment ?? 0, installments, dealId: dealId ?? null },
     })
     setBusy(false)
     if (!r.ok || !r.data) { setErr(r.error); return }
@@ -152,7 +154,7 @@ export function NewProposalModal({ onClose, dealId }: { onClose: () => void; dea
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2"><FieldLabel>Veículo</FieldLabel><input className={inputClass} value={vehicle} onChange={(e) => setVehicle(e.target.value)} placeholder="Ex.: Toyota Corolla 2022" /></div>
+          <div className="sm:col-span-2"><FieldLabel>Veículo</FieldLabel><VehiclePicker current={vehicle || null} onPick={(c) => { setVehicle(c.title); setVehicleId(c.id); if (c.salePrice) setVehicleValue(c.salePrice) }} /></div>
           <div><FieldLabel required>Valor do veículo</FieldLabel><MoneyInput className={inputClass} value={vehicleValue} onChange={setVehicleValue} /></div>
           <div><FieldLabel>Entrada</FieldLabel><MoneyInput className={inputClass} value={downPayment} onChange={setDownPayment} /></div>
           <div><FieldLabel required>Parcelas</FieldLabel>

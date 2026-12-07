@@ -5,16 +5,15 @@
 // Ficha › Disparar análise no FANDI (cada disparo abre uma análise NOVA).
 // =============================================================================
 
-import { useEffect, useRef, useState } from 'react'
-import { Bot, Car, Monitor, Search, Send } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Bot, Monitor, Send } from 'lucide-react'
 import type { ProposalView } from '@/lib/finance/fi/read-model'
 import { Alert, api, brlOrDash, btnPrimary, btnSecondary, Modal } from './ui'
+import { VehiclePicker } from './VehiclePicker'
 
-interface StockCar { id: string; brand: string | null; model: string | null; version: string | null; year: number | null; modelYear: number | null; plate: string | null; km: number | null; color: string | null; salePrice: number | string | null; stockStatus: string | null }
 const PRAZOS = [12, 18, 24, 30, 36, 42, 48, 54, 60]
 const input = 'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20'
 
-const carTitle = (c: StockCar) => [c.brand, c.model, c.version].filter(Boolean).join(' ') + (c.year || c.modelYear ? ` ${c.year ?? ''}/${c.modelYear ?? ''}` : '')
 const toNum = (s: string) => { const n = Number(s.replace(/\./g, '').replace(',', '.').replace(/[^\d.]/g, '')); return Number.isFinite(n) ? n : 0 }
 const moneyIn = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 const maskMoney = (raw: string) => { const d = raw.replace(/\D/g, ''); if (!d) return ''; return (Number(d) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
@@ -23,28 +22,12 @@ const newKey = () => `k${Date.now().toString(36)}${Math.random().toString(36).sl
 /** Editar operação: carro (busca no estoque), valor, entrada, prazo e observações. */
 export function EditOperationModal({ view, onClose, onDone }: { view: ProposalView; onClose: () => void; onDone: () => void }) {
   const [car, setCar] = useState<{ id: string | null; title: string | null }>({ id: view.vehicle.vehicleId ?? null, title: view.vehicle.description ?? null })
-  const [q, setQ] = useState('')
-  const [results, setResults] = useState<StockCar[]>([])
-  const [searching, setSearching] = useState(false)
   const [value, setValue] = useState(moneyIn(view.terms.vehicleValue))
   const [down, setDown] = useState(moneyIn(view.terms.downPayment))
   const [inst, setInst] = useState<number>(view.terms.installments ?? 48)
   const [manter, setManter] = useState<boolean>(!!view.manterEntrada)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const onSearch = (text: string) => {
-    setQ(text)
-    if (timer.current) clearTimeout(timer.current)
-    if (text.trim().length < 2) { setResults([]); setSearching(false); return }
-    setSearching(true)
-    timer.current = setTimeout(async () => {
-      const r = await api<StockCar[]>(`/api/vehicles?search=${encodeURIComponent(text.trim())}&limit=8`)
-      setSearching(false)
-      setResults(r.ok && Array.isArray(r.data) ? r.data : [])
-    }, 300)
-  }
 
   const vv = toNum(value), dp = toNum(down)
   const financed = Math.max(0, vv - dp)
@@ -73,36 +56,11 @@ export function EditOperationModal({ view, onClose, onDone }: { view: ProposalVi
       <div className="space-y-4 text-sm">
         <div>
           <p className="mb-1 text-xs font-semibold text-gray-600">Carro</p>
-          <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
-            <Car size={16} className="shrink-0 text-gray-500" />
-            <span className="truncate font-medium text-gray-900">{car.title || 'Nenhum carro escolhido'}</span>
-          </div>
-          <div className="relative mt-2">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input className={`${input} pl-9`} placeholder="Trocar carro: busque no estoque por modelo, placa ou ano" value={q} onChange={(e) => onSearch(e.target.value)} />
-          </div>
-          {(searching || results.length > 0) && (
-            <ul className="mt-1 max-h-60 overflow-y-auto rounded-lg border border-gray-200 bg-white">
-              {searching && <li className="px-3 py-2 text-xs text-gray-500">Buscando…</li>}
-              {results.map((c) => (
-                <li key={c.id}>
-                  <button type="button" className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-gray-50" onClick={() => {
-                    const t = carTitle(c)
-                    setCar({ id: c.id, title: t }); setQ(''); setResults([])
-                    const price = c.salePrice != null ? Number(c.salePrice) : null
-                    if (price) { setValue(moneyIn(price)); if (!manter && (!down || toNum(down) < price * 0.2)) setDown(moneyIn(Math.ceil(price * 0.2))) }
-                  }}>
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium text-gray-900">{carTitle(c)}</span>
-                      <span className="block text-xs text-gray-500">{[c.plate, c.km != null ? `${c.km.toLocaleString('pt-BR')} km` : null, c.color, c.stockStatus].filter(Boolean).join(' · ')}</span>
-                    </span>
-                    <span className="shrink-0 font-semibold tabular-nums">{brlOrDash(c.salePrice != null ? Number(c.salePrice) : null)}</span>
-                  </button>
-                </li>
-              ))}
-              {!searching && !results.length && <li className="px-3 py-2 text-xs text-gray-500">Nenhum carro encontrado.</li>}
-            </ul>
-          )}
+          <VehiclePicker current={car.title} proposalCode={view.code} onPick={(c) => {
+            setCar({ id: c.id, title: c.title })
+            const price = c.salePrice
+            if (price) { setValue(moneyIn(price)); if (!manter && (!down || toNum(down) < price * 0.2)) setDown(moneyIn(Math.ceil(price * 0.2))) }
+          }} />
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="block"><span className="mb-1 block text-xs font-semibold text-gray-600">Valor do veículo</span><input className={input} inputMode="numeric" value={value} onChange={(e) => setValue(maskMoney(e.target.value))} placeholder="0,00" /></label>

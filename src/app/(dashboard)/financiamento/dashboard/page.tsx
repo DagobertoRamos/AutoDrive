@@ -2,14 +2,16 @@
 
 // =============================================================================
 // F&I › Visão geral — o que está acontecendo, o que tem problema, o que fazer.
-// Números principais + "Precisa da sua atenção". Gráficos ficam em Relatórios.
+// Números principais, "Precisa da sua atenção", rankings (bancos, retorno,
+// serviços, vendedores) e últimas fichas. Atualiza sozinho a cada 60 s.
 // =============================================================================
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { AlertTriangle, ArrowRight, CheckCircle2, Plus, RefreshCw } from 'lucide-react'
 import { HelpHint } from '@/components/ui/help-hint'
 import { api, brl, btnPrimary, btnSecondary, PageHeader } from '@/components/fi/ui'
+import { FiInsights, type Insights, type InsightPeriod } from '@/components/fi/FiInsights'
 
 interface Attention { key: string; count: number; label: string; href: string; tone: 'warning' | 'danger' | 'info' }
 interface FandiRow { id: string; proposalId: string; code: string | null; customer: string; vehicle: string | null; vehicleValue: number | null; downPayment: number | null; installments: number | null; installmentValue: number | null; estoque: string | null; status: string; active: boolean; version: number; submittedAt: string; error: string | null }
@@ -32,14 +34,33 @@ export default function FiOverviewPage() {
   const [data, setData] = useState<Overview | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [period, setPeriod] = useState<InsightPeriod>('mes')
+  const [insights, setInsights] = useState<Insights | null>(null)
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
+  const busy = useRef(false)
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    const r = await api<Overview>('/api/financing/overview')
-    if (r.ok) { setData(r.data); setError(null) } else setError(r.error)
+  const load = useCallback(async (silent = false) => {
+    if (busy.current) return
+    busy.current = true
+    if (!silent) setLoading(true)
+    const [r, ins] = await Promise.all([
+      api<Overview>('/api/financing/overview'),
+      api<Insights>(`/api/financing/overview/insights?period=${period}`),
+    ])
+    if (r.ok) { setData(r.data); setError(null) } else if (!silent) setError(r.error)
+    if (ins.ok && ins.data) setInsights(ins.data)
+    setUpdatedAt(new Date())
     setLoading(false)
-  }, [])
+    busy.current = false
+  }, [period])
   useEffect(() => { const t = setTimeout(() => void load(), 0); return () => clearTimeout(t) }, [load])
+  // Atualização automática: a cada 60 s com a aba visível e ao voltar para a aba.
+  useEffect(() => {
+    const tick = () => { if (document.visibilityState === 'visible') void load(true) }
+    const t = setInterval(tick, 60_000)
+    document.addEventListener('visibilitychange', tick)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
+  }, [load])
 
   const c = data?.cards
   const cards: { label: string; value: string; href: string; hint?: 'PAGAMENTO_BANCO' }[] = c ? [
@@ -57,7 +78,8 @@ export default function FiOverviewPage() {
         title="F&I"
         helpTerm="FI"
         actions={<>
-          <button onClick={load} className={btnSecondary} disabled={loading} aria-label="Atualizar"><RefreshCw size={15} className={loading ? 'animate-spin' : ''} /></button>
+          {updatedAt && <span className="hidden text-xs text-gray-500 sm:inline">Atualizado às {updatedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · automático</span>}
+          <button onClick={() => void load()} className={btnSecondary} disabled={loading} aria-label="Atualizar"><RefreshCw size={15} className={loading ? 'animate-spin' : ''} /></button>
           <Link href="/financiamento/fichas?nova=1" className={btnPrimary}><Plus size={16} />Nova ficha</Link>
         </>}
       />
@@ -73,6 +95,8 @@ export default function FiOverviewPage() {
           </Link>
         ))}
       </div>
+
+      <FiInsights data={insights} period={period} onPeriod={setPeriod} />
 
       <section className="rounded-xl border border-gray-200 bg-white">
         <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
