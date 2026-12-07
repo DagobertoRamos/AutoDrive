@@ -12,6 +12,7 @@ import { handlePrismaError } from '@/lib/prisma-errors'
 import { num } from '@/lib/finance/finance-service'
 import { assertModuleEnabled } from '@/lib/tenant-modules'
 import { spDayStart, spDayEnd } from '@/lib/dashboard/tz'
+import { montarRelatorioClientes } from '@/lib/finance/fi/report-clientes-core'
 
 export async function GET(req: Request) {
   const user = await getSessionUser()
@@ -97,6 +98,18 @@ export async function GET(req: Request) {
       .sort((a, b) => b.enviados - a.enviados)
 
     const pendingDocsProposals = pendingDocsRaw.length
+
+    // Fichas × clientes (mesmo CPF/CNPJ) — explica quantas fichas são repetidas.
+    const fichasRows = await prisma.financeProposal.findMany({
+      where: where as never,
+      select: { id: true, code: true, createdAt: true, status: true, originMeta: true, proponentId: true, proponent: { select: { nomeCompleto: true, cpf: true, cnpj: true, personType: true } } },
+      orderBy: { createdAt: 'asc' },
+      take: 20000,
+    })
+    const porCliente = montarRelatorioClientes(
+      fichasRows.map((f) => ({ id: f.id, code: f.code, createdAt: f.createdAt, status: f.status, originMeta: f.originMeta, proponentId: f.proponentId, nome: f.proponent?.nomeCompleto ?? null, cpf: f.proponent?.cpf ?? null, cnpj: f.proponent?.cnpj ?? null, personType: f.proponent?.personType ?? null })),
+      { from, to },
+    )
     const margin = canSeeReturn ? { retornoEstimado: num(marginAgg?._sum.estimatedReturn), valorAprovado } : null
 
     return NextResponse.json({
@@ -120,6 +133,7 @@ export async function GET(req: Request) {
       bySubmissionBank,
       pendingDocsProposals,
       margin,
+      porCliente,
     })
   } catch (err) {
     return handlePrismaError(err)
