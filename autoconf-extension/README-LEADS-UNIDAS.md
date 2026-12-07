@@ -68,3 +68,11 @@ Marcar um lead da Unidas como **perdido / desqualificado / reciclado** no AutoDr
 De-para: Sem resposta → Cliente parou de responder · Preço/Avaliação da troca/Financiamento/Entrada → Condição de pagamento não atende · Veículo vendido/indisponível → Estoque não atende · Número inválido → Telefone não existe · Teste/spam → Anúncio Falso · Reciclado/Compra futura → Vou fazer contato futuro · demais → Cliente parou de responder.
 
 A importação não reabre no AutoDrive um lead encerrado lá; etapa "…Resgate" na Unidas = perdido.
+
+## Busca automática a cada 10 min + aviso de lead atrasado (0.59.0)
+
+Com **"Importar automaticamente"** ligado (popup → Leads Unidas), a extensão faz uma rodada **a cada 10 minutos, das 7h às 21h** (relógio do PC). Fora desse horário não mexe na Ficha Única; o botão "Importar agora" continua funcionando a qualquer hora.
+
+Em cada rodada, depois de importar os leads, ela liga o filtro **Atrasados** na aba fixa (só pesquisa, não altera nada) e manda a lista para `POST /api/integrations/unidas/atrasados`. O AutoDrive compara com a rodada anterior e, para **cada lead que ficou atrasado desde a última leitura**, manda mensagem para o vendedor (o e-mail salvo no popup): sino do AutoDrive, app, push e WhatsApp — "Chegou um novo lead atrasado: <cliente>…", com link para a ficha do lead. Mais de 5 novos de uma vez viram um aviso só, com o total. Um lead que continua atrasado não é avisado de novo; se sair da lista e voltar a atrasar, avisa outra vez.
+
+O "sinal de vida" agora considera PARADO depois de 30 min sem rodada no expediente.

@@ -676,7 +676,7 @@ async function unidasAbrirWhatsapp(req) {
 
 
 // =============================================================================
-// Leads Unidas — IMPORTAÇÃO AUTOMÁTICA a cada 5 min (este PC).
+// Leads Unidas — IMPORTAÇÃO AUTOMÁTICA a cada 10 min, das 7h às 21h (este PC).
 // Mantém uma aba fixada (pinned, em segundo plano) na tela Gerenciar Leads da
 // Ficha Única; a cada rodada recarrega, clica em Filtrar, lê todas as páginas
 // e importa no AutoDrive. Depois manda o sinal de vida (OK / DESLOGADO / ERRO)
@@ -688,12 +688,16 @@ const UNIDAS_ALARM = 'unidasAutoImport'
 const UNIDAS_TAB_KEY = 'unidasAutoTabId'
 const UNIDAS_LAST_KEY = 'unidasAutoLastRun'
 const UNIDAS_LISTA = 'https://vendaseminovos.unidas.com.br/crm/gerenciador-de-leads'
+// Rodada automática: a cada 10 min, só no horário de trabalho (7h às 21h do PC).
+const UNIDAS_INTERVALO_MIN = 10
+const UNIDAS_HORA_INICIO = 7
+const UNIDAS_HORA_FIM = 21
 let unidasRodando = false
 
 async function unidasConfigurarAlarme() {
   const cfg = await unidasCfg()
   await chrome.alarms.clear(UNIDAS_ALARM)
-  if (cfg.auto !== false && cfg.token) chrome.alarms.create(UNIDAS_ALARM, { periodInMinutes: 5, delayInMinutes: 1 })
+  if (cfg.auto !== false && cfg.token) chrome.alarms.create(UNIDAS_ALARM, { periodInMinutes: UNIDAS_INTERVALO_MIN, delayInMinutes: 1 })
 }
 
 function esperarCarregar(tabId, ms = 45_000) {
@@ -738,7 +742,7 @@ async function unidasRodadaAuto(manual = false) {
   const cfg = await unidasCfg()
   if (!cfg.token || (!manual && cfg.auto === false)) return
   const h = new Date().getHours()
-  if (!manual && (h < 7 || h >= 23)) return // madrugada: a rodada automática não mexe na Ficha Única
+  if (!manual && (h < UNIDAS_HORA_INICIO || h >= UNIDAS_HORA_FIM)) return // fora do horário de trabalho: não mexe na Ficha Única
   unidasRodando = true
   const sinal = async (estado, extra = {}) => {
     await setLocal({ [UNIDAS_LAST_KEY]: { at: Date.now(), estado, ...extra } })
@@ -809,7 +813,30 @@ async function unidasRodadaAuto(manual = false) {
         await unidasPostar('/api/integrations/unidas/fila', { leadId: item.leadId, acaoId: item.acao.id, ok, erro: erroTxt }, cfg).catch(() => {})
       }
     } catch (e) { falhas++ }
-    await sinal(erroLista ? 'ERRO' : 'OK', { created, updated, mensagem: (erroLista ? `Lista: ${erroLista}` : `${r.leads.length} leads lidos`) + (fichas ? ` · ${fichas} fichas completas` : '') + ((precisamFicha.length - fichas) > 0 ? ` (faltam ${precisamFicha.length - fichas})` : '') + (feitas || falhas ? ` · ${feitas} atualizações salvas na Ficha Única${falhas ? `, ${falhas} com erro (${ultimoErro})` : ''}` : '') })
+    // Leads atrasados: lê a lista com o filtro "Atrasados" e manda ao AutoDrive,
+    // que avisa o vendedor de cada lead que ficou atrasado desde a última rodada.
+    let atrasadosTxt = ''
+    try {
+      await chrome.tabs.update(tab.id, { url: UNIDAS_LISTA })
+      const t4 = await esperarCarregar(tab.id)
+      if (deslogadoUrl(t4 && t4.url)) { await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' }); return }
+      let ra = null
+      for (let i = 0; i < 20; i++) {
+        ra = await sendToTab(tab.id, { type: 'unidasListarAtrasados' })
+        if (ra && (ra.ok || ra.deslogado || ra.final)) break
+        await sleep(2000)
+      }
+      if (ra && ra.deslogado) { await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' }); return }
+      if (ra && ra.ok) {
+        const lista = (ra.leads || []).map((l) => ({ unidasId: l.unidasId, nome: l.nome, telefone: l.telefone, midia: l.midia, etapa: l.etapa }))
+        const resp = await unidasPostar('/api/integrations/unidas/atrasados', { leads: lista, sellerEmail: cfg.sellerEmail || null }, cfg)
+        await setLocal({ unidasAtrasadosUltima: { at: Date.now(), total: lista.length, novos: resp.novos || 0 } })
+        atrasadosTxt = ` · ${lista.length} atrasado${lista.length === 1 ? '' : 's'}` + (resp.novos ? ` (${resp.novos} novo${resp.novos === 1 ? '' : 's'}, avisado no AutoDrive)` : '')
+      } else atrasadosTxt = ' · não li os atrasados: ' + ((ra && (ra.motivo || ra.error)) || 'sem resposta da página')
+    } catch (e) { atrasadosTxt = ' · atrasados: ' + String(e && e.message || e).slice(0, 80) }
+    // devolve a aba fixa para a lista padrão (sem o filtro "Atrasados")
+    chrome.tabs.update(tab.id, { url: UNIDAS_LISTA }).catch(() => {})
+    await sinal(erroLista ? 'ERRO' : 'OK', { created, updated, mensagem: (erroLista ? `Lista: ${erroLista}` : `${r.leads.length} leads lidos`) + (fichas ? ` · ${fichas} fichas completas` : '') + ((precisamFicha.length - fichas) > 0 ? ` (faltam ${precisamFicha.length - fichas})` : '') + (feitas || falhas ? ` · ${feitas} atualizações salvas na Ficha Única${falhas ? `, ${falhas} com erro (${ultimoErro})` : ''}` : '') + atrasadosTxt })
   } catch (e) {
     await sinal('ERRO', { mensagem: String(e && e.message || e).slice(0, 200) })
   } finally {

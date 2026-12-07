@@ -34,12 +34,12 @@ describe('sinais da extensão', () => {
 })
 
 describe('watchdog', () => {
-  it('sem sinal há 20 min no expediente: PARADO, uma vez', () => {
+  it('sem sinal há 30 min no expediente: PARADO, uma vez', () => {
     const s = aplicarSinal({ ...EMPTY_STATE }, { estado: 'OK', created: 0, updated: 1 }, qua15h).next
-    expect(verificarSilencio(s, mais(qua15h, 10))).toBe(null)
-    const r = verificarSilencio(s, mais(qua15h, 21))!
+    expect(verificarSilencio(s, mais(qua15h, 25))).toBe(null)
+    const r = verificarSilencio(s, mais(qua15h, 31))!
     expect(r.aviso).toBe('PARADO')
-    expect(verificarSilencio(r.next, mais(qua15h, 40))).toBe(null)
+    expect(verificarSilencio(r.next, mais(qua15h, 50))).toBe(null)
   })
   it('fora do expediente não avisa; nunca ligado não avisa', () => {
     const s = aplicarSinal({ ...EMPTY_STATE }, { estado: 'OK' }, new Date('2026-12-02T21:00:00Z')).next // 18:00 SP

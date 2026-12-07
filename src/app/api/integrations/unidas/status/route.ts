@@ -1,6 +1,6 @@
 // =============================================================================
 // /api/integrations/unidas/status — sinal de vida da importação automática.
-// POST (extensão, a cada 5 min): { estado: OK|DESLOGADO|ERRO, mensagem?,
+// POST (extensão, a cada 10 min, 7h–21h): { estado: OK|DESLOGADO|ERRO, mensagem?,
 //   created?, updated?, sellerEmail? } → grava o estado e avisa o vendedor
 //   (sino/app/push) quando a Ficha Única desloga, falha ou volta.
 // GET: estado atual (para o popup da extensão).

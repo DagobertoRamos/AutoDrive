@@ -11,6 +11,7 @@ import {
   type Aviso, type SinalExtensao, type SyncState,
   aplicarSinal, parseState, verificarSilencio, TEXTO_AVISO,
 } from '@/lib/integrations/unidas-sync-core'
+import { type LeadAtrasadoIn, diffAtrasados, montarAvisosAtrasados, parseAtrasados } from '@/lib/integrations/unidas-atrasados-core'
 
 const KEY = (tenantId: string) => `t:${tenantId}:unidas_sync`
 const SELLER_KEY = (tenantId: string) => `t:${tenantId}:unidas_seller_email`
@@ -76,4 +77,45 @@ export async function rodarWatchdog(now = new Date()) {
     out.push({ tenantId, aviso: d.aviso })
   }
   return out
+}
+
+// ── Leads atrasados: a extensão manda a lista "Atrasados" a cada rodada ───────
+const ATRASADOS_KEY = (tenantId: string) => `t:${tenantId}:unidas_atrasados`
+
+/** Grava a lista atual e manda mensagem ao vendedor para cada lead que ficou atrasado agora. */
+export async function registrarAtrasados(tenantId: string, leads: LeadAtrasadoIn[], sellerEmail?: string | null, now = new Date()) {
+  await lembrarVendedor(tenantId, sellerEmail)
+  const row = await prisma.systemSetting.findFirst({ where: { key: ATRASADOS_KEY(tenantId) }, select: { value: true } }).catch(() => null)
+  let prev = parseAtrasados(null)
+  try { prev = parseAtrasados(row?.value ? JSON.parse(row.value) : null) } catch { /* estado corrompido: recomeça */ }
+  const { next, novos } = diffAtrasados(prev, leads, now)
+  const value = JSON.stringify(next)
+  await prisma.systemSetting.upsert({ where: { key: ATRASADOS_KEY(tenantId) }, update: { value }, create: { key: ATRASADOS_KEY(tenantId), value, tenantId } })
+
+  const avisos = montarAvisosAtrasados(novos)
+  let avisados = 0
+  if (avisos.length) {
+    const sel = await prisma.systemSetting.findFirst({ where: { key: SELLER_KEY(tenantId) }, select: { value: true } })
+    const email = sel?.value?.trim().toLowerCase()
+    const user = email ? await prisma.user.findFirst({ where: { tenantId, email: { equals: email, mode: 'insensitive' } }, select: { id: true } }) : null
+    if (user) {
+      for (const a of avisos) {
+        // um lead só: abre direto a ficha dele no AutoDrive
+        let actionUrl = '/crm/leads?source=UNIDAS'
+        if (a.unidasIds.length === 1) {
+          const lead = await prisma.marketingLead.findFirst({
+            where: { tenantId, source: 'UNIDAS', deletedAt: null, metadata: { path: ['unidasLeadId'], equals: a.unidasIds[0] } as never },
+            select: { id: true },
+          }).catch(() => null)
+          if (lead) actionUrl = `/crm/leads/${lead.id}`
+        }
+        await notify({
+          userId: user.id, tenantId, type: 'INFO', title: a.title, message: a.message, actionUrl,
+          metadata: { origem: 'unidas_atrasados', unidasIds: a.unidasIds.slice(0, 50) },
+          channels: ['APP_WEB', 'APP_MOBILE', 'PUSH', 'WHATSAPP'],
+        }).then(() => { avisados++ }).catch((e) => console.error('[unidas-atrasados] aviso falhou', e))
+      }
+    }
+  }
+  return { total: leads.length, novos: novos.length, avisados }
 }

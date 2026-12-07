@@ -1,7 +1,7 @@
 // =============================================================================
 // Importação automática da Ficha Única (Unidas) — regras puras de status.
 //
-// A extensão, a cada 5 min, importa os leads e manda um sinal de vida:
+// A extensão, a cada 10 min (7h–21h), importa os leads e manda um sinal de vida:
 //   OK         leu e importou
 //   DESLOGADO  a Ficha Única pediu login (Microsoft) — só o vendedor resolve
 //   ERRO       outra falha (página não carregou, tabela mudou...)
@@ -41,10 +41,10 @@ export function parseState(raw: unknown): SyncState {
 
 /** Reaviso enquanto o problema continuar (não lota o sino). */
 export const REAVISO_MS = 2 * 3600_000
-/** Erros seguidos antes de avisar (3 × 5 min = 15 min). */
+/** Erros seguidos antes de avisar (3 × 10 min = 30 min). */
 export const ERROS_PARA_AVISAR = 3
-/** Sem sinal por mais que isso = PARADO. */
-export const SEM_SINAL_MS = 20 * 60_000
+/** Sem sinal por mais que isso = PARADO (rodada a cada 10 min + folga de uma rodada longa). */
+export const SEM_SINAL_MS = 30 * 60_000
 
 const passou = (iso: string | null, now: Date, ms: number) => !iso || now.getTime() - new Date(iso).getTime() >= ms
 
