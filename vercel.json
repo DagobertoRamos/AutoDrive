@@ -57,7 +57,7 @@
     },
     {
       "path": "/api/internal/crm/unidas-watchdog/run",
-      "schedule": "*/15 * * * *"
+      "schedule": "*/5 * * * *"
     }
   ]
 }

@@ -76,3 +76,10 @@ Com **"Importar automaticamente"** ligado (popup → Leads Unidas), a extensão 
 Em cada rodada, depois de importar os leads, ela liga o filtro **Atrasados** na aba fixa (só pesquisa, não altera nada) e manda a lista para `POST /api/integrations/unidas/atrasados`. O AutoDrive compara com a rodada anterior e, para **cada lead que ficou atrasado desde a última leitura**, manda mensagem para o vendedor (o e-mail salvo no popup): sino do AutoDrive, app, push e WhatsApp — "Chegou um novo lead atrasado: <cliente>…", com link para a ficha do lead. Mais de 5 novos de uma vez viram um aviso só, com o total. Um lead que continua atrasado não é avisado de novo; se sair da lista e voltar a atrasar, avisa outra vez.
 
 O "sinal de vida" agora considera PARADO depois de 30 min sem rodada no expediente.
+
+## Cobrança até atender (AutoDrive, sem mudar a extensão)
+
+Lead novo da Unidas → aviso **"Chegou novo lead: atenda agora"** (sino do site, app e push).
+Se ele continuar sem atendimento, o AutoDrive avisa de novo: **"Lead atrasado há 10 minutos"**, 30 min, 45 min, 1 hora, 1 hora e meia e, depois, a cada 30 min (até 8 h). Só das 7h às 21h.
+Para de avisar quando o lead é atendido: contato registrado no AutoDrive ou etapa da Ficha Única saiu de "Aguardando contato".
+O tempo conta de quando o lead entrou no AutoDrive (a rodada é a cada 10 min). Roda no cron a cada 5 min e no fim de cada rodada da extensão.

@@ -7,6 +7,8 @@
 
 import { prisma } from '@/lib/prisma'
 import { notify } from '@/services/notification.service'
+import { cobrarLeadsDoTenant } from '@/lib/integrations/unidas-cobranca'
+import { emHorarioDeTrabalho } from '@/lib/integrations/unidas-cobranca-core'
 import {
   type Aviso, type SinalExtensao, type SyncState,
   aplicarSinal, parseState, verificarSilencio, TEXTO_AVISO,
@@ -55,6 +57,9 @@ export async function registrarSinal(tenantId: string, sinal: SinalExtensao, sel
   const { next, aviso } = aplicarSinal(prev, sinal, now)
   await gravarEstado(tenantId, next)
   if (aviso) await avisar(tenantId, aviso)
+  // a rodada acabou de importar: já cobra os leads sem atendimento (o cron também cobra a cada 5 min)
+  const email = sellerEmail?.trim().toLowerCase() || (await prisma.systemSetting.findFirst({ where: { key: SELLER_KEY(tenantId) }, select: { value: true } }))?.value?.trim().toLowerCase()
+  if (email && emHorarioDeTrabalho(now)) await cobrarLeadsDoTenant(tenantId, email, now).catch((e) => console.error('[unidas-cobranca]', e))
   return { estado: next.estado, aviso }
 }
 

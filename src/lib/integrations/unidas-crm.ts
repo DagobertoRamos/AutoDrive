@@ -228,9 +228,9 @@ async function avisarLeadsNovos(tenantId: string, userId: string | null, novos: 
   const canais = ['APP_WEB', 'APP_MOBILE', 'PUSH'] as const
   const envio = (title: string, message: string, actionUrl: string) => notify({ userId, tenantId, type: 'INFO', title, message, actionUrl, metadata: { origem: 'unidas_lead_novo' }, channels: [...canais] }).catch((e) => console.error('[unidas] push lead novo', e))
   if (novos.length <= 3) {
-    for (const n of novos) await envio('Novo lead da Unidas', [n.nome, n.veiculo, n.midia ? `via ${n.midia}` : ''].filter(Boolean).join(' · '), `/crm/leads/${n.leadId}`)
+    for (const n of novos) await envio('Chegou novo lead: atenda agora', [n.nome, n.veiculo, n.midia ? `via ${n.midia}` : ''].filter(Boolean).join(' · ') + '. Atenda agora para não atrasar.', `/crm/leads/${n.leadId}`)
   } else {
-    await envio(`${novos.length} novos leads da Unidas`, novos.slice(0, 5).map((n) => n.nome).join(', ') + (novos.length > 5 ? ` e mais ${novos.length - 5}` : ''), '/crm/leads?source=UNIDAS')
+    await envio(`Chegaram ${novos.length} novos leads: atenda agora`, novos.slice(0, 5).map((n) => n.nome).join(', ') + (novos.length > 5 ? ` e mais ${novos.length - 5}` : '') + '. Atenda agora para não atrasar.', '/crm/leads?source=UNIDAS')
   }
 }
 
