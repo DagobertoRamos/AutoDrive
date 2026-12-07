@@ -145,6 +145,20 @@ function slugTail(slug: string | null | undefined): { transmission: string; fuel
   return { transmission: p[p.length - 4] ?? '', fuel: p[p.length - 3] ?? '' }
 }
 
+/**
+ * Câmbio escrito no nome do carro. A Unidas às vezes cadastra o campo câmbio
+ * errado ("HB20 … COMFORT PLUS MANUAL" com câmbio Automático; "… AUTOMÁTICO"
+ * com Manual) — o nome é o que o cliente lê no anúncio, então ele manda.
+ */
+export function transmissionFromTitle(title: string): string | null {
+  const t = title.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase()
+  if (/\bMANUAL\b/.test(t)) return 'MANUAL'
+  if (/\b(CVT|X-?TRONIC|MULTIDRIVE)\b/.test(t)) return 'CVT'
+  if (/\bAUTOMATIZAD[OA]\b|\b(DUALOGIC|I-?MOTION|EASYTRONIC|POWERSHIFT)\b/.test(t)) return 'AUTOMATIZADO'
+  if (/\bAUT(OMATIC[OA])?\b|\b(DCT|DSG|TIPTRONIC|STEPTRONIC)\b/.test(t)) return 'AUTOMATICO'
+  return null
+}
+
 /** Fotos em ordem, sem as versões com selo (duplicadas) e sem repetir. */
 export function unidasPhotos(fotos: UnidasApiCar['fotos']): string[] {
   const seen = new Set<string>()
@@ -166,6 +180,7 @@ export function unidasItem(c: UnidasApiCar, tiers: UnidasMarkupTier[] = DEFAULT_
   const photos = unidasPhotos(c.fotos)
   const code = String(c.codigoLoja ?? '').trim() || 'SEM-LOJA'
   const title = [brand, model, version].filter(Boolean).join(' ')
+  const transmission = transmissionFromTitle(c.veiculo) ?? (tail.transmission ? normalizeTransmission(tail.transmission) : null)
   const sourceUrl = `${UNIDAS_ORIGIN}/veiculo/${slugify([c.veiculo, c.anoFabricacao ?? c.anoModelo ?? '', tail.transmission, tail.fuel, color ?? '', c.id].join(' '))}`
   return {
     extId: `unidas:${c.id}`,
@@ -175,7 +190,7 @@ export function unidasItem(c: UnidasApiCar, tiers: UnidasMarkupTier[] = DEFAULT_
     km: c.quilometragem && c.quilometragem > 0 ? Math.round(c.quilometragem) : null,
     price,
     fuel: tail.fuel ? normalizeFuel(tail.fuel) : null,
-    transmission: tail.transmission ? normalizeTransmission(tail.transmission) : null,
+    transmission,
     bodyType: null,
     color,
     vehicleType: 'CAR',
@@ -188,7 +203,7 @@ export function unidasItem(c: UnidasApiCar, tiers: UnidasMarkupTier[] = DEFAULT_
     store: { code, name: String(c.tituloLoja ?? '').trim() || code, city: c.cidadeLoja?.trim() || null, uf: c.ufEstadoLoja?.trim().toUpperCase() || null },
     unidasPrice: c.valor,
     sourceUrl,
-    sig: [c.updatedAt ?? '', c.valor, c.quilometragem ?? '', photos.length, code, markupSig(tiers)].join('|'),
+    sig: [c.updatedAt ?? '', c.valor, c.quilometragem ?? '', photos.length, code, markupSig(tiers), transmission ?? ''].join('|'),
   }
 }
 

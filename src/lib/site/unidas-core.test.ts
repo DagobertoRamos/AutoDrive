@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_UNIDAS_MARKUP, UNIDAS_MARKUP_FAIXAS, dedupeUnidas, parseUnidasConfig, splitUnidasTitle, unidasItem, unidasMarkup, unidasPhotos, unidasSearchUrl, unidasSitePrice, type UnidasApiCar } from './unidas-core'
+import { DEFAULT_UNIDAS_MARKUP, UNIDAS_MARKUP_FAIXAS, dedupeUnidas, parseUnidasConfig, splitUnidasTitle, transmissionFromTitle, unidasItem, unidasMarkup, unidasPhotos, unidasSearchUrl, unidasSitePrice, type UnidasApiCar } from './unidas-core'
 
 const car: UnidasApiCar = {
   id: 343426, placa: 'GTN-6E46', veiculo: 'CHEVROLET ONIX 1.0 FLEX MANUAL', valor: 60990, ativo: true,
@@ -81,5 +81,23 @@ describe('unidas-core', () => {
     expect(unidasItem({ ...car, valor: 0 })).toBeNull()
     expect(unidasItem({ ...car, veiculo: ' ' })).toBeNull()
     expect(unidasItem({ ...car, ativo: false })).toBeNull()
+  })
+})
+
+describe('câmbio da Unidas', () => {
+  it('nome do carro vence o campo câmbio cadastrado errado', () => {
+    const base = { id: 1, valor: 70000, ativo: true }
+    const manual = unidasItem({ ...base, veiculo: 'HYUNDAI HB20 1.0 12V FLEX COMFORT PLUS MANUAL', slug: 'HYUNDAI-HB20-1.0 12V FLEX COMFORT PLUS MANUAL-2024-2025-Automático-Flex-Branco-1' })
+    expect(manual?.transmission).toBe('MANUAL')
+    const auto = unidasItem({ ...base, veiculo: 'HYUNDAI HB20 1.0 TGDI FLEX COMFORT PLUS AUTOMÁTICO', slug: 'HYUNDAI-HB20-1.0 TGDI FLEX COMFORT PLUS AUTOMÁTICO-2024-2025-Manual-Flex-Azul-2' })
+    expect(auto?.transmission).toBe('AUTOMATICO')
+    const sem = unidasItem({ ...base, veiculo: 'JEEP COMPASS 1.3 T270 LONGITUDE', slug: 'JEEP-COMPASS-1.3 T270 LONGITUDE-2024-2025-Automático-Flex-Preto-3' })
+    expect(sem?.transmission).toBe('AUTOMATICO')
+  })
+  it('apelidos de câmbio', () => {
+    expect(transmissionFromTitle('RENAULT DUSTER 1.6 16V SCE FLEX ICONIC PLUS X-TRONIC')).toBe('CVT')
+    expect(transmissionFromTitle('TOYOTA COROLLA 2.0 XEI CVT')).toBe('CVT')
+    expect(transmissionFromTitle('VW POLO 1.0 TSI HIGHLINE AUT')).toBe('AUTOMATICO')
+    expect(transmissionFromTitle('JEEP COMPASS 1.3 T270 LONGITUDE')).toBeNull()
   })
 })
