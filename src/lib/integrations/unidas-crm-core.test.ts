@@ -91,6 +91,13 @@ describe('cadência', () => {
     expect(nextStep('LIGACAO_SEM_RESPOSTA', 6, terca1703)).toBe(null)
     expect(nextStep('SEM_INTERESSE', 0, terca1703)).toBe(null)
   })
+  it('novos resultados: ligação que não completou segue a cadência; pediu depois retoma em 2 dias; os de encerrar param', () => {
+    expect(nextStep('LIGACAO_MAL_SUCEDIDA', 2, terca1703)!.templateId).toBe('tentativa-4')
+    expect(nextStep('PEDIU_DEPOIS', 0, terca1703)!.templateId).toBe('retomar-combinado')
+    for (const r of ['PEDIU_PARAR', 'COMPROU_UNIDAS', 'COMPROU_CONCORRENTE', 'TELEFONE_ERRADO'] as const) expect(nextStep(r, 0, terca1703)).toBe(null)
+    const rec = buildCrmRecord({ now: terca1703, result: 'COMPROU_CONCORRENTE', snapshot: { veiculo: 'HB20 1.0', valorAnunciado: null, veiculoVendido: false }, next: null })
+    expect(rec).toBe('O cliente contou que já fechou a compra em outra loja. Ele tinha interesse no HB20 1.0. Encerro o atendimento.')
+  })
   it('todo modelo da cadência existe, usa nome e carro e termina com pergunta', () => {
     const ids = DEFAULT_TEMPLATES.map((t) => t.id)
     for (let n = 1; n <= 7; n++) expect(ids).toContain(templateDaTentativa(n))

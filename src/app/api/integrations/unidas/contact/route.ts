@@ -29,6 +29,7 @@ export async function POST(req: Request) {
       observacao: str(b?.observacao, 600),
       visitaEm: visita,
       vendedor: str(b?.vendedor, 120),
+      tentativa: typeof b?.tentativa === 'number' && Number.isFinite(b.tentativa) ? b.tentativa : null,
     })
     if (!r) return NextResponse.json({ success: false, error: 'Lead ainda não sincronizado. Recarregue a ficha.' }, { status: 404 })
     return NextResponse.json({ success: true, ...r })

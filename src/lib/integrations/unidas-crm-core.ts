@@ -145,6 +145,8 @@ export const DEFAULT_TEMPLATES: MessageTemplate[] = [
     body: '{nome}, não quero te incomodar, só quero ter certeza de que você vai fazer um bom negócio. Se o {veiculo} não for exatamente o que você procura, tenho outras opções parecidas, revisadas e com procedência.\n\nO que pesa mais para você hoje: o preço, o ano ou a quilometragem?' },
   { id: 'ultima-tentativa', title: 'Última tentativa', when: 'D+7 sem resposta, antes de encerrar',
     body: '{nome}, como não consegui falar com você, esta é a minha última mensagem para não te incomodar.\n\nSe o {veiculo} ou outro seminovo da Unidas ainda fizer sentido, eu sigo à disposição e retomo na hora. Posso manter o seu atendimento aberto ou prefere que eu encerre por aqui?' },
+  { id: 'retomar-combinado', title: 'Retomar (pediu para chamar depois)', when: 'No dia combinado com o cliente',
+    body: '{saudacao}, {nome}! Como combinamos, estou voltando a falar com você sobre o {veiculo}. Ele continua disponível e consigo te passar todas as condições agora.\n\nFicou melhor para você conversar por aqui ou prefere que eu te ligue?' },
   { id: 'carro-vendido', title: 'Carro já vendido', when: 'Quando o anúncio já saiu do estoque',
     body: '{nome}, o {veiculo} que você viu acabou de ser vendido. Mas tenho opções parecidas na mesma faixa de preço, revisadas e com procedência.\n\nVocê prefere manter o mesmo modelo ou topa ver similares? Te mando as fotos agora.\n\nPosso te mandar?' },
   { id: 'qualificacao', title: 'Qualificação', when: 'Cliente respondeu, falta entender o perfil',
@@ -239,9 +241,15 @@ export function renderTemplate(body: string, v: TemplateVars): string {
 export const CONTACT_RESULTS = {
   WHATSAPP_ENVIADO: 'WhatsApp enviado',
   LIGACAO_SEM_RESPOSTA: 'Ligação sem resposta',
+  LIGACAO_MAL_SUCEDIDA: 'Ligação não completou',
   CONVERSOU: 'Conversou com o cliente',
+  PEDIU_DEPOIS: 'Pediu para chamar depois',
   VISITA_AGENDADA: 'Visita agendada',
   PROPOSTA_ENVIADA: 'Proposta enviada',
+  PEDIU_PARAR: 'Pediu para não receber mais contato',
+  COMPROU_UNIDAS: 'Já comprou na Unidas',
+  COMPROU_CONCORRENTE: 'Já comprou em outra loja',
+  TELEFONE_ERRADO: 'Telefone errado ou inexistente',
   SEM_INTERESSE: 'Sem interesse',
 } as const
 export type ContactResult = keyof typeof CONTACT_RESULTS
@@ -249,6 +257,11 @@ export type ContactResult = keyof typeof CONTACT_RESULTS
 export function isContactResult(v: unknown): v is ContactResult {
   return typeof v === 'string' && v in CONTACT_RESULTS
 }
+
+/** Tentativa sem retorno: conta na cadência das 7 tentativas. */
+export const RESULTADOS_SEM_RESPOSTA: ContactResult[] = ['WHATSAPP_ENVIADO', 'LIGACAO_SEM_RESPOSTA', 'LIGACAO_MAL_SUCEDIDA']
+/** Encerra o atendimento (lead perdido/descartado). */
+export const RESULTADOS_QUE_ENCERRAM: ContactResult[] = ['SEM_INTERESSE', 'PEDIU_PARAR', 'COMPROU_UNIDAS', 'COMPROU_CONCORRENTE', 'TELEFONE_ERRADO']
 
 const H = 3600_000
 const SP_OFFSET = -3 * H
@@ -298,7 +311,8 @@ export interface NextStep {
 export function nextStep(result: ContactResult, tentativasSemResposta: number, now: Date, visitaEm?: Date | null): NextStep | null {
   switch (result) {
     case 'WHATSAPP_ENVIADO':
-    case 'LIGACAO_SEM_RESPOSTA': {
+    case 'LIGACAO_SEM_RESPOSTA':
+    case 'LIGACAO_MAL_SUCEDIDA': {
       const n = Math.max(0, tentativasSemResposta)
       // n = tentativas sem retorno antes desta; esta foi a (n+1)ª, a próxima é a (n+2)ª.
       if (n === 0) return { dueAt: intoBusinessHours(new Date(now.getTime() + 2 * H)), title: '2ª tentativa (+2h)', type: 'CALL', templateId: 'tentativa-2' }
@@ -311,6 +325,8 @@ export function nextStep(result: ContactResult, tentativasSemResposta: number, n
     }
     case 'CONVERSOU':
       return { dueAt: dayAt(now, 1, 10), title: 'Retomar conversa (D+1)', type: 'WHATSAPP', templateId: 'qualificacao' }
+    case 'PEDIU_DEPOIS':
+      return { dueAt: dayAt(now, 2, 10), title: 'Retomar: cliente pediu para chamar depois', type: 'WHATSAPP', templateId: 'retomar-combinado' }
     case 'PROPOSTA_ENVIADA':
       return { dueAt: dayAt(now, 1, 11), title: 'Cobrar retorno da proposta', type: 'CALL', templateId: 'negociacao' }
     case 'VISITA_AGENDADA': {
@@ -324,6 +340,10 @@ export function nextStep(result: ContactResult, tentativasSemResposta: number, n
       return { dueAt: due, title: 'Lembrete da visita', type: 'WHATSAPP', templateId: 'lembrete-visita' }
     }
     case 'SEM_INTERESSE':
+    case 'PEDIU_PARAR':
+    case 'COMPROU_UNIDAS':
+    case 'COMPROU_CONCORRENTE':
+    case 'TELEFONE_ERRADO':
       return null
   }
 }
@@ -367,9 +387,15 @@ export function buildCrmRecord(a: {
   const acao: Record<ContactResult, string> = {
     WHATSAPP_ENVIADO: `Mandei mensagem no WhatsApp${t} e aguardo o retorno do cliente.`,
     LIGACAO_SEM_RESPOSTA: `Liguei para o cliente${t}, mas ele não atendeu.`,
+    LIGACAO_MAL_SUCEDIDA: `Tentei ligar${t}, mas a ligação não completou (caixa postal, ocupado ou caiu).`,
     CONVERSOU: 'Conversei com o cliente.',
+    PEDIU_DEPOIS: 'Falei com o cliente e ele pediu para eu chamar outro dia, que agora não consegue conversar.',
     VISITA_AGENDADA: 'Conversei com o cliente e agendamos uma visita à loja.',
     PROPOSTA_ENVIADA: 'Enviei a proposta para o cliente e aguardo o retorno.',
+    PEDIU_PARAR: 'O cliente pediu para não receber mais mensagens nem ligações. Respeitei o pedido.',
+    COMPROU_UNIDAS: 'O cliente contou que já comprou o carro dele aqui na Unidas, com outro atendimento.',
+    COMPROU_CONCORRENTE: 'O cliente contou que já fechou a compra em outra loja.',
+    TELEFONE_ERRADO: 'O número do cadastro está errado ou não existe; não consegui falar com o cliente.',
     SEM_INTERESSE: 'O cliente informou que não tem interesse no momento.',
   }
   parts.push(acao[a.result])
@@ -377,7 +403,7 @@ export function buildCrmRecord(a: {
     const valor = a.snapshot.valorAnunciado ? `, anunciado por R$ ${formatBrl(a.snapshot.valorAnunciado)}` : ''
     parts.push(a.snapshot.veiculoVendido
       ? `Ele procura o ${a.snapshot.veiculo}${valor}; essa unidade já foi vendida e ofereci opções parecidas.`
-      : `Ele procura o ${a.snapshot.veiculo}${valor}.`)
+      : RESULTADOS_QUE_ENCERRAM.includes(a.result) ? `Ele tinha interesse no ${a.snapshot.veiculo}${valor}.` : `Ele procura o ${a.snapshot.veiculo}${valor}.`)
   }
   const obs = a.observacao?.replace(/\s+/g, ' ').trim()
   if (obs) parts.push(`${obs.charAt(0).toUpperCase()}${obs.slice(1, 400)}${/[.!?]$/.test(obs) ? '' : '.'}`)
@@ -385,6 +411,6 @@ export function buildCrmRecord(a: {
   // vendedor); a cadência interna do AutoDrive segue nas tarefas.
   parts.push(a.next
     ? `Próximo contato: ligação em ${proximoContatoUnidas(a.now).replace(' ', ' às ')}.`
-    : (a.result === 'SEM_INTERESSE' ? 'Encerro o atendimento.' : 'Fiz todas as tentativas sem retorno; encerro o atendimento.'))
+    : (RESULTADOS_QUE_ENCERRAM.includes(a.result) ? 'Encerro o atendimento.' : 'Fiz todas as tentativas sem retorno; encerro o atendimento.'))
   return parts.join(' ')
 }

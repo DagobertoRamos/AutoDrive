@@ -19,7 +19,7 @@ import {
 } from '@/lib/integrations/unidas-ficha-core'
 import {
   type ContactResult, type MessageTemplate, type NextStep, type UnidasLeadSnapshot,
-  buildCrmRecord, mapUnidasStage, nextStep, renderTemplate, sanitizeTemplates, CONTACT_RESULTS, veiculoValido } from '@/lib/integrations/unidas-crm-core'
+  buildCrmRecord, mapUnidasStage, nextStep, renderTemplate, sanitizeTemplates, CONTACT_RESULTS, RESULTADOS_QUE_ENCERRAM, RESULTADOS_SEM_RESPOSTA, veiculoValido } from '@/lib/integrations/unidas-crm-core'
 
 export const UNIDAS_SOURCE = 'UNIDAS'
 export const UNIDAS_AUTHOR_ID = 'integration:unidas'
@@ -286,6 +286,8 @@ export interface ContactInput {
   observacao?: string | null
   visitaEm?: Date | null
   vendedor?: string | null
+  /** Nº da tentativa que o vendedor marcou (1 a 7); sem isso, conta pelo histórico. */
+  tentativa?: number | null
 }
 
 /**
@@ -296,8 +298,9 @@ export async function recordUnidasContact(tenantId: string, i: ContactInput, now
   const lead = await findUnidasLead(tenantId, i.unidasId)
   if (!lead) return null
   const meta = asObj(lead.metadata)
-  const semResposta = i.result === 'WHATSAPP_ENVIADO' || i.result === 'LIGACAO_SEM_RESPOSTA'
-  const tentativas = Number(meta.tentativasSemResposta ?? 0) || 0
+  const semResposta = RESULTADOS_SEM_RESPOSTA.includes(i.result)
+  const marcada = i.tentativa && i.tentativa >= 1 && i.tentativa <= 7 ? Math.round(i.tentativa) : null
+  const tentativas = marcada ? marcada - 1 : Number(meta.tentativasSemResposta ?? 0) || 0
   const next: NextStep | null = nextStep(i.result, semResposta ? tentativas : 0, now, i.visitaEm ?? null)
   const templates = await getTemplates(tenantId)
   const tpl = i.templateId ? templates.find((t) => t.id === i.templateId) ?? null : null
@@ -308,16 +311,19 @@ export async function recordUnidasContact(tenantId: string, i: ContactInput, now
   }
   const record = buildCrmRecord({ now, result: i.result, templateTitle: tpl?.title ?? null, snapshot, observacao: i.observacao, next, tentativa: semResposta ? tentativas + 1 : null })
 
-  const status = i.result === 'SEM_INTERESSE' ? 'LOST'
+  const encerra = RESULTADOS_QUE_ENCERRAM.includes(i.result)
+  const status = i.result === 'TELEFONE_ERRADO' ? 'DISCARDED'
+    : encerra ? 'LOST'
     : !next && semResposta ? 'RECYCLED'
     : i.result === 'VISITA_AGENDADA' || i.result === 'PROPOSTA_ENVIADA' ? 'QUALIFIED'
     : undefined
 
+  const ligacaoSemContato = i.result === 'LIGACAO_SEM_RESPOSTA' || i.result === 'LIGACAO_MAL_SUCEDIDA' || i.result === 'TELEFONE_ERRADO'
   await prisma.$transaction(async (tx) => {
     await tx.crmLeadInteraction.create({ data: {
       tenantId, leadId: lead.id,
-      type: i.result === 'LIGACAO_SEM_RESPOSTA' ? 'NO_CONTACT' : i.result === 'VISITA_AGENDADA' ? 'VISIT' : i.result === 'PROPOSTA_ENVIADA' ? 'PROPOSAL' : 'WHATSAPP',
-      channel: i.result === 'LIGACAO_SEM_RESPOSTA' ? 'CALL' : 'WHATSAPP',
+      type: ligacaoSemContato ? 'NO_CONTACT' : i.result === 'VISITA_AGENDADA' ? 'VISIT' : i.result === 'PROPOSTA_ENVIADA' ? 'PROPOSAL' : 'WHATSAPP',
+      channel: ligacaoSemContato ? 'CALL' : 'WHATSAPP',
       result: i.result,
       summary: [record, i.message ? `Mensagem enviada:\n${i.message.slice(0, 2000)}` : null].filter(Boolean).join('\n\n'),
       nextAction: next?.title ?? null,
@@ -345,12 +351,12 @@ export async function recordUnidasContact(tenantId: string, i: ContactInput, now
       data: {
         lastContactAt: now,
         ...(status ? { status } : {}),
-        ...(i.result === 'SEM_INTERESSE' ? { lostReason: 'Sem interesse (CRM Unidas)' } : {}),
+        ...(encerra ? { lostReason: `${CONTACT_RESULTS[i.result]} (CRM Unidas)` } : {}),
         metadata: { ...meta, tentativasSemResposta: semResposta ? tentativas + 1 : 0, ultimoResultado: i.result } as Prisma.InputJsonValue,
       },
     })
   })
-  if (i.result !== 'LIGACAO_SEM_RESPOSTA') await closeOpenLeadSlas(prisma, lead.id).catch(() => {})
+  if (!ligacaoSemContato) await closeOpenLeadSlas(prisma, lead.id).catch(() => {})
 
   return { record, next, resultLabel: CONTACT_RESULTS[i.result] }
 }

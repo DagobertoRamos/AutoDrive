@@ -95,3 +95,13 @@ O texto do "Colar no CRM" e a descrição do novo agendamento também passaram a
 ## Painel vira bolinha lateral (0.60.2)
 
 Na Ficha Única o painel do AutoDrive fica escondido: aparece só uma **bolinha "AD"** (começa no meio da lateral direita; **arraste** para onde quiser — a posição fica guardada e o painel abre do lado com mais espaço, 0.60.3). Clique nela (ou no × do painel) para mostrar/ocultar; a escolha fica guardada. O selo da bolinha mostra o número (ex.: leads para importar) ou um ponto vermelho/verde quando o lead está atrasado/em dia — passe o mouse para ver o texto completo.
+
+## Resultado do contato com mais opções (0.61.0)
+
+O campo **Resultado do contato** virou uma lista em grupos, com a fala de quem atende:
+- **Mandei mensagem (follow-up):** 1ª mensagem, 2ª a 6ª tentativa e última tentativa (7ª). O resultado acompanha o modelo escolhido e conta a tentativa marcada (não só o histórico).
+- **Liguei:** não atendeu · ligação não completou (caixa postal, ocupado, caiu). Os dois contam como tentativa e seguem a cadência.
+- **Falei com o cliente:** conversei · pediu para eu chamar outro dia (retoma em 2 dias, modelo "Retomar") · marcamos visita · mandei a proposta.
+- **Encerrar o atendimento:** pediu para não receber mais contato · já comprou na Unidas · já comprou em outra loja · número errado · outro motivo. Cada um já escolhe a situação, o motivo da Ficha Única e o resumo (editável) e finaliza lá.
+
+Os textos que vão para a Ficha Única ("Colar no CRM", descrição do agendamento e resumo de finalização) são escritos em primeira pessoa, como o vendedor escreveria.
