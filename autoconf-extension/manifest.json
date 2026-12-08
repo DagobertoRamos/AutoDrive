@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AutoConf → AutoDrive (importador de negociações)",
-  "version": "0.61.0",
+  "version": "0.61.1",
   "description": "Busca negociações filtradas do AutoConf (sessão logada) e importa no AutoDrive para gerar comissão. Inclui a Campanha Feirão, o envio automático dos documentos do Jotform para a aba Contratos do AutoConf e o tratamento das fotos dos veículos (baixa por parceiro e veículo, trata no chat configurado e publica no site). Painel de Leads Unidas: lê a ficha do CRM da Unidas, abre o WhatsApp com a mensagem pronta e registra o contato no AutoDrive. FANDI: preenche a ficha de financiamento no FANDI da Unidas a partir da ficha do AutoDrive. Robô FANDI: executa neste PC as fichas mandadas de qualquer lugar e acompanha o monitor do FANDI, atualizando o status no AutoDrive.",
   "permissions": [
     "storage",

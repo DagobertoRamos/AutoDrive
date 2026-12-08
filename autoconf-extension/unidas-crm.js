@@ -402,7 +402,7 @@
     function casarResultadoComModelo(forcar) {
       const n = tentativaDoModelo(modeloId)
       const atual = resultado.value
-      if (n && (forcar || /^TENT:/.test(atual))) resultado.value = 'TENT:' + n
+      if (n) resultado.value = 'TENT:' + n
       else if (forcar && !/^TENT:/.test(atual)) resultado.value = 'TENT:' + Math.min(7, (e.tentativasSemResposta || 0) + 1)
       resultado.dispatchEvent(new Event('change'))
     }
