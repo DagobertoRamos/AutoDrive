@@ -41,16 +41,27 @@
       ['VISITA_AGENDADA', 'Marcamos visita'],
       ['PROPOSTA_ENVIADA', 'Mandei a proposta'],
     ]],
-    ['Encerrar o atendimento', [
-      ['PEDIU_PARAR', 'Pediu para não receber mais contato'],
-      ['COMPROU_UNIDAS', 'Já comprou na Unidas (outro atendimento)'],
-      ['COMPROU_CONCORRENTE', 'Já comprou em outra loja'],
-      ['TELEFONE_ERRADO', 'Número errado ou não existe'],
-      ['SEM_INTERESSE', 'Finalizar por outro motivo'],
-    ]],
   ]
+  // "Encerrar o atendimento" vem das situações de finalização (AutoDrive), em
+  // grupos: crédito, preço e troca, já comprou, o carro, não é a hora, contato…
+  // "FIM:<situação>" → resultado específico quando existe, senão SEM_INTERESSE.
+  const RESULTADO_DA_SITUACAO = { 'pediu-parar': 'PEDIU_PARAR', 'comprou-unidas': 'COMPROU_UNIDAS', 'comprou-outro': 'COMPROU_CONCORRENTE', 'telefone-errado': 'TELEFONE_ERRADO' }
+  function gruposEncerrar(situacoes) {
+    const grupos = []
+    for (const x of situacoes) {
+      const g = 'Encerrar · ' + (x.grupo || 'Outros')
+      let item = grupos.find((y) => y[0] === g)
+      if (!item) grupos.push(item = [g, []])
+      item[1].push(['FIM:' + x.id, x.label])
+    }
+    return grupos
+  }
   /** Valor do select → { result, tentativa } que vai para o AutoDrive. */
-  const lerResultado = (v) => (/^TENT:\d$/.test(v) ? { result: 'WHATSAPP_ENVIADO', tentativa: Number(v.slice(5)) } : { result: v, tentativa: null })
+  const lerResultado = (v) => {
+    if (/^TENT:\d$/.test(v)) return { result: 'WHATSAPP_ENVIADO', tentativa: Number(v.slice(5)), situacao: null }
+    if (/^FIM:/.test(v)) { const id = v.slice(4); return { result: RESULTADO_DA_SITUACAO[id] || 'SEM_INTERESSE', tentativa: null, situacao: id } }
+    return { result: v, tentativa: null, situacao: null }
+  }
   /** Modelo da cadência → tentativa correspondente (1 a 7), ou null. */
   const tentativaDoModelo = (id) => (id === 'primeiro-contato' ? 1 : id === 'ultima-tentativa' ? 7 : (/^tentativa-(\d)$/.exec(id || '') || [])[1] ? Number(/^tentativa-(\d)$/.exec(id)[1]) : null)
   const ENCERRA = ['SEM_INTERESSE', 'PEDIU_PARAR', 'COMPROU_UNIDAS', 'COMPROU_CONCORRENTE', 'TELEFONE_ERRADO']
@@ -397,7 +408,8 @@
     const btnCopiar = h('button', { onclick: () => copiar(texto.value, dizer, 'Mensagem copiada.') }, 'Copiar')
 
     // registro do contato
-    const resultado = h('select', {}, GRUPOS_RESULTADO.map(([g, ops]) => h('optgroup', { label: g }, ops.map(([v, l]) => h('option', { value: v }, l)))))
+    const situacoes = situacoesFinalizacao(e)
+    const resultado = h('select', {}, [...GRUPOS_RESULTADO, ...gruposEncerrar(situacoes)].map(([g, ops]) => h('optgroup', { label: g }, ops.map(([v, l]) => h('option', { value: v }, l)))))
     // o resultado acompanha o modelo escolhido: modelo da 3ª tentativa → "Mandei a 3ª tentativa"
     function casarResultadoComModelo(forcar) {
       const n = tentativaDoModelo(modeloId)
@@ -414,7 +426,6 @@
     // Finalizar: o vendedor escolhe o que aconteceu; isso escolhe o motivo da
     // Ficha Única (Resultado da Negociação → Motivos) e escreve o resumo, que
     // dá para ajustar antes de lançar.
-    const situacoes = situacoesFinalizacao(e)
     const situacao = h('select', {}, situacoes.map((x) => h('option', { value: x.id, selected: x.id === 'comprar-depois' }, x.label)))
     const motivoFim = h('select', {}, MOTIVOS_UNIDAS.map((m) => h('option', { value: m }, m)))
     const resumoFim = h('textarea', { spellcheck: 'true', style: 'min-height:90px' })
@@ -428,19 +439,20 @@
     let resumoEditado = false
     resumoFim.addEventListener('input', () => { resumoEditado = true })
     obs.addEventListener('input', () => { if (!resumoEditado && ENCERRA.includes(resultado.value)) preencherFim() })
+    // a situação vem do próprio "Resultado do contato" (Encerrar · …)
     const motivoFimBox = h('div', { style: 'display:none' },
-      h('label', {}, 'O que aconteceu?'), situacao,
-      h('label', {}, 'Motivo na Ficha Única'), motivoFim,
+      h('label', {}, 'Motivo na Ficha Única (pode trocar)'), motivoFim,
       h('label', {}, 'Resumo para a Ficha Única (pode editar)'), resumoFim)
     const lancar = h('input', { type: 'checkbox', checked: true })
     const lancarBox = h('label', { class: 'mut', style: 'display:flex;gap:6px;align-items:center;font-weight:normal' }, lancar, 'Lançar na Unidas (👎 "ok" no agendamento pendente + agendar ou finalizar)')
     const ajustarUnidas = () => {
-      const { result } = lerResultado(resultado.value)
+      const { result, situacao: sitId } = lerResultado(resultado.value)
       const encerra = ENCERRA.includes(result)
       motivoFimBox.style.display = encerra && lancar.checked ? '' : 'none'
-      // cada desfecho já escolhe a situação certa (e o resumo), se o vendedor não mexeu
-      if (encerra && SITUACAO_DO_RESULTADO[result] && situacoes.some((x) => x.id === SITUACAO_DO_RESULTADO[result]) && situacao.dataset.de !== result) {
-        situacao.value = SITUACAO_DO_RESULTADO[result]; situacao.dataset.de = result; resumoEditado = false; preencherFim()
+      // cada desfecho escolhe a situação (motivo + resumo); troca o resumo ao trocar de desfecho
+      const alvo = sitId || SITUACAO_DO_RESULTADO[result]
+      if (encerra && alvo && situacoes.some((x) => x.id === alvo) && situacao.dataset.de !== alvo) {
+        situacao.value = alvo; situacao.dataset.de = alvo; resumoEditado = false; preencherFim()
       } else if (encerra && !resumoFim.value) preencherFim()
       lancarBox.style.display = LANCA_NA_UNIDAS.includes(result) ? 'flex' : 'none'
       btnReg.textContent = LANCA_NA_UNIDAS.includes(result) && lancar.checked ? (encerra ? 'Registrar e finalizar na Unidas' : 'Registrar e lançar na Unidas') : 'Registrar contato'
@@ -453,9 +465,9 @@
     const btnReg = h('button', { onclick: async () => {
       if (resultado.value === 'VISITA_AGENDADA' && !visitaEm.value) return dizer('Informe a data e hora da visita.', '#b0003a')
       btnReg.disabled = true; dizer('Registrando no AutoDrive...')
-      const { result, tentativa } = lerResultado(resultado.value)
+      const { result, tentativa, situacao: sitId } = lerResultado(resultado.value)
       const r = await bg({ type: 'unidasContato', payload: {
-        unidasId: f.unidasId, result, tentativa, templateId: modeloId,
+        unidasId: f.unidasId, result, tentativa, situacao: sitId, templateId: modeloId,
         message: SEM_MENSAGEM.includes(result) ? null : texto.value,
         observacao: obs.value, visitaEm: visitaEm.value ? new Date(visitaEm.value).toISOString() : null,
         vendedor: cfg.vendedor || f._usuario,
@@ -548,7 +560,7 @@
     const base = { id: 'painel-' + Date.now(), manual: true, contato: 'NAO', textoThumb: 'ok' }
     const lista = situacoes || SITUACOES_RESERVA
     if (ENCERRA.includes(res)) {
-      const sit = lista.find((x) => x.id === SITUACAO_DO_RESULTADO[res]) || lista.find((x) => x.motivo === motivo) || lista[0]
+      const sit = lista.find((x) => x.motivo === motivo) || lista[0]
       return { ...base, finalizar: { motivo, texto: resumo || resumoFinalizacao(sit, { veiculo, tentativas, obs }) } }
     }
     if (!r.next) {

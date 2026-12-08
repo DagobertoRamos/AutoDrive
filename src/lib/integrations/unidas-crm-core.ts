@@ -381,6 +381,8 @@ export function buildCrmRecord(a: {
   next: NextStep | null
   /** Nº desta tentativa sem retorno (1 a 7), quando for o caso. */
   tentativa?: number | null
+  /** Resumo do encerramento (situação escolhida); substitui a frase padrão do resultado. */
+  abertura?: string | null
 }): string {
   const parts: string[] = []
   const t = a.tentativa ? ` (${rotuloTentativa(a.tentativa)})` : ''
@@ -398,8 +400,8 @@ export function buildCrmRecord(a: {
     TELEFONE_ERRADO: 'O número do cadastro está errado ou não existe; não consegui falar com o cliente.',
     SEM_INTERESSE: 'O cliente informou que não tem interesse no momento.',
   }
-  parts.push(acao[a.result])
-  if (a.snapshot.veiculo) {
+  parts.push(a.abertura?.trim() || acao[a.result])
+  if (a.snapshot.veiculo && !(a.abertura && a.abertura.includes(a.snapshot.veiculo))) {
     const valor = a.snapshot.valorAnunciado ? `, anunciado por R$ ${formatBrl(a.snapshot.valorAnunciado)}` : ''
     parts.push(a.snapshot.veiculoVendido
       ? `Ele procura o ${a.snapshot.veiculo}${valor}; essa unidade já foi vendida e ofereci opções parecidas.`

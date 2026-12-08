@@ -20,6 +20,7 @@ import {
 import {
   type ContactResult, type MessageTemplate, type NextStep, type UnidasLeadSnapshot,
   buildCrmRecord, mapUnidasStage, nextStep, renderTemplate, sanitizeTemplates, CONTACT_RESULTS, RESULTADOS_QUE_ENCERRAM, RESULTADOS_SEM_RESPOSTA, veiculoValido } from '@/lib/integrations/unidas-crm-core'
+import { resumoFinalizacao, situacaoPorId } from '@/lib/integrations/unidas-finalizacao-core'
 
 export const UNIDAS_SOURCE = 'UNIDAS'
 export const UNIDAS_AUTHOR_ID = 'integration:unidas'
@@ -288,6 +289,8 @@ export interface ContactInput {
   vendedor?: string | null
   /** Nº da tentativa que o vendedor marcou (1 a 7); sem isso, conta pelo histórico. */
   tentativa?: number | null
+  /** Ao encerrar: situação escolhida (unidas-finalizacao-core), vira o motivo e o resumo. */
+  situacao?: string | null
 }
 
 /**
@@ -309,9 +312,11 @@ export async function recordUnidasContact(tenantId: string, i: ContactInput, now
     valorAnunciado: typeof meta.valorAnunciado === 'number' ? meta.valorAnunciado : null,
     veiculoVendido: meta.veiculoVendido === true,
   }
-  const record = buildCrmRecord({ now, result: i.result, templateTitle: tpl?.title ?? null, snapshot, observacao: i.observacao, next, tentativa: semResposta ? tentativas + 1 : null })
-
   const encerra = RESULTADOS_QUE_ENCERRAM.includes(i.result)
+  const sit = encerra ? situacaoPorId(i.situacao) : null
+  const abertura = sit ? resumoFinalizacao(sit, { veiculo: snapshot.veiculo, tentativas: Number(meta.tentativasSemResposta ?? 0) || 0 }) : null
+  const record = buildCrmRecord({ now, result: i.result, templateTitle: tpl?.title ?? null, snapshot, observacao: i.observacao, next, tentativa: semResposta ? tentativas + 1 : null, abertura })
+
   const status = i.result === 'TELEFONE_ERRADO' ? 'DISCARDED'
     : encerra ? 'LOST'
     : !next && semResposta ? 'RECYCLED'
@@ -351,7 +356,7 @@ export async function recordUnidasContact(tenantId: string, i: ContactInput, now
       data: {
         lastContactAt: now,
         ...(status ? { status } : {}),
-        ...(encerra ? { lostReason: `${CONTACT_RESULTS[i.result]} (CRM Unidas)` } : {}),
+        ...(encerra ? { lostReason: `${sit?.label ?? CONTACT_RESULTS[i.result]} (CRM Unidas)` } : {}),
         metadata: { ...meta, tentativasSemResposta: semResposta ? tentativas + 1 : 0, ultimoResultado: i.result } as Prisma.InputJsonValue,
       },
     })

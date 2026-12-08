@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { MOTIVOS_FICHA_UNICA, SITUACOES_FINALIZACAO, resumoFinalizacao, situacaoDoMotivo, situacaoPorId } from '@/lib/integrations/unidas-finalizacao-core'
-import { acaoDeEncerramento, motivoUnidas } from '@/lib/integrations/unidas-fila-core'
+import { acaoDeEncerramento, motivoUnidas, situacaoDoEncerramento } from '@/lib/integrations/unidas-fila-core'
 
 describe('finalização na Ficha Única', () => {
+  it('toda situação tem grupo', () => {
+    for (const s of SITUACOES_FINALIZACAO) expect(s.grupo).toBeTruthy()
+  })
   it('toda situação aponta um motivo que existe na Ficha Única, e todo motivo tem situação', () => {
     for (const s of SITUACOES_FINALIZACAO) expect(MOTIVOS_FICHA_UNICA).toContain(s.motivo)
     for (const m of MOTIVOS_FICHA_UNICA) expect(situacaoDoMotivo(m).motivo).toBe(m)
@@ -22,6 +25,10 @@ describe('finalização na Ficha Única', () => {
     expect(motivoUnidas('LOST', 'Financiamento reprovado')).toBe('Condição de pagamento não atende')
     expect(motivoUnidas('LOST', 'Comprou em outra loja')).toBe('Vou fazer contato futuro')
     expect(motivoUnidas('LOST', 'Compra para empresa (frota)')).toBe('Insucesso RAC - Venda FLEET')
+    expect(situacaoDoEncerramento('LOST', 'Ficha recusada').id).toBe('financiamento-negado')
+    expect(situacaoDoEncerramento('LOST', 'Entrada insuficiente').id).toBe('entrada-insuficiente')
+    expect(situacaoDoEncerramento('LOST', 'Parcela alta').id).toBe('parcela-alta')
+    expect(situacaoDoEncerramento('LOST', 'Restrição no nome').id).toBe('restricao-nome')
     const a = acaoDeEncerramento({ outcome: 'LOST', reason: 'Preço', veiculo: 'HB20 1.0', tentativas: 2 }, new Date())!
     expect(a.finalizar!.texto).toContain('do HB20 1.0')
   })

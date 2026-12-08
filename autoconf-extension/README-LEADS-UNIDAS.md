@@ -105,3 +105,16 @@ O campo **Resultado do contato** virou uma lista em grupos, com a fala de quem a
 - **Encerrar o atendimento:** pediu para não receber mais contato · já comprou na Unidas · já comprou em outra loja · número errado · outro motivo. Cada um já escolhe a situação, o motivo da Ficha Única e o resumo (editável) e finaliza lá.
 
 Os textos que vão para a Ficha Única ("Colar no CRM", descrição do agendamento e resumo de finalização) são escritos em primeira pessoa, como o vendedor escreveria.
+
+## Encerrar o atendimento: todos os motivos (0.62.0)
+
+No **Resultado do contato**, os desfechos de encerramento ficam em grupos ("Encerrar · …"), no padrão dos CRMs de concessionária:
+- **Crédito e financiamento:** ficha recusada pelo banco · restrição no nome/score baixo · entrada insuficiente · parcela alta e não quis um carro mais em conta · entrada e parcela não couberam · taxa de juros alta · não comprovou renda/documentos.
+- **Preço e troca:** preço alto · desconto que não deu para dar · avaliação da troca baixa · carro da troca não aceito (leilão, sinistro, estado).
+- **Já comprou:** na Unidas (outro atendimento) · em outra loja · de particular · decidiu por 0 km.
+- **O carro:** vendido e similares não serviram · quer outro modelo/ano/km · viu e não gostou · loja longe.
+- **Ainda não é a hora:** vai comprar depois · só pesquisando · precisa vender o dele antes · vai decidir com a família · desistiu.
+- **Contato:** parou de responder · nunca respondeu · pediu para não receber mais contato · número errado · lead falso.
+- **Outros:** frota/empresa · frota que é varejo · não consegui atender a tempo.
+
+Cada um escolhe o motivo da Ficha Única (dá para trocar) e escreve o resumo em primeira pessoa (dá para editar). No AutoDrive o lead fica perdido com esse motivo.
