@@ -148,7 +148,7 @@ export const DEFAULT_TEMPLATES: MessageTemplate[] = [
   { id: 'carro-vendido', title: 'Carro já vendido', when: 'Quando o anúncio já saiu do estoque',
     body: '{nome}, o {veiculo} que você viu acabou de ser vendido. Mas tenho opções parecidas na mesma faixa de preço, revisadas e com procedência.\n\nVocê prefere manter o mesmo modelo ou topa ver similares? Te mando as fotos agora.\n\nPosso te mandar?' },
   { id: 'qualificacao', title: 'Qualificação', when: 'Cliente respondeu, falta entender o perfil',
-    body: 'Perfeito, {nome}! Para eu montar a proposta do {veiculo} certinha:\n\n1. Quanto pretende dar de entrada?\n2. Qual parcela fica confortável por mês?\n3. Vai dar algum carro na troca? Se sim, modelo, ano e km.\n\nConsegue me passar essas três informações para eu te retornar ainda hoje?' },
+    body: 'Perfeito, {nome}! Para eu montar uma proposta certinha para o {veiculo}:\n\n1. Quanto pretende dar de entrada?\n2. Qual parcela fica confortável por mês?\n3. Vai dar algum carro na troca? Se sim, modelo, ano e km.\n\nConsegue me passar essas três informações para eu te retornar ainda hoje?' },
   { id: 'confirmar-visita', title: 'Confirmar visita', when: 'Assim que marcar o horário',
     body: 'Combinado, {nome}! Sua visita está confirmada {visita} na {loja}.\n\nVou deixar o {veiculo} separado para você. Se tiver carro na troca, traga junto que já avaliamos na hora. Você vem sozinho ou com mais alguém, para eu já deixar tudo pronto?' },
   { id: 'lembrete-visita', title: 'Lembrete no dia da visita', when: 'Manhã do dia agendado',

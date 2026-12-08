@@ -749,9 +749,12 @@
   // ---------------------------------------------------------------------------
   // Ciclo: o CRM é SPA (Angular). Acompanha a URL e espera a ficha montar.
   // ---------------------------------------------------------------------------
-  async function sincronizar(silencioso) {
+  async function sincronizar(silencioso, esperarCarro) {
     const f = lerFicha()
     if (!f || !f.nome) return false
+    // o bloco "Veículos de Interesse" monta depois do nome: espera o carro
+    // aparecer (até ~6 s) para o texto já sair com o carro que o cliente procura
+    if (esperarCarro && !f.veiculo) return false
     const url = location.href
     ficha = f
     const r = await bg({ type: 'unidasSync', lead: f, ficha: lerFichaCompleta() })
@@ -779,7 +782,7 @@
       moldura('AutoDrive', h('span', { class: 'pill' }, '...'), [h('div', { class: 'mut' }, 'Lendo a ficha...')])
       // a ficha carrega depois da rota; tenta por até ~15 s
       for (let i = 0; i < 30 && url === location.href; i++) {
-        if (await sincronizar(false)) return
+        if (await sincronizar(false, i < 12)) return
         await new Promise((r) => setTimeout(r, 500))
       }
       if (url === location.href) moldura('AutoDrive', h('span', { class: 'pill late' }, '!'), [h('div', { class: 'warn' }, 'Não consegui ler a ficha deste lead (nome não encontrado).')])
