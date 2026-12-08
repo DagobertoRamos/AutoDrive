@@ -593,3 +593,7 @@ deste módulo.
 - [LGPD, ANPD e marketing por WhatsApp: base legal, opt-out e multas — SocialHub](https://www.socialhub.pro/blog/lgpd-2026-anpd-multa-whatsapp-marketing-pme-base-legal-consentimento/)
 - [Opt-in e opt-out no WhatsApp Business sob a LGPD — SocialHub](https://www.socialhub.pro/blog/opt-in-opt-out-whatsapp-business-lgpd-2026/)
 - [Meta frequency capping para mensagens de marketing — AiSensy](https://m.aisensy.com/blog/meta-frequency-capping-for-whatsapp-marketing-messages/)
+
+## Painel vira bolinha (0.60.4)
+
+No WhatsApp Web o painel da Campanha Feirão fica escondido atrás de uma **bolinha "F"** (começa no meio da lateral direita). Clique para mostrar/ocultar; **arraste** para mudar de lugar (a posição fica guardada) e o painel abre ao lado, do lado com mais espaço. O selo verde mostra quantos responderam. O painel abre sozinho só se você o deixou aberto ou quando veio de um "Abrir conversa" e falta marcar o desfecho.

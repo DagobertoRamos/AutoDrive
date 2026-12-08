@@ -107,11 +107,11 @@
   // Estilos
   // ---------------------------------------------------------------------------
   const css = `
-  #feirao-panel{position:fixed;right:16px;bottom:16px;width:340px;z-index:2147483000;
+  #feirao-panel{position:fixed;width:340px;z-index:2147483000;
     font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#0f172a;
     background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 12px 40px rgba(15,23,42,.18);overflow:hidden}
   #feirao-panel *{box-sizing:border-box}
-  #feirao-head{display:flex;align-items:center;gap:8px;padding:10px 12px;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;cursor:move;user-select:none}
+  #feirao-head{display:flex;align-items:center;gap:8px;padding:10px 12px;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;user-select:none}
   #feirao-head strong{font-size:13px;letter-spacing:.2px}
   #feirao-head .sp{flex:1}
   #feirao-head button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:6px;width:24px;height:24px;cursor:pointer;font-size:14px;line-height:1}
@@ -140,9 +140,14 @@
   .fp-alert.stop{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
   .fp-alert.info{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af}
   .fp-hint{font-size:10px;color:#94a3b8;line-height:1.45;margin-top:8px;border-top:1px solid #f1f5f9;padding-top:8px}
-  #feirao-fab{position:fixed;right:16px;bottom:16px;z-index:2147483000;background:linear-gradient(135deg,#0f172a,#1e3a8a);
-    color:#fff;border:0;border-radius:999px;padding:11px 16px;font-size:12px;font-weight:700;cursor:pointer;
-    box-shadow:0 8px 24px rgba(15,23,42,.28);font-family:system-ui,sans-serif}
+  #feirao-fab{position:fixed;z-index:2147483001;width:44px;height:44px;border-radius:50%;padding:0;touch-action:none;
+    background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border:2px solid #fff;font:800 15px/1 system-ui,sans-serif;
+    cursor:grab;user-select:none;box-shadow:0 4px 16px rgba(15,23,42,.35);opacity:.88;transition:opacity .15s,transform .15s}
+  #feirao-fab:hover{opacity:1;transform:scale(1.08)}
+  #feirao-fab.arrastando{cursor:grabbing;opacity:1;transition:none}
+  #feirao-fab .fp-badge{position:absolute;top:-6px;left:-8px;min-width:8px;text-align:center;font-size:10px;font-weight:800;
+    padding:1px 5px;border-radius:999px;background:#16a34a;color:#fff}
+  #feirao-fab .fp-badge:empty{display:none}
   .fp-collapsed #feirao-body{display:none}
   `
 
@@ -156,7 +161,10 @@
   let atual = null // { contato, variante, texto }
 
   function montar() {
-    fab = el('button', { id: 'feirao-fab', onclick: () => abrir(true) }, 'Feirão · abrir painel')
+    // Só uma bolinha "F" na tela; clicar mostra/oculta o painel, arrastar muda
+    // de lugar (posição guardada). O selo verde = quantos responderam.
+    fab = el('button', { id: 'feirao-fab', title: 'Campanha Feirão: clique para mostrar/ocultar, arraste para mudar de lugar' },
+      'F', el('span', { class: 'fp-badge' }))
     document.body.appendChild(fab)
 
     panel = el('div', { id: 'feirao-panel', style: { display: 'none' } },
@@ -170,30 +178,74 @@
       el('div', { id: 'feirao-body' }),
     )
     document.body.appendChild(panel)
-    arrastar(panel, panel.querySelector('#feirao-head'))
+    arrastavel()
+    posicionar()
+    window.addEventListener('resize', () => posicionar())
+    // o conteúdo muda de altura a cada render: recentra o painel na bolinha
+    try { new ResizeObserver(() => posicionar()).observe(panel) } catch (e) { /* navegador antigo */ }
   }
 
   function abrir(v) {
     panel.style.display = v ? 'block' : 'none'
-    fab.style.display = v ? 'none' : 'block'
+    fab.style.display = 'block'
     setUi({ aberto: !!v })
+    posicionar()
     if (v) render()
   }
 
-  function arrastar(box, handle) {
-    let sx, sy, ox, oy, on = false
-    handle.addEventListener('mousedown', (e) => {
-      on = true; sx = e.clientX; sy = e.clientY
-      const r = box.getBoundingClientRect(); ox = r.left; oy = r.top
-      box.style.right = 'auto'; box.style.bottom = 'auto'; box.style.left = ox + 'px'; box.style.top = oy + 'px'
-      e.preventDefault()
+  // ── Bolinha: posição (canto superior esquerdo, px) guardada nesta página ──
+  const BOLA = 44
+  function lerPos() {
+    try { const p = JSON.parse(localStorage.getItem('feiraoBola') || 'null'); if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) return p } catch (e) { /* ok */ }
+    return { x: window.innerWidth - BOLA - 10, y: Math.round(window.innerHeight / 2 - BOLA / 2) }
+  }
+  const limitar = (p) => ({
+    x: Math.min(Math.max(4, p.x), window.innerWidth - BOLA - 4),
+    y: Math.min(Math.max(4, p.y), window.innerHeight - BOLA - 4),
+  })
+  /** Bolinha no lugar e o painel ao lado dela, do lado com mais espaço. */
+  function posicionar(pos) {
+    if (!fab || !panel) return
+    const p = limitar(pos || lerPos())
+    fab.style.left = p.x + 'px'; fab.style.top = p.y + 'px'
+    const largura = Math.min(340, window.innerWidth - BOLA - 32)
+    panel.style.width = largura + 'px'
+    const aDireita = p.x + BOLA / 2 < window.innerWidth / 2
+    panel.style.left = (aDireita ? p.x + BOLA + 10 : Math.max(8, p.x - largura - 10)) + 'px'
+    const alt = panel.offsetHeight || 400
+    panel.style.top = Math.min(Math.max(8, p.y + BOLA / 2 - alt / 2), Math.max(8, window.innerHeight - alt - 8)) + 'px'
+  }
+  /** Arrastar move a bolinha (e o painel junto); clique sem arrastar mostra/oculta. */
+  function arrastavel() {
+    let ini = null, moveu = false
+    fab.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0) return
+      const r = fab.getBoundingClientRect()
+      ini = { px: ev.clientX, py: ev.clientY, x: r.left, y: r.top }
+      moveu = false
+      fab.setPointerCapture(ev.pointerId)
     })
-    window.addEventListener('mousemove', (e) => {
-      if (!on) return
-      box.style.left = Math.max(0, ox + e.clientX - sx) + 'px'
-      box.style.top = Math.max(0, oy + e.clientY - sy) + 'px'
+    fab.addEventListener('pointermove', (ev) => {
+      if (!ini) return
+      const dx = ev.clientX - ini.px, dy = ev.clientY - ini.py
+      if (!moveu && Math.hypot(dx, dy) < 5) return
+      moveu = true
+      fab.classList.add('arrastando')
+      posicionar({ x: ini.x + dx, y: ini.y + dy })
     })
-    window.addEventListener('mouseup', () => { on = false })
+    const soltar = (ev) => {
+      if (!ini) return
+      fab.classList.remove('arrastando')
+      if (moveu) {
+        const r = fab.getBoundingClientRect()
+        try { localStorage.setItem('feiraoBola', JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top) })) } catch (e) { /* ok */ }
+      } else if (ev.type === 'pointerup') {
+        abrir(panel.style.display === 'none')
+      }
+      ini = null
+    }
+    fab.addEventListener('pointerup', soltar)
+    fab.addEventListener('pointercancel', soltar)
   }
 
   // ---------------------------------------------------------------------------
@@ -214,6 +266,8 @@
     const restam = Math.max(0, (config.maxPorDia || 40) - enviadosHoje)
 
     const respostasAbertas = fila.filter((c) => c.status === 'respondeu').length
+    const selo = fab && fab.querySelector('.fp-badge')
+    if (selo) selo.textContent = respostasAbertas ? String(respostasAbertas) : ''
     body.appendChild(el('div', { class: 'fp-metrics' },
       el('div', { class: 'fp-metric' }, el('b', {}, String(enviadosHoje)), el('span', {}, 'hoje')),
       el('div', { class: 'fp-metric' }, el('b', {}, String(restam)), el('span', {}, 'restam')),
@@ -1854,9 +1908,23 @@ Mandar mensagens em sequência é o que faz a Meta banir o número.`)
     await FEIRAO.migrarConfig()
     await FEIRAO.carregarCustom()
     montar()
+    // selo da bolinha (quantos responderam) também com o painel fechado
+    const atualizarSelo = async () => {
+      try {
+        if (!extensaoViva()) return
+        const fila = await FEIRAO.getQueue()
+        const n = fila.filter((c) => c.status === 'respondeu').length
+        const selo = fab && fab.querySelector('.fp-badge')
+        if (selo) selo.textContent = n ? String(n) : ''
+      } catch (e) { /* aba órfã: o aviso de recarga cuida */ }
+    }
+    atualizarSelo()
+    setInterval(atualizarSelo, 30_000)
     getUi().then((ui) => {
       // se veio de um "Abrir conversa", reabre o painel automaticamente
-      abrir(ui.aberto !== false || ui.aguardandoDesfecho === true)
+      // começa só com a bolinha; abre sozinho se a pessoa deixou aberto ou
+      // se veio de um "Abrir conversa" e falta marcar o desfecho
+      abrir(ui.aberto === true || ui.aguardandoDesfecho === true)
     })
     // Detector de respostas: a lista de conversas demora a montar no SPA.
     const config = await FEIRAO.getConfig()
