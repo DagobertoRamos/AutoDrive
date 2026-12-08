@@ -306,7 +306,7 @@ export async function recordUnidasContact(tenantId: string, i: ContactInput, now
     valorAnunciado: typeof meta.valorAnunciado === 'number' ? meta.valorAnunciado : null,
     veiculoVendido: meta.veiculoVendido === true,
   }
-  const record = buildCrmRecord({ now, result: i.result, templateTitle: tpl?.title ?? null, snapshot, observacao: i.observacao, next })
+  const record = buildCrmRecord({ now, result: i.result, templateTitle: tpl?.title ?? null, snapshot, observacao: i.observacao, next, tentativa: semResposta ? tentativas + 1 : null })
 
   const status = i.result === 'SEM_INTERESSE' ? 'LOST'
     : !next && semResposta ? 'RECYCLED'

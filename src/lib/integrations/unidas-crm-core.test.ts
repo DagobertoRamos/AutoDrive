@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildCrmRecord, intoBusinessHours, mapUnidasStage, nextStep, normalizeSnapshot, parseBrl,
-  phoneE164Digits, renderTemplate, sanitizeTemplates, DEFAULT_TEMPLATES, fmtSp, proximoContatoUnidas, veiculoValido, FRASE_SEM_VEICULO,
+  phoneE164Digits, renderTemplate, sanitizeTemplates, DEFAULT_TEMPLATES, fmtSp, proximoContatoUnidas, veiculoValido, FRASE_SEM_VEICULO, templateDaTentativa,
 } from '@/lib/integrations/unidas-crm-core'
 
 // 24/11/2026 é terça. 17:03 em SP = 20:03 UTC.
@@ -49,7 +49,7 @@ describe('conversões', () => {
 describe('modelos', () => {
   it('preenche variáveis e usa só o primeiro nome', () => {
     const t = renderTemplate(DEFAULT_TEMPLATES[0].body, { nome: 'ELISABETE RODRIGUES', veiculo: 'Pulse Drive AT', valor: 99990, vendedor: 'Dagoberto Ramos', now: terca1703 })
-    expect(t).toContain('Olá, Elisabete!')
+    expect(t).toContain('Boa tarde, Elisabete!')
     expect(t).toContain('Aqui é o Dagoberto')
     expect(t).toContain('anunciado por R$ 99.990,00')
     expect(t).not.toMatch(/\{\w+\}/)
@@ -81,14 +81,24 @@ describe('cadência', () => {
     // sábado 28/11 20h → domingo pulado → segunda 30/11 9h
     expect(fmtSp(intoBusinessHours(new Date('2026-11-28T23:00:00Z')))).toBe('30/11 09:00')
   })
-  it('sem resposta segue +2h, D+1, D+3, D+7 e encerra', () => {
+  it('sem resposta: 7 tentativas (+2h, D+1, D+2, D+3, D+5, D+7) e encerra', () => {
     expect(fmtSp(nextStep('WHATSAPP_ENVIADO', 0, new Date('2026-11-24T13:00:00Z'))!.dueAt)).toBe('24/11 12:00')
     expect(fmtSp(nextStep('WHATSAPP_ENVIADO', 0, terca1703)!.dueAt)).toBe('25/11 09:00')
+    const ids = [0, 1, 2, 3, 4, 5].map((n) => nextStep('LIGACAO_SEM_RESPOSTA', n, terca1703)!.templateId)
+    expect(ids).toEqual(['tentativa-2', 'tentativa-3', 'tentativa-4', 'tentativa-5', 'tentativa-6', 'ultima-tentativa'])
     expect(fmtSp(nextStep('LIGACAO_SEM_RESPOSTA', 1, terca1703)!.dueAt)).toBe('25/11 10:00')
-    expect(fmtSp(nextStep('LIGACAO_SEM_RESPOSTA', 2, terca1703)!.dueAt)).toBe('26/11 10:00')
-    expect(fmtSp(nextStep('LIGACAO_SEM_RESPOSTA', 3, terca1703)!.dueAt)).toBe('28/11 10:00')
-    expect(nextStep('LIGACAO_SEM_RESPOSTA', 4, terca1703)).toBe(null)
+    expect(fmtSp(nextStep('LIGACAO_SEM_RESPOSTA', 4, terca1703)!.dueAt)).toBe('26/11 10:00')
+    expect(nextStep('LIGACAO_SEM_RESPOSTA', 6, terca1703)).toBe(null)
     expect(nextStep('SEM_INTERESSE', 0, terca1703)).toBe(null)
+  })
+  it('todo modelo da cadência existe, usa nome e carro e termina com pergunta', () => {
+    const ids = DEFAULT_TEMPLATES.map((t) => t.id)
+    for (let n = 1; n <= 7; n++) expect(ids).toContain(templateDaTentativa(n))
+    for (const t of DEFAULT_TEMPLATES) {
+      expect(t.body).toContain('{nome}')
+      expect(t.body).toContain('{veiculo}')
+      expect(t.body.trim().slice(-1), t.id).toBe('?')
+    }
   })
   it('visita: lembrete às 9h do dia, ou 1h antes se for hoje', () => {
     const amanha15h = new Date('2026-11-25T18:00:00Z')
@@ -105,7 +115,9 @@ describe('registro para o CRM', () => {
   })
   it('resume contato, interesse e próximo passo', () => {
     const next = nextStep('WHATSAPP_ENVIADO', 0, terca1703)
-    const r = buildCrmRecord({ now: terca1703, result: 'WHATSAPP_ENVIADO', templateTitle: 'Carro já vendido', snapshot: { veiculo: 'Onix MT 1.0 4P', valorAnunciado: 61990, veiculoVendido: true }, observacao: 'prefere contato à noite', next })
-    expect(r).toBe('24/11 17:03 – WhatsApp enviado (Carro já vendido). Interesse: Onix MT 1.0 4P – R$ 61.990,00 (unidade vendida; oferecidas alternativas). Obs.: prefere contato à noite. Próximo contato: Ligação em 25/11 23:00.')
+    const r = buildCrmRecord({ now: terca1703, result: 'WHATSAPP_ENVIADO', templateTitle: 'Carro já vendido', snapshot: { veiculo: 'Onix MT 1.0 4P', valorAnunciado: 61990, veiculoVendido: true }, observacao: 'prefere contato à noite', next, tentativa: 2 })
+    expect(r).toBe('Mandei mensagem no WhatsApp (2ª tentativa) e aguardo o retorno do cliente. Ele procura o Onix MT 1.0 4P, anunciado por R$ 61.990,00; essa unidade já foi vendida e ofereci opções parecidas. Prefere contato à noite. Próximo contato: ligação em 25/11 às 23:00.')
+    const fim = buildCrmRecord({ now: terca1703, result: 'LIGACAO_SEM_RESPOSTA', snapshot: { veiculo: null, valorAnunciado: null, veiculoVendido: false }, next: null, tentativa: 7 })
+    expect(fim).toBe('Liguei para o cliente (última tentativa), mas ele não atendeu. Fiz todas as tentativas sem retorno; encerro o atendimento.')
   })
 })

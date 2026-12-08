@@ -10,6 +10,8 @@
 // Regras puras, sem banco.
 // =============================================================================
 
+import { MOTIVOS_FICHA_UNICA, resumoFinalizacao, situacaoPorId, type SituacaoFinalizacao } from '@/lib/integrations/unidas-finalizacao-core'
+
 export type Forma = 'LIGACAO' | 'VISITA'
 
 export interface UnidasAcao {
@@ -88,32 +90,44 @@ export function acaoDeVisita(v: { scheduledAt: Date; objective?: string | null; 
 
 // ── Lead perdido no AutoDrive → motivo da Ficha Única ───────────────────────
 // Motivos da Unidas ("Resultado da Negociação"), de-para aprovado pelo Beto.
-export const MOTIVOS_UNIDAS = [
-  'Condição de pagamento não atende', 'Estoque não atende', 'Cliente parou de responder', 'Vou fazer contato futuro',
-  'Inatividade do vendedor', 'Anúncio Falso', 'Sem sucesso no contato após 3 dias', 'Telefone não existe',
-] as const
-const sem = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+// A lista completa e os resumos ficam em unidas-finalizacao-core.ts.
+export const MOTIVOS_UNIDAS = MOTIVOS_FICHA_UNICA
+const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+/** Situação de finalização mais próxima do motivo escrito no AutoDrive. */
+export function situacaoDoEncerramento(outcome: string, reason: string | null | undefined): SituacaoFinalizacao {
+  const r = sem(String(reason ?? ''))
+  const por = (id: string) => situacaoPorId(id)!
+  if (String(outcome).toUpperCase() === 'RECYCLED') return por('comprar-depois') // reciclado = retomar no futuro
+  if (/comprou|fechou com outr|outra loja|concorr/.test(r)) return por('comprou-outro')
+  if (/financiamento|credito|reprovad|negad/.test(r)) return por('financiamento-negado')
+  if (/avaliacao|troca/.test(r)) return por('avaliacao-troca')
+  if (/preco|caro|valor/.test(r)) return por('preco-alto')
+  if (/entrada|parcela|pagamento/.test(r)) return por('entrada-parcela')
+  if (/vendido|indisponivel/.test(r)) return por('carro-vendido')
+  if (/estoque|modelo/.test(r)) return por('outro-modelo')
+  if (/numero invalido|telefone|nao existe/.test(r)) return por('telefone-errado')
+  if (/teste|spam|falso/.test(r)) return por('lead-falso')
+  if (/frota|empresa|fleet|cnpj/.test(r)) return por('frota-empresa')
+  if (/desist/.test(r)) return por('desistiu')
+  if (/pesquis/.test(r)) return por('so-pesquisando')
+  if (/compra futura|futur|aguardando|depois/.test(r)) return por('comprar-depois')
+  if (/nunca|sem contato|nao atende/.test(r)) return por('nunca-respondeu')
+  return por('parou-de-responder')
+}
 
 export function motivoUnidas(outcome: string, reason: string | null | undefined): string {
-  if (String(outcome).toUpperCase() === 'RECYCLED') return 'Vou fazer contato futuro'
-  const r = sem(String(reason ?? ''))
-  if (/preco|avaliacao|troca|financiamento|entrada|pagamento/.test(r)) return 'Condição de pagamento não atende'
-  if (/vendido|indisponivel|estoque/.test(r)) return 'Estoque não atende'
-  if (/numero invalido|telefone|nao existe/.test(r)) return 'Telefone não existe'
-  if (/teste|spam|falso/.test(r)) return 'Anúncio Falso'
-  if (/compra futura|futur|aguardando/.test(r)) return 'Vou fazer contato futuro'
-  return 'Cliente parou de responder'
+  return situacaoDoEncerramento(outcome, reason).motivo
 }
 
 /** Lead perdido/desqualificado/reciclado no AutoDrive: 👎 no pendente e finaliza na Ficha Única. */
-export function acaoDeEncerramento(e: { outcome: string; reason?: string | null; note?: string | null }, now: Date): UnidasAcao | null {
+export function acaoDeEncerramento(e: { outcome: string; reason?: string | null; note?: string | null; veiculo?: string | null; tentativas?: number | null }, now: Date): UnidasAcao | null {
   const outcome = String(e.outcome || '').toUpperCase()
   if (!['LOST', 'DISCARDED', 'RECYCLED'].includes(outcome)) return null
-  const motivo = motivoUnidas(outcome, e.reason)
-  // a Unidas exige um texto no envio para a fila de Resgate (não citar o sistema)
-  let texto = limpa([e.reason ? `Motivo: ${limpa(e.reason, 120)}.` : '', limpa(e.note, 300)].filter(Boolean).join(' '), 450)
-  if (texto.length < 30) texto = `${texto ? texto + ' ' : ''}Lead encerrado pelo consultor: ${motivo.toLowerCase()}.`.trim()
-  return acao(now, { origem: 'ENCERRAMENTO', contato: 'NAO', agendar: null, comentario: null, finalizar: { motivo, texto } })
+  const sit = situacaoDoEncerramento(outcome, e.reason)
+  // a Unidas exige um texto no envio para a fila de Resgate: resumo humano, sem citar o sistema
+  const texto = resumoFinalizacao(sit, { veiculo: e.veiculo, tentativas: e.tentativas, obs: limpa(e.note, 300) })
+  return acao(now, { origem: 'ENCERRAMENTO', contato: 'NAO', agendar: null, comentario: null, finalizar: { motivo: sit.motivo, texto } })
 }
 
 /** Contato recente pelo tipo da última interação (para decidir 👍/👎 numa tarefa). */

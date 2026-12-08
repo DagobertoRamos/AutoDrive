@@ -83,3 +83,11 @@ Lead novo da Unidas → aviso **"Chegou novo lead: atenda agora"** (sino do site
 Se ele continuar sem atendimento, o AutoDrive avisa de novo: **"Lead atrasado há 10 minutos"**, 30 min, 45 min, 1 hora, 1 hora e meia e, depois, a cada 30 min (até 8 h). Só das 7h às 21h.
 Para de avisar quando o lead é atendido: contato registrado no AutoDrive ou etapa da Ficha Única saiu de "Aguardando contato".
 O tempo conta de quando o lead entrou no AutoDrive (a rodada é a cada 10 min). Roda no cron a cada 5 min e no fim de cada rodada da extensão.
+
+## Modelos das 7 tentativas + finalização com resumo humano (0.60.0)
+
+**Modelos de mensagem** (painel na ficha do lead → "Modelo"): 1ª tentativa (primeiro contato), 2ª (+2 h), 3ª (D+1), 4ª (D+2, visita), 5ª (D+3, simulação), 6ª (D+5, opções parecidas) e Última tentativa (D+7), além de carro vendido, qualificação, visita, pós-visita, negociação e pós-venda. Todos usam o primeiro nome do cliente e o carro que ele procura e terminam com uma pergunta. A cadência do AutoDrive segue as 7 tentativas e o painel já sugere a próxima.
+
+**Finalizar o lead (não deu certo)**: em vez de escolher o motivo da Unidas direto, o vendedor escolhe **o que aconteceu** (vai comprar depois, só pesquisando, precisa vender o carro dele, desistiu, já comprou outro, parou de responder, nunca respondeu, telefone errado, lead falso, quer outro modelo, carro vendido, loja longe, preço alto, entrada/parcela, financiamento negado, avaliação da troca, frota/empresa, frota que é varejo, não atendi a tempo). Isso escolhe o **motivo da Ficha Única** (os 8 de Resgate + "Insucesso RAC - Venda FLEET" e "Insucesso FLEET - Venda RAC") e escreve o **resumo em primeira pessoa**, com o carro e as tentativas, que dá para editar antes de lançar. A lista e os textos ficam em `src/lib/integrations/unidas-finalizacao-core.ts` (o AutoDrive manda para a extensão). Lead perdido no AutoDrive usa os mesmos resumos.
+
+O texto do "Colar no CRM" e a descrição do novo agendamento também passaram a ser escritos como o vendedor escreveria ("Mandei mensagem no WhatsApp (3ª tentativa) e aguardo o retorno… Ele procura o Onix…").

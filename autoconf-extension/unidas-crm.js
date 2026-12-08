@@ -29,7 +29,7 @@
     ['CONVERSOU', 'Conversei com o cliente'],
     ['VISITA_AGENDADA', 'Visita agendada'],
     ['PROPOSTA_ENVIADA', 'Proposta enviada'],
-    ['SEM_INTERESSE', 'Sem interesse'],
+    ['SEM_INTERESSE', 'Finalizar o lead (não deu certo)'],
   ]
 
   // ---------------------------------------------------------------------------
@@ -153,7 +153,7 @@
     if (!veic) body = body.replace(/Vi seu interesse n[oa] \{veiculo\}\{preco\}\.(\s*Ele está disponível para você conhecer\.)?/g, FRASE_SEM_VEICULO)
     const map = {
       nome: primeiroNome(f.nome) || 'tudo bem',
-      veiculo: veic || 'carro',
+      veiculo: veic || 'carro que você procurou',
       preco: veic && valor ? `, anunciado por R$ ${f.valorAnunciado.replace(/^R\$\s*/, '')}` : '',
       vendedor: primeiroNome(extra.vendedor) || 'seu consultor',
       loja: extra.loja || 'nossa loja',
@@ -168,9 +168,14 @@
     if (f.veiculoVendido) return pref('carro-vendido')
     const t = (estado.tasks || [])[0]
     const sug = t && /Modelo sugerido: ([\w-]+)/.exec(t.notes || '')
-    if (sug) return pref(sug[1])
+    // modelos antigos de tarefas já criadas → modelo atual
+    const ALIAS = { 'sem-resposta-2h': 'tentativa-2', 'sem-resposta-d1': 'tentativa-3' }
+    if (sug) return pref(ALIAS[sug[1]] || sug[1])
     if (!estado.interactions || !estado.interactions.length) return pref('primeiro-contato')
     if (/negocia/i.test(f.etapa || '')) return pref('negociacao')
+    // sem retorno: próxima tentativa da cadência (1ª … 6ª, depois a última)
+    const n = estado.tentativasSemResposta || 0
+    if (n > 0) return pref(n >= 6 ? 'ultima-tentativa' : 'tentativa-' + (n + 1))
     return pref('qualificacao')
   }
 
@@ -283,13 +288,32 @@
     const visitaEmBox = h('div', { style: 'display:none' }, h('label', {}, 'Data e hora da visita'), visitaEm)
     resultado.addEventListener('change', () => { visitaEmBox.style.display = resultado.value === 'VISITA_AGENDADA' ? '' : 'none' })
     const obs = h('input', { placeholder: 'Observação (opcional): o que o cliente disse' })
-    // Sem interesse: motivo da finalização na Unidas (Resultado da Negociação → Motivos).
-    const motivoFim = h('select', {}, MOTIVOS_UNIDAS.map((m) => h('option', { value: m, selected: m === 'Vou fazer contato futuro' }, m)))
-    const motivoFimBox = h('div', { style: 'display:none' }, h('label', {}, 'Motivo para finalizar na Unidas'), motivoFim)
+    // Finalizar: o vendedor escolhe o que aconteceu; isso escolhe o motivo da
+    // Ficha Única (Resultado da Negociação → Motivos) e escreve o resumo, que
+    // dá para ajustar antes de lançar.
+    const situacoes = situacoesFinalizacao(e)
+    const situacao = h('select', {}, situacoes.map((x) => h('option', { value: x.id, selected: x.id === 'comprar-depois' }, x.label)))
+    const motivoFim = h('select', {}, MOTIVOS_UNIDAS.map((m) => h('option', { value: m }, m)))
+    const resumoFim = h('textarea', { spellcheck: 'true', style: 'min-height:90px' })
+    const preencherFim = () => {
+      const sit = situacoes.find((x) => x.id === situacao.value) || situacoes[0]
+      motivoFim.value = sit.motivo
+      resumoFim.value = resumoFinalizacao(sit, { veiculo: veiculoOk(f.veiculo), tentativas: e.tentativasSemResposta || 0, obs: obs.value })
+    }
+    situacao.addEventListener('change', () => { resumoEditado = false; preencherFim() })
+    // a observação entra no resumo enquanto o vendedor não editar o resumo à mão
+    let resumoEditado = false
+    resumoFim.addEventListener('input', () => { resumoEditado = true })
+    obs.addEventListener('input', () => { if (!resumoEditado && resultado.value === 'SEM_INTERESSE') preencherFim() })
+    const motivoFimBox = h('div', { style: 'display:none' },
+      h('label', {}, 'O que aconteceu?'), situacao,
+      h('label', {}, 'Motivo na Ficha Única'), motivoFim,
+      h('label', {}, 'Resumo para a Ficha Única (pode editar)'), resumoFim)
     const lancar = h('input', { type: 'checkbox', checked: true })
     const lancarBox = h('label', { class: 'mut', style: 'display:flex;gap:6px;align-items:center;font-weight:normal' }, lancar, 'Lançar na Unidas (👎 "ok" no agendamento pendente + agendar ou finalizar)')
     const ajustarUnidas = () => {
       motivoFimBox.style.display = resultado.value === 'SEM_INTERESSE' && lancar.checked ? '' : 'none'
+      if (resultado.value === 'SEM_INTERESSE' && !resumoFim.value) preencherFim()
       lancarBox.style.display = LANCA_NA_UNIDAS.includes(resultado.value) ? 'flex' : 'none'
       btnReg.textContent = LANCA_NA_UNIDAS.includes(resultado.value) && lancar.checked ? 'Registrar e lançar na Unidas' : 'Registrar contato'
     }
@@ -316,7 +340,7 @@
       pill.className = 'pill ' + (r.next ? 'ok' : '')
       pill.textContent = r.next ? 'Próx. ' + fmt(r.next.dueAt) : 'encerrado'
       if (LANCA_NA_UNIDAS.includes(resultado.value) && lancar.checked) {
-        const acao = acaoDoResultado(resultado.value, r, { motivo: motivoFim.value, obs: obs.value.trim(), tentativas: (e.tentativasSemResposta || 0) + 1 })
+        const acao = acaoDoResultado(resultado.value, r, { motivo: motivoFim.value, resumo: resumoFim.value.trim(), obs: obs.value.trim(), tentativas: (e.tentativasSemResposta || 0) + 1, veiculo: veiculoOk(f.veiculo), situacoes })
         btnReg.disabled = true
         dizer(acao.finalizar ? `Registrado no AutoDrive. Finalizando na Unidas (${acao.finalizar.motivo})...` : 'Registrado no AutoDrive. Lançando na Unidas (👎 + agendamento)...')
         const u = await executarAcao(acao).catch((x) => ({ ok: false, erro: String((x && x.message) || x) }))
@@ -334,7 +358,7 @@
       h('div', { class: 'mut' }, [f.telefone, veiculoOk(f.veiculo), f.valorAnunciado].filter(Boolean).join(' · ') || 'Sem dados de contato'),
       f.veiculoVendido ? h('div', { class: 'warn' }, 'O carro de interesse já está VENDIDO. Ofereça similares.') : null,
       task ? h('div', { class: atrasada(task.dueAt) ? 'late' : 'mut' }, `${atrasada(task.dueAt) ? 'Atrasado' : 'Próximo'}: ${task.title} — ${fmt(task.dueAt)}`) : null,
-      e.tentativasSemResposta ? h('div', { class: 'mut' }, `Tentativas sem resposta: ${e.tentativasSemResposta} de 4`) : null,
+      e.tentativasSemResposta ? h('div', { class: 'mut' }, `Tentativas sem resposta: ${e.tentativasSemResposta} de 7`) : null,
       h('hr'),
       h('label', {}, 'Modelo'), sel, quando, visitaBox, texto,
       h('div', { class: 'row' }, btnWa, btnCopiar),
@@ -348,31 +372,65 @@
   }
 
   // ---- Resultado do contato → ação na Ficha Única ---------------------------
-  // Motivos do "Resultado da Negociação" da Unidas (mapeados em 06/12/2026).
+  // Motivos do "Resultado da Negociação" da Unidas (mapeados em 06/12/2026 e
+  // conferidos no código da Ficha Única em 08/12/2026: os 8 de Resgate + RAC/FLEET).
   const MOTIVOS_UNIDAS = ['Vou fazer contato futuro', 'Cliente parou de responder', 'Sem sucesso no contato após 3 dias', 'Estoque não atende',
-    'Condição de pagamento não atende', 'Telefone não existe', 'Anúncio Falso', 'Inatividade do vendedor']
+    'Condição de pagamento não atende', 'Telefone não existe', 'Anúncio Falso', 'Inatividade do vendedor',
+    'Insucesso RAC - Venda FLEET', 'Insucesso FLEET - Venda RAC']
   const LANCA_NA_UNIDAS = ['WHATSAPP_ENVIADO', 'LIGACAO_SEM_RESPOSTA', 'SEM_INTERESSE']
+
+  // Situações de finalização: vêm do AutoDrive (src/lib/integrations/unidas-finalizacao-core.ts);
+  // esta é a reserva para servidor antigo.
+  const SITUACOES_RESERVA = [
+    { id: 'comprar-depois', label: 'Vai comprar mais para frente', motivo: 'Vou fazer contato futuro', texto: 'Conversei com o cliente sobre {veiculo} e ele contou que pretende comprar mais para frente, ainda não é o momento. Combinamos que eu retomo o contato no futuro.' },
+    { id: 'parou-de-responder', label: 'Conversou e parou de responder', motivo: 'Cliente parou de responder', texto: 'Cheguei a conversar com o cliente sobre {veiculo}, mas ele parou de responder. Fiz {tentativas} por ligação e WhatsApp depois disso, sem retorno.' },
+    { id: 'nunca-respondeu', label: 'Nunca respondeu (cadência completa)', motivo: 'Sem sucesso no contato após 3 dias', texto: 'Tentei falar com o cliente sobre {veiculo} por vários dias, com {tentativas} entre ligação e WhatsApp, e não tive nenhum retorno.' },
+    { id: 'outro-modelo', label: 'Quer outro modelo, ano ou km que não temos', motivo: 'Estoque não atende', texto: 'O cliente procura um carro diferente do que temos hoje (modelo, ano ou quilometragem). Ofereci opções parecidas com {veiculo}, mas nenhuma atendeu o que ele quer.' },
+    { id: 'entrada-parcela', label: 'Entrada ou parcela não couberam', motivo: 'Condição de pagamento não atende', texto: 'Fiz a simulação {doVeiculo} com o cliente, mas a entrada e a parcela não couberam no orçamento dele neste momento.' },
+    { id: 'telefone-errado', label: 'Telefone não existe ou é de outra pessoa', motivo: 'Telefone não existe', texto: 'O telefone do cadastro não existe ou é de outra pessoa. Não consegui falar com o cliente nem por ligação nem por WhatsApp.' },
+    { id: 'lead-falso', label: 'Não fez cadastro / lead falso ou teste', motivo: 'Anúncio Falso', texto: 'A pessoa que atendeu disse que não fez cadastro nem procurou carro na Unidas. Lead sem interesse real de compra.' },
+  ]
+  function situacoesFinalizacao(e) {
+    const l = (e && Array.isArray(e.finalizacoes) ? e.finalizacoes : []).filter((x) => x && x.id && x.label && x.motivo && x.texto)
+    return l.length ? l : SITUACOES_RESERVA
+  }
+  /** Mesmo texto de resumoFinalizacao() do AutoDrive. */
+  function resumoFinalizacao(sit, { veiculo, tentativas, obs }) {
+    const carro = String(veiculo || '').replace(/\s+/g, ' ').trim()
+    const n = Math.max(1, Math.round(Number(tentativas) || 0))
+    let t = sit.texto
+      .replace(/\{veiculo\}/g, carro ? `o ${carro}` : 'o carro que ele procurou')
+      .replace(/\{doVeiculo\}/g, carro ? `do ${carro}` : 'do carro')
+      .replace(/\{tentativas\}/g, n === 1 ? '1 tentativa' : `${n} tentativas`)
+    const o = String(obs || '').replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '')
+    if (o) t += ` ${o.charAt(0).toUpperCase()}${o.slice(1)}.`
+    return t.slice(0, 480)
+  }
+  const ordinal = (n) => (n >= 7 ? 'última tentativa' : `${Math.max(1, n)}ª tentativa`)
 
   /**
    * WhatsApp enviado / liguei e não atendeu: 👎 "ok" no agendamento pendente e
    * nova Ligação no dia do próximo contato da cadência, às 23:00 (regra do Beto).
-   * Cadência esgotada (sem retorno): finaliza com "Sem sucesso no contato após 3 dias".
-   * Sem interesse: 👎 "ok" e finaliza com o motivo escolhido + resumo.
+   * Cadência esgotada (7 tentativas sem retorno): finaliza com "Sem sucesso no contato após 3 dias".
+   * Finalizar: 👎 "ok" e finaliza com o motivo escolhido + resumo (editável no painel).
    */
-  function acaoDoResultado(res, r, { motivo, obs, tentativas }) {
+  function acaoDoResultado(res, r, { motivo, resumo, obs, tentativas, veiculo, situacoes }) {
     const base = { id: 'painel-' + Date.now(), manual: true, contato: 'NAO', textoThumb: 'ok' }
-    const frase = (t) => (obs ? `${t} ${obs.replace(/[.\s]+$/, '')}.` : t)
+    const lista = situacoes || SITUACOES_RESERVA
     if (res === 'SEM_INTERESSE') {
-      const texto = { 'Estoque não atende': 'Cliente informou que o estoque não atende o que procura.', 'Condição de pagamento não atende': 'Cliente informou que a condição de pagamento não atende.',
-        'Cliente parou de responder': 'Tentei contato e o cliente parou de responder.', 'Sem sucesso no contato após 3 dias': 'Várias tentativas de contato sem sucesso.',
-        'Telefone não existe': 'Telefone do cadastro não existe.' }[motivo] || 'Cliente informou que não tem interesse no momento.'
-      return { ...base, finalizar: { motivo, texto: frase(texto) } }
+      const sit = lista.find((x) => x.motivo === motivo) || lista[0]
+      return { ...base, finalizar: { motivo, texto: resumo || resumoFinalizacao(sit, { veiculo, tentativas, obs }) } }
     }
     if (!r.next) {
-      return { ...base, finalizar: { motivo: 'Sem sucesso no contato após 3 dias', texto: frase(`Tentei contato e não tive retorno: ${tentativas} tentativa(s) por ligação e WhatsApp sem sucesso.`) } }
+      const sit = lista.find((x) => x.id === 'nunca-respondeu') || SITUACOES_RESERVA[2]
+      return { ...base, finalizar: { motivo: sit.motivo, texto: resumoFinalizacao(sit, { veiculo, tentativas, obs }) } }
     }
     const quando = new Date(r.next.dueAt); quando.setHours(23, 0, 0, 0)
-    const descricao = res === 'WHATSAPP_ENVIADO' ? frase('Enviei mensagem no WhatsApp, aguardando retorno. Nova tentativa de contato.') : frase('Liguei e o cliente não atendeu. Nova tentativa de contato.')
+    const sobre = veiculo ? ` sobre o ${veiculo}` : ''
+    const fim = obs ? ` ${obs.charAt(0).toUpperCase()}${obs.slice(1).replace(/[.\s]+$/, '')}.` : ''
+    const descricao = res === 'WHATSAPP_ENVIADO'
+      ? `Mandei mensagem no WhatsApp${sobre} (${ordinal(tentativas)}) e aguardo o retorno. Vou ligar de novo.${fim}`
+      : `Liguei para o cliente${sobre} (${ordinal(tentativas)}), mas ele não atendeu. Vou tentar de novo.${fim}`
     return { ...base, agendar: { forma: 'LIGACAO', quando: quando.toISOString(), descricao } }
   }
 
@@ -859,7 +917,7 @@
     //    Negociação → Motivo → "Enviar para fila de Resgate" → texto → CONFIRMAR)
     if (acao.finalizar) {
       const cabecalho = () => (document.body.innerText.match(/Lead nº\s*\d+\s*-\s*[^\n]+/) || [''])[0]
-      if (/resgate/i.test(cabecalho())) return { ok: true }
+      if (/resgate|insucesso/i.test(cabecalho())) return { ok: true }
       if (precisaResolver) {
         await esperarEl(() => (avisoSucesso() ? null : true), 10_000)
         await espera(2500)
@@ -883,17 +941,17 @@
         opc.click()
         await espera(600)
       }
-      const enviar = await esperarEl(() => { const b = [...form.querySelectorAll('button')].find((x) => visivel(x) && /Enviar para fila de Resgate/i.test(x.innerText)); return b && !b.disabled ? b : null }, 8000)
+      const enviar = await esperarEl(() => { const b = [...form.querySelectorAll('button')].find((x) => visivel(x) && /Enviar para fila de (Resgate|Insucesso)/i.test(x.innerText)); return b && !b.disabled ? b : null }, 8000)
       if (!enviar) return { ok: false, erro: '"Enviar para fila de Resgate" não liberou' }
       enviar.click()
-      const janela = await esperarEl(() => [...document.querySelectorAll('mat-dialog-container, .mat-mdc-dialog-container')].find((d) => visivel(d) && /fila de resgate/i.test(d.innerText) && d.querySelector('textarea, input[type="text"]')), 10_000)
+      const janela = await esperarEl(() => [...document.querySelectorAll('mat-dialog-container, .mat-mdc-dialog-container')].find((d) => visivel(d) && /fila de (resgate|insucesso)/i.test(d.innerText) && d.querySelector('textarea, input[type="text"]')), 10_000)
       if (!janela) return { ok: false, erro: 'a janela do motivo do Resgate não abriu' }
       setValor(janela.querySelector('textarea') || janela.querySelector('input[type="text"]'), acao.finalizar.texto)
       await espera(600)
       const confirmar = await esperarEl(() => { const b = [...janela.querySelectorAll('button')].find((x) => /^confirmar$/i.test(x.innerText.trim())); return b && !b.disabled ? b : null }, 5000)
       if (!confirmar) { [...janela.querySelectorAll('button')].find((x) => /^cancelar$/i.test(x.innerText.trim()))?.click(); return { ok: false, erro: 'a Unidas não liberou o CONFIRMAR do Resgate' } }
       confirmar.click()
-      const foi = await esperarEl(() => (/resgate/i.test(cabecalho()) ? true : null), 20_000)
+      const foi = await esperarEl(() => (/resgate|insucesso/i.test(cabecalho()) ? true : null), 20_000)
       return foi ? { ok: true } : { ok: false, erro: 'a Unidas não mostrou o lead em Resgate depois de confirmar' }
     }
 

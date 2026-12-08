@@ -127,30 +127,49 @@ export interface MessageTemplate {
   body: string
 }
 
+// Cadência de 7 tentativas (1ª até a última): sempre com o nome do cliente e o
+// carro que ele procura, e sempre terminando com uma pergunta — mensagem que
+// pede resposta é mensagem que volta.
 export const DEFAULT_TEMPLATES: MessageTemplate[] = [
-  { id: 'primeiro-contato', title: 'Primeiro contato', when: 'Até 5 min após o lead cair',
-    body: 'Olá, {nome}! Tudo bem? Aqui é o {vendedor}, consultor da Unidas Seminovos.\n\nVi seu interesse no {veiculo}{preco}. Ele está disponível para você conhecer.\n\nPara eu já te passar a melhor condição: a ideia é pagar à vista ou financiar? Tem algum carro para dar na troca?' },
-  { id: 'sem-resposta-2h', title: 'Sem resposta – 2 horas', when: 'Mesmo dia, depois da ligação sem sucesso',
-    body: '{nome}, tentei te ligar agora há pouco. Posso te mandar fotos e um vídeo do {veiculo} por aqui? Assim você já vê os detalhes sem compromisso.' },
-  { id: 'sem-resposta-d1', title: 'Sem resposta – dia seguinte', when: 'D+1, de manhã',
-    body: '{saudacao}, {nome}! Separei as informações do {veiculo}{preco}.\n\nQual o melhor horário para eu te ligar rapidinho, coisa de 2 minutos? Se preferir, seguimos por aqui mesmo.' },
+  { id: 'primeiro-contato', title: '1ª tentativa – primeiro contato', when: 'Até 5 min após o lead cair',
+    body: '{saudacao}, {nome}! Tudo bem? Aqui é o {vendedor}, consultor da Unidas Seminovos.\n\nVi seu interesse no {veiculo}{preco}. Ele está disponível para você conhecer.\n\nPara eu já separar a melhor condição para você: a ideia é pagar à vista ou financiar? E tem algum carro para dar na troca?' },
+  { id: 'tentativa-2', title: '2ª tentativa – mesmo dia', when: '+2 h, depois da ligação sem resposta',
+    body: '{nome}, tentei te ligar agora há pouco, mas imagino que não era um bom momento.\n\nPara você não perder tempo, posso te mandar por aqui as fotos e um vídeo do {veiculo}, com todos os detalhes?' },
+  { id: 'tentativa-3', title: '3ª tentativa – dia seguinte', when: 'D+1, de manhã',
+    body: '{saudacao}, {nome}! Separei tudo sobre o {veiculo}{preco}: fotos, quilometragem e as condições de pagamento.\n\nPrefere que eu te ligue rapidinho, coisa de 2 minutos, ou te mando tudo por aqui mesmo?' },
+  { id: 'tentativa-4', title: '4ª tentativa – visita', when: 'D+2 sem resposta',
+    body: '{nome}, o {veiculo} está com bastante procura aqui na loja e eu não queria que você perdesse essa oportunidade.\n\nConsigo deixar um horário reservado para você ver o carro de perto, sem compromisso. Fica melhor para você durante a semana ou no sábado?' },
+  { id: 'tentativa-5', title: '5ª tentativa – simulação', when: 'D+3 sem resposta',
+    body: '{nome}, uma informação que pode te ajudar: dá para usar o seu carro atual na troca e financiar o restante numa parcela que caiba no seu bolso.\n\nPosso fazer uma simulação do {veiculo} sem compromisso? Quanto você pensa em dar de entrada?' },
+  { id: 'tentativa-6', title: '6ª tentativa – opções parecidas', when: 'D+5 sem resposta',
+    body: '{nome}, não quero te incomodar, só quero ter certeza de que você vai fazer um bom negócio. Se o {veiculo} não for exatamente o que você procura, tenho outras opções parecidas, revisadas e com procedência.\n\nO que pesa mais para você hoje: o preço, o ano ou a quilometragem?' },
+  { id: 'ultima-tentativa', title: 'Última tentativa', when: 'D+7 sem resposta, antes de encerrar',
+    body: '{nome}, como não consegui falar com você, esta é a minha última mensagem para não te incomodar.\n\nSe o {veiculo} ou outro seminovo da Unidas ainda fizer sentido, eu sigo à disposição e retomo na hora. Posso manter o seu atendimento aberto ou prefere que eu encerre por aqui?' },
   { id: 'carro-vendido', title: 'Carro já vendido', when: 'Quando o anúncio já saiu do estoque',
-    body: '{nome}, o {veiculo} que você viu acabou de ser vendido. Mas tenho opções parecidas na mesma faixa de preço, revisadas e com procedência.\n\nVocê prefere manter o mesmo modelo ou topa ver similares? Te mando as fotos agora.' },
+    body: '{nome}, o {veiculo} que você viu acabou de ser vendido. Mas tenho opções parecidas na mesma faixa de preço, revisadas e com procedência.\n\nVocê prefere manter o mesmo modelo ou topa ver similares? Te mando as fotos agora.\n\nPosso te mandar?' },
   { id: 'qualificacao', title: 'Qualificação', when: 'Cliente respondeu, falta entender o perfil',
-    body: 'Perfeito, {nome}! Para eu montar a proposta certinha:\n\n1. Quanto pretende dar de entrada?\n2. Qual parcela fica confortável por mês?\n3. Vai dar algum carro na troca? Se sim, modelo, ano e km.\n\nCom isso te retorno ainda hoje.' },
+    body: 'Perfeito, {nome}! Para eu montar a proposta do {veiculo} certinha:\n\n1. Quanto pretende dar de entrada?\n2. Qual parcela fica confortável por mês?\n3. Vai dar algum carro na troca? Se sim, modelo, ano e km.\n\nConsegue me passar essas três informações para eu te retornar ainda hoje?' },
   { id: 'confirmar-visita', title: 'Confirmar visita', when: 'Assim que marcar o horário',
-    body: 'Combinado, {nome}! Sua visita está confirmada {visita} na {loja}.\n\nVou deixar o {veiculo} separado para você. Se tiver carro na troca, traga junto que já avaliamos na hora. Qualquer imprevisto, me avisa por aqui.' },
+    body: 'Combinado, {nome}! Sua visita está confirmada {visita} na {loja}.\n\nVou deixar o {veiculo} separado para você. Se tiver carro na troca, traga junto que já avaliamos na hora. Você vem sozinho ou com mais alguém, para eu já deixar tudo pronto?' },
   { id: 'lembrete-visita', title: 'Lembrete no dia da visita', when: 'Manhã do dia agendado',
-    body: '{saudacao}, {nome}! Passando para lembrar da sua visita {visita}. O {veiculo} já está separado te esperando. Até logo!' },
+    body: '{saudacao}, {nome}! Passando para lembrar da sua visita {visita}. O {veiculo} já está separado te esperando.\n\nContinua de pé o nosso horário?' },
   { id: 'pos-visita', title: 'Pós-visita (não fechou)', when: 'Mesmo dia ou D+1 após a visita',
-    body: '{nome}, obrigado pela visita! Fiquei pensando no que conversamos sobre o {veiculo}.\n\nO que faltou para fecharmos? Se for valor, entrada ou parcela, me fala que eu vejo o que consigo com a gerência.' },
+    body: '{nome}, obrigado pela visita! Fiquei pensando no que conversamos sobre o {veiculo}. Se for valor, entrada ou parcela, eu vejo o que consigo com a gerência.\n\nO que faltou para a gente fechar?' },
   { id: 'negociacao', title: 'Negociação / proposta', when: 'Cliente em negociação, esperando retorno',
-    body: '{nome}, consegui avançar na sua proposta do {veiculo}. Tenho uma condição para te apresentar e ela vale por pouco tempo.\n\nConsegue falar comigo hoje? Me diz um horário.' },
-  { id: 'ultima-tentativa', title: 'Última tentativa', when: 'D+7 sem resposta, antes do Stand By',
-    body: '{nome}, como não consegui mais falar com você, vou encerrar seu atendimento por aqui para não te incomodar.\n\nSe ainda tiver interesse no {veiculo} ou em outro carro, é só me responder esta mensagem que eu retomo na hora.' },
+    body: '{nome}, consegui avançar na sua proposta do {veiculo}. Tenho uma condição para te apresentar e ela vale por pouco tempo.\n\nQue horário fica bom para eu te ligar hoje?' },
   { id: 'pos-venda', title: 'Pós-venda e indicação', when: 'Após a entrega do carro',
-    body: '{nome}, parabéns pelo {veiculo}! Foi um prazer te atender.\n\nSe algum amigo ou familiar estiver procurando carro, me indica? Atendo com o mesmo cuidado. Qualquer dúvida, conte comigo.' },
+    body: '{nome}, parabéns pelo {veiculo}! Foi um prazer te atender. Qualquer dúvida, conte comigo.\n\nTem algum amigo ou familiar procurando carro que eu possa ajudar com o mesmo cuidado?' },
 ]
+
+/** Modelos antigos (tarefas já criadas) → modelo atual. */
+export const TEMPLATE_ALIASES: Record<string, string> = { 'sem-resposta-2h': 'tentativa-2', 'sem-resposta-d1': 'tentativa-3' }
+
+/** Modelo da N-ésima tentativa (1 = primeiro contato, 7 = última). */
+export function templateDaTentativa(n: number): string {
+  if (n <= 1) return 'primeiro-contato'
+  if (n >= 7) return 'ultima-tentativa'
+  return `tentativa-${n}`
+}
 
 /** Lista de modelos válida vinda da configuração do tenant, ou os padrões. */
 export function sanitizeTemplates(raw: unknown): MessageTemplate[] {
@@ -205,7 +224,7 @@ export function renderTemplate(body: string, v: TemplateVars): string {
   }
   const map: Record<string, string> = {
     nome: firstName(v.nome) || 'tudo bem',
-    veiculo: veiculo || 'carro',
+    veiculo: veiculo || 'carro que você procurou',
     preco: veiculo && v.valor ? `, anunciado por R$ ${formatBrl(v.valor)}` : '',
     vendedor: firstName(v.vendedor) || 'seu consultor',
     loja: v.loja?.trim() || 'nossa loja',
@@ -273,17 +292,21 @@ export interface NextStep {
 /**
  * Próximo contato conforme o resultado. `tentativasSemResposta` conta as
  * tentativas sem retorno ANTES desta (0 = esta é a primeira).
- * Retorna null quando a cadência acabou (sem interesse, ou D+7 esgotado).
+ * Retorna null quando a cadência acabou (sem interesse, ou as 7 tentativas esgotadas).
+ * São 7 tentativas: 1ª (lead novo), +2h, D+1, D+2, D+3, D+5 e D+7.
  */
 export function nextStep(result: ContactResult, tentativasSemResposta: number, now: Date, visitaEm?: Date | null): NextStep | null {
   switch (result) {
     case 'WHATSAPP_ENVIADO':
     case 'LIGACAO_SEM_RESPOSTA': {
       const n = Math.max(0, tentativasSemResposta)
-      if (n === 0) return { dueAt: intoBusinessHours(new Date(now.getTime() + 2 * H)), title: 'Nova tentativa (+2h)', type: 'CALL', templateId: 'sem-resposta-2h' }
-      if (n === 1) return { dueAt: dayAt(now, 1, 10), title: 'Retorno D+1 (manhã)', type: 'CALL', templateId: 'sem-resposta-d1' }
-      if (n === 2) return { dueAt: dayAt(now, 2, 10), title: 'Retorno D+3: fotos ou similar', type: 'WHATSAPP', templateId: 'carro-vendido' }
-      if (n === 3) return { dueAt: dayAt(now, 4, 10), title: 'Última tentativa D+7', type: 'WHATSAPP', templateId: 'ultima-tentativa' }
+      // n = tentativas sem retorno antes desta; esta foi a (n+1)ª, a próxima é a (n+2)ª.
+      if (n === 0) return { dueAt: intoBusinessHours(new Date(now.getTime() + 2 * H)), title: '2ª tentativa (+2h)', type: 'CALL', templateId: 'tentativa-2' }
+      if (n === 1) return { dueAt: dayAt(now, 1, 10), title: '3ª tentativa (D+1, manhã)', type: 'CALL', templateId: 'tentativa-3' }
+      if (n === 2) return { dueAt: dayAt(now, 1, 10), title: '4ª tentativa (D+2): visita', type: 'WHATSAPP', templateId: 'tentativa-4' }
+      if (n === 3) return { dueAt: dayAt(now, 1, 10), title: '5ª tentativa (D+3): simulação', type: 'CALL', templateId: 'tentativa-5' }
+      if (n === 4) return { dueAt: dayAt(now, 2, 10), title: '6ª tentativa (D+5): opções parecidas', type: 'WHATSAPP', templateId: 'tentativa-6' }
+      if (n === 5) return { dueAt: dayAt(now, 2, 10), title: 'Última tentativa (D+7)', type: 'WHATSAPP', templateId: 'ultima-tentativa' }
       return null
     }
     case 'CONVERSOU':
@@ -319,7 +342,16 @@ export function fmtSp(t: Date): string {
   return `${z(p.d)}/${z(p.m + 1)} ${z(p.h)}:${z(p.min)}`
 }
 
-/** Texto curto para colar na observação do CRM da Unidas. */
+/** Nº da tentativa por extenso curto: 1 → "1ª tentativa", 7 → "última tentativa". */
+export function rotuloTentativa(n: number): string {
+  return n >= 7 ? 'última tentativa' : `${Math.max(1, n)}ª tentativa`
+}
+
+/**
+ * Texto para colar na observação/agendamento do CRM da Unidas — escrito como
+ * o vendedor escreveria: o que fez, o carro que o cliente procura, o que ele
+ * disse e o próximo passo.
+ */
 export function buildCrmRecord(a: {
   now: Date
   result: ContactResult
@@ -327,18 +359,32 @@ export function buildCrmRecord(a: {
   snapshot: Pick<UnidasLeadSnapshot, 'veiculo' | 'valorAnunciado' | 'veiculoVendido'>
   observacao?: string | null
   next: NextStep | null
+  /** Nº desta tentativa sem retorno (1 a 7), quando for o caso. */
+  tentativa?: number | null
 }): string {
   const parts: string[] = []
-  const canal = a.result === 'LIGACAO_SEM_RESPOSTA' ? 'Ligação' : 'WhatsApp'
-  parts.push(`${fmtSp(a.now)} – ${CONTACT_RESULTS[a.result]}${a.templateTitle && canal === 'WhatsApp' ? ` (${a.templateTitle})` : ''}.`)
+  const t = a.tentativa ? ` (${rotuloTentativa(a.tentativa)})` : ''
+  const acao: Record<ContactResult, string> = {
+    WHATSAPP_ENVIADO: `Mandei mensagem no WhatsApp${t} e aguardo o retorno do cliente.`,
+    LIGACAO_SEM_RESPOSTA: `Liguei para o cliente${t}, mas ele não atendeu.`,
+    CONVERSOU: 'Conversei com o cliente.',
+    VISITA_AGENDADA: 'Conversei com o cliente e agendamos uma visita à loja.',
+    PROPOSTA_ENVIADA: 'Enviei a proposta para o cliente e aguardo o retorno.',
+    SEM_INTERESSE: 'O cliente informou que não tem interesse no momento.',
+  }
+  parts.push(acao[a.result])
   if (a.snapshot.veiculo) {
-    const valor = a.snapshot.valorAnunciado ? ` – R$ ${formatBrl(a.snapshot.valorAnunciado)}` : ''
-    parts.push(`Interesse: ${a.snapshot.veiculo}${valor}${a.snapshot.veiculoVendido ? ' (unidade vendida; oferecidas alternativas)' : ''}.`)
+    const valor = a.snapshot.valorAnunciado ? `, anunciado por R$ ${formatBrl(a.snapshot.valorAnunciado)}` : ''
+    parts.push(a.snapshot.veiculoVendido
+      ? `Ele procura o ${a.snapshot.veiculo}${valor}; essa unidade já foi vendida e ofereci opções parecidas.`
+      : `Ele procura o ${a.snapshot.veiculo}${valor}.`)
   }
   const obs = a.observacao?.replace(/\s+/g, ' ').trim()
-  if (obs) parts.push(`Obs.: ${obs.slice(0, 400)}${/[.!?]$/.test(obs) ? '' : '.'}`)
+  if (obs) parts.push(`${obs.charAt(0).toUpperCase()}${obs.slice(1, 400)}${/[.!?]$/.test(obs) ? '' : '.'}`)
   // Na Unidas o agendamento é sempre Ligação no dia seguinte às 23:00 (regra do
   // vendedor); a cadência interna do AutoDrive segue nas tarefas.
-  parts.push(a.next ? `Próximo contato: Ligação em ${proximoContatoUnidas(a.now)}.` : (a.result === 'SEM_INTERESSE' ? 'Cliente sem interesse: encerrar.' : 'Cadência encerrada: mover para Stand By.'))
+  parts.push(a.next
+    ? `Próximo contato: ligação em ${proximoContatoUnidas(a.now).replace(' ', ' às ')}.`
+    : (a.result === 'SEM_INTERESSE' ? 'Encerro o atendimento.' : 'Fiz todas as tentativas sem retorno; encerro o atendimento.'))
   return parts.join(' ')
 }

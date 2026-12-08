@@ -49,7 +49,13 @@ export async function enfileirarVisita(tenantId: string, leadId: string, v: { sc
 
 /** Lead perdido/desqualificado/reciclado no AutoDrive → finaliza na Ficha Única. */
 export async function enfileirarEncerramento(tenantId: string, leadId: string, e: { outcome: string; reason?: string | null; note?: string | null }) {
-  try { await empurrar(tenantId, leadId, acaoDeEncerramento(e, new Date())) } catch (err) { console.error('[unidas-fila] encerramento', err) }
+  try {
+    // carro e tentativas entram no resumo que vai para a Ficha Única
+    const l = await leadUnidas(tenantId, leadId)
+    const veiculo = typeof l?.meta.veiculo === 'string' ? l.meta.veiculo : null
+    const tentativas = Number(l?.meta.tentativasSemResposta ?? 0) || 0
+    await empurrar(tenantId, leadId, acaoDeEncerramento({ ...e, veiculo, tentativas }, new Date()))
+  } catch (err) { console.error('[unidas-fila] encerramento', err) }
 }
 
 /** Para a extensão: todas as ações pendentes do tenant, mais antigas primeiro. */
