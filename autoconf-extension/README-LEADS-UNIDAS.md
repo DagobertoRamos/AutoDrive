@@ -94,4 +94,4 @@ O texto do "Colar no CRM" e a descrição do novo agendamento também passaram a
 
 ## Painel vira bolinha lateral (0.60.2)
 
-Na Ficha Única o painel do AutoDrive fica escondido: aparece só uma **bolinha "AD"** no meio da lateral direita. Clique nela (ou no × do painel) para mostrar/ocultar; a escolha fica guardada. O selo da bolinha mostra o número (ex.: leads para importar) ou um ponto vermelho/verde quando o lead está atrasado/em dia — passe o mouse para ver o texto completo.
+Na Ficha Única o painel do AutoDrive fica escondido: aparece só uma **bolinha "AD"** (começa no meio da lateral direita; **arraste** para onde quiser — a posição fica guardada e o painel abre do lado com mais espaço, 0.60.3). Clique nela (ou no × do painel) para mostrar/ocultar; a escolha fica guardada. O selo da bolinha mostra o número (ex.: leads para importar) ou um ponto vermelho/verde quando o lead está atrasado/em dia — passe o mouse para ver o texto completo.

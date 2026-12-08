@@ -185,14 +185,15 @@
   let host, root, estado = null, ficha = null, ultimaUrl = ''
   const CSS = `
   :host{all:initial}
-  .bola{position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:2147483001;width:44px;height:44px;border-radius:50%;
-    background:#0b1f4b;color:#fff;border:2px solid #fff;box-shadow:0 4px 16px #0005;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  .bola{position:fixed;z-index:2147483001;touch-action:none;width:44px;height:44px;border-radius:50%;
+    background:#0b1f4b;color:#fff;border:2px solid #fff;box-shadow:0 4px 16px #0005;cursor:grab;display:flex;align-items:center;justify-content:center;
     font:700 13px/1 system-ui,Segoe UI,sans-serif;user-select:none;opacity:.85;transition:opacity .15s,transform .15s}
-  .bola:hover{opacity:1;transform:translateY(-50%) scale(1.08)}
+  .bola.arrastando{cursor:grabbing;opacity:1;transition:none}
+  .bola:hover{opacity:1;transform:scale(1.08)}
   .bola .badge{position:absolute;top:-6px;left:-8px;min-width:8px;text-align:center;font-size:10px;padding:1px 5px;border-radius:99px;background:#5a6683;color:#fff;font-weight:700;max-width:70px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .bola .badge.late{background:#e0115f;color:#fff}.bola .badge.ok{background:#0e9f6e}
   .bola .badge:empty{display:none}
-  .box{position:fixed;right:64px;top:50%;transform:translateY(-50%);z-index:2147483000;width:380px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;
+  .box{position:fixed;z-index:2147483000;width:380px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;
     background:#0b1f4b;color:#fff;border-radius:14px;box-shadow:0 12px 40px #0006;font:14px/1.45 system-ui,Segoe UI,sans-serif;overflow:hidden}
   .box.min{display:none}
   .hd{display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;user-select:none}
@@ -241,6 +242,69 @@
   try { minimizado = localStorage.getItem('adUnidasAberto') !== '1' } catch (e) { /* ok */ }
   let olhaPill = null
 
+  // Posição da bolinha (canto superior esquerdo, px), guardada entre páginas.
+  // Sem posição salva: meio da lateral direita.
+  const BOLA = 44
+  function lerPos() {
+    try { const p = JSON.parse(localStorage.getItem('adUnidasBola') || 'null'); if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) return p } catch (e) { /* ok */ }
+    return { x: window.innerWidth - BOLA - 10, y: Math.round(window.innerHeight / 2 - BOLA / 2) }
+  }
+  const limitar = (p) => ({
+    x: Math.min(Math.max(4, p.x), window.innerWidth - BOLA - 4),
+    y: Math.min(Math.max(4, p.y), window.innerHeight - BOLA - 4),
+  })
+  /** Põe a bolinha no lugar e o painel ao lado dela (do lado com mais espaço). */
+  function posicionar(bola, box, pos) {
+    const p = limitar(pos || lerPos())
+    bola.style.left = p.x + 'px'; bola.style.top = p.y + 'px'
+    const largura = Math.min(380, window.innerWidth - BOLA - 32)
+    box.style.width = largura + 'px'
+    const aDireita = p.x + BOLA / 2 < window.innerWidth / 2
+    box.style.left = (aDireita ? p.x + BOLA + 10 : Math.max(8, p.x - largura - 10)) + 'px'
+    // painel centrado na altura da bolinha, sem sair da tela
+    const alt = box.offsetHeight || 300
+    box.style.top = Math.min(Math.max(8, p.y + BOLA / 2 - alt / 2), Math.max(8, window.innerHeight - alt - 8)) + 'px'
+    return p
+  }
+  /** Arrastar move a bolinha (e o painel junto); um clique sem arrastar mostra/oculta. */
+  function arrastavel(bola, box, alternar) {
+    let ini = null, moveu = false
+    bola.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0) return
+      const r = bola.getBoundingClientRect()
+      ini = { px: ev.clientX, py: ev.clientY, x: r.left, y: r.top }
+      moveu = false
+      bola.setPointerCapture(ev.pointerId)
+    })
+    bola.addEventListener('pointermove', (ev) => {
+      if (!ini) return
+      const dx = ev.clientX - ini.px, dy = ev.clientY - ini.py
+      if (!moveu && Math.hypot(dx, dy) < 5) return
+      moveu = true
+      bola.classList.add('arrastando')
+      posicionar(bola, box, { x: ini.x + dx, y: ini.y + dy })
+    })
+    const soltar = (ev) => {
+      if (!ini) return
+      bola.classList.remove('arrastando')
+      if (moveu) {
+        const r = bola.getBoundingClientRect()
+        try { localStorage.setItem('adUnidasBola', JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top) })) } catch (e) { /* ok */ }
+      } else if (ev.type === 'pointerup') {
+        alternar()
+        posicionar(bola, box)
+      }
+      ini = null
+    }
+    bola.addEventListener('pointerup', soltar)
+    bola.addEventListener('pointercancel', soltar)
+  }
+  // janela mudou de tamanho: traz a bolinha de volta para dentro da tela
+  window.addEventListener('resize', () => {
+    const r = root && root.querySelector('.bola'), b = root && root.querySelector('.box')
+    if (r && b) posicionar(r, b)
+  })
+
   function moldura(titulo, pill, corpo) {
     const badge = h('span', { class: 'badge' })
     const copiarPill = () => { badge.className = 'badge' + (/(^|\s)late(\s|$)/.test(pill.className) ? ' late' : /(^|\s)ok(\s|$)/.test(pill.className) ? ' ok' : ''); const t = pill.textContent.trim(); badge.textContent = t === '...' ? '' : t.length <= 4 ? t : '•'; badge.title = t }
@@ -258,8 +322,10 @@
       h('div', { class: 'hd', onclick: alternar, title: 'Ocultar' },
         h('b', {}, titulo), pill, h('span', { class: 'sp' }), h('span', { class: 'mut', style: 'color:#c7d0ea;font-size:16px' }, '×')),
       h('div', { class: 'bd' }, corpo))
-    const bola = h('div', { class: 'bola', onclick: alternar, title: (minimizado ? 'Mostrar ' : 'Ocultar ') + titulo }, 'AD', badge)
+    const bola = h('div', { class: 'bola', title: (minimizado ? 'Mostrar ' : 'Ocultar ') + titulo + ' (arraste para mudar de lugar)' }, 'AD', badge)
+    arrastavel(bola, box, alternar)
     root.replaceChildren(h('style', {}, CSS), box, bola)
+    posicionar(bola, box)
   }
 
   const fmt = (iso) => { const d = new Date(iso); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }
