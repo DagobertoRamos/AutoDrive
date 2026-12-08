@@ -91,3 +91,7 @@ O tempo conta de quando o lead entrou no AutoDrive (a rodada é a cada 10 min). 
 **Finalizar o lead (não deu certo)**: em vez de escolher o motivo da Unidas direto, o vendedor escolhe **o que aconteceu** (vai comprar depois, só pesquisando, precisa vender o carro dele, desistiu, já comprou outro, parou de responder, nunca respondeu, telefone errado, lead falso, quer outro modelo, carro vendido, loja longe, preço alto, entrada/parcela, financiamento negado, avaliação da troca, frota/empresa, frota que é varejo, não atendi a tempo). Isso escolhe o **motivo da Ficha Única** (os 8 de Resgate + "Insucesso RAC - Venda FLEET" e "Insucesso FLEET - Venda RAC") e escreve o **resumo em primeira pessoa**, com o carro e as tentativas, que dá para editar antes de lançar. A lista e os textos ficam em `src/lib/integrations/unidas-finalizacao-core.ts` (o AutoDrive manda para a extensão). Lead perdido no AutoDrive usa os mesmos resumos.
 
 O texto do "Colar no CRM" e a descrição do novo agendamento também passaram a ser escritos como o vendedor escreveria ("Mandei mensagem no WhatsApp (3ª tentativa) e aguardo o retorno… Ele procura o Onix…").
+
+## Painel vira bolinha lateral (0.60.2)
+
+Na Ficha Única o painel do AutoDrive fica escondido: aparece só uma **bolinha "AD"** no meio da lateral direita. Clique nela (ou no × do painel) para mostrar/ocultar; a escolha fica guardada. O selo da bolinha mostra o número (ex.: leads para importar) ou um ponto vermelho/verde quando o lead está atrasado/em dia — passe o mouse para ver o texto completo.

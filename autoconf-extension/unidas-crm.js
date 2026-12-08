@@ -185,15 +185,21 @@
   let host, root, estado = null, ficha = null, ultimaUrl = ''
   const CSS = `
   :host{all:initial}
-  .box{position:fixed;right:16px;bottom:16px;z-index:2147483000;width:380px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;
+  .bola{position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:2147483001;width:44px;height:44px;border-radius:50%;
+    background:#0b1f4b;color:#fff;border:2px solid #fff;box-shadow:0 4px 16px #0005;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    font:700 13px/1 system-ui,Segoe UI,sans-serif;user-select:none;opacity:.85;transition:opacity .15s,transform .15s}
+  .bola:hover{opacity:1;transform:translateY(-50%) scale(1.08)}
+  .bola .badge{position:absolute;top:-6px;left:-8px;min-width:8px;text-align:center;font-size:10px;padding:1px 5px;border-radius:99px;background:#5a6683;color:#fff;font-weight:700;max-width:70px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .bola .badge.late{background:#e0115f;color:#fff}.bola .badge.ok{background:#0e9f6e}
+  .bola .badge:empty{display:none}
+  .box{position:fixed;right:64px;top:50%;transform:translateY(-50%);z-index:2147483000;width:380px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;
     background:#0b1f4b;color:#fff;border-radius:14px;box-shadow:0 12px 40px #0006;font:14px/1.45 system-ui,Segoe UI,sans-serif;overflow:hidden}
-  .box.min{width:auto}
+  .box.min{display:none}
   .hd{display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;user-select:none}
   .hd b{font-size:14px}.hd .sp{flex:1}
   .pill{font-size:12px;padding:2px 8px;border-radius:99px;background:#ffffff22}
   .pill.late{background:#e0115f}.pill.ok{background:#0e9f6e}
   .bd{background:#fff;color:#0b1f4b;padding:12px;overflow:auto;display:flex;flex-direction:column;gap:8px}
-  .min .bd{display:none}
   .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
   .mut{color:#5a6683;font-size:12px}
   .warn{background:#fff4e5;color:#8a4b00;border-radius:8px;padding:6px 8px;font-size:13px}
@@ -229,15 +235,31 @@
     document.documentElement.appendChild(host)
   }
 
-  let minimizado = false
-  try { minimizado = sessionStorage.getItem('adUnidasMin') === '1' } catch (e) { /* ok */ }
+  // Fica só uma bolinha na lateral direita; clicar mostra/oculta o painel.
+  // Começa oculto e lembra a escolha entre as páginas.
+  let minimizado = true
+  try { minimizado = localStorage.getItem('adUnidasAberto') !== '1' } catch (e) { /* ok */ }
+  let olhaPill = null
 
   function moldura(titulo, pill, corpo) {
+    const badge = h('span', { class: 'badge' })
+    const copiarPill = () => { badge.className = 'badge' + (/(^|\s)late(\s|$)/.test(pill.className) ? ' late' : /(^|\s)ok(\s|$)/.test(pill.className) ? ' ok' : ''); const t = pill.textContent.trim(); badge.textContent = t === '...' ? '' : t.length <= 4 ? t : '•'; badge.title = t }
+    copiarPill()
+    if (olhaPill) olhaPill.disconnect()
+    olhaPill = new MutationObserver(copiarPill)
+    olhaPill.observe(pill, { attributes: true, childList: true, characterData: true, subtree: true })
+    const alternar = () => {
+      minimizado = !minimizado
+      try { localStorage.setItem('adUnidasAberto', minimizado ? '0' : '1') } catch (e) { /* ok */ }
+      box.classList.toggle('min', minimizado)
+      bola.title = (minimizado ? 'Mostrar ' : 'Ocultar ') + titulo
+    }
     const box = h('div', { class: 'box' + (minimizado ? ' min' : '') },
-      h('div', { class: 'hd', onclick: () => { minimizado = !minimizado; try { sessionStorage.setItem('adUnidasMin', minimizado ? '1' : '0') } catch (e) { /* ok */ } box.classList.toggle('min', minimizado) } },
-        h('b', {}, titulo), pill, h('span', { class: 'sp' }), h('span', { class: 'mut', style: 'color:#c7d0ea' }, minimizado ? '▲' : '▼')),
+      h('div', { class: 'hd', onclick: alternar, title: 'Ocultar' },
+        h('b', {}, titulo), pill, h('span', { class: 'sp' }), h('span', { class: 'mut', style: 'color:#c7d0ea;font-size:16px' }, '×')),
       h('div', { class: 'bd' }, corpo))
-    root.replaceChildren(h('style', {}, CSS), box)
+    const bola = h('div', { class: 'bola', onclick: alternar, title: (minimizado ? 'Mostrar ' : 'Ocultar ') + titulo }, 'AD', badge)
+    root.replaceChildren(h('style', {}, CSS), box, bola)
   }
 
   const fmt = (iso) => { const d = new Date(iso); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }
