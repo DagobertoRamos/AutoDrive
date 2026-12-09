@@ -4,9 +4,9 @@
 //   GET https://seminovos.unidas.com.br/api/v1/site/VeiculosFiltros/buscar
 //       ?Estado=sp&Ordenacao=Destaques&Pagina=N&ItensPorPagina=100&Offset=0
 // Cada loja Unidas vira uma loja parceira (cidade/UF) — alimenta o filtro de
-// estado/cidade do site. Preço no site = preço da Unidas + acréscimo por faixa
-// (padrão: até 99.999,99 → +2.500; 100.000 a 199.999,99 → +4.000; 200.000 ou
-// mais → +7.000). O cron relê o preço da Unidas e reajusta quando muda.
+// estado/cidade do site. Preço no site = preço da Unidas + R$ 4.000 em cada carro
+// (padrão desde 09/12/2026; faixas opcionais via config). O cron relê o preço da
+// Unidas e reajusta quando muda.
 // Config + vínculos em SystemSetting `t:<tenantId>:site:unidas:v1`.
 // =============================================================================
 
@@ -26,10 +26,12 @@ export const unidasStateKey = (tenantId: string) => `t:${tenantId}:site:unidas:v
 export interface UnidasMarkupTier { upTo: number | null; add: number }
 
 /**
- * Regra padrão do Beto (03/12/2026, 22h56): MESMO preço do site da Unidas, sem acréscimo.
- * (A regra por faixa — +2.500 / +4.000 / +7.000 — continua possível salvando `markup` na config.)
+ * Regra padrão do Beto (09/12/2026): site AutoDrive = preço da Unidas + R$ 4.000 em CADA carro,
+ * qualquer valor. (A regra por faixa — +2.500 / +4.000 / +7.000 — continua possível salvando
+ * `markup` na config.)
  */
-export const DEFAULT_UNIDAS_MARKUP: UnidasMarkupTier[] = [{ upTo: null, add: 0 }]
+export const UNIDAS_FLAT_ADD = 4_000
+export const DEFAULT_UNIDAS_MARKUP: UnidasMarkupTier[] = [{ upTo: null, add: UNIDAS_FLAT_ADD }]
 /** Faixas por valor (regra anterior), para quem quiser voltar a usar. */
 export const UNIDAS_MARKUP_FAIXAS: UnidasMarkupTier[] = [
   { upTo: 100_000, add: 2_500 }, // até 99.999,99
@@ -66,7 +68,7 @@ export function unidasMarkup(valor: number, tiers: UnidasMarkupTier[] = DEFAULT_
   return t ? t.add : 0
 }
 
-/** Preço que vai para o site e para o sistema: preço da Unidas + acréscimo (padrão: zero). */
+/** Preço que vai para o site e para o sistema: preço da Unidas + acréscimo (padrão: +R$ 4.000). */
 export const unidasSitePrice = (valor: number, tiers: UnidasMarkupTier[] = DEFAULT_UNIDAS_MARKUP) =>
   Math.round(valor + unidasMarkup(valor, tiers))
 

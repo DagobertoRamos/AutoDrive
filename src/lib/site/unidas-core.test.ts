@@ -46,10 +46,11 @@ describe('unidas-core', () => {
     expect(unidasPhotos(car.fotos)).toEqual(['https://www.autocerto.com/fotos/1/1_a.jpg?u=1', 'https://www.autocerto.com/fotos/1/2_a.jpg?u=1'])
   })
 
-  it('padrão: mesmo preço da Unidas', () => {
-    expect(unidasMarkup(60990)).toBe(0)
-    expect(unidasSitePrice(99990)).toBe(99990)
-    expect(unidasSitePrice(219900)).toBe(219900)
+  it('padrão: preço da Unidas + R$ 4.000 em cada carro', () => {
+    expect(unidasMarkup(60990)).toBe(4000)
+    expect(unidasSitePrice(54500)).toBe(58500)
+    expect(unidasSitePrice(99990)).toBe(103990)
+    expect(unidasSitePrice(219900)).toBe(223900)
   })
 
   it('acréscimo por faixa, quando configurado (limites exatos)', () => {
@@ -63,10 +64,10 @@ describe('unidas-core', () => {
     expect(unidasItem(car, F)!.price).toBe(63490)
   })
 
-  it('carro completo, preço igual ao da Unidas', () => {
+  it('carro completo, preço da Unidas + R$ 4.000', () => {
     const i = unidasItem(car)!
     expect(i.extId).toBe('unidas:343426')
-    expect(i.price).toBe(60990)
+    expect(i.price).toBe(64990)
     expect(i.unidasPrice).toBe(60990)
     expect(i.plate).toBe('GTN6E46')
     expect(i.fuel).toBe('FLEX')
