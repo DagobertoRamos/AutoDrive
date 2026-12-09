@@ -8,19 +8,23 @@
 //   serviços (despachante, garantia estendida, cotação de seguro, prestamista),
 //   formas de pagamento (banco e taxa de retorno do financiamento), troca, NFs,
 //   etapas. O retrato completo fica em sourceSectionHashes.unidas.
-// - NÃO gera comissão (as regras serão cadastradas depois) e NÃO gera
-//   lançamentos financeiros: o dinheiro é da Unidas (deal-finance-sync pula UNIDAS).
+// - Gera SÓ a comissão principal do vendedor (regra VENDA do cargo, ex.: 0,8%
+//   do valor do carro) e NÃO gera lançamentos financeiros: o dinheiro é da
+//   Unidas (deal-finance-sync pula UNIDAS).
 // - Liga a ficha ao lead UNIDAS do mesmo cliente (celular, e-mail ou nome).
 // =============================================================================
 
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { recalculateNegotiationCommissions } from '@/lib/commission-generator'
+import { isCommissionEligibleStatus } from '@/lib/commission/status'
 import {
   type FichaVenda, type FichaVendaIn, UNIDAS_DEAL_SOURCE,
   assinatura, dealExternalId, dealNumberOf, mesmoVendedor, nomeChave, notasDaFicha, pagamentosDaFicha, parseFichaVenda,
   resumoValores, servicosDaFicha, situacaoFinal, statusDaSituacao, telChave,
 } from './unidas-fichas-venda-core'
 
+const UNIDAS_TRIGGER = 'unidas-ficha-venda'
 const SELLER_KEY = (tenantId: string) => `t:${tenantId}:unidas_seller_email`
 const MARCA = '[Ficha Única]'
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
@@ -91,6 +95,7 @@ async function apagarNegociacaoDaFicha(tenantId: string, deal: { id: string; cus
     await prisma.marketingLead.update({ where: { id: l.id }, data: data as Prisma.MarketingLeadUncheckedUpdateInput })
     await prisma.crmLeadInteraction.deleteMany({ where: { tenantId, leadId: l.id, authorName: 'Ficha Única (Unidas)', summary: { contains: `Ficha de Venda ${codigo}` } } })
   }
+  await apagarComissoesPrevistas(tenantId, [deal.id])
   await prisma.deal.delete({ where: { id: deal.id } })
   if (deal.customerId && clienteDaFicha) {
     const [negocios, leadsDoCliente] = await Promise.all([
@@ -378,6 +383,8 @@ export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, se
     return id
   }, { timeout: 20_000 })
 
+  await sincronizarComissao(tenantId, dealId, status, f.codigo)
+
   let leadId: string | null = null
   try {
     leadId = await ligarLead(tenantId, dealId, f, vendedor, customerId, cache)
@@ -386,6 +393,30 @@ export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, se
     console.error('[unidas-fichas-venda] lead', f.codigo, e)
   }
   return { codigo: f.codigo, acao: existente ? 'atualizada' : 'criada', dealId, leadId }
+}
+
+// ─── Comissão da ficha ────────────────────────────────────────────────────────
+// Ficha aprovada/finalizada → comissão principal do vendedor pela regra VENDA do
+// cargo (ex.: 0,8% do valor do carro). Recalcula só as PREVISTAS (aprovadas e
+// pagas ficam). Cancelada/reprovada/pendente → some a comissão prevista.
+async function sincronizarComissao(tenantId: string, dealId: string, status: string, codigo: string) {
+  try {
+    if (isCommissionEligibleStatus(status)) {
+      await recalculateNegotiationCommissions({ dealId, tenantId, triggeredBy: UNIDAS_TRIGGER })
+    } else {
+      await apagarComissoesPrevistas(tenantId, [dealId])
+    }
+  } catch (e) {
+    console.error('[unidas-fichas-venda] comissão', codigo, e)
+  }
+}
+
+async function apagarComissoesPrevistas(tenantId: string, dealIds: string[]) {
+  for (const dealId of dealIds) {
+    await prisma.commissionCalculation.deleteMany({
+      where: { tenantId, status: 'PREVISTO', ruleDetails: { path: ['dealId'], equals: dealId } as never },
+    }).catch(() => {})
+  }
 }
 
 // ─── Status da última sincronização (popup/painel) ────────────────────────────
@@ -438,6 +469,7 @@ export async function apagarTodasAsFichas(tenantId: string): Promise<{ negociaco
     await prisma.marketingLead.update({ where: { id: l.id }, data: data as Prisma.MarketingLeadUncheckedUpdateInput })
   }
   await prisma.crmLeadInteraction.deleteMany({ where: { tenantId, authorName: 'Ficha Única (Unidas)', summary: { contains: 'Ficha de Venda ' } } })
+  await apagarComissoesPrevistas(tenantId, ids)
   const { count } = await prisma.deal.deleteMany({ where: { id: { in: ids } } })
 
   let clientes = 0

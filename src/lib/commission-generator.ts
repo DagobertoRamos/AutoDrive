@@ -35,6 +35,7 @@ import {
   isCommissionEligibleStatus,
 } from '@/lib/commission/status'
 import { getGoalPeriod } from '@/lib/goals/service'
+import { EXTERNAL_DEAL_SOURCES } from '@/lib/finance/external-deals'
 import type { CommissionRule, CommissionRuleType, Prisma, UserRole } from '@prisma/client'
 
 // ── Tipos públicos ───────────────────────────────────────────────────────────
@@ -238,6 +239,10 @@ async function generateCommissionsForDealOnce(
 
   const tenantId = opts.tenantId ?? d.tenantId ?? null
   const unitId   = d.unitId ?? d.seller?.unitId ?? null
+  // Venda feita PARA terceiros (Fichas de Venda da Unidas): só a comissão
+  // principal sobre o valor do carro (ex.: 0,8%). Serviços, documentação,
+  // retorno e garantia da ficha são da Unidas e não geram comissão aqui.
+  const onlyPrincipal = !!d.source && EXTERNAL_DEAL_SOURCES.includes(String(d.source).toUpperCase())
 
   // 2. Compor lista de itens (sem regra ainda)
   const items: GenerationItem[] = []
@@ -520,7 +525,7 @@ async function generateCommissionsForDealOnce(
     : { active: false, lojaPagaSemComissao: true, produtos: [], defaultGerente: 0, defaultVendedorCheia: 0, defaultVendedorDesconto: 0 }
 
   // Serviços (incluindo "garantia" detectada pelo nome)
-  for (const ds of d.services) {
+  for (const ds of onlyPrincipal ? [] : d.services) {
     addForService(ds)
   }
 
@@ -531,7 +536,7 @@ async function generateCommissionsForDealOnce(
   // DESLIGADA.
   // Base: taxa própria da negociação ou débitos de Documentação/Despachante.
   const docFee = resolveDocumentationFee(d)
-  const docBase = docFee.fee
+  const docBase = onlyPrincipal ? 0 : docFee.fee
   const documentoConfig: DocumentoConfig = tenantId
     ? await getDocumentoConfig(tenantId)
     : { active: false, lojaPagaSemComissao: true, exigirPagadorCliente: true, tiers: [] }
@@ -624,7 +629,7 @@ async function generateCommissionsForDealOnce(
   // RETORNO — comissão sobre o retorno LÍQUIDO (returnNetValue), nunca o bruto.
   // O percentual vem de uma CommissionRule(RETORNO) do vendedor/gerente/cargo —
   // não fixo no código.
-  const returnNet = toNum(d.returnNetValue)
+  const returnNet = onlyPrincipal ? 0 : toNum(d.returnNetValue)
   if (returnNet > 0) {
     if (sellerEarner) {
       items.push({
@@ -909,7 +914,7 @@ async function generateCommissionsForDealOnce(
   // Não usa o matcher de regras: a comissão vem do cadastro da garantia
   // (reduced/full + adicional prêmio). Atribuída ao vendedor. Idempotente por
   // warrantySaleId gravado em ruleDetails.
-  if (sellerEarner && d.warrantySales.length > 0) {
+  if (!onlyPrincipal && sellerEarner && d.warrantySales.length > 0) {
     const existingWarranty = await prisma.commissionCalculation.findMany({
       where: {
         tenantId,
