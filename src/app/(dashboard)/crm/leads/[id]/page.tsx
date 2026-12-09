@@ -817,7 +817,7 @@ function ActionModal({ action, lead, workspace, onClose, onDone }: { action: str
           {action === 'merge' && (
             <div>
               <label className="mb-1 block text-[10px] font-semibold uppercase text-gray-400">Lead secundário <RequiredMark /></label>
-              <input value={mergeId} onChange={e => setMergeId(e.target.value)} placeholder="ID do lead duplicado" className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-white/20 dark:bg-slate-700 dark:text-white" />
+              <input value={mergeId} onChange={e => setMergeId(e.target.value)} placeholder="Número do lead duplicado (ex.: 118)" inputMode="numeric"className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-white/20 dark:bg-slate-700 dark:text-white" />
               <p className="mt-1 text-[10px] text-gray-400">O histórico do lead secundário passa para este lead.</p>
             </div>
           )}
