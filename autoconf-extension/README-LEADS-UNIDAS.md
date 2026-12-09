@@ -118,3 +118,17 @@ No **Resultado do contato**, os desfechos de encerramento ficam em grupos ("Ence
 - **Outros:** frota/empresa · frota que é varejo · não consegui atender a tempo.
 
 Cada um escolhe o motivo da Ficha Única (dá para trocar) e escreve o resumo em primeira pessoa (dá para editar). No AutoDrive o lead fica perdido com esse motivo.
+
+## Fichas de Venda → negociações no AutoDrive (0.63.0)
+
+- **Quando:** 1x ao dia, depois das 8h (o alarme confere de hora em hora; se falhar ou a Ficha Única pedir login, tenta de novo na hora seguinte). Botão **Importar fichas de venda agora** no popup (Leads Unidas).
+- **O que lê:** a lista "Minhas Fichas" de **VAUT** e de **VAUF** (filtro Unidade + Filtrar, 100 por página) e abre as fichas novas, as que mudaram de situação e as que ainda não terminaram. Cancelada / Reprovada / CRV Entregue não são relidas.
+- **Como lê:** pela tela (a API da Unidas exige o token da sessão, que não é lido). O número do cartão é mascarado antes de sair do navegador.
+- **No AutoDrive:** cada ficha vira uma negociação `UNIDAS-<código>` (origem UNIDAS) no vendedor do e-mail salvo (senão pelo nome da ficha), com:
+  - veículo vendido (placa, modelo, cor, ano, km, valor) e troca (placa, modelo, parceiro/CNPJ);
+  - pagamentos (Pix, cartão com nº de parcelas e autorização, financiamento com banco, taxa de retorno e seguro prestamista, despachante);
+  - serviços: Despachante (valor), Garantia Estendida (a Ficha Única não mostra o valor), Cotação Seguro Auto e Seguro Prestamista — com "pago pelo cliente" ou "gratuito";
+  - chamada, cupom de desconto, NFs e etapas com data;
+  - situação → status (Aprovada/Emissão NF/CRV/Transferência = Aprovada; CRV Entregue = Finalizada; Cancelada; Reprovada).
+- **Não** gera comissão (regras serão cadastradas depois) e **não** gera lançamento financeiro (o dinheiro é da Unidas).
+- **Lead:** liga ao lead UNIDAS do cliente (celular → e-mail → nome): lead vira Convertido, ganha o cliente e uma nota na linha do tempo; ficha cancelada não desfaz a conversão de outra ficha viva.

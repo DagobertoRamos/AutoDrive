@@ -44,6 +44,8 @@ export const paymentIdOfSource = (s: string) => s.slice(PAYMENT_SOURCE_PREFIX.le
 
 const SALE_TYPES = ['VENDA', 'TROCA']
 const IMPORTED_SOURCES = ['AUTOCONF', 'PLANILHA']
+/** Vendas feitas PARA terceiros (ex.: Ficha de Venda da Unidas): o dinheiro não é da loja, não gera lançamento. */
+const EXTERNAL_SOURCES = ['UNIDAS']
 const DEAD_STATUSES = ['CANCELADA', 'DESAPROVADA', 'RECUSADA', 'RASCUNHO']
 /** Não entram dinheiro (quitação/troco são débitos da negociação). */
 const NON_INCOMING = ['QUITACAO', 'TROCO']
@@ -98,6 +100,7 @@ export async function syncDealFinance(dealId: string, cache: Map<string, string>
     },
   })
   if (!deal || !SALE_TYPES.includes(deal.type)) return
+  if (EXTERNAL_SOURCES.includes(String(deal.source ?? '').toUpperCase())) return
   const imported = IMPORTED_SOURCES.includes(String(deal.source ?? '').toUpperCase())
 
   const entries = await prisma.financialEntry.findMany({
@@ -371,6 +374,7 @@ export async function syncDealsFinance(dealWhere: Record<string, unknown>): Prom
   const cache = new Map<string, string>()
   for (const d of deals) {
     // Importadas: só entram pelo F&I (retorno vindo do AutoConf).
+    if (EXTERNAL_SOURCES.includes(String(d.source ?? '').toUpperCase())) continue
     if (IMPORTED_SOURCES.includes(String(d.source ?? '').toUpperCase()) && d.payments.length === 0) continue
     await syncDealFinance(d.id, cache).catch((e) => console.error('[deal-finance-sync]', d.id, e))
   }

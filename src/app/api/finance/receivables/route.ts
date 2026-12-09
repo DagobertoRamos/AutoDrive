@@ -23,6 +23,7 @@ import { loadTracks } from '@/lib/finance/fi-contract-track'
 import { legacyFinanceGuard, canManage } from '@/app/api/finance/center/entries/_lib/shared'
 import { handlePrismaError } from '@/lib/prisma-errors'
 import { parseAddOns } from '@/lib/finance/fi-receipt-core'
+import { notExternalPayment } from '@/lib/finance/external-deals'
 
 export const dynamic = 'force-dynamic'
 
@@ -67,6 +68,7 @@ export async function GET(req: NextRequest) {
     if (from || to) {
       and.push({ [dateField]: { ...(from ? { gte: new Date(`${from}T00:00:00.000-03:00`) } : {}), ...(to ? { lte: new Date(`${to}T23:59:59.999-03:00`) } : {}) } })
     }
+    and.push(notExternalPayment)
     const where: Prisma.DealPaymentWhereInput = { AND: and }
 
     const [rows, agg, byTypeRaw, unitsRaw, banksRaw] = await Promise.all([prisma.dealPayment.findMany({

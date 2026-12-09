@@ -20,6 +20,7 @@ import { dealResultsReport } from './deal-result'
 import { partnersReport } from './partners-report'
 import { FI_STAGE_LABEL, loadTracks } from './fi-contract-track'
 import { SALE_DEAL_TYPES, loadAllocated, loadFinanceRefs, monthBounds, type EntryFilters, type FinanceRefs } from './dre'
+import { notExternalPayment } from './external-deals'
 import {
   AGING_BUCKETS, addMonths, agingBucket, agingSummary, aggregateProfit, budgetVsActual, buildCategoryTree, daysBetweenSP,
   entryDate, monthsBetween, previousRange, r2, sumByPeriod, vehicleProfit,
@@ -757,6 +758,7 @@ async function contractsInTransit(p: ReportParams) {
     where: {
       type: 'FINANCIAMENTO', OR: [{ status: null }, { status: { notIn: ['CONFIRMADO', 'PAGO', 'CANCELADO', 'ESTORNADO', 'RECUSADO'] } }],
       deal: { tenantId: p.tenantId, status: { in: COMMISSION_ELIGIBLE_DEAL_STATUSES }, ...(p.unitId ? { unitId: p.unitId } : {}), ...(p.sellerId ? { sellerId: p.sellerId } : {}) },
+      AND: [notExternalPayment],
     },
     select: {
       id: true, value: true, bank: true, contractNumber: true, dueDate: true, createdAt: true, status: true,

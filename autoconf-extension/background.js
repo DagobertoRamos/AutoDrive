@@ -367,6 +367,16 @@ chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
     unidasRodadaAuto(true).then(() => getLocal(UNIDAS_LAST_KEY)).then((st) => sendResponse({ ok: true, last: st[UNIDAS_LAST_KEY] || null })).catch((e) => sendResponse({ ok: false, error: String(e) }))
     return true
   }
+  if (req?.type === 'unidasFichasVendaAgora') {
+    // responde já; a rodada segue sozinha (popup pode fechar)
+    unidasFichasVendaRodada(true).catch(() => {})
+    sendResponse({ ok: true })
+    return true
+  }
+  if (req?.type === 'unidasFichasVendaEstado') {
+    getLocal(UNIDAS_FV_LAST).then((st) => sendResponse({ ok: true, last: st[UNIDAS_FV_LAST] || null, rodando: unidasFvRodando })).catch((e) => sendResponse({ ok: false, error: String(e) }))
+    return true
+  }
   if (req?.type === 'unidasEmDiaIniciar') {
     unidasEmDiaIniciar().then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
     return true
@@ -849,6 +859,131 @@ chrome.runtime.onStartup.addListener(() => unidasConfigurarAlarme().catch(() => 
 chrome.runtime.onInstalled.addListener(() => unidasConfigurarAlarme().catch(() => {}))
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch[UNIDAS_CFG_KEY]) unidasConfigurarAlarme().catch(() => {}) })
 unidasConfigurarAlarme().catch(() => {})
+
+
+// =============================================================================
+// Fichas de Venda (Ficha Única) → negociações UNIDAS no AutoDrive.
+// 1x ao dia (depois das 8h, até 21h; alarme confere de hora em hora) e no botão
+// "Importar fichas de venda agora" do popup. Lê a lista de VAUT e de VAUF, abre
+// as fichas novas, as que mudaram de situação e as que ainda não terminaram
+// (CRV entregue / cancelada / reprovada não são relidas), e manda o texto da
+// tela ao AutoDrive (/api/integrations/unidas/fichas-venda), que grava a
+// negociação com todos os serviços e pagamentos e liga ao lead.
+// Usa a mesma aba fixa dos leads e espera a rodada dos leads terminar.
+// =============================================================================
+const UNIDAS_FV_ALARM = 'unidasFichasVenda'
+const UNIDAS_FV_LAST = 'unidasFichasVendaUltima' // { at, dia, estado, mensagem, ... }
+const UNIDAS_FV_LISTA = 'https://vendaseminovos.unidas.com.br/ficha/minhas-fichas-de-venda'
+const UNIDAS_FV_HORA = 8
+let unidasFvRodando = false
+const diaLocal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+async function unidasFvAlarme() {
+  const cfg = await unidasCfg()
+  await chrome.alarms.clear(UNIDAS_FV_ALARM)
+  if (cfg.token && cfg.fichasVenda !== false) chrome.alarms.create(UNIDAS_FV_ALARM, { periodInMinutes: 60, delayInMinutes: 2 })
+}
+
+async function unidasFvIr(tabId, url) {
+  await chrome.tabs.update(tabId, { url })
+  const t = await esperarCarregar(tabId)
+  return t
+}
+
+async function unidasFvPedir(tabId, msg, tentativas = 20) {
+  let r = null
+  for (let i = 0; i < tentativas; i++) {
+    r = await sendToTab(tabId, msg)
+    if (r && (r.final || r.deslogado)) break
+    await sleep(2000)
+  }
+  return r
+}
+
+async function unidasFichasVendaRodada(manual = false) {
+  const cfg = await unidasCfg()
+  if (!cfg.token) return { ok: false, error: 'Falta o token do AutoDrive (Leads Unidas).' }
+  const st = await getLocal(UNIDAS_FV_LAST)
+  const last = st[UNIDAS_FV_LAST] || {}
+  const h = new Date().getHours()
+  if (!manual) {
+    if (cfg.fichasVenda === false) return { ok: false, pulou: true }
+    if (h < UNIDAS_FV_HORA || h >= UNIDAS_HORA_FIM) return { ok: false, pulou: true }
+    if (last.dia === diaLocal() && last.estado === 'OK') return { ok: false, pulou: true }
+  }
+  if (unidasFvRodando) return { ok: false, error: 'Já está importando as fichas de venda.' }
+  unidasFvRodando = true
+  // a rodada dos leads usa a mesma aba: espera ela terminar (até ~5 min)
+  for (let i = 0; i < 60 && unidasRodando; i++) await sleep(5000)
+  if (unidasRodando) { unidasFvRodando = false; return { ok: false, error: 'A importação dos leads ainda está rodando; tente de novo em alguns minutos.' } }
+  unidasRodando = true
+  const fim = async (estado, mensagem, extra = {}) => {
+    const info = { at: Date.now(), dia: diaLocal(), estado, mensagem, manual, ...extra }
+    await setLocal({ [UNIDAS_FV_LAST]: info })
+    unidasPostar('/api/integrations/unidas/fichas-venda', { fichas: [], fim: info }, cfg).catch(() => {})
+    return { ok: estado === 'OK', ...info }
+  }
+  try {
+    const tab = await unidasAbaAuto()
+    if (!tab) return await fim('ERRO', 'A aba da Ficha Única não abriu.')
+    // 1) o que o AutoDrive já tem
+    const kr = await fetch(`${AUTODRIVE}/api/integrations/unidas/fichas-venda`, { headers: { 'x-autoconf-token': cfg.token } })
+    const kb = await kr.json().catch(() => ({}))
+    if (!kr.ok || kb.success === false) return await fim('ERRO', kb.error || `AutoDrive respondeu HTTP ${kr.status}.`)
+    const conhecidas = new Map((kb.data || []).map((x) => [x.codigo, x]))
+    // 2) lista de VAUT e VAUF
+    const lista = []
+    for (const unidade of ['VAUT', 'VAUF']) {
+      const t = await unidasFvIr(tab.id, UNIDAS_FV_LISTA)
+      if (deslogadoUrl(t && t.url)) return await fim('DESLOGADO', 'A Ficha Única pediu login.')
+      const r = await unidasFvPedir(tab.id, { type: 'unidasFvListar', unidade })
+      if (r && r.deslogado) return await fim('DESLOGADO', 'A Ficha Única pediu login.')
+      if (!r || !r.ok) return await fim('ERRO', `Lista ${unidade}: ${(r && (r.motivo || r.error)) || 'sem resposta da página'}`)
+      lista.push(...(r.fichas || []))
+    }
+    // 3) quais abrir: novas, situação mudou, ou ainda em andamento
+    const fechada = (s) => /cancel|reprov|crv entregue/i.test(s || '')
+    const abrir = lista.filter((c) => {
+      const k = conhecidas.get(c.codigo)
+      if (!k) return true
+      if ((k.situacao || '') !== (c.situacao || '')) return true
+      return !fechada(c.situacao) || manual && !k.leadId
+    })
+    let criadas = 0, atualizadas = 0, iguais = 0, erros = 0, ligadas = 0, falhas = []
+    let lote = []
+    const enviar = async () => {
+      if (!lote.length) return
+      const r = await unidasPostar('/api/integrations/unidas/fichas-venda', { fichas: lote, sellerEmail: cfg.sellerEmail || null }, cfg)
+      criadas += r.criadas || 0; atualizadas += r.atualizadas || 0; iguais += r.iguais || 0; erros += r.erros || 0; ligadas += r.ligadasAoLead || 0
+      for (const x of r.resultados || []) if (x.acao === 'erro') falhas.push(`${x.codigo}: ${x.erro}`)
+      lote = []
+    }
+    for (const c of abrir.slice(0, 60)) {
+      const t = await unidasFvIr(tab.id, `https://vendaseminovos.unidas.com.br/ficha/minha-ficha-detalhamento/${c.codigo}`)
+      if (deslogadoUrl(t && t.url)) { await enviar(); return await fim('DESLOGADO', 'A Ficha Única pediu login.') }
+      const r = await unidasFvPedir(tab.id, { type: 'unidasFvLerFicha' }, 15)
+      if (r && r.deslogado) { await enviar(); return await fim('DESLOGADO', 'A Ficha Única pediu login.') }
+      if (!r || !r.ok || !r.ficha) { falhas.push(`${c.codigo}: ${(r && (r.motivo || r.error)) || 'não li a ficha'}`); continue }
+      lote.push({ ...r.ficha, unidade: c.unidade })
+      if (lote.length >= 5) await enviar()
+    }
+    await enviar()
+    chrome.tabs.update(tab.id, { url: UNIDAS_LISTA }).catch(() => {})
+    const msg = `${lista.length} fichas na Ficha Única (VAUT+VAUF) · ${abrir.length} lidas · ${criadas} novas, ${atualizadas} atualizadas, ${iguais} sem mudança · ${ligadas} ligadas a lead` + (falhas.length ? ` · ${falhas.length} com erro (${falhas.slice(0, 3).join('; ')})` : '')
+    return await fim(falhas.length && !criadas && !atualizadas && !iguais ? 'ERRO' : 'OK', msg, { total: lista.length, lidas: abrir.length, criadas, atualizadas, iguais, erros: falhas.length, ligadas })
+  } catch (e) {
+    return await fim('ERRO', String(e && e.message || e).slice(0, 200))
+  } finally {
+    unidasRodando = false
+    unidasFvRodando = false
+  }
+}
+
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === UNIDAS_FV_ALARM) unidasFichasVendaRodada().catch(() => {}) })
+chrome.runtime.onStartup.addListener(() => unidasFvAlarme().catch(() => {}))
+chrome.runtime.onInstalled.addListener(() => unidasFvAlarme().catch(() => {}))
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch[UNIDAS_CFG_KEY]) unidasFvAlarme().catch(() => {}) })
+unidasFvAlarme().catch(() => {})
 
 
 // =============================================================================

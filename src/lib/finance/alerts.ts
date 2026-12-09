@@ -15,6 +15,7 @@ import { hasFinanceAccess } from './access'
 import { COMMISSION_ELIGIBLE_DEAL_STATUSES } from '@/lib/commission/status'
 import { loadTracks } from './fi-contract-track'
 import { healTenant } from './integration-retry'
+import { notExternalPayment } from '@/lib/finance/external-deals'
 
 const spYmd = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d)
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -36,6 +37,7 @@ export async function computeAlerts(tenantId: string, now = new Date()): Promise
       where: {
         type: 'FINANCIAMENTO', OR: [{ status: null }, { status: { notIn: ['CONFIRMADO', 'PAGO', 'CANCELADO', 'ESTORNADO', 'RECUSADO'] } }],
         deal: { tenantId, status: { in: COMMISSION_ELIGIBLE_DEAL_STATUSES } },
+        AND: [notExternalPayment],
       },
       select: { id: true, value: true, deal: { select: { approvedAt: true, releasedAt: true, finalizedAt: true, saleDate: true, createdAt: true } } },
     }),

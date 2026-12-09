@@ -11,6 +11,7 @@ import { handlePrismaError } from '@/lib/prisma-errors'
 import { financeGuard } from '@/lib/finance/access'
 import { COMMISSION_ELIGIBLE_DEAL_STATUSES } from '@/lib/commission/status'
 import { partnersReport } from '@/lib/finance/partners-report'
+import { notExternalPayment } from '@/lib/finance/external-deals'
 
 export const dynamic = 'force-dynamic'
 const r2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100
@@ -23,7 +24,7 @@ export async function GET(req: Request) {
   try {
     const [transit, commissions, partners, stock] = await Promise.all([
       prisma.dealPayment.aggregate({
-        where: { type: 'FINANCIAMENTO', OR: [{ status: null }, { status: { notIn: ['CONFIRMADO', 'PAGO', 'CANCELADO', 'ESTORNADO', 'RECUSADO'] } }], deal: { tenantId, status: { in: COMMISSION_ELIGIBLE_DEAL_STATUSES } } },
+        where: { type: 'FINANCIAMENTO', OR: [{ status: null }, { status: { notIn: ['CONFIRMADO', 'PAGO', 'CANCELADO', 'ESTORNADO', 'RECUSADO'] } }], deal: { tenantId, status: { in: COMMISSION_ELIGIBLE_DEAL_STATUSES } }, AND: [notExternalPayment] },
         _count: true, _sum: { value: true },
       }),
       prisma.financialEntry.aggregate({ where: { tenantId, status: 'PREVISTO', commissionCalculationId: { not: null } }, _count: true, _sum: { amount: true } }),

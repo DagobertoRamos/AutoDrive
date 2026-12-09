@@ -1194,6 +1194,83 @@
     const leads = await coletarTodas(() => {})
     return { ok: true, leads }
   }
+  // ── Fichas de Venda (/ficha/...) — lidas pela tela, sem token ──────────────
+  const FV_CARD = 'app-minha-ficha-card-item'
+  const fvMascara = (t) => String(t || '').replace(/\b\d{4,6}[*•xX]{4,8}\d{4}\b/g, '<cartao>').replace(/\b\d{13,19}\b/g, '<cartao>')
+  async function fvEscolher(fc, re) {
+    const sel = document.querySelector(`mat-select[formcontrolname="${fc}"]`)
+    if (!sel) return null
+    const painel = sel.closest('mat-expansion-panel')
+    if (painel && !painel.classList.contains('mat-expanded')) { painel.querySelector('mat-expansion-panel-header')?.click(); await espera(800) }
+    ;(sel.querySelector('.mat-mdc-select-trigger') || sel).click()
+    const op = await esperarEl(() => [...document.querySelectorAll('mat-option')].find((o) => re.test(o.innerText.trim())) || null, 5000)
+    if (!op) { document.querySelectorAll('.cdk-overlay-backdrop').forEach((b) => b.click()); return null }
+    op.click()
+    await espera(700)
+    return sel.innerText.trim()
+  }
+  function fvCartoes() {
+    return [...document.querySelectorAll(FV_CARD)].map((c) => {
+      const t = c.innerText
+      const m = t.match(/CÓDIGO\s*\n\s*(\d+)\s*\n\s*SITUAÇÃO\s*\n\s*([^\n]+)/i)
+      return m ? { codigo: m[1], situacao: m[2].trim(), placa: (t.match(/\b[A-Z]{3}\d[A-Z0-9]\d{2}\b/) || [null])[0], unidade: /VAUF/i.test(t) ? 'VAUF' : /VAUT/i.test(t) ? 'VAUT' : null } : null
+    }).filter(Boolean)
+  }
+  const fvTotal = () => { const m = document.body.innerText.match(/(\d+)\s*[-–]\s*(\d+)\s+de\s+(\d+)/); return m ? { ate: Number(m[2]), total: Number(m[3]) } : null }
+  async function fvListar(unidade) {
+    if (/\/login/.test(location.pathname)) return { deslogado: true, final: true }
+    if (!/\/ficha\/minhas-fichas-de-venda/.test(location.pathname)) return { ok: false, final: false, motivo: 'fora da lista de fichas' }
+    const sel = await esperarEl(() => document.querySelector('mat-select[formcontrolname="unidadeId"]'), 30_000)
+    if (!sel) return { ok: false, final: true, motivo: 'o filtro da lista de fichas não carregou' }
+    await espera(1500)
+    const u = await fvEscolher('unidadeId', unidade === 'VAUF' ? /^VAUF/i : /^VAUT/i)
+    if (!u) return { ok: false, final: true, motivo: `a unidade ${unidade} não aparece no filtro` }
+    const btn = [...document.querySelectorAll('button')].find((b) => /^\s*Filtrar\s*$/i.test(b.innerText))
+    if (!btn) return { ok: false, final: true, motivo: 'botão Filtrar não encontrado' }
+    btn.click()
+    // espera os cartões serem todos da unidade pedida (ou a lista vazia)
+    await espera(2500)
+    const ok = await esperarEl(() => { const cs = fvCartoes(); const t = fvTotal(); if (t && t.total === 0) return true; return cs.length && cs.every((c) => c.unidade === unidade) ? true : null }, 25_000)
+    if (!ok) return { ok: true, final: true, fichas: [] } // nada desta unidade
+    // 100 por página
+    const pag = document.querySelector('mat-paginator mat-select, .mat-mdc-paginator mat-select')
+    if (pag && pag.innerText.trim() !== '100') {
+      ;(pag.querySelector('.mat-mdc-select-trigger') || pag).click()
+      const op = await esperarEl(() => [...document.querySelectorAll('mat-option')].find((o) => o.innerText.trim() === '100') || null, 4000)
+      if (op) { op.click(); await espera(3000) } else document.querySelectorAll('.cdk-overlay-backdrop').forEach((b) => b.click())
+    }
+    const vistos = new Map()
+    for (let pagina = 0; pagina < 30; pagina++) {
+      for (const c of fvCartoes()) if (c.unidade === unidade) vistos.set(c.codigo, c)
+      const t = fvTotal()
+      if (!t || t.ate >= t.total) break
+      const prox = document.querySelector('.mat-mdc-paginator-navigation-next, button[aria-label*="Next" i], button[aria-label*="Próxima" i]')
+      if (!prox || prox.disabled) break
+      const antes = t.ate
+      prox.click()
+      await esperarEl(() => ((fvTotal() || {}).ate !== antes ? true : null), 15_000)
+      await espera(1500)
+    }
+    return { ok: true, final: true, fichas: [...vistos.values()] }
+  }
+  async function fvLerFicha() {
+    if (/\/login/.test(location.pathname)) return { deslogado: true, final: true }
+    const m = location.pathname.match(/minha-ficha-detalhamento\/(\d+)/)
+    if (!m) return { ok: false, final: false, motivo: 'fora da ficha de venda' }
+    const codigo = m[1]
+    const pronto = await esperarEl(() => {
+      const t = document.body.innerText
+      return new RegExp(`Código da Ficha\s*${codigo}\b`).test(t) && /Produtos Agregados/.test(t) && /Nota Fiscal/.test(t) && document.querySelectorAll('mat-slide-toggle').length ? true : null
+    }, 30_000)
+    if (!pronto) return { ok: false, final: true, motivo: `a ficha ${codigo} não carregou` }
+    await espera(2000) // pagamentos e notas terminam de carregar depois do cabeçalho
+    const toggles = [...document.querySelectorAll('mat-slide-toggle')].map((s) => ({
+      label: (s.closest('div')?.previousElementSibling?.innerText || s.innerText || '').trim().slice(0, 100),
+      checked: (s.querySelector('button[role="switch"], button')?.getAttribute('aria-checked') || '') === 'true' || s.classList.contains('mat-checked') || s.classList.contains('mat-mdc-slide-toggle-checked'),
+    })).filter((x) => x.label)
+    return { ok: true, final: true, ficha: { codigo, texto: fvMascara(document.body.innerText).slice(0, 60_000), toggles, url: location.href.split('?')[0] } }
+  }
+
   try {
     chrome.runtime.onMessage.addListener((req, _s, responder) => {
       if (!req) return
@@ -1213,6 +1290,14 @@
           await espera(2500) // histórico termina de carregar depois do cabeçalho
           return { ok: true, final: true, lead: lerFicha(), ficha: lerFichaCompleta() }
         })().then(responder).catch((e) => responder({ ok: false, final: true, motivo: String(e && e.message || e) }))
+        return true
+      }
+      if (req.type === 'unidasFvListar') {
+        fvListar(req.unidade === 'VAUF' ? 'VAUF' : 'VAUT').then(responder).catch((e) => responder({ ok: false, final: true, motivo: String(e && e.message || e) }))
+        return true
+      }
+      if (req.type === 'unidasFvLerFicha') {
+        fvLerFicha().then(responder).catch((e) => responder({ ok: false, final: true, motivo: String(e && e.message || e) }))
         return true
       }
       if (req.type === 'unidasExecutarAcao') {

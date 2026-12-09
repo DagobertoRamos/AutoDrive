@@ -1094,6 +1094,31 @@ if (btnChecklist) {
 })()
 
 
+// ── Fichas de Venda da Unidas: importar agora + última importação ───────────
+;(() => {
+  const btn = $('unidasFvAgora')
+  if (!btn) return
+  const out = $('unidasFvStatus')
+  let timer = null
+  function atualizar() {
+    clearTimeout(timer)
+    chrome.runtime.sendMessage({ type: 'unidasFichasVendaEstado' }, (r) => {
+      if (chrome.runtime.lastError || !r || !r.ok) return
+      btn.disabled = !!r.rodando
+      btn.textContent = r.rodando ? 'Importando fichas...' : 'Importar fichas de venda agora'
+      const l = r.last
+      out.textContent = r.rodando ? 'Lendo as fichas na Ficha Única... (pode fechar o popup)' : l ? `Última: ${new Date(l.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} — ${l.estado === 'OK' ? '' : l.estado + ': '}${l.mensagem || ''}` : 'Ainda não importou.'
+      out.style.color = l && l.estado !== 'OK' && !r.rodando ? '#b0003a' : '#374151'
+      if (r.rodando) timer = setTimeout(atualizar, 3000)
+    })
+  }
+  btn.addEventListener('click', () => {
+    btn.disabled = true
+    chrome.runtime.sendMessage({ type: 'unidasFichasVendaAgora' }, () => setTimeout(atualizar, 800))
+  })
+  atualizar()
+})()
+
 // ── Leads Unidas: colocar atrasados em dia + lista de acompanhamento ─────────
 ;(() => {
   const btn = $('unidasEmDia')

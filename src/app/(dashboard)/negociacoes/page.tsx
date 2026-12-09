@@ -816,7 +816,7 @@ export default function NegociacoesPage() {
               <label className="mb-1 block text-xs font-medium text-gray-600">Origem</label>
               <select className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm" value={sourceFilter} onChange={(e) => { setSourceFilter(e.target.value); setPage(1) }}>
                 <option value="">Todas</option>
-                {['MANUAL', 'PLANILHA', 'AUTOCONF', 'EXTENSAO', 'API', 'SITE', 'SDR', 'MARKETING', 'PORTAL'].map((source) => <option key={source} value={source}>{source}</option>)}
+                {['MANUAL', 'PLANILHA', 'AUTOCONF', 'UNIDAS', 'EXTENSAO', 'API', 'SITE', 'SDR', 'MARKETING', 'PORTAL'].map((source) => <option key={source} value={source}>{source}</option>)}
               </select>
             </div>
             <div>
