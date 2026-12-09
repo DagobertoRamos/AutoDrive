@@ -105,7 +105,8 @@ export async function PATCH(req: Request, ctxArg: { params: { id: string } | Pro
       return forbiddenResponse('Você não pode atribuir cargo igual ou superior ao seu.')
     }
 
-    if (email !== undefined && existing.userId) {
+    if (email !== undefined && existing.userId &&
+        String(email).toLowerCase().trim() !== String(existing.email ?? '').toLowerCase().trim()) {
       const conflict = await userIdentityConflict({ email }, existing.userId)
       if (conflict) return NextResponse.json({ success: false, error: conflict }, { status: 409 })
     }
@@ -127,12 +128,17 @@ export async function PATCH(req: Request, ctxArg: { params: { id: string } | Pro
     })
 
     // Propaga nome/e-mail e o PAPEL (derivado do cargo) para o User vinculado.
-    if (fullName !== undefined || email !== undefined || derivedRole) {
+    // O e-mail só vai para o login quando foi DE FATO alterado no formulário: o
+    // cadastro do vendedor pode guardar um e-mail diferente do login, e salvar
+    // outra coisa (ex.: permissões) não pode trocar o login sem ninguém pedir.
+    const emailChanged = email !== undefined &&
+      String(email).toLowerCase().trim() !== String(existing.email ?? '').toLowerCase().trim()
+    if (fullName !== undefined || emailChanged || derivedRole) {
       await prisma.user.update({
         where: { id: existing.userId },
         data: {
           ...(fullName !== undefined && { name:  String(fullName).trim()               }),
-          ...(email    !== undefined && { email: String(email).toLowerCase().trim()    }),
+          ...(emailChanged           && { email: String(email).toLowerCase().trim()    }),
           ...(derivedRole            && { role:  derivedRole                            }),
         },
       })
