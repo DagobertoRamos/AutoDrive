@@ -1213,9 +1213,13 @@
     return [...document.querySelectorAll(FV_CARD)].map((c) => {
       const t = c.innerText
       const m = t.match(/CÓDIGO\s*\n\s*(\d+)\s*\n\s*SITUAÇÃO\s*\n\s*([^\n]+)/i)
-      return m ? { codigo: m[1], situacao: m[2].trim(), placa: (t.match(/\b[A-Z]{3}\d[A-Z0-9]\d{2}\b/) || [null])[0], unidade: /VAUF/i.test(t) ? 'VAUF' : /VAUT/i.test(t) ? 'VAUT' : null } : null
+      return m ? { codigo: m[1], situacao: m[2].trim(), placa: (t.match(/\b[A-Z]{3}\d[A-Z0-9]\d{2}\b/) || [null])[0], unidade: /VAUF/i.test(t) ? 'VAUF' : /VAUT/i.test(t) ? 'VAUT' : null, vendedor: ((t.match(/VENDEDOR\s*\n\s*([^\n]+)/i) || [])[1] || '').trim() || null } : null
     }).filter(Boolean)
   }
+  const fvNome = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim()
+  const fvMesmoNome = (a, b) => !!fvNome(a) && fvNome(a) === fvNome(b)
+  // cabeçalho da Ficha Única: "Dagoberto Ramos De Francisco | VENDEDOR"
+  const fvUsuario = () => ((document.body.innerText.match(/(?:^|\n)\s*([^\n|]{5,80}?)\s*\|\s*(?:VENDEDOR|GERENTE|COORDENADOR|SUPERVISOR)\b/i) || [])[1] || '').trim() || null
   const fvTotal = () => { const m = document.body.innerText.match(/(\d+)\s*[-–]\s*(\d+)\s+de\s+(\d+)/); return m ? { ate: Number(m[2]), total: Number(m[3]) } : null }
   async function fvListar(unidade) {
     if (/\/login/.test(location.pathname)) return { deslogado: true, final: true }
@@ -1225,6 +1229,12 @@
     await espera(1500)
     const u = await fvEscolher('unidadeId', unidade === 'VAUF' ? /^VAUF/i : /^VAUT/i)
     if (!u) return { ok: false, final: true, motivo: `a unidade ${unidade} não aparece no filtro` }
+    // só as fichas do usuário logado: o filtro Vendedor tem de estar com o nome dele
+    // (filtrar antes de ele carregar traz a unidade inteira — centenas de fichas)
+    const eu = fvUsuario()
+    if (!eu) return { ok: false, final: true, motivo: 'não achei o nome do usuário logado na Ficha Única' }
+    // (se mesmo assim vier a unidade toda, os cartões de outros vendedores são descartados abaixo)
+    await esperarEl(() => { const v = document.querySelector('mat-select[formcontrolname="vendedorId"]'); return v && fvMesmoNome(v.textContent, eu) ? true : null }, 20_000)
     const btn = [...document.querySelectorAll('button')].find((b) => /^\s*Filtrar\s*$/i.test(b.innerText))
     if (!btn) return { ok: false, final: true, motivo: 'botão Filtrar não encontrado' }
     btn.click()
@@ -1241,7 +1251,7 @@
     }
     const vistos = new Map()
     for (let pagina = 0; pagina < 30; pagina++) {
-      for (const c of fvCartoes()) if (c.unidade === unidade) vistos.set(c.codigo, c)
+      for (const c of fvCartoes()) if (c.unidade === unidade && fvMesmoNome(c.vendedor, eu)) vistos.set(c.codigo, c)
       const t = fvTotal()
       if (!t || t.ate >= t.total) break
       const prox = document.querySelector('.mat-mdc-paginator-navigation-next, button[aria-label*="Next" i], button[aria-label*="Próxima" i]')
