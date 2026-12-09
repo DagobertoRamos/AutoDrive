@@ -447,3 +447,16 @@ export function telChave(s: string | null | undefined): string | null {
   return d.length >= 10 ? d.slice(-11) : null
 }
 export const nomeChave = (s: string | null | undefined) => fold(String(s ?? '')).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim()
+
+/**
+ * A ficha é deste vendedor? Compara o VENDEDOR da ficha com o nome do vendedor no
+ * AutoDrive: iguais, ou mesmo 1º nome e todos os nomes do mais curto contidos no
+ * mais longo ("Dagoberto Ramos" × "Dagoberto Ramos De Francisco").
+ */
+export function mesmoVendedor(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = nomeChave(a), y = nomeChave(b)
+  if (!x || !y) return false
+  if (x === y) return true
+  const [curto, longo] = x.split(' ').length <= y.split(' ').length ? [x.split(' '), y.split(' ')] : [y.split(' '), x.split(' ')]
+  return curto.length >= 2 && curto[0] === longo[0] && curto.every((w) => longo.includes(w))
+}

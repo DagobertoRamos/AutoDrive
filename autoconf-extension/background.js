@@ -947,14 +947,15 @@ async function unidasFichasVendaRodada(manual = false) {
       const k = conhecidas.get(c.codigo)
       if (!k) return true
       if ((k.situacao || '') !== (c.situacao || '')) return true
+      if (k.ignorada) return false // ficha de outro vendedor, sem mudança
       return !fechada(c.situacao) || manual && !k.leadId
     })
-    let criadas = 0, atualizadas = 0, iguais = 0, erros = 0, ligadas = 0, falhas = []
+    let criadas = 0, atualizadas = 0, iguais = 0, erros = 0, ligadas = 0, ignoradas = 0, apagadas = (kb.apagadas || []).length, falhas = []
     let lote = []
     const enviar = async () => {
       if (!lote.length) return
       const r = await unidasPostar('/api/integrations/unidas/fichas-venda', { fichas: lote, sellerEmail: cfg.sellerEmail || null }, cfg)
-      criadas += r.criadas || 0; atualizadas += r.atualizadas || 0; iguais += r.iguais || 0; erros += r.erros || 0; ligadas += r.ligadasAoLead || 0
+      criadas += r.criadas || 0; atualizadas += r.atualizadas || 0; iguais += r.iguais || 0; ignoradas += r.ignoradas || 0; apagadas += r.apagadas || 0; erros += r.erros || 0; ligadas += r.ligadasAoLead || 0
       for (const x of r.resultados || []) if (x.acao === 'erro') falhas.push(`${x.codigo}: ${x.erro}`)
       lote = []
     }
@@ -969,8 +970,8 @@ async function unidasFichasVendaRodada(manual = false) {
     }
     await enviar()
     chrome.tabs.update(tab.id, { url: UNIDAS_LISTA }).catch(() => {})
-    const msg = `${lista.length} fichas na Ficha Única (VAUT+VAUF) · ${abrir.length} lidas · ${criadas} novas, ${atualizadas} atualizadas, ${iguais} sem mudança · ${ligadas} ligadas a lead` + (falhas.length ? ` · ${falhas.length} com erro (${falhas.slice(0, 3).join('; ')})` : '')
-    return await fim(falhas.length && !criadas && !atualizadas && !iguais ? 'ERRO' : 'OK', msg, { total: lista.length, lidas: abrir.length, criadas, atualizadas, iguais, erros: falhas.length, ligadas })
+    const msg = `${lista.length} fichas na Ficha Única (VAUT+VAUF) · ${abrir.length} lidas · ${criadas} novas, ${atualizadas} atualizadas, ${iguais} sem mudança · ${ligadas} ligadas a lead` + (ignoradas ? ` · ${ignoradas} de outros vendedores ignoradas` : '') + (apagadas ? ` · ${apagadas} de outros vendedores apagadas do AutoDrive` : '') + (falhas.length ? ` · ${falhas.length} com erro (${falhas.slice(0, 3).join('; ')})` : '')
+    return await fim(falhas.length && !criadas && !atualizadas && !iguais && !ignoradas ? 'ERRO' : 'OK', msg, { total: lista.length, lidas: abrir.length, criadas, atualizadas, iguais, ignoradas, apagadas, erros: falhas.length, ligadas })
   } catch (e) {
     return await fim('ERRO', String(e && e.message || e).slice(0, 200))
   } finally {

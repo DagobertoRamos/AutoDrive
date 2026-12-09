@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  mesmoVendedor,
   assinatura, pagamentosDaFicha, parseFichaVenda, resumoValores, servicosDaFicha, situacaoFinal, statusDaSituacao, telChave,
 } from './unidas-fichas-venda-core'
 
@@ -400,4 +401,17 @@ it('telChave', () => {
   expect(telChave('(11) 91234-5678')).toBe('11912345678')
   expect(telChave('+55 11 91234-5678')).toBe('11912345678')
   expect(telChave('123')).toBeNull()
+})
+
+describe('mesmoVendedor', () => {
+  it('aceita o nome curto do AutoDrive contido no nome completo da Unidas', () => {
+    expect(mesmoVendedor('Dagoberto Ramos', 'Dagoberto Ramos De Francisco')).toBe(true)
+    expect(mesmoVendedor('DAGOBERTO RAMOS DE FRANCISCO', 'Dagoberto Ramos De Francisco')).toBe(true)
+  })
+  it('recusa outro vendedor, nome vazio ou só o primeiro nome', () => {
+    expect(mesmoVendedor('Dagoberto Ramos', 'Gilmar Ramos Ferreira')).toBe(false)
+    expect(mesmoVendedor('Dagoberto Ramos', 'Dagoberto Silva')).toBe(false)
+    expect(mesmoVendedor('Dagoberto', 'Dagoberto Ramos')).toBe(false)
+    expect(mesmoVendedor('Dagoberto Ramos', null)).toBe(false)
+  })
 })

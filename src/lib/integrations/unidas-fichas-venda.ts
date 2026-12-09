@@ -17,7 +17,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import {
   type FichaVenda, type FichaVendaIn, UNIDAS_DEAL_SOURCE,
-  assinatura, dealExternalId, dealNumberOf, nomeChave, notasDaFicha, pagamentosDaFicha, parseFichaVenda,
+  assinatura, dealExternalId, dealNumberOf, mesmoVendedor, nomeChave, notasDaFicha, pagamentosDaFicha, parseFichaVenda,
   resumoValores, servicosDaFicha, situacaoFinal, statusDaSituacao, telChave,
 } from './unidas-fichas-venda-core'
 
@@ -27,7 +27,23 @@ const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 const asObj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
 const dia = (iso: string | null | undefined) => (iso ? new Date(`${iso}T12:00:00-03:00`) : null)
 
-export interface FichaConhecida { codigo: string; situacao: string | null; final: boolean; dealId: string; leadId: string | null; lidaEm: string | null }
+export interface FichaConhecida { codigo: string; situacao: string | null; final: boolean; dealId: string | null; leadId: string | null; lidaEm: string | null; ignorada?: boolean }
+
+// Fichas de OUTROS vendedores da mesma unidade (a lista "Minhas Fichas" mostra a
+// unidade toda): não viram negociação; guardamos código → situação para a
+// extensão não abrir de novo enquanto a situação não mudar.
+const IGNORADAS_KEY = (tenantId: string) => `t:${tenantId}:unidas_fv_ignoradas`
+async function lerIgnoradas(tenantId: string): Promise<Record<string, string>> {
+  const row = await prisma.systemSetting.findFirst({ where: { key: IGNORADAS_KEY(tenantId) }, select: { value: true } }).catch(() => null)
+  try { return row?.value ? asObj(JSON.parse(row.value)) as Record<string, string> : {} } catch { return {} }
+}
+async function marcarIgnorada(tenantId: string, codigo: string, situacao: string | null) {
+  const atual = await lerIgnoradas(tenantId)
+  if (atual[codigo] === (situacao ?? '')) return
+  atual[codigo] = situacao ?? ''
+  const value = JSON.stringify(atual)
+  await prisma.systemSetting.upsert({ where: { key: IGNORADAS_KEY(tenantId) }, update: { value }, create: { key: IGNORADAS_KEY(tenantId), value, tenantId } })
+}
 
 /** Fichas já importadas no tenant (a extensão decide o que precisa reler). */
 export async function fichasConhecidas(tenantId: string): Promise<FichaConhecida[]> {
@@ -35,14 +51,79 @@ export async function fichasConhecidas(tenantId: string): Promise<FichaConhecida
     where: { tenantId, source: UNIDAS_DEAL_SOURCE, externalId: { startsWith: 'UNIDAS:' } },
     select: { id: true, externalId: true, sourceSectionHashes: true },
   })
-  return deals.map((d) => {
+  return deals.map((d): FichaConhecida => {
     const u = asObj(asObj(d.sourceSectionHashes).unidas)
     const situacao = typeof u.situacao === 'string' ? u.situacao : null
     return {
       codigo: String(d.externalId).slice('UNIDAS:'.length), situacao, final: situacaoFinal(situacao), dealId: d.id,
       leadId: typeof u.leadId === 'string' ? u.leadId : null, lidaEm: typeof u.lidaEm === 'string' ? u.lidaEm : null,
     }
+  }).concat(Object.entries(await lerIgnoradas(tenantId))
+    .filter(([codigo]) => !deals.some((d) => d.externalId === dealExternalId(codigo)))
+    .map(([codigo, situacao]) => ({ codigo, situacao: situacao || null, final: situacaoFinal(situacao), dealId: null, leadId: null, lidaEm: null, ignorada: true })))
+}
+
+/**
+ * Apaga a negociação de uma ficha que não é do vendedor: desfaz o vínculo com o
+ * lead (volta ao status de antes), apaga as notas que a ficha pôs no lead e o
+ * cliente criado só por ela (se nada mais o usa).
+ */
+async function apagarNegociacaoDaFicha(tenantId: string, deal: { id: string; customerId: string | null; sourceSectionHashes: unknown }, codigo: string) {
+  const u = asObj(asObj(deal.sourceSectionHashes).unidas)
+  const cliente = deal.customerId ? await prisma.customer.findUnique({ where: { id: deal.customerId }, select: { notes: true } }).catch(() => null) : null
+  const clienteDaFicha = !!cliente && (cliente.notes ?? '').startsWith(`Criado pela Ficha de Venda ${codigo} `)
+  const leads = await prisma.marketingLead.findMany({
+    where: { tenantId, source: 'UNIDAS', OR: [{ convertedDealId: deal.id }, ...(typeof u.leadId === 'string' ? [{ id: u.leadId }] : [])] },
+    select: { id: true, status: true, convertedDealId: true, customerId: true, metadata: true, assignedToUserId: true },
   })
+  for (const l of leads) {
+    const meta = asObj(l.metadata)
+    const fichas = asObj(meta.fichasVenda)
+    delete fichas[codigo]
+    const antes = asObj(meta.statusAntesFicha)
+    const data: Record<string, unknown> = { metadata: { ...meta, fichasVenda: fichas, statusAntesFicha: undefined } as Prisma.InputJsonValue }
+    if (l.convertedDealId === deal.id) {
+      data.convertedDealId = null
+      data.convertedAt = null
+      data.status = typeof antes.status === 'string' ? antes.status : (l.assignedToUserId ? 'WORKING' : 'NEW')
+    }
+    if (deal.customerId && l.customerId === deal.customerId && (antes.customerId === null || clienteDaFicha)) data.customerId = null
+    await prisma.marketingLead.update({ where: { id: l.id }, data: data as Prisma.MarketingLeadUncheckedUpdateInput })
+    await prisma.crmLeadInteraction.deleteMany({ where: { tenantId, leadId: l.id, authorName: 'Ficha Única (Unidas)', summary: { contains: `Ficha de Venda ${codigo}` } } })
+  }
+  await prisma.deal.delete({ where: { id: deal.id } })
+  if (deal.customerId && clienteDaFicha) {
+    const [negocios, leadsDoCliente] = await Promise.all([
+      prisma.deal.count({ where: { customerId: deal.customerId } }),
+      prisma.marketingLead.count({ where: { customerId: deal.customerId } }),
+    ])
+    if (!negocios && !leadsDoCliente) await prisma.customer.delete({ where: { id: deal.customerId } }).catch(() => null)
+  }
+}
+
+/** Limpa as negociações UNIDAS cujo VENDEDOR na ficha não é o vendedor dela no AutoDrive. */
+export async function limparFichasDeOutros(tenantId: string): Promise<string[]> {
+  const deals = await prisma.deal.findMany({
+    where: { tenantId, source: UNIDAS_DEAL_SOURCE, externalId: { startsWith: 'UNIDAS:' } },
+    select: { id: true, externalId: true, customerId: true, sourceSectionHashes: true, seller: { select: { fullName: true } } },
+  })
+  const apagadas: string[] = []
+  for (const d of deals) {
+    const u = asObj(asObj(d.sourceSectionHashes).unidas)
+    const f = asObj(u.ficha)
+    const vendedorFicha = typeof f.vendedor === 'string' ? f.vendedor : null
+    if (!vendedorFicha) continue // retrato incompleto: não arrisca apagar
+    if (d.seller && mesmoVendedor(d.seller.fullName, vendedorFicha)) continue
+    const codigo = String(d.externalId).slice('UNIDAS:'.length)
+    try {
+      await apagarNegociacaoDaFicha(tenantId, d, codigo)
+      await marcarIgnorada(tenantId, codigo, typeof u.situacao === 'string' ? u.situacao : null)
+      apagadas.push(codigo)
+    } catch (e) {
+      console.error('[unidas-fichas-venda] limpar', codigo, e)
+    }
+  }
+  return apagadas
 }
 
 type Vendedor = { id: string; userId: string; unitId: string; fullName: string }
@@ -130,6 +211,10 @@ async function ligarLead(tenantId: string, dealId: string, f: FichaVenda, vended
   }
   const data: Record<string, unknown> = { metadata: { ...meta, fichasVenda: fichas } as Prisma.InputJsonValue }
   if (aponta !== lead.convertedDealId) {
+    // guarda como o lead estava, para desfazer se a ficha sair do AutoDrive
+    if (!lead.convertedDealId && !asObj(meta.statusAntesFicha).status) {
+      (data.metadata as Record<string, unknown>).statusAntesFicha = { status: lead.status, customerId: lead.customerId }
+    }
     data.convertedDealId = aponta
     data.status = 'CONVERTED'
     data.convertedAt = new Date()
@@ -159,7 +244,7 @@ async function ligarLead(tenantId: string, dealId: string, f: FichaVenda, vended
   return lead.id
 }
 
-export interface ResultadoFicha { codigo: string; acao: 'criada' | 'atualizada' | 'igual' | 'erro'; dealId?: string; leadId?: string | null; erro?: string }
+export interface ResultadoFicha { codigo: string; acao: 'criada' | 'atualizada' | 'igual' | 'ignorada' | 'apagada' | 'erro'; dealId?: string; leadId?: string | null; erro?: string }
 
 export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, sellerEmail?: string | null, cache: { leads?: LeadRow[] } = {}): Promise<ResultadoFicha> {
   const f = parseFichaVenda(input)
@@ -170,6 +255,17 @@ export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, se
   const existente = await prisma.deal.findFirst({ where: { tenantId, source: UNIDAS_DEAL_SOURCE, externalId }, select: { id: true, status: true, sourceSectionHashes: true, customerId: true, sellerId: true } })
   const antes = asObj(asObj(existente?.sourceSectionHashes).unidas)
   const vendedor = await acharVendedor(tenantId, f, sellerEmail)
+
+  // só as fichas do PRÓPRIO vendedor: a lista da unidade traz as dos colegas também
+  if (!f.vendedor) return { codigo: f.codigo, acao: 'erro', erro: 'A ficha não mostrou o vendedor.' }
+  if (!vendedor || !mesmoVendedor(vendedor.fullName, f.vendedor)) {
+    await marcarIgnorada(tenantId, f.codigo, f.situacao)
+    if (existente) {
+      await apagarNegociacaoDaFicha(tenantId, existente, f.codigo)
+      return { codigo: f.codigo, acao: 'apagada', erro: `ficha de ${f.vendedor}` }
+    }
+    return { codigo: f.codigo, acao: 'ignorada', erro: `ficha de ${f.vendedor}` }
+  }
 
   if (existente && antes.assinatura === sig) {
     // nada mudou; só tenta ligar ao lead se ainda não ligou (o lead pode ter chegado depois)

@@ -8,7 +8,7 @@
 // =============================================================================
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { type ResultadoFicha, fichasConhecidas, gravarFichaVenda, registrarSync, ultimoSync } from '@/lib/integrations/unidas-fichas-venda'
+import { type ResultadoFicha, fichasConhecidas, gravarFichaVenda, limparFichasDeOutros, registrarSync, ultimoSync } from '@/lib/integrations/unidas-fichas-venda'
 import { tenantFromRequest } from '../_auth'
 
 export const dynamic = 'force-dynamic'
@@ -30,8 +30,10 @@ const Body = z.object({
 export async function GET(req: Request) {
   const tenantId = await tenantFromRequest(req)
   if (tenantId instanceof NextResponse) return tenantId
+  // antes de listar: tira do AutoDrive as fichas que não são do vendedor
+  const apagadas = await limparFichasDeOutros(tenantId).catch((e) => { console.error('[unidas/fichas-venda] limpar', e); return [] as string[] })
   const [data, ultima] = await Promise.all([fichasConhecidas(tenantId), ultimoSync(tenantId)])
-  return NextResponse.json({ success: true, data, ultima })
+  return NextResponse.json({ success: true, data, ultima, apagadas })
 }
 
 export async function POST(req: Request) {
@@ -54,5 +56,5 @@ export async function POST(req: Request) {
   }
   if (fim) await registrarSync(tenantId, fim).catch(() => null)
   const conta = (a: string) => resultados.filter((r) => r.acao === a).length
-  return NextResponse.json({ success: true, resultados, criadas: conta('criada'), atualizadas: conta('atualizada'), iguais: conta('igual'), erros: conta('erro'), ligadasAoLead: resultados.filter((r) => r.leadId).length })
+  return NextResponse.json({ success: true, resultados, criadas: conta('criada'), atualizadas: conta('atualizada'), iguais: conta('igual'), ignoradas: conta('ignorada'), apagadas: conta('apagada'), erros: conta('erro'), ligadasAoLead: resultados.filter((r) => r.leadId).length })
 }
