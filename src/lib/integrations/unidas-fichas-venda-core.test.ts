@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  mesmoVendedor,
+  mesmoVendedor, faturamentoDaFicha,
   assinatura, pagamentosDaFicha, parseFichaVenda, resumoValores, servicosDaFicha, situacaoFinal, statusDaSituacao, telChave,
 } from './unidas-fichas-venda-core'
 
@@ -413,5 +413,30 @@ describe('mesmoVendedor', () => {
     expect(mesmoVendedor('Dagoberto Ramos', 'Dagoberto Silva')).toBe(false)
     expect(mesmoVendedor('Dagoberto', 'Dagoberto Ramos')).toBe(false)
     expect(mesmoVendedor('Dagoberto Ramos', null)).toBe(false)
+  })
+})
+
+describe('faturamentoDaFicha', () => {
+  const base = { liberacaoFinanceira: '2026-11-20', emissao: '2026-11-18' }
+  const etapas = [
+    { etapa: 'Aprovada', em: '20/11/2026 10:00' },
+    { etapa: 'Pendente Emissão NF', em: '20/11/2026 11:00' },
+    { etapa: 'Pendente Emissao CRV', em: '02/12/2026 09:30' },
+  ]
+  it('NF do veículo autorizada (100) = faturada, na data da etapa seguinte à emissão da NF', () => {
+    const r = faturamentoDaFicha({ ...base, etapas, notas: [{ referencia: 'VEICULO', numero: '000033179', serie: '1', status: '100' }] })
+    expect(r.faturada).toBe(true)
+    expect(r.nf).toBe('000033179')
+    expect(r.em?.toISOString()).toBe('2026-12-02T12:30:00.000Z')
+  })
+  it('sem número ou status diferente de 100 = não faturada', () => {
+    expect(faturamentoDaFicha({ ...base, etapas, notas: [{ referencia: 'VEICULO', numero: null, serie: null, status: null }] }).faturada).toBe(false)
+    expect(faturamentoDaFicha({ ...base, etapas, notas: [{ referencia: 'VEICULO', numero: '123', serie: '1', status: '101' }] }).faturada).toBe(false)
+    expect(faturamentoDaFicha({ ...base, etapas, notas: [{ referencia: 'DESPACHANTE', numero: '3728', serie: '1', status: '100' }] }).faturada).toBe(false)
+  })
+  it('faturada ainda parada em "Pendente Emissão NF" usa a liberação financeira', () => {
+    const r = faturamentoDaFicha({ ...base, etapas: etapas.slice(0, 2), notas: [{ referencia: 'VEICULO', numero: '9', serie: '1', status: '100' }] })
+    expect(r.faturada).toBe(true)
+    expect(r.em?.toISOString()).toBe('2026-11-20T15:00:00.000Z')
   })
 })

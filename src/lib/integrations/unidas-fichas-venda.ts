@@ -20,7 +20,7 @@ import { recalculateNegotiationCommissions } from '@/lib/commission-generator'
 import { isCommissionEligibleStatus } from '@/lib/commission/status'
 import {
   type FichaVenda, type FichaVendaIn, UNIDAS_DEAL_SOURCE,
-  assinatura, dealExternalId, dealNumberOf, mesmoVendedor, nomeChave, notasDaFicha, pagamentosDaFicha, parseFichaVenda,
+  assinatura, dealExternalId, faturamentoDaFicha, dealNumberOf, mesmoVendedor, nomeChave, notasDaFicha, pagamentosDaFicha, parseFichaVenda,
   resumoValores, servicosDaFicha, situacaoFinal, statusDaSituacao, telChave,
 } from './unidas-fichas-venda-core'
 
@@ -384,7 +384,7 @@ export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, se
     return id
   }, { timeout: 20_000 })
 
-  await sincronizarComissao(tenantId, dealId, status, f.codigo, vendedor.userId)
+  await sincronizarComissao(tenantId, dealId, status, f, vendedor.userId)
 
   let leadId: string | null = null
   try {
@@ -397,12 +397,13 @@ export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, se
 }
 
 // ─── Comissão da ficha ────────────────────────────────────────────────────────
-// Ficha aprovada/finalizada → comissão principal do vendedor pela regra VENDA do
+// Ficha aprovada/finalizada E FATURADA (NF do veículo autorizada) → comissão principal do vendedor pela regra VENDA do
 // cargo (ex.: 0,8% do valor do carro). Recalcula só as PREVISTAS (aprovadas e
-// pagas ficam). Cancelada/reprovada/pendente → some a comissão prevista.
-async function sincronizarComissao(tenantId: string, dealId: string, status: string, codigo: string, userId: string | null) {
+// pagas ficam). Não faturada, cancelada, reprovada ou pendente → some a comissão prevista.
+async function sincronizarComissao(tenantId: string, dealId: string, status: string, f: FichaVenda, userId: string | null) {
+  const codigo = f.codigo
   try {
-    if (isCommissionEligibleStatus(status)) {
+    if (isCommissionEligibleStatus(status) && faturamentoDaFicha(f).faturada) {
       await recalculateNegotiationCommissions({ dealId, tenantId, triggeredBy: userId ?? UNIDAS_TRIGGER })
     } else {
       await apagarComissoesPrevistas(tenantId, [dealId])

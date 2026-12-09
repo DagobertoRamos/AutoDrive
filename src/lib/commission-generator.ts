@@ -36,6 +36,7 @@ import {
 } from '@/lib/commission/status'
 import { getGoalPeriod } from '@/lib/goals/service'
 import { EXTERNAL_DEAL_SOURCES } from '@/lib/finance/external-deals'
+import { faturamentoDaFicha, type FichaVenda } from '@/lib/integrations/unidas-fichas-venda-core'
 import type { CommissionRule, CommissionRuleType, Prisma, UserRole } from '@prisma/client'
 
 // ── Tipos públicos ───────────────────────────────────────────────────────────
@@ -234,15 +235,25 @@ async function generateCommissionsForDealOnce(
     return { dealId: opts.dealId, created: 0, matched: 0, unmatched: 0, items: [] }
   }
 
-  const date    = opts.date ?? commissionReferenceDate(d)
-  const period  = periodOf(date)
-
-  const tenantId = opts.tenantId ?? d.tenantId ?? null
-  const unitId   = d.unitId ?? d.seller?.unitId ?? null
   // Venda feita PARA terceiros (Fichas de Venda da Unidas): só a comissão
   // principal sobre o valor do carro (ex.: 0,8%). Serviços, documentação,
   // retorno e garantia da ficha são da Unidas e não geram comissão aqui.
   const onlyPrincipal = !!d.source && EXTERNAL_DEAL_SOURCES.includes(String(d.source).toUpperCase())
+  // Ficha da Unidas só comissiona FATURADA (NF do veículo autorizada), e a
+  // comissão cai no mês do faturamento.
+  let externalDate: Date | null = null
+  if (String(d.source ?? '').toUpperCase() === 'UNIDAS') {
+    const ficha = ((d.sourceSectionHashes as { unidas?: { ficha?: FichaVenda } } | null)?.unidas?.ficha) ?? null
+    const fat = faturamentoDaFicha(ficha)
+    if (!fat.faturada) return { dealId: opts.dealId, created: 0, matched: 0, unmatched: 0, items: [] }
+    externalDate = fat.em
+  }
+
+  const date    = opts.date ?? externalDate ?? commissionReferenceDate(d)
+  const period  = periodOf(date)
+
+  const tenantId = opts.tenantId ?? d.tenantId ?? null
+  const unitId   = d.unitId ?? d.seller?.unitId ?? null
 
   // 2. Compor lista de itens (sem regra ainda)
   const items: GenerationItem[] = []

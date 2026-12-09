@@ -318,6 +318,30 @@ export function statusDaSituacao(situacao: string | null | undefined): DealStatu
   return 'AGUARDANDO_APROVACAO'
 }
 
+// ─── Faturamento (NF do veículo) ──────────────────────────────────────────────
+// Ficha FATURADA = a NF do veículo tem número e status 100 (autorizada na SEFAZ).
+// Data do faturamento = quando a ficha saiu de "Pendente Emissão NF" (início da
+// etapa seguinte). Sem essa marca: liberação financeira → emissão da ficha.
+const quandoEtapa = (s: string): Date | null => {
+  const m = s.match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})/)
+  return m ? new Date(`${m[3]}-${m[2]}-${m[1]}T${m[4]}:${m[5]}:00-03:00`) : null
+}
+
+export interface FaturamentoFicha { faturada: boolean; nf: string | null; em: Date | null }
+
+export function faturamentoDaFicha(f: Pick<FichaVenda, 'notas' | 'etapas' | 'liberacaoFinanceira' | 'emissao'> | null | undefined): FaturamentoFicha {
+  if (!f) return { faturada: false, nf: null, em: null }
+  const nf = (f.notas ?? []).find((n) => fold(n.referencia ?? '') === 'veiculo')
+  const autorizada = !!nf?.numero && /^100$|autoriz/i.test(String(nf?.status ?? '').trim())
+  if (!autorizada) return { faturada: false, nf: nf?.numero ?? null, em: null }
+  const etapas = f.etapas ?? []
+  const i = etapas.findIndex((e) => /emissao nf/.test(fold(e.etapa)))
+  const depois = i >= 0 ? etapas[i + 1] : undefined
+  const dia = (iso: string | null | undefined) => (iso ? new Date(`${iso}T12:00:00-03:00`) : null)
+  const em = (depois ? quandoEtapa(depois.em) : null) ?? dia(f.liberacaoFinanceira) ?? dia(f.emissao)
+  return { faturada: true, nf: nf!.numero, em }
+}
+
 /** Situações em que a ficha não muda mais (a extensão não precisa reler todo dia). */
 export function situacaoFinal(situacao: string | null | undefined): boolean {
   return ['CANCELADA', 'DESAPROVADA', 'FINALIZADA'].includes(statusDaSituacao(situacao))
@@ -423,6 +447,7 @@ export function notasDaFicha(f: FichaVenda): string {
   const l = [
     `Ficha de Venda ${f.codigo} da Ficha Única (Unidas ${f.unidade ?? ''}${f.empresa ? ` · ${f.empresa}` : ''}).`,
     f.situacao ? `Situação na Unidas: ${f.situacao}.` : '',
+    (() => { const fat = faturamentoDaFicha(f); return fat.faturada ? `Faturada: NF do veículo nº ${fat.nf}${fat.em ? ` em ${fat.em.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}` : ''}.` : 'Aguardando faturamento (NF do veículo ainda não autorizada) — comissão só depois de faturada.' })(),
     f.chamada != null ? `Chamada (anúncio) na data da venda: ${brlTxt(f.chamada)}.` : '',
     f.cupom ? `Cupom de desconto ${f.cupom.codigo}${f.cupom.valor != null ? ` de ${brlTxt(f.cupom.valor)}` : ''}.` : '',
     ...f.parcelas.filter((p) => p.tipo === 'TROCA' && p.troca?.parceiro).map((p) => `Troca ${p.troca?.placa ?? ''} vendida ao parceiro ${p.troca?.parceiro}${p.troca?.cnpj ? ` (${p.troca.cnpj})` : ''}.`),
