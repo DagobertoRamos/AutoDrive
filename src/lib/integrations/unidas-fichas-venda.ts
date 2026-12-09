@@ -24,6 +24,7 @@ import {
   resumoValores, servicosDaFicha, situacaoFinal, statusDaSituacao, telChave,
 } from './unidas-fichas-venda-core'
 
+// sem usuário ligado ao vendedor: o lançamento sai, só a linha de auditoria falha (é tolerada)
 const UNIDAS_TRIGGER = 'unidas-ficha-venda'
 const SELLER_KEY = (tenantId: string) => `t:${tenantId}:unidas_seller_email`
 const MARCA = '[Ficha Única]'
@@ -383,7 +384,7 @@ export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, se
     return id
   }, { timeout: 20_000 })
 
-  await sincronizarComissao(tenantId, dealId, status, f.codigo)
+  await sincronizarComissao(tenantId, dealId, status, f.codigo, vendedor.userId)
 
   let leadId: string | null = null
   try {
@@ -399,10 +400,10 @@ export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, se
 // Ficha aprovada/finalizada → comissão principal do vendedor pela regra VENDA do
 // cargo (ex.: 0,8% do valor do carro). Recalcula só as PREVISTAS (aprovadas e
 // pagas ficam). Cancelada/reprovada/pendente → some a comissão prevista.
-async function sincronizarComissao(tenantId: string, dealId: string, status: string, codigo: string) {
+async function sincronizarComissao(tenantId: string, dealId: string, status: string, codigo: string, userId: string | null) {
   try {
     if (isCommissionEligibleStatus(status)) {
-      await recalculateNegotiationCommissions({ dealId, tenantId, triggeredBy: UNIDAS_TRIGGER })
+      await recalculateNegotiationCommissions({ dealId, tenantId, triggeredBy: userId ?? UNIDAS_TRIGGER })
     } else {
       await apagarComissoesPrevistas(tenantId, [dealId])
     }
