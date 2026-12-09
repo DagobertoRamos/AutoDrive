@@ -1260,7 +1260,7 @@
     const codigo = m[1]
     const pronto = await esperarEl(() => {
       const t = document.body.innerText
-      return new RegExp(`Código da Ficha\s*${codigo}\b`).test(t) && /Produtos Agregados/.test(t) && /Nota Fiscal/.test(t) && document.querySelectorAll('mat-slide-toggle').length ? true : null
+      return new RegExp(`Código da Ficha\\s*${codigo}\\b`).test(t) && /Produtos Agregados/.test(t) && /Nota Fiscal/.test(t) && document.querySelectorAll('mat-slide-toggle').length ? true : null
     }, 30_000)
     if (!pronto) return { ok: false, final: true, motivo: `a ficha ${codigo} não carregou` }
     await espera(2000) // pagamentos e notas terminam de carregar depois do cabeçalho
