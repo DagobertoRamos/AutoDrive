@@ -21,9 +21,11 @@ describe('unidas-core', () => {
     // config antiga com desconto: passa a usar as faixas padrão
     expect(parseUnidasConfig({ enabled: true, estado: 'sp', discount: 100 })?.markup).toEqual(DEFAULT_UNIDAS_MARKUP)
     // faixas próprias (fora de ordem) são ordenadas; sem faixa aberta → padrão
-    expect(parseUnidasConfig({ enabled: true, estado: 'sp', markup: [{ upTo: null, add: 9000 }, { upTo: 50000, add: 1000 }] })?.markup)
+    // acréscimo gravado sem customMarkup (padrão antigo salvo pela importação) é ignorado
+    expect(parseUnidasConfig({ enabled: true, estado: 'sp', markup: [{ upTo: null, add: 0 }] })?.markup).toEqual(DEFAULT_UNIDAS_MARKUP)
+    expect(parseUnidasConfig({ enabled: true, estado: 'sp', customMarkup: true, markup: [{ upTo: null, add: 9000 }, { upTo: 50000, add: 1000 }] })?.markup)
       .toEqual([{ upTo: 50000, add: 1000 }, { upTo: null, add: 9000 }])
-    expect(parseUnidasConfig({ enabled: true, estado: 'sp', markup: [{ upTo: 50000, add: 1000 }] })?.markup).toEqual(DEFAULT_UNIDAS_MARKUP)
+    expect(parseUnidasConfig({ enabled: true, estado: 'sp', customMarkup: true, markup: [{ upTo: 50000, add: 1000 }] })?.markup).toEqual(DEFAULT_UNIDAS_MARKUP)
   })
 
   it('url de busca por estado (pagina pelo Offset)', () => {

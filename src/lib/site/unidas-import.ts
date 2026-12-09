@@ -14,7 +14,7 @@ import { planFeedSync } from './feed-import-core'
 import { SITE_VISIBLE_STOCK } from './listing-core'
 import { isFeedPartnerBlocked } from './feed-import'
 import {
-  dedupeUnidas, parseUnidasConfig, UNIDAS_PARTNER_NAME, UNIDAS_REF, UNIDAS_STORE_PREFIX, unidasItem, unidasSearchUrl, unidasStateKey, unidasStoreName,
+  dedupeUnidas, parseUnidasConfig, serializeUnidasConfig, UNIDAS_PARTNER_NAME, UNIDAS_REF, UNIDAS_STORE_PREFIX, unidasItem, unidasSearchUrl, unidasStateKey, unidasStoreName,
   type UnidasApiCar, type UnidasConfig, type UnidasItem, type UnidasMarkupTier, type UnidasStore,
 } from './unidas-core'
 
@@ -45,7 +45,7 @@ async function loadState(tenantId: string): Promise<UnidasState | null> {
 
 async function saveState(tenantId: string, s: UnidasState) {
   const key = unidasStateKey(tenantId)
-  const value = JSON.stringify(s)
+  const value = JSON.stringify({ ...s, config: serializeUnidasConfig(s.config) })
   await prisma.systemSetting.upsert({ where: { key }, create: { key, value, tenantId, group: 'site', description: 'Importação Unidas Seminovos' }, update: { value } })
 }
 

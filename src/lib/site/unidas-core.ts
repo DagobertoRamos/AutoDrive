@@ -39,7 +39,12 @@ export const UNIDAS_MARKUP_FAIXAS: UnidasMarkupTier[] = [
   { upTo: null, add: 7_000 },    // 200.000,00 ou mais
 ]
 
-export interface UnidasConfig { enabled: boolean; estado: string; markup: UnidasMarkupTier[] }
+/**
+ * `customMarkup: true` = acréscimo escolhido de propósito para a loja. Sem ele, vale sempre
+ * o padrão do código — antes, a importação gravava o padrão da época na config e isso
+ * travava mudanças de regra (ex.: R$ 0 continuava valendo depois do +R$ 4.000).
+ */
+export interface UnidasConfig { enabled: boolean; estado: string; markup: UnidasMarkupTier[]; customMarkup?: boolean }
 
 function parseTiers(raw: unknown): UnidasMarkupTier[] | null {
   if (!Array.isArray(raw) || !raw.length) return null
@@ -59,7 +64,15 @@ export function parseUnidasConfig(raw: unknown): UnidasConfig | null {
   const estado = String(r.estado ?? '').trim().toLowerCase()
   if (!/^[a-z]{2}$/.test(estado)) return null
   // `discount` (regra antiga, preço − R$ 100) não vale mais: sem faixas salvas, usa o padrão.
-  return { enabled: r.enabled === true, estado, markup: parseTiers(r.markup) ?? DEFAULT_UNIDAS_MARKUP }
+  const custom = r.customMarkup === true ? parseTiers(r.markup) : null
+  return custom
+    ? { enabled: r.enabled === true, estado, markup: custom, customMarkup: true }
+    : { enabled: r.enabled === true, estado, markup: DEFAULT_UNIDAS_MARKUP }
+}
+
+/** Config como vai para o banco: o acréscimo só é gravado quando foi escolhido de propósito. */
+export function serializeUnidasConfig(c: UnidasConfig): Record<string, unknown> {
+  return c.customMarkup ? { enabled: c.enabled, estado: c.estado, markup: c.markup, customMarkup: true } : { enabled: c.enabled, estado: c.estado }
 }
 
 /** Acréscimo para um preço da Unidas. */
