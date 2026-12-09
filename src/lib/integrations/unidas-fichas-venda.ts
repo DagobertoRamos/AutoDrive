@@ -400,3 +400,61 @@ export async function ultimoSync(tenantId: string): Promise<Record<string, unkno
   const row = await prisma.systemSetting.findFirst({ where: { key: SYNC_KEY(tenantId) }, select: { value: true } }).catch(() => null)
   try { return row?.value ? JSON.parse(row.value) : null } catch { return null }
 }
+
+// ─── Recomeçar do zero ────────────────────────────────────────────────────────
+// Apaga TODAS as negociações vindas da Ficha Única do tenant, desfazendo o que
+// elas fizeram nos leads (vínculo, status, notas) e os clientes criados só por
+// elas. A próxima rodada reimporta só as fichas do vendedor.
+const RESET_KEY = (tenantId: string) => `t:${tenantId}:unidas_fv_reset`
+export const RESET_ATUAL = '2026-12-09-so-do-vendedor'
+
+export async function apagarTodasAsFichas(tenantId: string): Promise<{ negociacoes: number; leads: number; clientes: number }> {
+  const deals = await prisma.deal.findMany({
+    where: { tenantId, source: UNIDAS_DEAL_SOURCE, externalId: { startsWith: 'UNIDAS:' } },
+    select: { id: true, customerId: true, sourceSectionHashes: true },
+  })
+  const ids = deals.map((d) => d.id)
+  const leadIds = deals.map((d) => asObj(asObj(d.sourceSectionHashes).unidas).leadId).filter((x): x is string => typeof x === 'string')
+  const clientesFicha = deals.length
+    ? await prisma.customer.findMany({ where: { id: { in: deals.map((d) => d.customerId).filter((x): x is string => !!x) }, notes: { startsWith: 'Criado pela Ficha de Venda ' } }, select: { id: true } })
+    : []
+  const doFicha = new Set(clientesFicha.map((c) => c.id))
+
+  const leads = await prisma.marketingLead.findMany({
+    where: { tenantId, source: 'UNIDAS', OR: [{ convertedDealId: { in: ids } }, { id: { in: leadIds } }] },
+    select: { id: true, convertedDealId: true, customerId: true, metadata: true, assignedToUserId: true },
+  })
+  for (const l of leads) {
+    const meta = asObj(l.metadata)
+    const antes = asObj(meta.statusAntesFicha)
+    const { fichasVenda: _f, statusAntesFicha: _s, ...resto } = meta
+    const data: Record<string, unknown> = { metadata: resto as Prisma.InputJsonValue }
+    if (l.convertedDealId && ids.includes(l.convertedDealId)) {
+      data.convertedDealId = null
+      data.convertedAt = null
+      data.status = typeof antes.status === 'string' ? antes.status : (l.assignedToUserId ? 'WORKING' : 'NEW')
+    }
+    if (l.customerId && (doFicha.has(l.customerId) || antes.customerId === null)) data.customerId = null
+    await prisma.marketingLead.update({ where: { id: l.id }, data: data as Prisma.MarketingLeadUncheckedUpdateInput })
+  }
+  await prisma.crmLeadInteraction.deleteMany({ where: { tenantId, authorName: 'Ficha Única (Unidas)', summary: { contains: 'Ficha de Venda ' } } })
+  const { count } = await prisma.deal.deleteMany({ where: { id: { in: ids } } })
+
+  let clientes = 0
+  for (const id of doFicha) {
+    const [negocios, deLeads] = await Promise.all([prisma.deal.count({ where: { customerId: id } }), prisma.marketingLead.count({ where: { customerId: id } })])
+    if (negocios || deLeads) continue
+    if (await prisma.customer.delete({ where: { id } }).then(() => true).catch(() => false)) clientes++
+  }
+  await prisma.systemSetting.deleteMany({ where: { key: IGNORADAS_KEY(tenantId) } })
+  return { negociacoes: count, leads: leads.length, clientes }
+}
+
+/** Faz o "recomeçar do zero" uma vez por tenant (marcador em SystemSetting). */
+export async function recomecarSePreciso(tenantId: string): Promise<{ negociacoes: number; leads: number; clientes: number } | null> {
+  const row = await prisma.systemSetting.findFirst({ where: { key: RESET_KEY(tenantId) }, select: { value: true } }).catch(() => null)
+  if (row?.value === RESET_ATUAL) return null
+  const r = await apagarTodasAsFichas(tenantId)
+  await prisma.systemSetting.upsert({ where: { key: RESET_KEY(tenantId) }, update: { value: RESET_ATUAL }, create: { key: RESET_KEY(tenantId), value: RESET_ATUAL, tenantId } })
+  return r
+}

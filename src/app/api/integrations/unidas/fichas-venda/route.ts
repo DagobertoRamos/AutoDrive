@@ -8,7 +8,7 @@
 // =============================================================================
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { type ResultadoFicha, fichasConhecidas, gravarFichaVenda, limparFichasDeOutros, registrarSync, ultimoSync } from '@/lib/integrations/unidas-fichas-venda'
+import { type ResultadoFicha, apagarTodasAsFichas, fichasConhecidas, gravarFichaVenda, limparFichasDeOutros, recomecarSePreciso, registrarSync, ultimoSync } from '@/lib/integrations/unidas-fichas-venda'
 import { tenantFromRequest } from '../_auth'
 
 export const dynamic = 'force-dynamic'
@@ -30,10 +30,24 @@ const Body = z.object({
 export async function GET(req: Request) {
   const tenantId = await tenantFromRequest(req)
   if (tenantId instanceof NextResponse) return tenantId
-  // antes de listar: tira do AutoDrive as fichas que não são do vendedor
-  const apagadas = await limparFichasDeOutros(tenantId).catch((e) => { console.error('[unidas/fichas-venda] limpar', e); return [] as string[] })
+  // 1ª rodada depois da correção: apaga TODAS as importadas e recomeça só com as do vendedor
+  let recomeco: Awaited<ReturnType<typeof recomecarSePreciso>> = null
+  try { recomeco = await recomecarSePreciso(tenantId) } catch (e) {
+    console.error('[unidas/fichas-venda] recomeçar', e)
+    return NextResponse.json({ success: false, error: 'Não consegui apagar as negociações importadas antes; nada foi sincronizado.' }, { status: 500 })
+  }
+  // depois: tira do AutoDrive qualquer ficha que não seja do vendedor
+  const outras = await limparFichasDeOutros(tenantId).catch((e) => { console.error('[unidas/fichas-venda] limpar', e); return [] as string[] })
   const [data, ultima] = await Promise.all([fichasConhecidas(tenantId), ultimoSync(tenantId)])
-  return NextResponse.json({ success: true, data, ultima, apagadas })
+  return NextResponse.json({ success: true, data, ultima, apagadas: outras, recomeco })
+}
+
+/** DELETE: apaga todas as negociações da Ficha Única do tenant (recomeçar do zero). */
+export async function DELETE(req: Request) {
+  const tenantId = await tenantFromRequest(req)
+  if (tenantId instanceof NextResponse) return tenantId
+  const r = await apagarTodasAsFichas(tenantId)
+  return NextResponse.json({ success: true, ...r })
 }
 
 export async function POST(req: Request) {
