@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, ExternalLink, ImagePlus, Images, Loader2, Plus, Quote, Save, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { SITE_MAX_BANNERS, SITE_MAX_TESTIMONIALS, type SiteBanner, type SiteConfig, type SiteTestimonial } from '@/lib/site/config-core'
+import { SITE_MAX_BANNERS, SITE_MAX_TESTIMONIALS, type SiteBanner, type SiteBannerLayout, type SiteConfig, type SiteTestimonial } from '@/lib/site/config-core'
 import { compressPhoto } from '@/lib/stock/photo-compress'
 import { RequiredMark } from '@/components/ui/field'
 import { HelpHint } from '@/components/ui/help-hint'
@@ -19,10 +19,10 @@ const input = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-
 const label = 'mb-1 block text-xs font-medium text-gray-600'
 const newId = () => Math.random().toString(36).slice(2, 10)
 
-interface Draft { bannersOn: boolean; testimonialsOn: boolean; intervalSeconds: number; banners: SiteBanner[]; testimonials: SiteTestimonial[] }
+interface Draft { bannersOn: boolean; testimonialsOn: boolean; intervalSeconds: number; layout: SiteBannerLayout; banners: SiteBanner[]; testimonials: SiteTestimonial[] }
 
 function fromConfig(c: SiteConfig): Draft {
-  return { bannersOn: c.services.banners, testimonialsOn: c.services.depoimentos, intervalSeconds: c.banners.intervalSeconds, banners: c.banners.items, testimonials: c.testimonials }
+  return { bannersOn: c.services.banners, testimonialsOn: c.services.depoimentos, intervalSeconds: c.banners.intervalSeconds, layout: c.banners.layout, banners: c.banners.items, testimonials: c.testimonials }
 }
 
 export default function SiteBannersPage() {
@@ -89,7 +89,7 @@ export default function SiteBannersPage() {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
         body: JSON.stringify({
           services: { banners: d.bannersOn, depoimentos: d.testimonialsOn },
-          banners: { intervalSeconds: d.intervalSeconds, items: d.banners },
+          banners: { intervalSeconds: d.intervalSeconds, layout: d.layout, items: d.banners },
           testimonials: d.testimonials,
         }),
       })
@@ -110,7 +110,7 @@ export default function SiteBannersPage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-1 text-sm font-semibold text-gray-900">Banners da home <HelpHint title="Banners da home" text="Imagens grandes que passam em carrossel no topo da página inicial do site. Use para campanhas, feirões ou chamadas para o WhatsApp." /></h2>
-            <p className="text-xs text-gray-500">Proporção 2:1 (ex.: 1916×821 px).</p>
+            <p className="text-xs text-gray-500">{d.layout === 'largo' ? 'Faixa larga: 1920×450 px (texto no centro, as laterais são cortadas no celular).' : 'Proporção 2:1 (ex.: 1916×821 px).'}</p>
           </div>
           <label className="flex items-center gap-2 text-sm font-medium text-gray-800">
             <input type="checkbox" disabled={dis} checked={d.bannersOn} onChange={(e) => set({ bannersOn: e.target.checked })} className="rounded border-gray-300 text-brand-600" />Mostrar no site
@@ -118,6 +118,12 @@ export default function SiteBannersPage() {
         </div>
 
         <div className="mt-3 flex flex-wrap items-end gap-3">
+          <label className="block w-64"><span className={label}>Formato</span>
+            <select disabled={dis} className={input} value={d.layout} onChange={(e) => set({ layout: e.target.value === 'largo' ? 'largo' : 'lado' })}>
+              <option value="largo">Faixa larga no topo (ponta a ponta)</option>
+              <option value="lado">Ao lado do texto do topo</option>
+            </select>
+          </label>
           <label className="block w-40"><span className={label}>Troca a cada (segundos)</span>
             <input type="number" min={2} max={30} disabled={dis} className={input} value={d.intervalSeconds} onChange={(e) => set({ intervalSeconds: Math.min(30, Math.max(2, parseInt(e.target.value, 10) || 2)) })} />
           </label>

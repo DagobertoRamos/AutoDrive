@@ -36,6 +36,7 @@ export interface SiteBanner {
 }
 export interface SiteTestimonial { name: string; text: string; vehicle: string }
 export const SITE_MAX_BANNERS = 10
+export type SiteBannerLayout = 'lado' | 'largo'
 export const SITE_MAX_TESTIMONIALS = 6
 
 export interface SiteConfig {
@@ -54,7 +55,9 @@ export interface SiteConfig {
     faq: { q: string; a: string }[]
   }
   about: { eyebrow: string; title: string; intro: string; sections: { title: string; text: string }[] }
-  banners: { intervalSeconds: number; items: SiteBanner[] }
+  /** layout 'largo' = faixa de ponta a ponta logo abaixo do cabeçalho (artes 1920×450);
+   *  'lado' = moldura ao lado do texto do topo (artes 2:1). */
+  banners: { intervalSeconds: number; layout: SiteBannerLayout; items: SiteBanner[] }
   testimonials: SiteTestimonial[]
   tracking: SiteTracking
   catalog: { enabled: boolean; city: string; state: string }
@@ -117,7 +120,7 @@ export function defaultSiteConfig(storeName: string): SiteConfig {
         { title: 'Nosso compromisso', text: 'Transparência nas informações dos veículos, clareza nas condições e respeito ao cliente.' },
       ],
     },
-    banners: { intervalSeconds: 6, items: [] },
+    banners: { intervalSeconds: 6, layout: 'lado', items: [] },
     testimonials: [],
     tracking: { metaPixelId: '', googleTagId: '' },
     catalog: { enabled: false, city: '', state: '' },
@@ -187,6 +190,7 @@ export function sanitizeSiteConfig(input: unknown, storeName: string): SiteConfi
     },
     banners: {
       intervalSeconds: Math.min(30, Math.max(2, Math.round(Number(bn.intervalSeconds) || d.banners.intervalSeconds))),
+      layout: bn.layout === 'largo' ? 'largo' : 'lado',
       items: pairs(bn.items, SITE_MAX_BANNERS, (o) => {
         const imageUrl = url(o.imageUrl)
         if (!imageUrl) return null

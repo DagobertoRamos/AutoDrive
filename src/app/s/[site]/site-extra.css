@@ -561,3 +561,24 @@
   .autodrive-site .hero-search { grid-template-columns: 1fr 1fr; }
   .autodrive-site .hero-search input, .autodrive-site .hero-search .button { grid-column: 1 / -1; }
 }
+
+/* Banners no layout largo (Site → Banners → Formato "faixa larga"): faixa de
+   ponta a ponta logo abaixo do cabeçalho, arte 1920×450 preenchendo a largura.
+   No celular a faixa ganha altura mínima e a arte é cortada nas laterais — as
+   artes deixam o texto no miolo central para continuar legível. */
+.autodrive-site .home-banner-band { background: var(--dark); }
+.autodrive-site .banner-carousel.is-wide .banner-media { aspect-ratio: 1920 / 450; max-height: 520px; }
+.autodrive-site .banner-carousel.is-wide .banner-art { object-fit: cover; object-position: center; }
+.autodrive-site .banner-carousel.is-wide .banner-controls {
+  position: absolute; right: clamp(10px, 1.6vw, 22px); bottom: clamp(8px, 1.4vw, 16px); z-index: 3;
+  gap: 12px; padding: 6px 10px; border: 1px solid rgba(255,255,255,.14); border-radius: 999px;
+  background: rgba(6, 14, 24, .42); backdrop-filter: blur(6px);
+}
+.autodrive-site .banner-carousel.is-wide .banner-nav { width: 28px; height: 28px; }
+.autodrive-site .home-hero.after-banners { padding-block: 26px 28px; }
+.autodrive-site .home-hero.after-banners .hero-content h1 { font-size: clamp(2.1rem, 3.6vw, 3.2rem); }
+@media (max-width: 900px) {
+  .autodrive-site .banner-carousel.is-wide .banner-media { aspect-ratio: auto; height: clamp(156px, 30vw, 240px); }
+  .autodrive-site .banner-carousel.is-wide .banner-controls { gap: 8px; padding: 4px 8px; }
+  .autodrive-site .banner-carousel.is-wide .banner-nav { display: none; }
+}

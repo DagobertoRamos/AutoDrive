@@ -23,9 +23,14 @@ const QUICK_PRICES = [40000, 60000, 80000, 100000, 150000, 200000]
 
 function Hero({ ctx, wa, withBanners, bodies }: { ctx: SiteContext; wa: string; withBanners: boolean; bodies: BodyCount[] }) {
   const { home } = ctx.config
-  const banners = withBanners ? activeBanners(ctx.config) : []
+  const all = withBanners ? activeBanners(ctx.config) : []
+  // Layout largo: faixa de banners de ponta a ponta acima do texto do topo.
+  const wide = ctx.config.banners.layout === 'largo' && all.length > 0
+  const banners = wide ? [] : all
   return (
-    <section className="hero home-hero">
+    <>
+    {wide && <section className="home-banner-band" aria-label="Destaques"><SiteBannerCarousel banners={all} intervalSeconds={ctx.config.banners.intervalSeconds} wide /></section>}
+    <section className={`hero home-hero${wide ? ' after-banners' : ''}`}>
       <div className={`shell hero-grid${banners.length ? '' : ' hero-grid-single'}`}>
         <div className="hero-content">
           <p className="eyebrow">{home.heroEyebrow}</p>
@@ -54,6 +59,7 @@ function Hero({ ctx, wa, withBanners, bodies }: { ctx: SiteContext; wa: string; 
         {banners.length > 0 && <div className="hero-banner-frame"><SiteBannerCarousel banners={banners} intervalSeconds={ctx.config.banners.intervalSeconds} /></div>}
       </div>
     </section>
+    </>
   )
 }
 
@@ -75,6 +81,7 @@ function renderBlock(b: HomeBlock, i: number, blocks: HomeBlock[], p: Parts) {
       if (blocks[i - 1]?.type === 'hero' || !ctx.on('banners')) return null
       const banners = activeBanners(ctx.config)
       if (!banners.length) return null
+      if (ctx.config.banners.layout === 'largo') return <section key="banners" className="home-banner-band" aria-label="Destaques"><SiteBannerCarousel banners={banners} intervalSeconds={ctx.config.banners.intervalSeconds} wide /></section>
       return <section key="banners" className="section"><div className="shell"><div className="hero-banner-frame" style={{ maxWidth: '100%' }}><SiteBannerCarousel banners={banners} intervalSeconds={ctx.config.banners.intervalSeconds} /></div></div></section>
     }
     case 'actions': {

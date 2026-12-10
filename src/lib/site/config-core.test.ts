@@ -60,6 +60,8 @@ describe('config do site', () => {
       ] },
     }, 'X')
     expect(c.banners.intervalSeconds).toBe(30)
+    expect(c.banners.layout).toBe('lado')
+    expect(sanitizeSiteConfig({ banners: { layout: 'largo' } }, 'X').banners.layout).toBe('largo')
     expect(c.banners.items.map((b) => b.id)).toEqual(['a', 'c'])
     expect(c.banners.items[0].linkUrl).toBe('')
     expect(c.banners.items[1]).toMatchObject({ newTab: true, active: false })
