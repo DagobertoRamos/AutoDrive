@@ -11,6 +11,7 @@ import { cn, formatDate } from '@/lib/utils'
 import { HelpHint } from '@/components/ui/help-hint'
 import { DEAL_HINTS } from '@/lib/glossary-deals'
 import ExtratoDetalheModal, { type ExtratoEntry } from '@/components/comissoes/ExtratoDetalheModal'
+import PreviaPagamentoCard from '@/components/comissoes/PreviaPagamentoCard'
 
 interface CommissionEntry {
   id:           string
@@ -137,6 +138,9 @@ export default function ExtratoComisoesPage() {
           </select>
         )}
       </div>
+
+      {/* Prévia do pagamento do dia 30 (comissões + DSR − INSS − IRRF) */}
+      <PreviaPagamentoCard period={period || undefined} earner={colaborador || (colaboradores.length === 1 ? colaboradores[0].id : undefined)} />
 
       {/* Table */}
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-card">

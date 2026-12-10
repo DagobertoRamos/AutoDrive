@@ -1,0 +1,59 @@
+// =============================================================================
+// commission/folha-config.ts — Configuração da PRÉVIA do pagamento (por loja)
+// JSON em SystemSetting (sem migration):
+//   dsrAtivo, diaPagamento, feriadosExtras ('DD/MM' ou 'DD/MM/AAAA') e, por
+//   colaborador (User.id), salário fixo e nº de dependentes do IR.
+// =============================================================================
+
+import { prisma } from '@/lib/prisma'
+
+const KEY = (tenantId: string) => `t:${tenantId}:folha_previa`
+
+export interface FolhaColaborador { salarioFixo: number; dependentes: number }
+export interface FolhaConfig {
+  dsrAtivo: boolean
+  diaPagamento: number
+  feriadosExtras: string[]
+  colaboradores: Record<string, FolhaColaborador>
+}
+
+export const DEFAULT_FOLHA_CONFIG: FolhaConfig = { dsrAtivo: true, diaPagamento: 30, feriadosExtras: [], colaboradores: {} }
+
+const n = (v: unknown, min = 0, max = Number.MAX_SAFE_INTEGER) => {
+  const x = Number(v)
+  return Number.isFinite(x) ? Math.min(max, Math.max(min, x)) : min
+}
+
+export function normalizeFolhaConfig(raw: unknown): FolhaConfig {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const colabs: Record<string, FolhaColaborador> = {}
+  const rc = (o.colaboradores && typeof o.colaboradores === 'object' ? o.colaboradores : {}) as Record<string, unknown>
+  for (const [id, v] of Object.entries(rc)) {
+    const c = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+    colabs[id] = { salarioFixo: Math.round(n(c.salarioFixo, 0, 1e7) * 100) / 100, dependentes: Math.round(n(c.dependentes, 0, 20)) }
+  }
+  return {
+    dsrAtivo: o.dsrAtivo !== false,
+    diaPagamento: Math.round(n(o.diaPagamento ?? 30, 1, 31)),
+    feriadosExtras: Array.isArray(o.feriadosExtras)
+      ? [...new Set(o.feriadosExtras.map((x) => String(x).trim()).filter((x) => /^\d{1,2}\/\d{1,2}(\/\d{4})?$/.test(x)))]
+      : [],
+    colaboradores: colabs,
+  }
+}
+
+export async function getFolhaConfig(tenantId: string): Promise<FolhaConfig> {
+  const row = await prisma.systemSetting.findUnique({ where: { key: KEY(tenantId) }, select: { value: true } }).catch(() => null)
+  if (!row?.value) return { ...DEFAULT_FOLHA_CONFIG, colaboradores: {} }
+  try { return normalizeFolhaConfig(JSON.parse(row.value)) } catch { return { ...DEFAULT_FOLHA_CONFIG, colaboradores: {} } }
+}
+
+export async function saveFolhaConfig(tenantId: string, cfg: FolhaConfig): Promise<FolhaConfig> {
+  const value = JSON.stringify(normalizeFolhaConfig(cfg))
+  await prisma.systemSetting.upsert({
+    where:  { key: KEY(tenantId) },
+    update: { value },
+    create: { key: KEY(tenantId), value, tenantId, group: 'commissions', description: 'Prévia do pagamento: DSR, feriados locais, salário fixo e dependentes' },
+  })
+  return normalizeFolhaConfig(JSON.parse(value))
+}
