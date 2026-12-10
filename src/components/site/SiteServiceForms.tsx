@@ -155,7 +155,7 @@ export function SitePartnerForm({ apiUrl, privacyHref, whatsappHref, buyOnly = f
     ? { eyebrow: 'Para lojistas', title: 'Comprar para minha loja', subtitle: 'Cadastro para lojistas e profissionais do setor.' }
     : { eyebrow: 'Parceria', title: 'Quero ser parceiro', subtitle: 'Para lojistas e profissionais do setor.' }
   if (state === 'done') {
-    return <FormCard {...head}><DonePanel protocol={protocol} text="Nossa equipe vai analisar o cadastro e falar com você pelo WhatsApp." whatsappHref={whatsappHref} whatsappText={`Olá! Fiz pelo site o cadastro de parceiro${protocol ? ` (protocolo ${protocol})` : ''}.`} onAgain={() => { setType(buyOnly ? PARTNER_BUY_ONLY : ''); reset() }} /></FormCard>
+    return <FormCard {...head}><DonePanel protocol={protocol} text="Nossa equipe vai analisar o cadastro e falar com você pelo WhatsApp." whatsappHref={whatsappHref} whatsappText={`Olá! Fiz pelo site o cadastro de ${buyOnly ? 'lojista' : 'parceiro'}${protocol ? ` (protocolo ${protocol})` : ''}.`} onAgain={() => { setType(buyOnly ? PARTNER_BUY_ONLY : ''); reset() }} /></FormCard>
   }
   return (
     <FormCard {...head}>
