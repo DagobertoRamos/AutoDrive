@@ -10,6 +10,7 @@ import {
   DEFAULT_TRIMESTRAL_VALORES, ITENS_VAZIOS, aplicarManual, itensAutoDaFicha, trimestreDaData, trimestrePorChave, valorDosItens,
   type ItensTrimestral, type LinhaTrimestral, type ManualTrimestral, type Trimestre, type TrimestralValores,
 } from './trimestral'
+import { promocoesQueValem, valoresComPromocao } from './promocoes'
 
 const CFG_KEY = (t: string) => `t:${t}:trimestral_config`
 const MANUAL_KEY = (t: string) => `t:${t}:trimestral_manual`
@@ -35,11 +36,11 @@ export function normalizeTrimestralConfig(raw: unknown): TrimestralConfig {
   }
 }
 
-async function lerJson(key: string): Promise<unknown> {
+export async function lerJson(key: string): Promise<unknown> {
   const row = await prisma.systemSetting.findUnique({ where: { key }, select: { value: true } }).catch(() => null)
   try { return row?.value ? JSON.parse(row.value) : null } catch { return null }
 }
-async function gravarJson(tenantId: string, key: string, value: unknown, description: string) {
+export async function gravarJson(tenantId: string, key: string, value: unknown, description: string) {
   const v = JSON.stringify(value)
   await prisma.systemSetting.upsert({ where: { key }, update: { value: v }, create: { key, value: v, tenantId, group: 'commissions', description } })
 }
@@ -78,6 +79,9 @@ export interface FichaTrimestral {
   final: ItensTrimestral
   linhas: LinhaTrimestral[]
   total: number
+  placa: string | null
+  marcadas: string[]                            // promoções marcadas à mão nesta ficha
+  promocoes: Array<{ id: string; nome: string }> // promoções que valem (ligadas, no período)
 }
 
 export interface ResultadoTrimestral {
@@ -103,6 +107,9 @@ export async function montarTrimestral(tenantId: string, sellerId: string | null
     select: { id: true, dealNumber: true, sourceSectionHashes: true, customer: { select: { name: true } } },
   })
   const manuais = await getManuais(tenantId)
+  // import tardio: promocoes-service importa este arquivo
+  const { getPromocoes, getMarcas, contextoDaFicha } = await import('./promocoes-service')
+  const [promos, marcas] = await Promise.all([getPromocoes(tenantId), getMarcas(tenantId)])
 
   const fichas: FichaTrimestral[] = []
   for (const d of deals) {
@@ -113,13 +120,18 @@ export async function montarTrimestral(tenantId: string, sellerId: string | null
     const auto = itensAutoDaFicha(f)
     const manual = manuais[d.id] ?? null
     const final = aplicarManual(auto, manual)
-    const { linhas, total } = valorDosItens(final, config.valores)
+    const ctx = contextoDaFicha(f, d.id, marcas)
+    const valendo = promocoesQueValem(promos, ctx)
+    const { valores } = valoresComPromocao(config.valores, valendo)
+    const { linhas, total } = valorDosItens(final, valores)
     fichas.push({
       dealId: d.id, dealNumber: d.dealNumber, codigo: f?.codigo ?? null,
       cliente: d.customer?.name ?? f?.cliente?.nome ?? null,
       veiculo: [f?.veiculo?.modelo, f?.veiculo?.placa].filter(Boolean).join(' · ') || null,
       faturadaEm: new Date(fat.em.getTime() - 3 * 3600_000).toISOString().slice(0, 10), nf: fat.nf,
       auto, manual, final, linhas, total,
+      placa: f?.veiculo?.placa ?? null, marcadas: ctx.marcadas,
+      promocoes: valendo.map((p) => ({ id: p.id, nome: p.nome })),
     })
   }
   fichas.sort((a, b) => (a.faturadaEm ?? '').localeCompare(b.faturadaEm ?? ''))

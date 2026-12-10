@@ -4,12 +4,15 @@
 //      manual), total, data do pagamento e os 4 últimos trimestres.
 // PUT  { dealId, manual }  marca itens à mão (o próprio vendedor ou a gestão)
 //      { config }          tabela de valores (só a gestão: commissions.rules)
+//      { dealId, promos }  marca a ficha nas promoções "fichas marcadas" (ex.: TP)
 // =============================================================================
 
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { contextoComissao, ehProprio, VE_TODOS } from '@/lib/commission/alvo'
 import { trimestreDaData, trimestrePorChave, ITENS_VAZIOS, type ManualTrimestral } from '@/lib/commission/trimestral'
+import { getPromocoes, saveMarcas } from '@/lib/commission/promocoes-service'
+import { recalcularFichasUnidas } from '@/lib/commission/promocoes-recalc'
 import { getTrimestralConfig, montarTrimestral, saveManual, saveTrimestralConfig, getManuais } from '@/lib/commission/trimestral-service'
 
 function anteriores(key: string, n: number): string[] {
@@ -53,6 +56,9 @@ export async function GET(req: NextRequest) {
         historico,
         colaborador: { nome: alvo.nome, temVendedor: !!alvo.sellerId },
         config: cfg,
+        promocoesMarcaveis: (await getPromocoes(tenantId)).promocoes
+          .filter((p) => p.alcance === 'MARCADAS')
+          .map((p) => ({ id: p.id, nome: p.nome, ativo: p.ativo, inicio: p.inicio, fim: p.fim })),
         podeMarcar: !!alvo.sellerId && (ehProprio(alvo, user.id) || podeConfigurar || VE_TODOS.has(user.role)),
         podeConfigurar,
       },
@@ -85,6 +91,14 @@ export async function PUT(req: NextRequest) {
     const dono = !!alvo.sellerId && deal.sellerId === alvo.sellerId
     if (!dono || !(ehProprio(alvo, user.id) || podeConfigurar || VE_TODOS.has(user.role))) {
       return NextResponse.json({ success: false, error: 'Acesso negado' }, { status: 403 })
+    }
+
+    // Marcação de promoção (ex.: carro TP) → recalcula a comissão da ficha.
+    if (Array.isArray(body.promos)) {
+      const validas = new Set((await getPromocoes(tenantId)).promocoes.map((p) => p.id))
+      await saveMarcas(tenantId, dealId, body.promos.map(String).filter((id) => validas.has(id)))
+      await recalcularFichasUnidas(tenantId, user.id, { dealIds: [dealId] })
+      return NextResponse.json({ success: true })
     }
 
     // manual: só as chaves enviadas; null em retorno = "sem retorno"; "auto" = volta ao automático

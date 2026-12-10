@@ -18,6 +18,7 @@ interface Ficha {
   faturadaEm: string | null; nf: string | null
   auto: Itens; manual: (Partial<Itens> & { obs?: string | null; por?: string | null; em?: string | null }) | null; final: Itens
   linhas: Array<{ item: Item; rotulo: string; qtd: number; unitario: number; valor: number }>; total: number
+  marcadas?: string[]; promocoes?: Array<{ id: string; nome: string }>
 }
 interface Valores { retorno: number[]; spf: number; seguroAuto: number; doc: number; garantia: number; laudo: number; troca: number }
 interface Dados {
@@ -29,6 +30,7 @@ interface Dados {
   colaborador: { nome: string; temVendedor: boolean }
   config: { ativo: boolean; diaPagamento: number; valores: Valores }
   podeMarcar: boolean; podeConfigurar: boolean
+  promocoesMarcaveis?: Array<{ id: string; nome: string; ativo: boolean; inicio: string | null; fim: string | null }>
   vendedores?: Array<{ id: string; nome: string }>
 }
 
@@ -50,6 +52,7 @@ export default function TrimestralPage() {
   const [versao, setVersao] = useState(0)
   const [editando, setEditando] = useState<string | null>(null)
   const [form, setForm] = useState<Record<string, string>>({})
+  const [promos, setPromos] = useState<string[]>([])
   const [config, setConfig] = useState<Valores | null>(null)
   const [salvando, setSalvando] = useState(false)
 
@@ -78,7 +81,7 @@ export default function TrimestralPage() {
     const m = f.manual ?? {}
     const v: Record<string, string> = { obs: m.obs ?? '' }
     for (const c of COLS) v[c.k] = c.k in m ? (m[c.k] == null ? '0' : String(m[c.k])) : 'auto'
-    setForm(v); setEditando(f.dealId)
+    setForm(v); setPromos(f.marcadas ?? []); setEditando(f.dealId)
   }
 
   async function salvarFicha(dealId: string) {
@@ -92,6 +95,12 @@ export default function TrimestralPage() {
       const r = await fetch('/api/commissions/trimestral', { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ earner: alvo || undefined, dealId, manual }) })
       const j = await r.json()
       if (!j.success) { setErro(j.error ?? 'Não foi possível salvar.'); return }
+      const antes = dados?.fichas.find((x) => x.dealId === dealId)?.marcadas ?? []
+      if ([...antes].sort().join() !== [...promos].sort().join()) {
+        const rp = await fetch('/api/commissions/trimestral', { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ earner: alvo || undefined, dealId, promos }) })
+        const jp = await rp.json()
+        if (!jp.success) { setErro(jp.error ?? 'Não foi possível marcar a promoção.'); return }
+      }
       setEditando(null); recarregar()
     } finally { setSalvando(false) }
   }
@@ -239,6 +248,14 @@ export default function TrimestralPage() {
                     <td className="px-3 py-2.5">
                       <p className="font-medium text-gray-900">{f.codigo ?? f.dealNumber}</p>
                       <p className="max-w-[220px] truncate text-xs text-gray-500" title={`${f.cliente ?? ''} · ${f.veiculo ?? ''}`}>{f.cliente ?? '—'}{f.veiculo ? ` · ${f.veiculo}` : ''}</p>
+                      {(f.promocoes ?? []).map((p) => (
+                        <span key={p.id} className="mr-1 mt-1 inline-block rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">Promoção: {p.nome}</span>
+                      ))}
+                      {(f.marcadas ?? []).filter((id) => !(f.promocoes ?? []).some((p) => p.id === id)).map((id) => (
+                        <span key={id} className="mr-1 mt-1 inline-block rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-500" title="Marcada, mas a promoção está desligada ou fora do período">
+                          {dados.promocoesMarcaveis?.find((p) => p.id === id)?.nome ?? id} (sem efeito agora)
+                        </span>
+                      ))}
                       {f.manual?.obs && <p className="mt-0.5 max-w-[220px] truncate text-xs italic text-gray-400" title={f.manual.obs}>{f.manual.obs}</p>}
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-xs text-gray-600">{dia(f.faturadaEm)}<br /><span className="text-gray-400">NF {f.nf}</span></td>
@@ -269,6 +286,18 @@ export default function TrimestralPage() {
                               </select>
                             </label>
                           ))}
+                          {(dados.promocoesMarcaveis ?? []).length > 0 && (
+                            <div className="text-xs text-gray-600">Promoções
+                              <div className="mt-1 flex flex-wrap gap-2">
+                                {(dados.promocoesMarcaveis ?? []).map((p) => (
+                                  <label key={p.id} className="flex items-center gap-1 rounded border border-gray-200 bg-white px-2 py-1.5" title={p.ativo ? `Vale de ${dia(p.inicio)} a ${dia(p.fim)}` : 'Promoção desligada'}>
+                                    <input type="checkbox" checked={promos.includes(p.id)} onChange={(e) => setPromos(e.target.checked ? [...promos, p.id] : promos.filter((x) => x !== p.id))} />
+                                    {p.nome}{!p.ativo && <span className="text-gray-400"> (desligada)</span>}
+                                  </label>
+                                ))}
+                              </div>
+                            </div>
+                          )}
                           <label className="min-w-[200px] flex-1 text-xs text-gray-600">Observação
                             <input className="input mt-1" value={form.obs} onChange={(e) => setForm({ ...form, obs: e.target.value })} placeholder="ex.: seguro fechado com a corretora X" />
                           </label>

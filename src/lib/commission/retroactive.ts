@@ -98,6 +98,7 @@ export async function recalculateSellerMainForPeriod(opts: {
   const changes: RetroChange[] = []
   for (const r of main) {
     if (r.status !== 'PREVISTO') continue // PAGO/APROVADO/AJUSTADO preservados
+    if ((r.ruleDetails as { promocao?: unknown } | null)?.promocao) continue // valor de promoção (ex.: TP 1,6%) não é faixa
     const base = toNum(r.baseValue)
     const matched = await findCommissionRule({
       tenantId, ruleType: 'VENDA', commissionKind: 'REGULAR',

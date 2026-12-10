@@ -36,6 +36,8 @@ import {
 } from '@/lib/commission/status'
 import { getGoalPeriod } from '@/lib/goals/service'
 import { EXTERNAL_DEAL_SOURCES } from '@/lib/finance/external-deals'
+import { comissaoPromocional, promocoesQueValem, type Promocao } from '@/lib/commission/promocoes'
+import { contextoDaFicha, getMarcas, getPromocoes } from '@/lib/commission/promocoes-service'
 import { faturamentoDaFicha, type FichaVenda } from '@/lib/integrations/unidas-fichas-venda-core'
 import type { CommissionRule, CommissionRuleType, Prisma, UserRole } from '@prisma/client'
 
@@ -122,6 +124,7 @@ interface ResolvedGenerationItem {
     matchedBy:       string
     commissionValue: number
     rateApplied:     number | null
+    promocao?:       { id: string; nome: string; pct: number; pctNormal: number | null; valorNormal: number }
   } | null
 }
 
@@ -242,11 +245,17 @@ async function generateCommissionsForDealOnce(
   // Ficha da Unidas só comissiona FATURADA (NF do veículo autorizada), e a
   // comissão cai no mês do faturamento.
   let externalDate: Date | null = null
+  // Promoções (ex.: carro TP com 1,6%) que valem para esta ficha faturada.
+  let promocoesDaFicha: Promocao[] = []
   if (String(d.source ?? '').toUpperCase() === 'UNIDAS') {
     const ficha = ((d.sourceSectionHashes as { unidas?: { ficha?: FichaVenda } } | null)?.unidas?.ficha) ?? null
     const fat = faturamentoDaFicha(ficha)
     if (!fat.faturada) return { dealId: opts.dealId, created: 0, matched: 0, unmatched: 0, items: [] }
     externalDate = fat.em
+    if (d.tenantId) {
+      const [promos, marcas] = await Promise.all([getPromocoes(d.tenantId), getMarcas(d.tenantId)]).catch(() => [null, {}] as const)
+      promocoesDaFicha = promocoesQueValem(promos, contextoDaFicha(ficha, d.id, marcas ?? {}))
+    }
   }
 
   const date    = opts.date ?? externalDate ?? commissionReferenceDate(d)
@@ -748,6 +757,18 @@ async function generateCommissionsForDealOnce(
     }
   }))
 
+  // Promoção: % maior na comissão PRINCIPAL do vendedor (nunca reduz).
+  for (const r of resolved) {
+    if (!promocoesDaFicha.length || !r.matched || r.item.commissionScope !== 'SELLER_MAIN_COMMISSION') continue
+    if (r.matched.rule.commissionType !== 'PERCENTUAL') continue
+    const promo = comissaoPromocional(promocoesDaFicha, r.matched.rateApplied)
+    if (!promo) continue
+    r.matched.promocao = { id: promo.promo.id, nome: promo.promo.nome, pct: promo.pct, pctNormal: r.matched.rateApplied, valorNormal: r.matched.commissionValue }
+    r.matched.rateApplied = promo.pct
+    r.matched.commissionValue = Math.round(r.item.baseValue * promo.pct) / 100
+    r.item.description = `${r.item.description} — promoção ${promo.promo.nome} (${String(promo.pct).replace('.', ',')}%)`
+  }
+
   const bonusResolved = await resolveQuantityBonuses(items, tenantId, unitId, d.id, period, date)
   const decendResolved = await resolveDecendialBonuses(items, tenantId, unitId, d.id, date)
   const allResolved = [...resolved, ...bonusResolved, ...decendResolved]
@@ -894,6 +915,7 @@ async function generateCommissionsForDealOnce(
           percentage:    matched.rule.percentage != null ? toNum(matched.rule.percentage) : null,
           fixedValue:    matched.rule.fixedValue != null ? toNum(matched.rule.fixedValue) : null,
           periodQuantity: item.periodQuantity ?? null,
+          promocao:      matched.promocao ?? null,
           triggeredBy:   opts.triggeredBy,
         }
 
