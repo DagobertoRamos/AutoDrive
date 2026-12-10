@@ -41,7 +41,7 @@ const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', curren
 const mesTxt = (p: string) => { const [a, m] = p.split('-').map(Number); return `${MESES[m - 1]}/${a}` }
 const diaTxt = (iso: string) => iso.split('-').reverse().join('/')
 const diaCurto = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7)
-const ITEM_TXT: Record<string, string> = { retorno: 'Retorno', spf: 'SPF', seguroAuto: 'Seguro', doc: 'DOC', garantia: 'Garantia', laudo: 'Laudo', troca: 'Troca' }
+const ITEM_TXT: Record<string, string> = { retorno: 'Retorno', spf: 'SPF', seguroAuto: 'Seguro', doc: 'DOC', garantia: 'Garantia', laudo: 'Laudo', troca: 'Troca', starglass: 'Starglass' }
 
 export default function PreviaPagamentoCard({ period, earner }: { period?: string; earner?: string }) {
   const [mesEscolhido, setMesEscolhido] = useState('')

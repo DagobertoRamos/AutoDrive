@@ -47,7 +47,7 @@ describe('itens da ficha', () => {
     expect(nivelRetorno(null)).toBeNull()
   })
   it('automático: troca, SPF, DOC e garantia; seguro e laudo ficam manuais', () => {
-    expect(itensAutoDaFicha(ficha)).toEqual({ retorno: null, spf: 1, seguroAuto: 0, doc: 1, garantia: 1, laudo: 0, troca: 1 })
+    expect(itensAutoDaFicha(ficha)).toEqual({ retorno: null, spf: 1, seguroAuto: 0, doc: 1, garantia: 1, laudo: 0, troca: 1, starglass: 0 })
   })
   it('despachante e garantia GRÁTIS não contam', () => {
     const f = { ...ficha, produtos: ficha.produtos.map((p) => ({ ...p, gratuito: true })) }
@@ -57,15 +57,25 @@ describe('itens da ficha', () => {
   })
   it('manual vence o automático', () => {
     const final = aplicarManual(itensAutoDaFicha(ficha), { retorno: 3, seguroAuto: 1, laudo: 1, garantia: 0 })
-    expect(final).toEqual({ retorno: 3, spf: 1, seguroAuto: 1, doc: 1, garantia: 0, laudo: 1, troca: 1 })
+    expect(final).toEqual({ retorno: 3, spf: 1, seguroAuto: 1, doc: 1, garantia: 0, laudo: 1, troca: 1, starglass: 0 })
   })
   it('valor da ficha pela tabela', () => {
     const final = aplicarManual(itensAutoDaFicha(ficha), { retorno: 3, seguroAuto: 1, laudo: 1 })
-    // R3 300 + SPF 20 + seguro 40 + DOC 60 + garantia 40 + laudo 20 + troca 100
-    expect(valorDosItens(final, V).total).toBe(580)
+    // R3 300 + SPF 20 + seguro 40 + DOC 60 + garantia 60 + laudo 20 + troca 100
+    expect(valorDosItens(final, V).total).toBe(600)
   })
   it('tabela editada muda o valor', () => {
     const it = aplicarManual(itensAutoDaFicha(ficha), { retorno: 1 })
-    expect(valorDosItens(it, { ...V, retorno: [150, 200, 300, 400, 500], troca: 120 }).total).toBe(150 + 20 + 60 + 40 + 120)
+    expect(valorDosItens(it, { ...V, retorno: [150, 200, 300, 400, 500], troca: 120 }).total).toBe(150 + 20 + 60 + 60 + 120)
+  })
+})
+
+describe('tabela confirmada (dez/2026)', () => {
+  it('garantia 60 e Starglass 10, Starglass automático se vier na ficha', async () => {
+    const { DEFAULT_TRIMESTRAL_VALORES, itensAutoDaFicha, valorDosItens } = await import('./trimestral')
+    expect(DEFAULT_TRIMESTRAL_VALORES).toMatchObject({ spf: 20, seguroAuto: 40, doc: 60, garantia: 60, laudo: 20, troca: 100, starglass: 10 })
+    const it = itensAutoDaFicha({ produtos: [{ nome: 'StarGlass', incluso: true, gratuito: false }, { nome: 'Garantia Estendida', incluso: true, gratuito: false }], parcelas: [] })
+    expect(it.starglass).toBe(1)
+    expect(valorDosItens(it, DEFAULT_TRIMESTRAL_VALORES).total).toBe(70)
   })
 })

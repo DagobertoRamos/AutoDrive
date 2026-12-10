@@ -14,8 +14,8 @@ import { BadgePercent, CalendarRange, Plus, Receipt, Settings2, Trash2, Wallet }
 import { cn } from '@/lib/utils'
 
 type Alcance = 'TODAS' | 'MARCADAS' | 'PLACAS'
-type ItemK = 'spf' | 'seguroAuto' | 'doc' | 'garantia' | 'laudo' | 'troca'
-interface Valores { retorno: number[]; spf: number; seguroAuto: number; doc: number; garantia: number; laudo: number; troca: number }
+type ItemK = 'spf' | 'seguroAuto' | 'doc' | 'garantia' | 'laudo' | 'troca' | 'starglass'
+interface Valores { retorno: number[]; spf: number; seguroAuto: number; doc: number; garantia: number; laudo: number; troca: number; starglass: number }
 interface Promo {
   id: string; nome: string; ativo: boolean; inicio: string | null; fim: string | null; alcance: Alcance; placas: string[]
   comissaoPct: number | null; itens: { retorno: Array<number | null> } & Record<ItemK, number | null>; obs: string | null
@@ -30,7 +30,7 @@ interface Dados {
 
 const ITENS: Array<{ k: ItemK; rotulo: string }> = [
   { k: 'spf', rotulo: 'SPF (prestamista)' }, { k: 'seguroAuto', rotulo: 'Seguro do carro' }, { k: 'doc', rotulo: 'DOC (despachante)' },
-  { k: 'garantia', rotulo: 'Garantia estendida' }, { k: 'laudo', rotulo: 'Laudo cautelar' }, { k: 'troca', rotulo: 'Carro na troca' },
+  { k: 'garantia', rotulo: 'Garantia estendida' }, { k: 'laudo', rotulo: 'Laudo de entrada' }, { k: 'troca', rotulo: 'Trade-in (troca)' }, { k: 'starglass', rotulo: 'Starglass' },
 ]
 const ALCANCE_TXT: Record<Alcance, string> = { TODAS: 'Todas as fichas faturadas', MARCADAS: 'Só fichas marcadas (ex.: carro TP)', PLACAS: 'Só as placas da lista' }
 
@@ -94,7 +94,7 @@ export default function ConfiguracaoComissoesPage() {
     setDados(d)
     setPcts(Object.fromEntries(d.regras.map((r) => [r.id, txt(r.percentual)])))
     const v = d.trimestral.valores
-    setTri({ ativo: d.trimestral.ativo, dia: String(d.trimestral.diaPagamento), retorno: v.retorno.map((x) => txt(x)), spf: txt(v.spf), seguroAuto: txt(v.seguroAuto), doc: txt(v.doc), garantia: txt(v.garantia), laudo: txt(v.laudo), troca: txt(v.troca) })
+    setTri({ ativo: d.trimestral.ativo, dia: String(d.trimestral.diaPagamento), retorno: v.retorno.map((x) => txt(x)), spf: txt(v.spf), seguroAuto: txt(v.seguroAuto), doc: txt(v.doc), garantia: txt(v.garantia), laudo: txt(v.laudo), troca: txt(v.troca), starglass: txt(v.starglass) })
     setFolha({ dsrAtivo: d.folha.dsrAtivo, dia: String(d.folha.diaPagamento), feriados: d.folha.feriadosExtras.join(', ') })
     setColabs(Object.fromEntries(d.colaboradores.map((c) => [c.userId, { salario: txt(c.salarioFixo || null), dep: String(c.dependentes), vaVr: txt(c.vaVrDia || null) }])))
     setPromos(d.promocoes)
@@ -126,10 +126,10 @@ export default function ConfiguracaoComissoesPage() {
   function dobrarItens(i: number) {
     if (!dados) return
     const v = dados.trimestral.valores
-    setPromo(i, { itens: { retorno: v.retorno.map((x) => x * 2), spf: v.spf * 2, seguroAuto: v.seguroAuto * 2, doc: v.doc * 2, garantia: v.garantia * 2, laudo: v.laudo * 2, troca: v.troca * 2 } })
+    setPromo(i, { itens: { retorno: v.retorno.map((x) => x * 2), spf: v.spf * 2, seguroAuto: v.seguroAuto * 2, doc: v.doc * 2, garantia: v.garantia * 2, laudo: v.laudo * 2, troca: v.troca * 2, starglass: v.starglass * 2 } })
   }
   function novaPromo() {
-    setPromos([...promos, { id: `p${Date.now().toString(36)}`, nome: 'Nova promoção', ativo: false, inicio: null, fim: null, alcance: 'TODAS', placas: [], comissaoPct: null, itens: { retorno: [null, null, null, null, null], spf: null, seguroAuto: null, doc: null, garantia: null, laudo: null, troca: null }, obs: null }])
+    setPromos([...promos, { id: `p${Date.now().toString(36)}`, nome: 'Nova promoção', ativo: false, inicio: null, fim: null, alcance: 'TODAS', placas: [], comissaoPct: null, itens: { retorno: [null, null, null, null, null], spf: null, seguroAuto: null, doc: null, garantia: null, laudo: null, troca: null, starglass: null }, obs: null }])
   }
 
   if (erro && !dados) return <div className="p-6 text-sm text-red-600">{erro}</div>

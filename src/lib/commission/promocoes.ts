@@ -26,6 +26,7 @@ export interface ItensPromocao {
   garantia: number | null
   laudo: number | null
   troca: number | null
+  starglass: number | null
 }
 
 export interface Promocao {
@@ -44,7 +45,7 @@ export interface Promocao {
 export interface PromocoesConfig { promocoes: Promocao[] }
 
 export const ITENS_PROMO_VAZIOS: ItensPromocao = {
-  retorno: [null, null, null, null, null], spf: null, seguroAuto: null, doc: null, garantia: null, laudo: null, troca: null,
+  retorno: [null, null, null, null, null], spf: null, seguroAuto: null, doc: null, garantia: null, laudo: null, troca: null, starglass: null,
 }
 
 /** Promoção TP já cadastrada, DESLIGADA (aguardando confirmação). */
@@ -86,7 +87,7 @@ export function normalizePromocao(raw: unknown, i = 0): Promocao {
     itens: {
       retorno: [0, 1, 2, 3, 4].map((k) => num(ret[k], 1e5)) as ItensPromocao['retorno'],
       spf: num(it.spf, 1e5), seguroAuto: num(it.seguroAuto, 1e5), doc: num(it.doc, 1e5),
-      garantia: num(it.garantia, 1e5), laudo: num(it.laudo, 1e5), troca: num(it.troca, 1e5),
+      garantia: num(it.garantia, 1e5), laudo: num(it.laudo, 1e5), troca: num(it.troca, 1e5), starglass: num(it.starglass, 1e5),
     },
     obs: o.obs ? String(o.obs).trim().slice(0, 500) || null : null,
   }
@@ -113,7 +114,7 @@ export function errosDaPromocao(p: Promocao): string[] {
   if (p.ativo && (!p.inicio || !p.fim)) e.push(`"${p.nome}": informe início e término para ligar.`)
   if (p.inicio && p.fim && p.fim < p.inicio) e.push(`"${p.nome}": o término é antes do início.`)
   if (p.ativo && p.alcance === 'PLACAS' && p.placas.length === 0) e.push(`"${p.nome}": cole as placas da promoção.`)
-  const temItem = p.itens.retorno.some((v) => v != null) || (['spf', 'seguroAuto', 'doc', 'garantia', 'laudo', 'troca'] as const).some((k) => p.itens[k] != null)
+  const temItem = p.itens.retorno.some((v) => v != null) || (['spf', 'seguroAuto', 'doc', 'garantia', 'laudo', 'troca', 'starglass'] as const).some((k) => p.itens[k] != null)
   if (p.ativo && p.comissaoPct == null && !temItem) e.push(`"${p.nome}": defina a % da comissão ou o valor de algum item.`)
   return e
 }
@@ -155,7 +156,7 @@ export function valoresComPromocao(base: TrimestralValores, promos: Promocao[]):
   const aplicadas = new Set<string>()
   for (const p of promos) {
     p.itens.retorno.forEach((x, i) => { if (x != null && x > v.retorno[i]) { v.retorno[i] = x; aplicadas.add(p.nome) } })
-    for (const k of ['spf', 'seguroAuto', 'doc', 'garantia', 'laudo', 'troca'] as const) {
+    for (const k of ['spf', 'seguroAuto', 'doc', 'garantia', 'laudo', 'troca', 'starglass'] as const) {
       const x = p.itens[k]
       if (x != null && x > v[k]) { v[k] = x; aplicadas.add(p.nome) }
     }

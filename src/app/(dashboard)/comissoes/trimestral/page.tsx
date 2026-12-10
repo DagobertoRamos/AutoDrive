@@ -11,8 +11,8 @@ import { Fragment, useEffect, useState } from 'react'
 import { CalendarRange, Pencil, Settings2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-type Item = 'retorno' | 'spf' | 'seguroAuto' | 'doc' | 'garantia' | 'laudo' | 'troca'
-type Itens = { retorno: number | null; spf: number; seguroAuto: number; doc: number; garantia: number; laudo: number; troca: number }
+type Item = 'retorno' | 'spf' | 'seguroAuto' | 'doc' | 'garantia' | 'laudo' | 'troca' | 'starglass'
+type Itens = { retorno: number | null; spf: number; seguroAuto: number; doc: number; garantia: number; laudo: number; troca: number; starglass: number }
 interface Ficha {
   dealId: string; dealNumber: string | null; codigo: string | null; cliente: string | null; veiculo: string | null
   faturadaEm: string | null; nf: string | null
@@ -20,7 +20,7 @@ interface Ficha {
   linhas: Array<{ item: Item; rotulo: string; qtd: number; unitario: number; valor: number }>; total: number
   marcadas?: string[]; promocoes?: Array<{ id: string; nome: string }>
 }
-interface Valores { retorno: number[]; spf: number; seguroAuto: number; doc: number; garantia: number; laudo: number; troca: number }
+interface Valores { retorno: number[]; spf: number; seguroAuto: number; doc: number; garantia: number; laudo: number; troca: number; starglass: number }
 interface Dados {
   trimestre: { key: string; label: string; pagamentoEm: string; meses: string[] }
   fichas: Ficha[]; total: number; porItem: Record<string, { qtd: number; valor: number }>
@@ -39,9 +39,9 @@ const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julh
 const dia = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : '—')
 const COLS: Array<{ k: Item; rotulo: string; manual?: boolean }> = [
   { k: 'retorno', rotulo: 'Retorno' }, { k: 'spf', rotulo: 'SPF' }, { k: 'seguroAuto', rotulo: 'Seguro', manual: true },
-  { k: 'doc', rotulo: 'DOC' }, { k: 'garantia', rotulo: 'Garantia' }, { k: 'laudo', rotulo: 'Laudo', manual: true }, { k: 'troca', rotulo: 'Troca' },
+  { k: 'doc', rotulo: 'DOC' }, { k: 'garantia', rotulo: 'Garantia' }, { k: 'laudo', rotulo: 'Laudo', manual: true }, { k: 'troca', rotulo: 'Troca' }, { k: 'starglass', rotulo: 'Starglass', manual: true },
 ]
-const ROTULO_VALOR: Record<Exclude<Item, 'retorno'>, string> = { spf: 'SPF (prestamista)', seguroAuto: 'Seguro do carro', doc: 'DOC (despachante)', garantia: 'Garantia estendida', laudo: 'Laudo cautelar', troca: 'Carro na troca' }
+const ROTULO_VALOR: Record<Exclude<Item, 'retorno'>, string> = { spf: 'SPF (prestamista)', seguroAuto: 'Seguro do carro', doc: 'DOC (despachante)', garantia: 'Garantia estendida', laudo: 'Laudo de entrada', troca: 'Carro na troca (trade-in)', starglass: 'Starglass' }
 
 export default function TrimestralPage() {
   const [tri, setTri] = useState('')
@@ -315,7 +315,7 @@ export default function TrimestralPage() {
           </table>
         </div>
         <p className="border-t px-4 py-2 text-xs text-gray-400">
-          Automático da Ficha Única: troca, DOC, garantia, SPF e retorno (quando a ficha traz a taxa). Seguro do carro e laudo cautelar: marque no lápis. <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> = marcado à mão.</span>
+          Automático da Ficha Única: troca, DOC, garantia, SPF e retorno (quando a ficha traz a taxa). Seguro do carro, laudo de entrada e Starglass: marque no lápis. <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> = marcado à mão.</span>
         </p>
       </div>
     </div>

@@ -31,7 +31,7 @@ export function normalizeTrimestralConfig(raw: unknown): TrimestralConfig {
     valores: {
       retorno: [0, 1, 2, 3, 4].map((i) => n(ret[i], d.retorno[i])) as TrimestralValores['retorno'],
       spf: n(v.spf, d.spf), seguroAuto: n(v.seguroAuto, d.seguroAuto), doc: n(v.doc, d.doc),
-      garantia: n(v.garantia, d.garantia), laudo: n(v.laudo, d.laudo), troca: n(v.troca, d.troca),
+      garantia: n(v.garantia, d.garantia), laudo: n(v.laudo, d.laudo), troca: n(v.troca, d.troca), starglass: n(v.starglass, d.starglass),
     },
   }
 }

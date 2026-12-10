@@ -5,7 +5,8 @@
 // out–dez) e paga no dia 30 do mês seguinte ao fechamento (abr, jul, out, jan).
 // Itens por ficha (valores editáveis na tabela da loja):
 //   Retorno R1..R5 · SPF (seguro prestamista) · Seguro do carro · DOC
-//   (despachante) · Garantia estendida · Laudo cautelar · Carro na troca.
+//   (despachante) · Garantia estendida · Laudo de entrada · Carro na troca
+//   (trade-in) · Starglass.
 // O que a Ficha Única mostra vem sozinho (troca, DOC, garantia, SPF e o retorno
 // quando a ficha traz "Taxa de Retorno"); o resto é marcado à mão. A marcação
 // manual sempre vence a automática.
@@ -26,6 +27,7 @@ export interface TrimestralValores {
   garantia: number
   laudo: number
   troca: number
+  starglass: number
 }
 
 export const DEFAULT_TRIMESTRAL_VALORES: TrimestralValores = {
@@ -33,9 +35,10 @@ export const DEFAULT_TRIMESTRAL_VALORES: TrimestralValores = {
   spf: 20,
   seguroAuto: 40,
   doc: 60,
-  garantia: 40,
+  garantia: 60,
   laudo: 20,
   troca: 100,
+  starglass: 10,
 }
 
 // ── Itens de uma ficha ───────────────────────────────────────────────────────
@@ -48,10 +51,11 @@ export interface ItensTrimestral {
   garantia: number       // 0/1: garantia estendida vendida
   laudo: number          // laudos cautelares (carro da troca)
   troca: number          // carros na troca
+  starglass: number      // Starglass vendido
 }
 export type ManualTrimestral = Partial<ItensTrimestral>
 
-export const ITENS_VAZIOS: ItensTrimestral = { retorno: null, spf: 0, seguroAuto: 0, doc: 0, garantia: 0, laudo: 0, troca: 0 }
+export const ITENS_VAZIOS: ItensTrimestral = { retorno: null, spf: 0, seguroAuto: 0, doc: 0, garantia: 0, laudo: 0, troca: 0, starglass: 0 }
 
 /** "R3", "r 3", "Retorno 3" → 3. */
 export function nivelRetorno(txt: string | null | undefined): number | null {
@@ -65,6 +69,7 @@ export function itensAutoDaFicha(f: Pick<FichaVenda, 'produtos' | 'parcelas'> | 
   const produto = (re: RegExp) => (f.produtos ?? []).find((p) => re.test(fold(p.nome)) && p.incluso)
   const doc = produto(/despachante/)
   const gar = produto(/garantia/)
+  const star = produto(/star\s*glass/)
   const fins = (f.parcelas ?? []).filter((p) => p.tipo === 'FINANCIAMENTO' && (p.valor ?? 0) > 0)
   const niveis = fins.map((p) => nivelRetorno(p.taxaRetorno)).filter((n): n is number => n != null)
   return {
@@ -75,6 +80,7 @@ export function itensAutoDaFicha(f: Pick<FichaVenda, 'produtos' | 'parcelas'> | 
     garantia: gar && !gar.gratuito ? 1 : 0,
     laudo: 0,
     troca: (f.parcelas ?? []).filter((p) => p.tipo === 'TROCA').length,
+    starglass: star && !star.gratuito ? 1 : 0,
   }
 }
 
@@ -94,7 +100,7 @@ export interface LinhaTrimestral { item: keyof ItensTrimestral; rotulo: string; 
 
 export const ROTULOS: Record<keyof ItensTrimestral, string> = {
   retorno: 'Retorno', spf: 'SPF (prestamista)', seguroAuto: 'Seguro do carro', doc: 'DOC (despachante)',
-  garantia: 'Garantia estendida', laudo: 'Laudo cautelar', troca: 'Carro na troca',
+  garantia: 'Garantia estendida', laudo: 'Laudo de entrada', troca: 'Carro na troca (trade-in)', starglass: 'Starglass',
 }
 
 export function valorDosItens(it: ItensTrimestral, v: TrimestralValores): { linhas: LinhaTrimestral[]; total: number } {
@@ -103,7 +109,7 @@ export function valorDosItens(it: ItensTrimestral, v: TrimestralValores): { linh
     const unit = v.retorno[it.retorno - 1] ?? 0
     linhas.push({ item: 'retorno', rotulo: `Retorno R${it.retorno}`, qtd: 1, unitario: unit, valor: unit })
   }
-  for (const k of ['spf', 'seguroAuto', 'doc', 'garantia', 'laudo', 'troca'] as const) {
+  for (const k of ['spf', 'seguroAuto', 'doc', 'garantia', 'laudo', 'troca', 'starglass'] as const) {
     if (it[k] > 0) linhas.push({ item: k, rotulo: ROTULOS[k], qtd: it[k], unitario: v[k], valor: r2(it[k] * v[k]) })
   }
   return { linhas, total: r2(linhas.reduce((s, l) => s + l.valor, 0)) }
