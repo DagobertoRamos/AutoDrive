@@ -7,7 +7,7 @@ import { prisma } from '@/lib/prisma'
 import { customerMessage, readResult } from './site-auto-core'
 import { formalizationLinkOf } from './bank-actions'
 import { trackerViewOf } from './tracker'
-import { progressOf, TRACKER_CUSTOMER_TEXT } from './tracker-core'
+import { progressOf, TRACKER_CUSTOMER_TEXT, TRACKER_REFUSED_TEXT } from './tracker-core'
 import { customerSignUrl, readSignatureState } from './signature/state-core'
 
 export interface PortalView {
@@ -21,7 +21,9 @@ export interface PortalView {
   signUrl: string | null
   step: 'PREPARANDO' | 'ANALISE' | 'DOCUMENTOS' | 'PRE_APROVADO' | 'APROVADO' | 'ASSINATURA' | 'CONTRATO_ASSINADO' | 'CONCLUIDO' | 'ENCERRADO'
   /** Linha do tempo do cliente: 0 Análise · 1 Pré-aprovado · 2 Aprovação · 3 Contrato · 4 Finalizado. `reached` = última etapa concluída (-1 nenhuma); `current` = etapa em andamento (null = nada em andamento). */
-  progress: { reached: number; current: number | null }
+  progress: { reached: number; current: number | null; /** Ficha recusada: etapa em que parou (X vermelho). */ refused?: number | null }
+  /** Recusada pelos bancos: o cliente pode indicar outra pessoa para financiar. */
+  refused: boolean
   documents: { id: string; type: string; status: string; label: string; canUpload: boolean }[]
   offer: null | { bank: string; amount: number | null; downPayment: number | null; installments: number | null; installmentValue: number | null; rateMonthly: number | null; cetMonthly: number | null; cetYearly: number | null; total: number | null }
   expiresAt: string | null
@@ -63,13 +65,14 @@ export async function buildPortalView(proposalId: string): Promise<PortalView> {
   let headline = 'Estamos preparando a sua ficha de financiamento.'
   let detail: string | null = null
   if (p.status === 'CANCELADA' || p.status === 'EXPIRADA') { step = 'ENCERRADO'; headline = 'Esta ficha foi encerrada.'; detail = 'Fale com a loja para continuar.' }
+  // Recusada: não pede documento nem assinatura; pergunta por outra pessoa para financiar.
+  else if (p.status === 'RECUSADA') { step = 'ENCERRADO'; headline = `${TRACKER_REFUSED_TEXT.headline}.`; detail = 'Você tem outra pessoa que possa financiar para você — cônjuge, pai, mãe, irmão(ã) ou amigo(a)? Indique abaixo que a loja refaz a ficha no nome dela.' }
   else if (p.fundingStatus === 'PAGO') { step = 'CONCLUIDO'; headline = 'Financiamento concluído.'; detail = 'O banco já realizou o pagamento.' }
   else if (p.formalizationStatus === 'ASSINADA' || p.formalizationStatus === 'CONCLUIDA') { step = 'CONTRATO_ASSINADO'; headline = 'Contrato assinado.'; detail = 'Agora é com o banco: avisamos quando o pagamento for concluído.' }
   else if (p.formalizationStatus === 'AGUARDANDO_ASSINATURA') { step = 'ASSINATURA'; headline = 'Falta a sua assinatura no contrato.'; detail = storeSignUrl ? 'Assine pelo botão abaixo, no ambiente seguro de assinatura eletrônica.' : signLink ? 'Assine pelo botão abaixo, no ambiente seguro do banco.' : 'A loja vai orientar como assinar.' }
   else if (pendingDocs.length) { step = 'DOCUMENTOS'; headline = pendingDocs.length === 1 ? 'Precisamos de 1 documento.' : `Precisamos de ${pendingDocs.length} documentos.`; detail = 'Envie por aqui mesmo, com foto ou PDF.' }
   else if (p.status === 'APROVADA') { step = 'APROVADO'; headline = 'Crédito aprovado!'; detail = 'A loja vai seguir com o contrato.' }
   else if (p.status === 'PRE_APROVADA') { step = 'PRE_APROVADO'; headline = 'Crédito pré-aprovado!'; detail = 'O banco está concluindo a aprovação. Avisamos assim que sair.' }
-  else if (p.status === 'RECUSADA') { step = 'ENCERRADO'; headline = 'Não foi possível aprovar agora.'; detail = 'A loja vai entrar em contato com outras opções.' }
   else if (active.length) { step = 'ANALISE'; headline = 'Sua ficha está em análise.'; detail = 'Avisamos assim que houver resposta.' }
   else { const sim = readResult(p.simulationResult); if (sim) { const m = customerMessage(sim); headline = m.headline; detail = m.detail } }
 
@@ -77,7 +80,7 @@ export async function buildPortalView(proposalId: string): Promise<PortalView> {
   const analysing = active.length > 0 || ['ENVIADA', 'EM_ANALISE', 'PRE_APROVADA', 'APROVADA'].includes(p.status) || p.fundingStatus === 'PAGO' || p.formalizationStatus === 'ASSINADA' || p.formalizationStatus === 'CONCLUIDA'
   // Etapa ajustada pela equipe na ficha (arrastando) manda; senão vale a situação real (mesma regra).
   const tracker = trackerViewOf(p)
-  const progress = progressOf(tracker.stage, analysing || tracker.manual, step === 'ENCERRADO')
+  const progress = { ...progressOf(tracker.stage, analysing || tracker.manual, step === 'ENCERRADO'), refused: tracker.refusedIndex }
   if (tracker.manual && !tracker.closed && step !== 'DOCUMENTOS' && step !== 'ASSINATURA' && step !== 'ENCERRADO') {
     headline = TRACKER_CUSTOMER_TEXT[tracker.stage].headline.replace(/([^.!?])$/, '$1.')
     detail = TRACKER_CUSTOMER_TEXT[tracker.stage].detail
@@ -86,7 +89,7 @@ export async function buildPortalView(proposalId: string): Promise<PortalView> {
   const bank = selected?.bankId ? await prisma.financeBank.findUnique({ where: { id: selected.bankId }, select: { name: true } }) : null
   return {
     store: tenant?.name ?? 'Loja', code: p.code, customerFirstName: name.split(' ')[0] ?? '', vehicle: p.vehicle,
-    headline, detail, step, progress, signUrl: step === 'ASSINATURA' ? storeSignUrl ?? signLink?.url ?? null : null,
+    headline, detail, step, progress, refused: tracker.refused, signUrl: step === 'ASSINATURA' ? storeSignUrl ?? signLink?.url ?? null : null,
     documents: docs.map((d) => ({ id: d.id, type: d.type, status: d.status, label: CUSTOMER_DOC_LABEL[d.status] ?? d.status, canUpload: step !== 'ENCERRADO' && step !== 'CONCLUIDO' && (d.status === 'PENDENTE' || d.status === 'REPROVADO') })),
     offer: selected ? {
       bank: bank?.name ?? 'Banco', amount: num(selected.approvedAmount ?? p.approvedValue), downPayment: num(selected.offerDownPayment ?? p.downPayment),

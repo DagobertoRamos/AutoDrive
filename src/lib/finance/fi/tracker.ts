@@ -15,8 +15,8 @@ import { whatsappLink } from '@/lib/site/config-core'
 import { addTimeline } from './events'
 import { FiError, hashPortalToken, type Actor } from './orchestrator'
 import {
-  autoStage, buildTrackerEmail, effectiveStage, EMAIL_RE, isClosed, readTracker, stageIndex,
-  TRACKER_LABEL, TRACKER_STAGES, type TrackerHistoryItem, type TrackerStage, type TrackerState,
+  autoStage, buildTrackerEmail, effectiveStage, EMAIL_RE, isClosed, readTracker, refusedIndex, stageIndex,
+  TRACKER_LABEL, TRACKER_REFUSED_TEXT, TRACKER_STAGES, type TrackerHistoryItem, type TrackerStage, type TrackerState,
 } from './tracker-core'
 
 type ProposalRow = {
@@ -42,6 +42,11 @@ export interface TrackerView {
   closed: boolean
   customerEmail: string | null
   notified: TrackerStage | null
+  /** Ficha recusada: a linha mostra "Recusada" em `refusedIndex`. */
+  refused: boolean
+  refusedIndex: number | null
+  /** Quando o cliente foi perguntado por outra pessoa para financiar (null = ainda não). */
+  refusedNotifiedAt: string | null
   history: TrackerHistoryItem[]
 }
 
@@ -53,7 +58,11 @@ export function trackerViewOf(p: Pick<ProposalRow, 'status' | 'formalizationStat
   // uma etapa marcada à mão antes não pode dizer "aprovado" numa ficha recusada.
   const stage = closed ? auto : effectiveStage(auto, t)
   const email = p.proponent.email?.trim() ?? ''
-  return { stage, auto, manual: stage !== auto, closed, customerEmail: EMAIL_RE.test(email) ? email : null, notified: t.notified, history: t.history.slice(-15).reverse() }
+  const refused = p.status === 'RECUSADA'
+  return {
+    stage, auto, manual: stage !== auto, closed, customerEmail: EMAIL_RE.test(email) ? email : null, notified: t.notified,
+    refused, refusedIndex: refused ? refusedIndex(stage) : null, refusedNotifiedAt: t.refusedAt, history: t.history.slice(-15).reverse(),
+  }
 }
 
 /** Novo link seguro do portal para o e-mail, mantendo o link que o cliente já tem. */
@@ -71,14 +80,14 @@ function appOrigin(): string {
   return (process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://www.appautodrive.com.br').replace(/\/+$/, '')
 }
 
-async function storeBranding(tenantId: string) {
+async function storeBranding(tenantId: string, whatsappText?: string) {
   const [tenant, site] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } }),
     loadSiteConfig(tenantId).catch(() => null),
   ])
   return {
     storeName: site?.identity.name || tenant?.name || 'Loja', brandColor: site?.identity.primaryColor || '#0f766e',
-    whatsappUrl: site ? whatsappLink(site) || null : null,
+    whatsappUrl: site ? whatsappLink(site, whatsappText) || null : null,
   }
 }
 
@@ -87,15 +96,15 @@ async function deliver(tenantId: string, to: string, mail: { subject: string; ht
   return r.success ? { ok: true } : { ok: false, error: r.errorMessage ?? 'Falha no envio.' }
 }
 
-async function sendStageEmail(p: ProposalRow, stage: TrackerStage, portalToken: string | null): Promise<{ ok: boolean; error?: string }> {
+async function sendStageEmail(p: ProposalRow, stage: TrackerStage, portalToken: string | null, refused = false): Promise<{ ok: boolean; error?: string }> {
   const to = p.proponent.email?.trim() ?? ''
   if (!EMAIL_RE.test(to)) return { ok: false, error: 'O cliente não tem e-mail válido na ficha.' }
   if (!p.tenantId) return { ok: false, error: 'Ficha sem loja.' }
   try {
     const name = (p.proponent.personType === 'PJ' ? p.proponent.razaoSocial : p.proponent.nomeCompleto) ?? ''
     const mail = buildTrackerEmail({
-      ...(await storeBranding(p.tenantId)),
-      firstName: name.trim().split(/\s+/)[0] ?? '', code: p.code, vehicle: p.vehicle, stage,
+      ...(await storeBranding(p.tenantId, refused ? `${TRACKER_REFUSED_TEXT.whatsapp}${p.code ? ` (ficha ${p.code})` : ''}` : undefined)),
+      firstName: name.trim().split(/\s+/)[0] ?? '', code: p.code, vehicle: p.vehicle, stage, refused,
       portalUrl: portalToken ? `${appOrigin()}/minha-ficha/${portalToken}` : null,
     })
     return await deliver(p.tenantId, to, mail)
@@ -138,6 +147,7 @@ export async function moveTrackerStage(proposalId: string, stage: TrackerStage, 
     manual: stage === auto ? null : stage, autoAt: stage === auto ? null : auto,
     // A equipe decidiu avisar ou não nesta etapa: o automático não reenvia por ela.
     notified: stage,
+    refusedAt: t.refusedAt,
     history: [...t.history, item].slice(-30),
   }
   meta.acompanhamento = next
@@ -174,7 +184,19 @@ export async function notifyTrackerIfAdvanced(
   prev?: { status?: string; formalizationStatus?: string; fundingStatus?: string } | null,
 ): Promise<'SENT' | 'BASELINE' | 'NONE' | 'FAILED'> {
   const p = await prisma.financeProposal.findUnique({ where: { id: proposalId }, select: SELECT }) as ProposalRow | null
-  if (!p || isClosed(p.status)) return 'NONE'
+  if (!p) return 'NONE'
+  // Acabou de ser RECUSADA (todos os bancos recusaram): pergunta ao cliente se
+  // tem outra pessoa para financiar. Só na mudança real (prev), nunca em massa.
+  if (p.status === 'RECUSADA') {
+    if (!prev?.status || prev.status === 'RECUSADA') return 'NONE'
+    const t = readTracker(p.originMeta)
+    if (t.refusedAt && Date.now() - Date.parse(t.refusedAt) < 86_400_000) return 'NONE'
+    if (!(await autoEmailEnabled(p.tenantId))) return 'NONE'
+    if (!EMAIL_RE.test(p.proponent.email?.trim() ?? '')) return 'NONE'
+    const r = await sendRefusedEmail(p, null)
+    return r.ok ? 'SENT' : r.skipped ? 'NONE' : 'FAILED'
+  }
+  if (isClosed(p.status)) return 'NONE'
   const read = readTracker(p.originMeta)
   const stage = effectiveStage(autoStage(p), read)
   const meta = metaOf(p.originMeta)
@@ -210,6 +232,46 @@ export async function notifyTrackerIfAdvanced(
     message: r.ok ? `Cliente avisado por e-mail: ${TRACKER_LABEL[stage]}.` : `Aviso por e-mail (${TRACKER_LABEL[stage]}) não enviado: ${r.error ?? 'erro'}.`,
   }).catch(() => {})
   return r.ok ? 'SENT' : 'FAILED'
+}
+
+/**
+ * E-mail de ficha recusada: linha com "Recusada" e a pergunta se o cliente tem
+ * outra pessoa para financiar (link do portal abre o formulário de indicação).
+ * Marca antes de enviar: duas leituras simultâneas não mandam dois e-mails.
+ */
+async function sendRefusedEmail(p: ProposalRow, actor: Actor | null): Promise<{ ok: boolean; error?: string; skipped?: boolean }> {
+  const meta = metaOf(p.originMeta)
+  const t = readTracker(p.originMeta)
+  const at = new Date().toISOString()
+  const claimed = await prisma.financeProposal.updateMany({
+    where: { id: p.id, updatedAt: p.updatedAt },
+    data: { originMeta: json({ ...meta, acompanhamento: { ...t, refusedAt: at } }) },
+  })
+  if (!claimed.count) return { ok: false, skipped: true, error: 'A ficha acabou de mudar. Tente de novo.' }
+  const stage = autoStage(p)
+  const portal = newPortalLink(p, meta)
+  const r = await sendStageEmail(p, stage, portal.token, true)
+  const item: TrackerHistoryItem = { stage, at, by: actor?.name ?? null, manual: !!actor, emailed: r.ok, refused: true, ...(r.error ? { emailError: r.error.slice(0, 160) } : {}) }
+  // Se o e-mail não saiu, a marca volta: a equipe pode mandar de novo pela ficha.
+  meta.acompanhamento = { ...t, refusedAt: r.ok ? at : t.refusedAt, history: [...t.history, item].slice(-30) }
+  await prisma.financeProposal.update({ where: { id: p.id }, data: { originMeta: json(meta), ...(r.ok ? portal.data : {}) } }).catch(() => {})
+  await addTimeline(prisma, {
+    tenantId: p.tenantId, proposalId: p.id, type: 'NOTE', source: actor ? 'MANUAL' : 'SISTEMA', actorId: actor?.id ?? null,
+    message: r.ok
+      ? 'Ficha recusada: cliente avisado por e-mail e perguntado se tem outra pessoa que possa financiar.'
+      : `Aviso de ficha recusada por e-mail não enviado: ${r.error ?? 'erro'}.`,
+  }).catch(() => {})
+  return r
+}
+
+/** Equipe pede pela ficha: manda (de novo) ao cliente o aviso de recusa com a pergunta por outra pessoa. */
+export async function sendRefusedNotice(proposalId: string, actor: Actor): Promise<TrackerView & { email: { sent: boolean; error?: string } }> {
+  const p = await prisma.financeProposal.findUniqueOrThrow({ where: { id: proposalId }, select: SELECT }) as ProposalRow
+  if (p.status !== 'RECUSADA') throw new FiError('Só dá para mandar este aviso com a ficha recusada.', 409)
+  if (!EMAIL_RE.test(p.proponent.email?.trim() ?? '')) throw new FiError('O cliente não tem e-mail na ficha — cadastre na aba Cadastro.', 422)
+  const r = await sendRefusedEmail(p, actor)
+  const fresh = await prisma.financeProposal.findUniqueOrThrow({ where: { id: proposalId }, select: SELECT }) as ProposalRow
+  return { ...trackerViewOf(fresh), email: { sent: r.ok, ...(r.error ? { error: r.error } : {}) } }
 }
 
 // Liga/desliga do aviso automático por loja (padrão: ligado) — Configurações › F&I › Avisos ao cliente.

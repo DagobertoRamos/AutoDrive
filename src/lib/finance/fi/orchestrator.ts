@@ -444,7 +444,7 @@ export async function applyDecision(submissionId: string, decision: BankDecision
     if (opts.silent) { /* quem chamou avisa */ }
     else if (out.status === 'APROVADA') await notifyWatchers(head.proposalId, 'Crédito aprovado', `${out.bank} aprovou o financiamento.`)
     else if (out.status === 'PRE_APROVADA') await notifyWatchers(head.proposalId, 'Crédito pré-aprovado', `${out.bank} pré-aprovou o financiamento.`)
-    else if (out.status === 'RECUSADA') await notifyWatchers(head.proposalId, 'Crédito recusado', `${out.bank} recusou a proposta.`)
+    else if (out.status === 'RECUSADA') await notifyWatchers(head.proposalId, 'Crédito recusado', `${out.bank} recusou a proposta.${out.proposalStatus === 'RECUSADA' ? ' Pergunte ao cliente se tem outra pessoa que possa financiar.' : ''}`)
     else if (out.status === 'PENDENTE') await notifyWatchers(head.proposalId, 'Banco pediu mais informações', `${out.bank} precisa de documentos para continuar.`)
   }
   // Acompanhamento do cliente: etapa avançou (pré-aprovado/aprovado) → e-mail ao cliente.

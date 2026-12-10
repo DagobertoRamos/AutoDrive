@@ -18,7 +18,7 @@ interface StatusView {
   situacao: 'ANALISE' | 'PENDENTE' | 'PRE_APROVADO' | 'APROVADO' | 'REPROVADO' | 'CONTRATO' | 'CONCLUIDO' | 'ENCERRADO' | 'PREPARANDO'
   titulo: string
   mensagem: string
-  progress: { reached: number; current: number | null }
+  progress: { reached: number; current: number | null; refused?: number | null }
   documentos: { id: string; type: string; label: string; canUpload: boolean }[]
   informacoes: { key: string; label: string }[]
   signUrl: string | null
@@ -97,10 +97,16 @@ function Andamento({ view, token, whatsappHref, onReload, onSair }: { view: Stat
   const tone = view.situacao === 'APROVADO' || view.situacao === 'PRE_APROVADO' || view.situacao === 'CONCLUIDO' ? 'ok' : view.situacao === 'REPROVADO' || view.situacao === 'ENCERRADO' ? 'bad' : view.situacao === 'PENDENTE' ? 'warn' : 'info'
   const Icon = tone === 'ok' ? PartyPopper : tone === 'bad' ? XCircle : tone === 'warn' ? FileUp : Clock
   const { reached, current } = view.progress
+  const parou = view.situacao === 'REPROVADO' ? view.progress.refused ?? null : null
   return (
     <div className="vlead-form acp-card">
       <ol className="fin-steps acp-steps" aria-label="Andamento">
-        {ETAPAS.map((s, i) => (
+        {ETAPAS.map((s, i) => i === parou ? (
+          <li key={s}>
+            <span className="dot" style={{ background: '#dc2626', borderColor: '#dc2626', color: '#fff' }}><XCircle size={14} aria-hidden="true" /></span>
+            <span className="lbl" style={{ color: '#b91c1c', fontWeight: 600 }}>Recusada</span>
+          </li>
+        ) : (
           <li key={s} className={i <= reached ? 'ok' : i === current ? 'current' : ''} aria-current={i === current ? 'step' : undefined}>
             <span className="dot">{i <= reached ? <CheckCircle2 size={14} aria-hidden="true" /> : i + 1}</span>
             <span className="lbl">{s}{i === current ? <em> em andamento</em> : null}</span>

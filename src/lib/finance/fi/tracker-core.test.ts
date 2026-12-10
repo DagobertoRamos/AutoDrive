@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { autoStage, buildTrackerEmail, effectiveStage, progressOf, readTracker } from './tracker-core'
+import { autoStage, buildTrackerEmail, effectiveStage, progressOf, readTracker, refusedIndex } from './tracker-core'
 
 const base = { status: 'EM_ANALISE', formalizationStatus: 'NAO_INICIADA', fundingStatus: 'NAO_ESPERADO' }
 
@@ -42,7 +42,7 @@ describe('progressOf', () => {
 
 describe('readTracker', () => {
   it('ignora lixo', () => {
-    expect(readTracker(null)).toEqual({ manual: null, autoAt: null, notified: null, history: [] })
+    expect(readTracker(null)).toEqual({ manual: null, autoAt: null, notified: null, refusedAt: null, history: [] })
     expect(readTracker({ acompanhamento: { manual: 'XX', history: [{ stage: 'NOPE' }, { stage: 'ANALISE', at: 'x', by: null, manual: true, emailed: null }] } }).history).toHaveLength(1)
   })
 })
@@ -57,5 +57,21 @@ describe('buildTrackerEmail', () => {
     expect(m.html).toContain('https://x/minha-ficha/abc')
     expect(m.text).toContain('Aprovação ✓')
     expect(m.text).toContain('[Contrato em andamento]')
+  })
+  it('recusada: X na etapa em que parou e pergunta por outra pessoa', () => {
+    const m = buildTrackerEmail({ storeName: 'Loja', brandColor: '#123456', firstName: 'Ana', code: 'FI-2', vehicle: null, stage: 'PRE_APROVADO', portalUrl: 'https://x/minha-ficha/t', whatsappUrl: 'https://wa.me/5511', refused: true })
+    expect(m.subject).toContain('Não foi possível aprovar')
+    expect(m.html).toContain('outra pessoa que possa financiar')
+    expect(m.html).toContain('Indicar outra pessoa')
+    expect(m.text).toContain('Pré-aprovado ✓ > [Recusada ✗] > Contrato')
+  })
+})
+
+describe('refusedIndex', () => {
+  it('recusa aparece na etapa que estava em andamento', () => {
+    expect(refusedIndex('ANALISE')).toBe(0)
+    expect(refusedIndex('PRE_APROVADO')).toBe(2)
+    expect(refusedIndex('APROVACAO')).toBe(3)
+    expect(refusedIndex('FINALIZADO')).toBe(4)
   })
 })

@@ -9,9 +9,9 @@
 // =============================================================================
 
 import { useRef, useState } from 'react'
-import { Check, Mail, MailX } from 'lucide-react'
+import { Check, Mail, MailX, X } from 'lucide-react'
 import type { ProposalView } from '@/lib/finance/fi/read-model'
-import { progressOf, TRACKER_LABEL, TRACKER_STAGES, TRACKER_CUSTOMER_TEXT, type TrackerStage } from '@/lib/finance/fi/tracker-core'
+import { progressOf, TRACKER_LABEL, TRACKER_REFUSED_LABEL, TRACKER_STAGES, TRACKER_CUSTOMER_TEXT, type TrackerStage } from '@/lib/finance/fi/tracker-core'
 import { HelpHint } from '@/components/ui/help-hint'
 import { Alert, api, btnPrimary, btnSecondary, dateTimeBR, Modal } from './ui'
 
@@ -63,6 +63,15 @@ export function TrackerBar({ proposalId, tracker, canEdit, onChanged }: { propos
         <span aria-hidden className="absolute left-0 top-[15px] h-0.5 bg-brand-600 transition-all" style={{ width: `${(fill / (TRACKER_STAGES.length - 1)) * 100}%` }} />
         {TRACKER_STAGES.map((s, i) => {
           const done = i <= prog.reached, active = i === prog.current, handle = i === shown, grabbing = drag != null && handle
+          if (tracker.refused && i === tracker.refusedIndex) {
+            return (
+              <li key={s} className="relative z-10 flex w-0 flex-col items-center">
+                <span aria-label={`${i + 1}. Recusada`} className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-red-600 bg-red-600 text-white ring-4 ring-red-50"><X size={16} strokeWidth={3} /></span>
+                <span className="mt-1.5 whitespace-nowrap text-xs font-bold text-red-700">{TRACKER_REFUSED_LABEL}</span>
+                <span className="whitespace-nowrap text-[11px] text-gray-500">em {TRACKER_LABEL[s]}</span>
+              </li>
+            )
+          }
           return (
             <li key={s} className="relative z-10 flex w-0 flex-col items-center">
               <button
@@ -89,14 +98,16 @@ export function TrackerBar({ proposalId, tracker, canEdit, onChanged }: { propos
           )
         })}
       </ol>
-      {tracker.closed && <p className="mt-3 text-center text-xs text-gray-500">Ficha encerrada: o acompanhamento não avança mais.</p>}
+      {tracker.refused
+        ? <RefusedBox proposalId={proposalId} tracker={tracker} canEdit={canEdit} onChanged={onChanged} />
+        : tracker.closed && <p className="mt-3 text-center text-xs text-gray-500">Ficha encerrada: o acompanhamento não avança mais.</p>}
 
       {showLog && (
         <ul className="mt-4 divide-y divide-gray-100 border-t border-gray-100 text-xs">
           {tracker.history.map((h, k) => (
             <li key={k} className="flex flex-wrap items-center gap-2 py-1.5 text-gray-600">
               <span className="w-24 shrink-0 text-gray-400">{dateTimeBR(h.at)}</span>
-              <span className="font-medium text-gray-800">{TRACKER_LABEL[h.stage]}</span>
+              <span className={`font-medium ${h.refused ? 'text-red-700' : 'text-gray-800'}`}>{h.refused ? `${TRACKER_REFUSED_LABEL} · perguntado por outra pessoa` : TRACKER_LABEL[h.stage]}</span>
               <span>{h.manual ? `por ${h.by ?? 'equipe'}` : 'automático'}</span>
               {h.emailed === true && <span className="inline-flex items-center gap-1 text-green-700"><Mail size={12} />e-mail enviado</span>}
               {h.emailed === false && <span className="inline-flex items-center gap-1 text-red-700" title={h.emailError ?? undefined}><MailX size={12} />e-mail não enviado{h.emailError ? `: ${h.emailError}` : ''}</span>}
@@ -106,6 +117,37 @@ export function TrackerBar({ proposalId, tracker, canEdit, onChanged }: { propos
       )}
 
       {target && <MoveModal proposalId={proposalId} from={tracker.stage} to={target} email={tracker.customerEmail} onClose={() => setTarget(null)} onDone={() => { setTarget(null); onChanged() }} />}
+    </div>
+  )
+}
+
+/** Ficha recusada: lembra a equipe de perguntar por outra pessoa e manda o e-mail ao cliente. */
+function RefusedBox({ proposalId, tracker, canEdit, onChanged }: { proposalId: string; tracker: Tracker; canEdit: boolean; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null)
+  const send = async () => {
+    setBusy(true); setMsg(null)
+    const r = await api<{ email: { sent: boolean; error?: string } }>(`/api/financing/proposals/${proposalId}/tracker`, { method: 'POST', body: { action: 'refused' } })
+    setBusy(false)
+    if (!r.ok) { setMsg({ ok: false, t: r.error ?? 'Não foi possível enviar.' }); return }
+    if (!r.data?.email.sent) { setMsg({ ok: false, t: `E-mail não saiu: ${r.data?.email.error ?? 'erro'}. Confira o e-mail da loja em Comunicação › E-mail.` }); return }
+    setMsg({ ok: true, t: 'Cliente avisado por e-mail.' })
+    onChanged()
+  }
+  return (
+    <div className="mt-3 rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-xs text-red-900">
+      <p className="font-semibold">Ficha recusada. Pergunte ao cliente se ele tem outra pessoa que possa financiar (cônjuge, pai, mãe, irmão, amigo).</p>
+      <p className="mt-0.5 text-red-800">
+        {tracker.refusedNotifiedAt
+          ? `Cliente perguntado por e-mail em ${dateTimeBR(tracker.refusedNotifiedAt)}. Pelo link ele pode indicar a pessoa — a indicação vira lead no CRM.`
+          : tracker.customerEmail ? 'O cliente ainda não recebeu o e-mail com a pergunta.' : 'O cliente não tem e-mail na ficha — pergunte por telefone/WhatsApp ou cadastre o e-mail na aba Cadastro.'}
+      </p>
+      {canEdit && tracker.customerEmail && (
+        <button className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-700 disabled:opacity-50" disabled={busy} onClick={() => void send()}>
+          <Mail size={13} />{busy ? 'Enviando…' : tracker.refusedNotifiedAt ? 'Mandar a pergunta de novo' : 'Perguntar ao cliente por e-mail'}
+        </button>
+      )}
+      {msg && <p className={`mt-1.5 ${msg.ok ? 'text-green-700' : 'text-red-700'}`}>{msg.t}</p>}
     </div>
   )
 }

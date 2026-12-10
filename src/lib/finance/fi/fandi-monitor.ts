@@ -371,7 +371,7 @@ export async function aplicarAcompanhamento(tenantId: string, resultados: FandiR
         if (r.applied) {
           atualizadas++; aplicadoEm = new Date().toISOString()
           const a = AVISO_STATUS[alvo]
-          if (a) aviso.marcar(a.titulo, a.tipo, 5, resumo.texto)
+          if (a) aviso.marcar(a.titulo, a.tipo, 5, resumo.texto, alvo === 'RECUSADA' ? 'Pergunte ao cliente se tem outra pessoa que possa financiar.' : null)
         }
       }
     }

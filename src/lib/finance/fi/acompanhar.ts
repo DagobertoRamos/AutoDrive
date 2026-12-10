@@ -79,7 +79,7 @@ export async function buildStatusView(proposalId: string): Promise<StatusView> {
   }
   const documentos = v.documents.filter((d) => d.canUpload).map((d) => ({ id: d.id, type: d.type, label: d.label, canUpload: d.canUpload }))
   const statuses = subs.map((s) => s.status)
-  const recusada = v.step === 'ENCERRADO' && v.headline.startsWith('Não foi possível')
+  const recusada = v.refused
 
   let situacao: Situacao
   let titulo: string

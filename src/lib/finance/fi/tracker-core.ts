@@ -26,7 +26,23 @@ export const TRACKER_CUSTOMER_TEXT: Record<TrackerStage, { headline: string; det
   FINALIZADO: { headline: 'Financiamento finalizado', detail: 'Tudo certo! O banco concluiu o pagamento do seu financiamento.' },
 }
 
+/**
+ * Ficha recusada pelos bancos: a linha mostra "Recusada" (X vermelho) na etapa
+ * em que parou e o cliente é perguntado se tem outra pessoa para financiar.
+ */
+export const TRACKER_REFUSED_LABEL = 'Recusada'
+export const TRACKER_REFUSED_TEXT = {
+  headline: 'Não foi possível aprovar no seu nome agora',
+  detail: 'Você tem outra pessoa que possa financiar para você — cônjuge, pai, mãe, irmão(ã) ou amigo(a)? Indique a pessoa pelo link abaixo ou fale com a loja, que refazemos a ficha no nome dela.',
+  whatsapp: 'Olá! Minha ficha de financiamento não foi aprovada. Tenho outra pessoa que pode financiar para mim.',
+}
+
 export const stageIndex = (s: TrackerStage) => TRACKER_STAGES.indexOf(s)
+
+/** Onde a recusa aparece na linha: a etapa seguinte à última atingida (a que estava em andamento). */
+export function refusedIndex(stage: TrackerStage): number {
+  return Math.min(Math.max(stage === 'ANALISE' ? 0 : stageIndex(stage) + 1, 0), TRACKER_STAGES.length - 1)
+}
 export const isTrackerStage = (v: unknown): v is TrackerStage => typeof v === 'string' && (TRACKER_STAGES as readonly string[]).includes(v)
 
 export interface TrackerSource {
@@ -59,7 +75,7 @@ export function progressOf(stage: TrackerStage, analysing = true, closed = false
 /** Ficha encerrada (cancelada, recusada, vencida): o acompanhamento para. */
 export const isClosed = (status: string) => status === 'CANCELADA' || status === 'RECUSADA' || status === 'EXPIRADA'
 
-export interface TrackerHistoryItem { stage: TrackerStage; at: string; by: string | null; manual: boolean; emailed: boolean | null; emailError?: string | null }
+export interface TrackerHistoryItem { stage: TrackerStage; at: string; by: string | null; manual: boolean; emailed: boolean | null; emailError?: string | null; /** Aviso de ficha recusada (pergunta por outra pessoa para financiar). */ refused?: boolean }
 
 export interface TrackerState {
   /** Etapa marcada pela equipe (null = segue o automático). */
@@ -68,6 +84,8 @@ export interface TrackerState {
   autoAt: TrackerStage | null
   /** Última etapa avisada ao cliente (evita e-mail repetido). */
   notified: TrackerStage | null
+  /** Quando o cliente foi avisado da recusa (ISO). Evita repetir o aviso. */
+  refusedAt: string | null
   history: TrackerHistoryItem[]
 }
 
@@ -81,6 +99,7 @@ export function readTracker(originMeta: unknown): TrackerState {
     manual: isTrackerStage(t.manual) ? t.manual : null,
     autoAt: isTrackerStage(t.autoAt) ? t.autoAt : null,
     notified: isTrackerStage(t.notified) ? t.notified : null,
+    refusedAt: typeof t.refusedAt === 'string' ? t.refusedAt : null,
     history,
   }
 }
@@ -111,25 +130,30 @@ export interface TrackerEmailContext {
   /** Link seguro para o cliente acompanhar (portal). */
   portalUrl: string | null
   whatsappUrl?: string | null
+  /** Ficha recusada: X vermelho na linha + pergunta se tem outra pessoa para financiar. */
+  refused?: boolean
 }
 
-function stepsHtml(stage: TrackerStage, color: string): string {
-  const { reached, current } = progressOf(stage)
+const RED = '#dc2626'
+
+function stepsHtml(stage: TrackerStage, color: string, refused = false): string {
+  const { reached, current } = progressOf(stage, true, refused)
+  const stop = refused ? refusedIndex(stage) : -1
   const cells = TRACKER_STAGES.map((s, i) => {
-    const done = i <= reached, active = i === current
-    const bg = done ? color : active ? '#ffffff' : '#ffffff'
-    const border = done || active ? color : '#cbd5e1'
-    const fg = done ? '#ffffff' : active ? color : '#64748b'
+    const done = i <= reached, active = i === current, no = i === stop
+    const bg = done ? color : no ? RED : '#ffffff'
+    const border = done || active ? color : no ? RED : '#cbd5e1'
+    const fg = done || no ? '#ffffff' : active ? color : '#64748b'
     return `<td align="center" style="padding:0 2px;vertical-align:top;width:20%">
-<div style="width:30px;height:30px;line-height:30px;border-radius:15px;border:2px solid ${border};background:${bg};color:${fg};font-weight:bold;font-size:13px;margin:0 auto">${done ? '&#10003;' : i + 1}</div>
-<div style="margin-top:6px;font-size:11px;font-weight:${active ? 'bold' : 'normal'};color:${active ? '#111827' : '#6b7280'}">${esc(TRACKER_LABEL[s])}</div>
+<div style="width:30px;height:30px;line-height:30px;border-radius:15px;border:2px solid ${border};background:${bg};color:${fg};font-weight:bold;font-size:13px;margin:0 auto">${done ? '&#10003;' : no ? '&#10005;' : i + 1}</div>
+<div style="margin-top:6px;font-size:11px;font-weight:${active || no ? 'bold' : 'normal'};color:${no ? RED : active ? '#111827' : '#6b7280'}">${esc(no ? TRACKER_REFUSED_LABEL : TRACKER_LABEL[s])}</div>
 ${active ? `<div style="font-size:10px;color:${color}">em andamento</div>` : ''}</td>`
   }).join('')
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 8px"><tr>${cells}</tr></table>`
 }
 
 export function buildTrackerEmail(c: TrackerEmailContext): { subject: string; html: string; text: string } {
-  const t = TRACKER_CUSTOMER_TEXT[c.stage]
+  const t = c.refused ? TRACKER_REFUSED_TEXT : TRACKER_CUSTOMER_TEXT[c.stage]
   const color = /^#[0-9a-f]{3,8}$/i.test(c.brandColor) ? c.brandColor : '#0f766e'
   const subject = `${t.headline}${c.code ? ` — ficha ${c.code}` : ''} · ${c.storeName}`
   const btn = (href: string, label: string, bg: string) => `<a href="${esc(href)}" style="display:inline-block;background:${bg};color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:bold">${esc(label)}</a>`
@@ -138,8 +162,9 @@ export function buildTrackerEmail(c: TrackerEmailContext): { subject: string; ht
     `<p style="margin:0 0 4px;font-size:17px;font-weight:bold;color:#111827">${esc(t.headline)}</p>`,
     `<p style="margin:0 0 4px">${esc(t.detail)}</p>`,
     c.vehicle || c.code ? `<p style="margin:8px 0 0;color:#6b7280;font-size:13px">${esc([c.code ? `Ficha ${c.code}` : '', c.vehicle ?? ''].filter(Boolean).join(' · '))}</p>` : '',
-    stepsHtml(c.stage, color),
-    `<p style="margin:18px 0 0">${[c.portalUrl ? btn(c.portalUrl, 'Acompanhar minha ficha', color) : '', c.whatsappUrl ? btn(c.whatsappUrl, 'Falar com a loja', '#16a34a') : ''].filter(Boolean).join(' &nbsp; ')}</p>`,
+    stepsHtml(c.stage, color, c.refused),
+    c.refused ? `<p style="margin:14px 0 0;padding:12px 14px;background:#fef2f2;border-radius:8px;color:#7f1d1d;font-weight:bold">Você tem outra pessoa que possa financiar para você?</p>` : '',
+    `<p style="margin:18px 0 0">${[c.portalUrl ? btn(c.portalUrl, c.refused ? 'Indicar outra pessoa' : 'Acompanhar minha ficha', color) : '', c.whatsappUrl ? btn(c.whatsappUrl, c.refused ? 'Tenho outra pessoa — falar com a loja' : 'Falar com a loja', '#16a34a') : ''].filter(Boolean).join(' &nbsp; ')}</p>`,
   ].join('')
   const html = `<!doctype html><html><body style="margin:0;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#1f2937">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
@@ -151,8 +176,10 @@ export function buildTrackerEmail(c: TrackerEmailContext): { subject: string; ht
   const text = [
     `Olá${c.firstName ? `, ${c.firstName}` : ''}!`, '', t.headline, t.detail,
     ...(c.code ? [`Ficha ${c.code}${c.vehicle ? ` · ${c.vehicle}` : ''}`] : []), '',
-    `Etapas: ${TRACKER_STAGES.map((s, i) => { const pr = progressOf(c.stage); return i <= pr.reached ? `${TRACKER_LABEL[s]} ✓` : i === pr.current ? `[${TRACKER_LABEL[s]} em andamento]` : TRACKER_LABEL[s] }).join(' > ')}`,
-    ...(c.portalUrl ? ['', `Acompanhe: ${c.portalUrl}`] : []),
+    `Etapas: ${TRACKER_STAGES.map((s, i) => { const pr = progressOf(c.stage, true, c.refused); return i <= pr.reached ? `${TRACKER_LABEL[s]} ✓` : c.refused && i === refusedIndex(c.stage) ? `[${TRACKER_REFUSED_LABEL} ✗]` : i === pr.current ? `[${TRACKER_LABEL[s]} em andamento]` : TRACKER_LABEL[s] }).join(' > ')}`,
+    ...(c.refused ? ['', 'Você tem outra pessoa que possa financiar para você?'] : []),
+    ...(c.portalUrl ? ['', `${c.refused ? 'Indique a pessoa' : 'Acompanhe'}: ${c.portalUrl}`] : []),
+    ...(c.refused && c.whatsappUrl ? [`Ou fale com a loja: ${c.whatsappUrl}`] : []),
   ].join('\n')
   return { subject, html, text }
 }

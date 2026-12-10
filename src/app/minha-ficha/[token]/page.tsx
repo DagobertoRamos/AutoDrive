@@ -7,13 +7,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
-import { CheckCircle2, Circle, FileText, HelpCircle, Upload } from 'lucide-react'
+import { CheckCircle2, Circle, FileText, HelpCircle, Upload, UserPlus, XCircle } from 'lucide-react'
 import { CadastroForm, portalEndpoints } from '@/components/fi/CadastroForm'
 
 interface Doc { id: string; type: string; status: string; label: string; canUpload: boolean }
 interface View {
   store: string; code: string | null; customerFirstName: string; vehicle: string | null; headline: string; detail: string | null; signUrl?: string | null
-  step: string; progress?: { reached: number; current: number | null }; documents: Doc[]; expiresAt: string | null
+  step: string; progress?: { reached: number; current: number | null; refused?: number | null }; refused?: boolean; documents: Doc[]; expiresAt: string | null
   simulation: null | { status: string; headline: string; detail: string; at: string; pending: number; quotes: { bank: string; installments: number; installmentValue: number; rateMonthly: number | null }[] }
   banks: { bank: string; status: string; label: string; installments: number | null; installmentValue: number | null }[]
   history: { at: string; code: string | null; vehicle: string | null; vehicleValue: number; downPayment: number; installments: number; bestInstallment: number | null; current: boolean }[]
@@ -67,27 +67,32 @@ export default function MinhaFichaPage() {
         <h1 className="mt-1 text-xl font-bold text-gray-900">{view.customerFirstName ? `${view.customerFirstName}, ` : ''}{view.headline.charAt(0).toLowerCase() + view.headline.slice(1)}</h1>
         {view.detail && <p className="mt-1 text-sm text-gray-600">{view.detail}</p>}
         {view.signUrl && <a href={view.signUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center justify-center rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700">Assinar o contrato</a>}
-        {view.step !== 'ENCERRADO' && (
+        {(view.step !== 'ENCERRADO' || view.refused) && (
           <ol className="mt-5 flex items-start" aria-label="Etapas do financiamento">
             {STEPS.map((label, i) => {
               const done = i <= prog.reached
               const current = prog.current === i
+              const no = view.refused && prog.refused === i
               return (
                 <li key={label} className="relative flex flex-1 flex-col items-center gap-1.5 text-center" aria-current={current ? 'step' : undefined}>
-                  {i > 0 && <span className={`absolute top-[11px] h-0.5 ${i <= prog.reached || current ? 'bg-green-500' : 'bg-gray-200'}`} style={{ right: 'calc(50% + 14px)', width: 'calc(100% - 28px)' }} aria-hidden />}
-                  {done
+                  {i > 0 && <span className={`absolute top-[11px] h-0.5 ${no ? 'bg-red-400' : i <= prog.reached || current ? 'bg-green-500' : 'bg-gray-200'}`} style={{ right: 'calc(50% + 14px)', width: 'calc(100% - 28px)' }} aria-hidden />}
+                  {no
+                    ? <XCircle size={24} className="relative z-10 rounded-full bg-white text-red-600" aria-hidden />
+                    : done
                     ? <CheckCircle2 size={24} className="relative z-10 rounded-full bg-white text-green-600" aria-hidden />
                     : current
                       ? <span className="relative z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-green-600 bg-white"><span className="h-2.5 w-2.5 animate-pulse rounded-full bg-green-600" /></span>
                       : <Circle size={24} className="relative z-10 rounded-full bg-white text-gray-300" aria-hidden />}
-                  <span className={`text-[11px] leading-tight ${done ? 'font-medium text-gray-800' : current ? 'font-semibold text-green-700' : 'text-gray-400'}`}>{label}</span>
-                  {current && <span className="text-[10px] text-green-700">em andamento</span>}
+                  <span className={`text-[11px] leading-tight ${no ? 'font-semibold text-red-700' : done ? 'font-medium text-gray-800' : current ? 'font-semibold text-green-700' : 'text-gray-400'}`}>{no ? 'Recusada' : label}</span>
+                  {current && !no && <span className="text-[10px] text-green-700">em andamento</span>}
                 </li>
               )
             })}
           </ol>
         )}
       </section>
+
+      {view.refused && <Indicar token={token} />}
 
       {view.documents.length > 0 && (
         <section className="rounded-2xl bg-white p-5 shadow-sm">
@@ -182,6 +187,45 @@ function Complement({ token, onDone }: { token: string; onDone: () => void }) {
     <section className="rounded-2xl bg-white p-5 shadow-sm">
       <h2 className="mb-3 text-sm font-semibold text-gray-900">Complete sua ficha</h2>
       <CadastroForm endpoints={endpoints} mode="cliente" onSaved={onDone} />
+    </section>
+  )
+}
+
+/** Ficha recusada: o cliente indica outra pessoa para financiar (vira lead no CRM e avisa a equipe). */
+function Indicar({ token }: { token: string }) {
+  const [nome, setNome] = useState('')
+  const [cel, setCel] = useState('')
+  const [parentesco, setParentesco] = useState('')
+  const [aut, setAut] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [erro, setErro] = useState('')
+  const [ok, setOk] = useState(false)
+  const field = 'mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-green-600 focus:outline-none'
+  if (ok) return <section className="rounded-2xl bg-green-50 p-5 text-sm text-green-900 shadow-sm"><p className="font-semibold">Indicação recebida!</p><p className="mt-1">A loja vai entrar em contato com {nome.split(' ')[0]} para fazer a análise.</p></section>
+  const enviar = async () => {
+    setErro(''); setBusy(true)
+    const res = await fetch(`/api/site/fi-portal/${encodeURIComponent(token)}/mensagem`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo: 'INDICACAO', nome, celular: cel, parentesco, autorizado: aut }) })
+    const json = await res.json().catch(() => null)
+    setBusy(false)
+    if (!res.ok || !json?.success) { setErro(json?.error ?? 'Não foi possível enviar.'); return }
+    setOk(true)
+  }
+  return (
+    <section className="rounded-2xl bg-white p-5 shadow-sm">
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900"><UserPlus size={18} aria-hidden />Tem outra pessoa que possa financiar para você?</h2>
+      <p className="mt-1 text-xs text-gray-500">Cônjuge, pai, mãe, irmão(ã) ou amigo(a). A loja refaz a ficha no nome dela.</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="text-xs text-gray-600">Nome completo<input className={field} value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} /></label>
+        <label className="text-xs text-gray-600">Celular (WhatsApp)<input className={field} inputMode="numeric" value={cel} onChange={(e) => setCel(e.target.value.replace(/[^\d() -]/g, '').slice(0, 16))} placeholder="(11) 90000-0000" /></label>
+        <label className="text-xs text-gray-600">Parentesco (opcional)
+          <select className={field} value={parentesco} onChange={(e) => setParentesco(e.target.value)}>
+            <option value="">—</option>{['Cônjuge', 'Pai', 'Mãe', 'Filho(a)', 'Irmão(ã)', 'Outro familiar', 'Amigo(a)'].map((x) => <option key={x}>{x}</option>)}
+          </select>
+        </label>
+      </div>
+      <label className="mt-3 flex items-start gap-2 text-xs text-gray-700"><input type="checkbox" className="mt-0.5" checked={aut} onChange={(e) => setAut(e.target.checked)} />A pessoa sabe e autorizou o contato da loja.</label>
+      {erro && <p className="mt-2 text-sm text-red-700" role="alert">{erro}</p>}
+      <button type="button" className="mt-3 w-full rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50 sm:w-auto" disabled={busy} onClick={() => void enviar()}>{busy ? 'Enviando…' : 'Enviar indicação'}</button>
     </section>
   )
 }
