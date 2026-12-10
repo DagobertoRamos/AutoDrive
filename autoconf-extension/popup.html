@@ -4,81 +4,122 @@
   <meta charset="UTF-8" />
   <style>
     :root {
-      --brand: #2563eb;
-      --brand-hover: #1d4ed8;
-      --brand-soft: #eff6ff;
-      --brand-border: #bfdbfe;
-      --ink: #111827;
-      --muted: #4b5563;
-      --line: #e5e7eb;
-      --warn: #d97706;
-      --warn-bg: #fffbeb;
-      --bg: #f3f4f6;
-      --surface: #ffffff;
-      --radius: 10px;
-      --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+      --brand: #4f46e5; --brand-hover: #4338ca; --brand-soft: #eef2ff; --brand-border: #c7d2fe;
+      --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --warn: #d97706; --warn-bg: #fffbeb;
+      --bg: #f1f5f9; --surface: #ffffff; --radius: 10px; --nav: #0f172a;
+      --shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 1px 3px rgba(15, 23, 42, .08);
     }
-    * { box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif; }
-    body { width: min(100vw, 480px); margin: 0 auto; padding: 16px; color: var(--ink); background: var(--bg); }
-    h1 { font-size: 18px; margin: 0 0 4px; font-weight: 700; color: var(--brand); display: flex; align-items: center; gap: 8px; }
-    h2 { font-size: 13px; margin: 0 0 8px; color: var(--ink); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
-    p.sub { font-size: 12px; color: var(--muted); margin: 0 0 14px; line-height: 1.4; }
+    * { box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    html, body { margin: 0; }
+    body { width: 600px; height: 590px; display: flex; flex-direction: column; color: var(--ink); background: var(--bg); overflow: hidden; }
+    /* topo */
+    .topo { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--nav); color: #fff; }
+    .logo { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, #6366f1, #8b5cf6); display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+    .topo .nome { font-weight: 700; font-size: 15px; line-height: 1.1; }
+    .topo .nome small { display: block; font-weight: 500; font-size: 11px; color: #94a3b8; }
+    .topo .versao { margin-left: auto; font-size: 11px; color: #cbd5e1; background: #1e293b; border: 1px solid #334155; padding: 3px 8px; border-radius: 999px; }
+    /* abas */
+    nav.abas { display: flex; gap: 2px; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
+    nav.abas button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 11px 10px 9px; font-size: 12.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
+    nav.abas button:hover { color: var(--ink); }
+    nav.abas button.ativa { color: var(--brand); border-bottom-color: var(--brand); }
+    main { flex: 1; overflow-y: auto; padding: 14px 16px 16px; }
+    .painel { display: none; }
+    .painel.ativo { display: block; }
+    .painel > h3 { margin: 0 0 2px; font-size: 16px; }
+    .painel > p.desc { margin: 0 0 12px; font-size: 12px; color: var(--muted); }
+    /* atalhos */
+    .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .tile { display: flex; gap: 12px; align-items: flex-start; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); cursor: pointer; color: var(--ink); font-weight: 400; }
+    .tile:hover { border-color: var(--brand-border); box-shadow: 0 4px 12px rgba(79, 70, 229, .12); transform: translateY(-1px); }
+    .tile .ic { flex: 0 0 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff; }
+    .tile b { display: block; font-size: 13.5px; margin-bottom: 3px; }
+    .tile small { display: block; font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+    .tile.destaque { grid-column: 1 / -1; background: linear-gradient(135deg, #4f46e5, #7c3aed); border: 0; color: #fff; }
+    .tile.destaque small { color: #e0e7ff; }
+    .tile.destaque .ic { background: rgba(255,255,255,.18); }
+    .bg-roxo { background: #7c3aed; } .bg-verde { background: #059669; } .bg-azul { background: #2563eb; } .bg-laranja { background: #ea580c; } .bg-cinza { background: #475569; } .bg-rosa { background: #db2777; }
+    .grupo { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin: 16px 0 8px; }
+    /* conteúdo existente */
+    h2 { font-size: 13px; margin: -14px -14px 12px; padding: 10px 14px; color: var(--ink); font-weight: 700; border-bottom: 1px solid var(--line); background: #f8fafc; border-radius: var(--radius) var(--radius) 0 0; }
+    p.sub { font-size: 12px; color: var(--muted); margin: 0 0 10px; line-height: 1.45; }
     label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
-    input, select, textarea { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 10px; font-size: 13px; color: var(--ink); background: var(--surface); transition: border-color 0.2s, box-shadow 0.2s; }
+    input, select, textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 7px; padding: 8px 10px; font-size: 13px; color: var(--ink); background: var(--surface); }
     input:focus, select:focus, textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
-    input[type="checkbox"] { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--brand); }
-    button { border: 0; border-radius: 6px; padding: 10px 14px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .primary { background: var(--brand); color: #fff; width: 100%; box-shadow: var(--shadow); }
-    .primary:hover:not(:disabled) { background: var(--brand-hover); transform: translateY(-1px); }
-    .ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
-    .ghost:hover:not(:disabled) { background: var(--bg); border-color: #d1d5db; }
-    .section { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-top: 12px; background: var(--surface); box-shadow: var(--shadow); }
-    .section.soft { background: #fafafa; border-color: #f3f4f6; }
-    .row { display: flex; gap: 10px; margin-top: 10px; align-items: center; }
+    input[type="checkbox"] { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--brand); flex: 0 0 auto; }
+    button { border: 0; border-radius: 7px; padding: 8px 14px; font-size: 12.5px; font-weight: 600; cursor: pointer; background: var(--surface); color: var(--ink); border: 1px solid #cbd5e1; }
+    button:hover:not(:disabled) { background: #f8fafc; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    button.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+    button.primary:hover:not(:disabled) { background: var(--brand-hover); }
+    .ghost { background: var(--surface); color: var(--ink); border: 1px solid #cbd5e1; }
+    .section { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; background: var(--surface); box-shadow: var(--shadow); }
+    .section.soft { background: var(--surface); }
+    .row { display: flex; gap: 8px; margin-top: 10px; align-items: center; flex-wrap: wrap; }
+    .row > input { flex: 1; }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
     .field { margin-top: 12px; }
     .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
-    .check { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--ink); cursor: pointer; }
+    .check { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--ink); cursor: pointer; font-weight: 500; }
     .check span { line-height: 1.3; }
     .hidden { display: none !important; }
-    #log { margin-top: 14px; font-size: 11px; color: var(--muted); max-height: 150px; overflow-y: auto; border-top: 1px solid var(--line); padding-top: 10px; white-space: pre-wrap; font-family: monospace; }
+    .lbl { margin-top: 10px; }
+    #log { margin-top: 12px; font-size: 11px; color: #cbd5e1; background: #0f172a; border-radius: 8px; padding: 10px; max-height: 160px; overflow-y: auto; white-space: pre-wrap; font-family: Consolas, monospace; }
     #stats { margin-top: 12px; display: none; }
-    .card { border: 1px solid var(--brand-border); border-radius: var(--radius); padding: 12px 14px; font-size: 12px; background: var(--surface); box-shadow: var(--shadow); margin-top: 12px;}
+    .card { border: 1px solid var(--brand-border); border-radius: var(--radius); padding: 12px 14px; font-size: 12px; background: var(--surface); box-shadow: var(--shadow); margin-top: 12px; }
+    .card h2 { margin: 0 0 8px; padding: 0; border: 0; background: none; }
     .big { font-size: 26px; font-weight: 800; color: var(--brand); line-height: 1; margin-bottom: 4px; }
     .kv { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); margin-top: 6px; padding-bottom: 4px; border-bottom: 1px dashed var(--line); }
     .kv:last-child { border-bottom: none; }
     .kv span:last-child { text-align: right; color: var(--ink); font-weight: 500; }
     .warn { color: var(--warn); background: var(--warn-bg); padding: 2px 6px; border-radius: 4px; }
-    .mini { font-size: 11px; color: var(--muted); line-height: 1.4; }
+    .mini { font-size: 11.5px; color: var(--muted); line-height: 1.45; font-weight: 400; }
+    label.mini { font-weight: 500; color: var(--ink); }
+    code { background: #f1f5f9; padding: 1px 4px; border-radius: 4px; font-size: 11px; }
     #fotoAuditar { width: 100%; border: 1px solid var(--brand); color: var(--brand); background: transparent; font-weight: 700; }
-    #fotoAuditar:hover { background: var(--brand-soft); }
   </style>
 </head>
 <body>
-  <h1>AutoConf → AutoDrive</h1>
-  <p class="sub">Busque negociações filtradas no AutoConf logado, confira a prévia e importe para o AutoDrive sem duplicar.</p>
+  <header class="topo">
+    <div class="logo">AD</div>
+    <div class="nome">AutoDrive · Robôs<small>Extensão de automações da loja</small></div>
+    <span class="versao" id="versaoExt">v—</span>
+  </header>
+  <nav class="abas" id="abas">
+    <button data-aba="inicio">Início</button>
+    <button data-aba="unidas">Unidas</button>
+    <button data-aba="fandi">FANDI</button>
+    <button data-aba="autoconf">AutoConf</button>
+    <button data-aba="fotos">Fotos</button>
+    <button data-aba="config">Configurações</button>
+  </nav>
+  <main>
+    <section class="painel" data-painel="inicio">
+      <div class="tiles">
+        <button id="abrirOlx" class="tile destaque">
+          <span class="ic">OLX</span>
+          <span><b>Robô OLX — anunciar carros</b><small>Lê a pasta "Anúncios OLX" (fotos tratadas + descrição), preenche placa, KM, preço e CEP e publica sem destaque.</small></span>
+        </button>
+        <button id="abrirCampanha" class="tile">
+          <span class="ic bg-verde">WA</span>
+          <span><b>Campanha Feirão</b><small>Fila de clientes para convite de troca no WhatsApp. Quem envia é você.</small></span>
+        </button>
+        <button id="abrirChecklist" class="tile">
+          <span class="ic bg-laranja">DOC</span>
+          <span><b>Documentos Jotform</b><small>Anexa entrega técnica e laudo na aba Contratos do AutoConf.</small></span>
+        </button>
+      </div>
+      <div class="grupo">Módulos</div>
+      <div class="tiles">
+        <button class="tile" data-ir="unidas"><span class="ic bg-azul">UN</span><span><b>Leads Unidas</b><small>Importação de leads, fichas de venda e atrasados.</small></span></button>
+        <button class="tile" data-ir="fandi"><span class="ic bg-roxo">FI</span><span><b>Robô FANDI</b><small>Fichas de financiamento e monitor do FANDI.</small></span></button>
+        <button class="tile" data-ir="autoconf"><span class="ic bg-cinza">AC</span><span><b>Importar do AutoConf</b><small>Negociações filtradas e atualização automática.</small></span></button>
+        <button class="tile" data-ir="fotos"><span class="ic bg-rosa">FT</span><span><b>Tratamento de fotos</b><small>Baixa, trata no chat e publica no AutoDrive.</small></span></button>
+      </div>
+    </section>
 
-  <div class="section">
-    <h2>Robô FANDI</h2>
-    <p class="mini">Com o robô ligado, este PC executa as fichas mandadas de qualquer lugar (celular, outro PC): na ficha do AutoDrive, "Disparar análise no FANDI" → <b>Robô (PC da loja)</b>. A extensão confere a fila a cada 30 s, abre o FANDI numa janela, preenche, envia e devolve o resultado. Deixe o Chrome aberto e logado no FANDI. Ligue em <b>um</b> PC só.</p>
-    <label class="mini" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input id="roboAtivo" type="checkbox" style="width:auto" /> Robô FANDI ligado neste PC</label>
-    <div class="row" style="margin-top:6px"><input id="roboMaquina" placeholder="Nome deste PC (ex.: PC do Beto)" /> <button id="roboSalvar" class="ghost">Salvar</button></div>
-    <label class="mini" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input id="roboAcomp" type="checkbox" style="width:auto" checked /> Acompanhar as fichas no monitor do FANDI (a cada 1 min, só leitura)</label>
-    <div class="row" style="margin-top:4px"><button id="roboAcompAgora" class="ghost">Ler o monitor agora</button></div>
-    <p class="mini" id="roboStatus" style="margin-top:6px"></p>
-    <div style="margin-top:10px;border-top:1px solid #e5e7eb;padding-top:8px">
-      <b style="font-size:13px">Login do FANDI</b>
-      <p class="mini">Quando o FANDI pedir login (sessão expirada ou alguém logou com o mesmo usuário em outro lugar), a extensão entra sozinha e a aba que está fazendo a ficha tem prioridade. Fica salvo só neste PC.</p>
-      <div class="row" style="margin-top:4px"><input id="fandiUsuario" placeholder="Login do FANDI" autocomplete="off" /></div>
-      <div class="row" style="margin-top:6px"><input id="fandiSenha" type="password" placeholder="Senha do FANDI" autocomplete="new-password" /></div>
-      <label class="mini" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input id="fandiAutoLogin" type="checkbox" checked style="width:auto" /> Logar sozinho quando o FANDI pedir</label>
-      <div class="row" style="margin-top:6px"><button id="fandiLoginSalvar" class="ghost">Salvar login</button></div>
-      <p class="mini" id="fandiLoginStatus" style="margin-top:6px"></p>
-    </div>
-  </div>
-
+    <section class="painel" data-painel="unidas">
   <div class="section">
     <h2>Leads Unidas</h2>
     <p class="mini">Painel que aparece no CRM da Unidas (vendaseminovos.unidas.com.br). Use o token do tenant <b>autodrive</b>; em branco, usa o token principal abaixo.</p>
@@ -104,44 +145,30 @@
       <div id="unidasEmDiaLista" class="mini" style="margin-top:4px"></div>
     </div>
   </div>
+    </section>
 
+    <section class="painel" data-painel="fandi">
   <div class="section">
-    <h2>Token do AutoDrive</h2>
-    <div class="row" style="margin-top:4px">
-      <input id="token" type="password" placeholder="acd_..." />
-      <button id="verToken" class="ghost" title="Mostrar/ocultar o token guardado">Ver</button>
-      <button id="saveToken" class="ghost">Salvar</button>
-    </div>
-    <div class="row" style="margin-top:6px">
-      <button id="testarToken" class="ghost">Testar token</button>
-      <button id="copiarToken" class="ghost">Copiar</button>
-    </div>
-    <p class="mini" id="tokenStatus" style="margin-top:6px"></p>
-    <p class="mini" style="margin-top:4px">
-      Perdeu o token? Ele fica guardado aqui no navegador — clique em <b>Ver</b>.
-      Se o campo estiver mesmo vazio, rode <code>npx tsx scripts/autoconf-token.ts</code>
-      na pasta do AutoDrive para ler ou gerar um novo.
-    </p>
-  </div>
-
-  <div class="section">
-    <h2>Pipeline de importação</h2>
-    <p class="sub" style="margin:2px 0 6px">Pipeline V2 consome os endpoints reais do AutoConf (cliente, veículos, débitos, pagamentos, agendamento, histórico) em vez do scraping do resumo. Muito mais completo, mas está em teste — deixe DESLIGADO se precisar do comportamento anterior.</p>
-    <label class="check" style="font-size:12px; color:var(--ink)"><input id="pipelineV2" type="checkbox" /><span><strong>Usar pipeline V2</strong> (recomendado a partir da v0.5.0)</span></label>
-  </div>
-
-  <div class="section">
-    <h2>Login do AutoConf (auto-login)</h2>
-    <p class="sub" style="margin:2px 0 6px">Se a sessão cair, a extensão loga sozinha. Guardado só neste navegador (não é enviado ao AutoDrive).</p>
-    <div class="row" style="margin-top:4px">
-      <input id="acEmail" type="text" placeholder="e-mail / usuário do AutoConf" autocomplete="off" />
-    </div>
-    <div class="row" style="margin-top:6px">
-      <input id="acPassword" type="password" placeholder="senha do AutoConf" autocomplete="new-password" />
-      <button id="saveCreds" class="ghost">Salvar</button>
+    <h2>Robô FANDI</h2>
+    <p class="mini">Com o robô ligado, este PC executa as fichas mandadas de qualquer lugar (celular, outro PC): na ficha do AutoDrive, "Disparar análise no FANDI" → <b>Robô (PC da loja)</b>. A extensão confere a fila a cada 30 s, abre o FANDI numa janela, preenche, envia e devolve o resultado. Deixe o Chrome aberto e logado no FANDI. Ligue em <b>um</b> PC só.</p>
+    <label class="mini" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input id="roboAtivo" type="checkbox" style="width:auto" /> Robô FANDI ligado neste PC</label>
+    <div class="row" style="margin-top:6px"><input id="roboMaquina" placeholder="Nome deste PC (ex.: PC do Beto)" /> <button id="roboSalvar" class="ghost">Salvar</button></div>
+    <label class="mini" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input id="roboAcomp" type="checkbox" style="width:auto" checked /> Acompanhar as fichas no monitor do FANDI (a cada 1 min, só leitura)</label>
+    <div class="row" style="margin-top:4px"><button id="roboAcompAgora" class="ghost">Ler o monitor agora</button></div>
+    <p class="mini" id="roboStatus" style="margin-top:6px"></p>
+    <div style="margin-top:10px;border-top:1px solid #e5e7eb;padding-top:8px">
+      <b style="font-size:13px">Login do FANDI</b>
+      <p class="mini">Quando o FANDI pedir login (sessão expirada ou alguém logou com o mesmo usuário em outro lugar), a extensão entra sozinha e a aba que está fazendo a ficha tem prioridade. Fica salvo só neste PC.</p>
+      <div class="row" style="margin-top:4px"><input id="fandiUsuario" placeholder="Login do FANDI" autocomplete="off" /></div>
+      <div class="row" style="margin-top:6px"><input id="fandiSenha" type="password" placeholder="Senha do FANDI" autocomplete="new-password" /></div>
+      <label class="mini" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input id="fandiAutoLogin" type="checkbox" checked style="width:auto" /> Logar sozinho quando o FANDI pedir</label>
+      <div class="row" style="margin-top:6px"><button id="fandiLoginSalvar" class="ghost">Salvar login</button></div>
+      <p class="mini" id="fandiLoginStatus" style="margin-top:6px"></p>
     </div>
   </div>
+    </section>
 
+    <section class="painel" data-painel="autoconf">
   <div class="section soft">
     <h2>Filtros de busca</h2>
 
@@ -254,25 +281,6 @@
     <button id="scan" class="primary">1) Buscar negociações filtradas</button>
   </div>
 
-  <div class="section">
-    <h2>Atualização automática</h2>
-    <p class="sub" style="margin:2px 0 8px">Roda sozinho (mesmo com esta janela fechada): busca e importa o período do filtro acima. Com "Mês atual" no filtro, ele rola sozinho para o mês corrente.</p>
-    <div class="row" style="align-items:flex-end;gap:10px">
-      <button id="autoToggle" class="primary" style="min-width:160px">Ligar atualização</button>
-      <div style="flex:1">
-        <label for="autoMinutes">A cada X minutos</label>
-        <input id="autoMinutes" inputmode="numeric" min="1" max="1440" value="10" />
-      </div>
-    </div>
-    <label class="check" style="margin-top:8px"><input id="autoImport" type="checkbox" checked /><span>Importar automaticamente para o AutoDrive (não só buscar)</span></label>
-    <div class="row" style="margin-top:8px">
-      <button id="autoRunNow" class="ghost" style="flex:1">Atualizar agora (testar login + importação)</button>
-    </div>
-    <input id="autoRefresh" type="checkbox" style="display:none" />
-    <div class="mini" id="autoStatus">Desligada.</div>
-    <div class="mini" id="autoLastRun"></div>
-  </div>
-
   <div id="stats">
     <div class="card">
       <div class="big" id="count">0</div>
@@ -297,30 +305,47 @@
   </div>
 
   <div class="section">
-    <h2>Robô OLX (anúncios)</h2>
-    <p class="sub" style="margin:2px 0 8px">Lê a pasta <strong>Anúncios OLX</strong> (fotos tratadas + descrição), preenche o anúncio na OLX com placa, KM, preço e CEP de cada carro e publica <strong>sem destaque</strong>.</p>
+    <h2>Atualização automática</h2>
+    <p class="sub" style="margin:2px 0 8px">Roda sozinho (mesmo com esta janela fechada): busca e importa o período do filtro acima. Com "Mês atual" no filtro, ele rola sozinho para o mês corrente.</p>
+    <div class="row" style="align-items:flex-end;gap:10px">
+      <button id="autoToggle" class="primary" style="min-width:160px">Ligar atualização</button>
+      <div style="flex:1">
+        <label for="autoMinutes">A cada X minutos</label>
+        <input id="autoMinutes" inputmode="numeric" min="1" max="1440" value="10" />
+      </div>
+    </div>
+    <label class="check" style="margin-top:8px"><input id="autoImport" type="checkbox" checked /><span>Importar automaticamente para o AutoDrive (não só buscar)</span></label>
+    <div class="row" style="margin-top:8px">
+      <button id="autoRunNow" class="ghost" style="flex:1">Atualizar agora (testar login + importação)</button>
+    </div>
+    <input id="autoRefresh" type="checkbox" style="display:none" />
+    <div class="mini" id="autoStatus">Desligada.</div>
+    <div class="mini" id="autoLastRun"></div>
+  </div>
+
+  <div class="section">
+    <h2>Login do AutoConf (auto-login)</h2>
+    <p class="sub" style="margin:2px 0 6px">Se a sessão cair, a extensão loga sozinha. Guardado só neste navegador (não é enviado ao AutoDrive).</p>
     <div class="row" style="margin-top:4px">
-      <button id="abrirOlx" class="primary">Abrir Robô OLX</button>
+      <input id="acEmail" type="text" placeholder="e-mail / usuário do AutoConf" autocomplete="off" />
+    </div>
+    <div class="row" style="margin-top:6px">
+      <input id="acPassword" type="password" placeholder="senha do AutoConf" autocomplete="new-password" />
+      <button id="saveCreds" class="ghost">Salvar</button>
     </div>
   </div>
 
   <div class="section">
-    <h2>Campanha Feirão (WhatsApp)</h2>
-    <p class="sub" style="margin:2px 0 8px">Monta a fila de clientes da carteira para convite de troca e abre cada conversa no WhatsApp Web com a mensagem pronta. <strong>Quem envia é você</strong> — a extensão nunca dispara sozinha.</p>
-    <div class="row" style="margin-top:4px">
-      <button id="abrirCampanha" class="primary">Abrir campanha de troca</button>
-    </div>
+    <h2>Pipeline de importação</h2>
+    <p class="sub" style="margin:2px 0 6px">Pipeline V2 consome os endpoints reais do AutoConf (cliente, veículos, débitos, pagamentos, agendamento, histórico) em vez do scraping do resumo. Muito mais completo, mas está em teste — deixe DESLIGADO se precisar do comportamento anterior.</p>
+    <label class="check" style="font-size:12px; color:var(--ink)"><input id="pipelineV2" type="checkbox" /><span><strong>Usar pipeline V2</strong> (recomendado a partir da v0.5.0)</span></label>
   </div>
 
+  <div id="log">Abra o AutoConf em uma aba, logado, escolha o filtro e clique em buscar.</div>
+    </section>
+
+    <section class="painel" data-painel="fotos">
   <div class="section">
-    <h2>Documentos do Jotform (entrega técnica e laudo)</h2>
-    <p class="sub" style="margin:2px 0 8px">Anexa o check-list de entrega técnica e o protocolo de laudo na aba <strong>Contratos</strong> da negociação certa. Simule antes: o que não casar com segurança fica na fila de revisão.</p>
-    <div class="row" style="margin-top:4px">
-      <button id="abrirChecklist" class="primary">Abrir painel dos documentos</button>
-    </div>
-  </div>
-
-  <div class="card">
     <h2>Tratamento de fotos dos veículos</h2>
     <p class="sub" style="margin:2px 0 8px">Baixa as fotos dos carros novos, separa em <code>parceiro / veículo / não tratadas</code>, trata no chat que você configurou, salva o resultado em <code>tratadas</code> e publica <strong>no AutoDrive</strong> (estoque e site da loja), no lugar das fotos do parceiro. Usa o <strong>Token do AutoDrive</strong> do card do topo. O veículo fica <strong>travado</strong> para a importação de hora em hora não devolver as fotos do parceiro.</p>
     <p class="sub" style="margin:2px 0 8px">A capa com o nome da loja parceira (logotipo, arte de marketing) não é baixada nem publicada — quem separa isso é o AutoDrive, então a fila já chega limpa, com placa, ano, km, opcionais, laudo e a loja de origem (parceira, própria ou particular).</p>
@@ -397,9 +422,31 @@
       <pre id="fotoLog" class="sub" style="max-height:180px;overflow:auto;white-space:pre-wrap;margin:6px 0 0"></pre>
     </details>
   </div>
+    </section>
 
-  <div id="log">Abra o AutoConf em uma aba, logado, escolha o filtro e clique em buscar.</div>
+    <section class="painel" data-painel="config">
+  <div class="section">
+    <h2>Token do AutoDrive</h2>
+    <div class="row" style="margin-top:4px">
+      <input id="token" type="password" placeholder="acd_..." />
+      <button id="verToken" class="ghost" title="Mostrar/ocultar o token guardado">Ver</button>
+      <button id="saveToken" class="ghost">Salvar</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button id="testarToken" class="ghost">Testar token</button>
+      <button id="copiarToken" class="ghost">Copiar</button>
+    </div>
+    <p class="mini" id="tokenStatus" style="margin-top:6px"></p>
+    <p class="mini" style="margin-top:4px">
+      Perdeu o token? Ele fica guardado aqui no navegador — clique em <b>Ver</b>.
+      Se o campo estiver mesmo vazio, rode <code>npx tsx scripts/autoconf-token.ts</code>
+      na pasta do AutoDrive para ler ou gerar um novo.
+    </p>
+  </div>
+    </section>
+  </main>
 
+  <script src="popup-nav.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
