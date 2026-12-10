@@ -246,6 +246,11 @@ async function anunciarCarro(c) {
   const fotos = []
   for (const f of c.fotos) fotos.push({ nome: f.name.replace(/\.\w+$/, '.jpg'), dataUrl: await fotoParaDataUrl(f) })
   const aba = await chrome.tabs.create({ url: 'https://www2.olx.com.br/desapega', active: true })
+  chrome.runtime.sendMessage({ type: 'olxFoco', tabId: aba.id }).catch(() => {})
+  try { return await anunciarNaAba(c, aba, fotos, publicar) } finally { chrome.runtime.sendMessage({ type: 'olxFoco', tabId: null }).catch(() => {}) }
+}
+
+async function anunciarNaAba(c, aba, fotos, publicar) {
   const pronta = await esperarAba(aba.id, (t) => t.status === 'complete', 60000)
   if (!pronta) throw new Error('a OLX não abriu')
   await sleep(2500)

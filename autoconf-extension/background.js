@@ -1615,3 +1615,33 @@ async function autoAtualizar() {
 }
 chrome.alarms.create(AUTO_UPDATE_ALARM, { periodInMinutes: 1, delayInMinutes: 1 })
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === AUTO_UPDATE_ALARM) autoAtualizar() })
+
+// ---- Robô OLX: mantém a aba do anúncio na frente enquanto ele trabalha ----
+// Aba escondida/atrás de outra janela é freada pelo Chrome (timers 1×/min) e o
+// robô fica lentíssimo. Enquanto houver anúncio rodando, a cada 8 s a aba volta
+// a ficar ativa, a janela vem para frente e a tela não apaga.
+let olxFocoTab = null, olxFocoTimer = null
+async function olxFocar() {
+  if (!olxFocoTab) return
+  try {
+    const t = await chrome.tabs.get(olxFocoTab)
+    if (!t.active) await chrome.tabs.update(t.id, { active: true })
+    const w = await chrome.windows.get(t.windowId)
+    if (!w.focused || w.state === 'minimized') await chrome.windows.update(t.windowId, { focused: true, ...(w.state === 'minimized' ? { state: 'normal' } : {}) })
+  } catch { olxPararFoco() }
+}
+function olxPararFoco() {
+  olxFocoTab = null
+  if (olxFocoTimer) clearInterval(olxFocoTimer)
+  olxFocoTimer = null
+  try { chrome.power.releaseKeepAwake() } catch {}
+}
+chrome.runtime.onMessage.addListener((req) => {
+  if (req?.type !== 'olxFoco') return
+  if (req.tabId) {
+    olxFocoTab = req.tabId
+    try { chrome.power.requestKeepAwake('display') } catch {}
+    if (!olxFocoTimer) olxFocoTimer = setInterval(olxFocar, 8000)
+    olxFocar()
+  } else olxPararFoco()
+})
