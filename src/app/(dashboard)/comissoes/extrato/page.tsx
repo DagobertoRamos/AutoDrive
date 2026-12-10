@@ -12,6 +12,8 @@ import { HelpHint } from '@/components/ui/help-hint'
 import { DEAL_HINTS } from '@/lib/glossary-deals'
 import ExtratoDetalheModal, { type ExtratoEntry } from '@/components/comissoes/ExtratoDetalheModal'
 import PreviaPagamentoCard from '@/components/comissoes/PreviaPagamentoCard'
+import ColaboradoresLista from '@/components/comissoes/ColaboradoresLista'
+import Link from 'next/link'
 
 interface CommissionEntry {
   id:           string
@@ -56,7 +58,7 @@ export default function ExtratoComisoesPage() {
   const [colaborador, setColaborador] = useState('')
   const [detalhe, setDetalhe] = useState<ExtratoEntry | null>(null)
   const [veTodos, setVeTodos] = useState(false)
-  const [meusEarners, setMeusEarners] = useState<string[]>([])
+  const [pronto, setPronto] = useState(false) // 1ª carga: só então se sabe se é gestão
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -70,11 +72,10 @@ export default function ExtratoComisoesPage() {
         setEntries(data.data ?? [])
         setColaboradores(data.colaboradores ?? [])
         setVeTodos(!!data.veTodos)
-        setMeusEarners(data.meusEarners ?? [])
         setMeta(data.meta ?? meta)
       }
     } catch { /* silent */ }
-    finally { setLoading(false) }
+    finally { setLoading(false); setPronto(true) }
   }, [page, period, status])
 
   // Filtro por colaborador é aplicado no cliente (a lista já vem escopada pela visibilidade).
@@ -82,21 +83,34 @@ export default function ExtratoComisoesPage() {
 
   useEffect(() => { fetchData() }, [fetchData])
 
-  // Prévia: o colaborador escolhido; sem escolha, a do próprio usuário. Gestão que
-  // não ganha comissão não "herda" a de um vendedor — escolhe primeiro.
-  const euGanho = colaboradores.some((c) => meusEarners.includes(c.id))
-  const semPrevia = veTodos && !colaborador && !euGanho
-
   const totalValue = visible.reduce((s, e) => s + e.finalValue, 0)
   const totalBase  = visible.reduce((s, e) => s + e.baseValue, 0)
   const totalAdj   = visible.reduce((s, e) => s + e.adjustments, 0)
+
+  // Gestão (vê a loja toda): lista de colaboradores com o valor a pagar; clicar
+  // abre a ficha de cada um (resumo, extrato, trimestral, histórico).
+  if (!pronto) return <div className="space-y-3"><div className="h-6 w-60 animate-pulse rounded bg-gray-200" /><div className="h-40 animate-pulse rounded-xl bg-gray-100" /></div>
+  if (veTodos) {
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-bold text-gray-900">Pagamentos dos colaboradores</h1>
+            <p className="mt-0.5 text-sm text-gray-500">Clique no colaborador para ver o extrato, o resumo, o trimestral e o histórico.</p>
+          </div>
+          <Link href="/comissoes/lancamentos" className="btn-secondary text-xs">Todos os lançamentos</Link>
+        </div>
+        <ColaboradoresLista />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-gray-900">Extrato de Comissões</h1>
-          <p className="mt-0.5 text-sm text-gray-500">{loading ? 'Carregando...' : `${meta.total} registros${veTodos ? ' · loja toda' : ''}`}</p>
+          <p className="mt-0.5 text-sm text-gray-500">{loading ? 'Carregando...' : `${meta.total} registros`}</p>
         </div>
         <div className="flex gap-2">
           <button onClick={fetchData} disabled={loading} className="btn-secondary text-xs">
@@ -140,7 +154,7 @@ export default function ExtratoComisoesPage() {
           <option value="AJUSTADO">Ajustada</option>
           <option value="CANCELADO">Estornada</option>
         </select>
-        {(veTodos ? colaboradores.length > 0 : colaboradores.length > 1) && (
+        {colaboradores.length > 1 && (
           <select value={colaborador} onChange={(e) => setColaborador(e.target.value)} className="input w-auto">
             <option value="">Todos os colaboradores</option>
             {colaboradores.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
@@ -149,13 +163,7 @@ export default function ExtratoComisoesPage() {
       </div>
 
       {/* Prévia do pagamento do dia 30 (comissões + DSR − INSS − IRRF) */}
-      {!loading && (semPrevia ? (
-        <div className="rounded-xl border border-dashed border-gray-300 bg-white p-4 text-sm text-gray-500">
-          A lista abaixo é da loja toda. Para ver a prévia do pagamento de alguém, escolha o colaborador no filtro acima.
-        </div>
-      ) : (
-        <PreviaPagamentoCard period={period || undefined} earner={colaborador || undefined} />
-      ))}
+      <PreviaPagamentoCard period={period || undefined} earner={colaborador || undefined} />
 
       {/* Table */}
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-card">

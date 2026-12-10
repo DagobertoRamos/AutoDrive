@@ -112,16 +112,11 @@ export async function GET(req: NextRequest) {
     const total = all.length
     const data = all.slice((page - 1) * perPage, (page - 1) * perPage + perPage)
 
-    // Quem está olhando: a gestão vê a loja toda, mas "meu" é só o que é dela.
-    const eu = await prisma.user.findUnique({ where: { id: session.user.id }, select: { seller: { select: { id: true } }, manager: { select: { id: true } } } })
-    const meusEarners = [eu?.seller?.id && `s:${eu.seller.id}`, eu?.manager?.id && `m:${eu.manager.id}`, `u:${session.user.id}`].filter(Boolean) as string[]
-
     return NextResponse.json({
       success: true,
       data,
       colaboradores,
       veTodos: VE_TODOS.has(session.user.role),
-      meusEarners,
       meta: { total, page, perPage, totalPages: Math.max(1, Math.ceil(total / perPage)) },
     })
   } catch (err) {

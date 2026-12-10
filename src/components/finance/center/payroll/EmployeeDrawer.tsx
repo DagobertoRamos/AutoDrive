@@ -110,6 +110,7 @@ export default function EmployeeDrawer({ employee: emp, data, onClose, onChanged
           <div className="min-w-0">
             <h2 className="truncate text-lg font-bold text-gray-900">{emp.name}</h2>
             <p className="text-sm text-gray-500">{[emp.cargo, emp.unit].filter(Boolean).join(' · ') || '—'}</p>
+            <a href={`/comissoes/colaborador?earner=${encodeURIComponent(`u:${emp.userId}`)}`} className="mt-1 inline-block text-xs font-medium text-brand-700 hover:underline">Ver extrato, resumo e histórico de pagamentos →</a>
           </div>
           <div className="flex items-center gap-1">
             <Badge tone={STATUS_TONE[s.status]}>{STATUS_LABEL[s.status]}</Badge>
