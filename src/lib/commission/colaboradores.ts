@@ -12,6 +12,7 @@ import type { Alvo } from './alvo'
 import { getFolhaConfig } from './folha-config'
 import { calcularPrevia, filtroDoAlvo, periodoDoProximoPagamento } from './previa-service'
 import { getTrimestralConfig } from './trimestral-service'
+import { extratoBancario } from './extrato-bancario'
 
 const num = (v: unknown): number => {
   if (v == null) return 0
@@ -29,6 +30,8 @@ export interface ColaboradorLinha {
   desligado: boolean
   aPagar: { valor: number; pagamentoEm: string; period: string } | null
   ultimoPago: Pagamento | null
+  /** fichas ainda não faturadas: comissão + agregados que renderiam */
+  provisao: { total: number; fichas: number }
 }
 
 const DESLIGADO = new Set(['INATIVO'])
@@ -83,7 +86,7 @@ async function pagamentosFeitos(tenantId: string, alvos: Alvo[]): Promise<Map<st
   return out
 }
 
-export async function listarColaboradores(tenantId: string): Promise<{ colaboradores: ColaboradorLinha[]; total: number; pagamentoEm: string | null; period: string }> {
+export async function listarColaboradores(tenantId: string): Promise<{ colaboradores: ColaboradorLinha[]; total: number; provisao: number; pagamentoEm: string | null; period: string }> {
   const [cfg, tcfg] = await Promise.all([getFolhaConfig(tenantId), getTrimestralConfig(tenantId)])
   const period = periodoDoProximoPagamento(cfg.diaPagamento)
 
@@ -114,8 +117,13 @@ export async function listarColaboradores(tenantId: string): Promise<{ colaborad
       const p = await calcularPrevia(tenantId, alvo, period, { cfg, tcfg }).catch(() => null)
       if (p) aPagar = { valor: p.previa.liquido, pagamentoEm: p.previa.pagamentoEm, period }
     }
+    let provisao = { total: 0, fichas: 0 }
+    if (!desligado && alvo.sellerId) {
+      const ex = await extratoBancario(tenantId, alvo).catch(() => null)
+      if (ex) provisao = { total: ex.provisao.total, fichas: ex.provisao.itens.length }
+    }
     linhas.push({
-      earner: earnerDe(u), userId: u.id, nome: alvo.nome,
+      earner: earnerDe(u), userId: u.id, nome: alvo.nome, provisao,
       cargo: u.seller?.position?.name ?? u.manager?.position?.name ?? u.position?.name ?? null,
       desligado, aPagar, ultimoPago: pagos.get(u.id)?.[0] ?? null,
     })
@@ -124,6 +132,7 @@ export async function listarColaboradores(tenantId: string): Promise<{ colaborad
   return {
     colaboradores: linhas,
     total: r2(linhas.reduce((s, l) => s + (l.aPagar?.valor ?? 0), 0)),
+    provisao: r2(linhas.reduce((s, l) => s + l.provisao.total, 0)),
     pagamentoEm: linhas.find((l) => l.aPagar)?.aPagar?.pagamentoEm ?? null,
     period,
   }

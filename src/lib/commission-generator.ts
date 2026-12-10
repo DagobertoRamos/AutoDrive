@@ -49,6 +49,9 @@ export interface GenerateOptions {
   triggeredBy: string                // userId who triggered (for audit)
   date?:       Date
   dryRun?:     boolean               // when true, return what WOULD be created without writing
+  /** Provisão: calcula (sem gravar) a comissão de uma ficha Unidas AINDA NÃO
+   *  faturada, como se faturasse hoje. Implica dryRun. */
+  provisao?:   boolean
 }
 
 export type CommissionScope =
@@ -215,7 +218,7 @@ export async function generateCommissionsForDeal(
 async function generateCommissionsForDealOnce(
   opts: GenerateOptions,
 ): Promise<GenerationResult> {
-  const dryRun  = !!opts.dryRun
+  const dryRun  = !!opts.dryRun || !!opts.provisao
 
   // 1. Carrega o Deal + relações relevantes
   const deal = await prisma.deal.findUnique({
@@ -234,7 +237,7 @@ async function generateCommissionsForDealOnce(
     return { dealId: opts.dealId, created: 0, matched: 0, unmatched: 0, items: [] }
   }
   const d = deal // alias para closures não precisarem reverificar nulidade
-  if (!isCommissionEligibleStatus(d.status)) {
+  if (!isCommissionEligibleStatus(d.status) && !opts.provisao) {
     return { dealId: opts.dealId, created: 0, matched: 0, unmatched: 0, items: [] }
   }
 
@@ -250,11 +253,14 @@ async function generateCommissionsForDealOnce(
   if (String(d.source ?? '').toUpperCase() === 'UNIDAS') {
     const ficha = ((d.sourceSectionHashes as { unidas?: { ficha?: FichaVenda } } | null)?.unidas?.ficha) ?? null
     const fat = faturamentoDaFicha(ficha)
-    if (!fat.faturada) return { dealId: opts.dealId, created: 0, matched: 0, unmatched: 0, items: [] }
-    externalDate = fat.em
+    if (!fat.faturada && !opts.provisao) return { dealId: opts.dealId, created: 0, matched: 0, unmatched: 0, items: [] }
+    externalDate = fat.faturada ? fat.em : new Date()
     if (d.tenantId) {
       const [promos, marcas] = await Promise.all([getPromocoes(d.tenantId), getMarcas(d.tenantId)]).catch(() => [null, {}] as const)
-      promocoesDaFicha = promocoesQueValem(promos, contextoDaFicha(ficha, d.id, marcas ?? {}))
+      const ctx = contextoDaFicha(ficha, d.id, marcas ?? {})
+      // provisão: as promoções que valeriam se faturasse hoje
+      if (!fat.faturada) ctx.faturadaEm = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)
+      promocoesDaFicha = promocoesQueValem(promos, ctx)
     }
   }
 

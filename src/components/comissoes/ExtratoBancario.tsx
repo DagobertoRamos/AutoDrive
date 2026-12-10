@@ -1,0 +1,170 @@
+'use client'
+
+// =============================================================================
+// ExtratoBancario — extrato do colaborador como extrato de banco: data, hora,
+// descrição, valor (+/−) e saldo. Fichas ainda não faturadas aparecem à parte
+// como PROVISÃO (não entram no saldo até a NF do veículo ser autorizada).
+// GET /api/commissions/colaborador/extrato?earner=…
+// =============================================================================
+
+import { useEffect, useMemo, useState } from 'react'
+import { Hourglass } from 'lucide-react'
+import { cn } from '@/lib/utils'
+
+type Tipo = 'COMISSAO' | 'AGREGADOS' | 'ESTORNO' | 'PAGAMENTO'
+interface Lanc { id: string; em: string; tipo: Tipo; descricao: string; detalhe: string | null; valor: number; saldo: number; period: string | null; status: string | null; pagamentoEm?: string | null }
+interface Prov { dealId: string; codigo: string | null; em: string | null; situacao: string | null; descricao: string; detalhe: string | null; comissao: number; agregados: number; total: number }
+interface Dados {
+  lancamentos: Lanc[]
+  totais: { comissoes: number; agregados: number; estornos: number; pagamentos: number; saldo: number }
+  provisao: { itens: Prov[]; total: number; comissao: number; agregados: number }
+}
+
+const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+// datas e horas sempre no horário de Brasília
+const sp = (iso: string) => new Date(new Date(iso).getTime() - 3 * 3600_000).toISOString()
+const dataBR = (iso: string) => sp(iso).slice(0, 10).split('-').reverse().join('/')
+const horaBR = (iso: string) => sp(iso).slice(11, 16)
+const mesDe = (iso: string) => sp(iso).slice(0, 7)
+const mesTxt = (p: string) => { const [a, m] = p.split('-').map(Number); return `${MESES[m - 1]}/${a}` }
+const diaTxt = (d: string | null | undefined) => (d ? d.slice(0, 10).split('-').reverse().join('/') : '—')
+
+const TIPO: Record<Tipo, { rotulo: string; cor: string }> = {
+  COMISSAO: { rotulo: 'Comissão', cor: 'bg-green-100 text-green-700' },
+  AGREGADOS: { rotulo: 'Trimestral', cor: 'bg-blue-100 text-blue-700' },
+  ESTORNO: { rotulo: 'Estorno', cor: 'bg-red-100 text-red-700' },
+  PAGAMENTO: { rotulo: 'Pagamento', cor: 'bg-gray-200 text-gray-700' },
+}
+
+export default function ExtratoBancario({ earner }: { earner?: string }) {
+  const [dados, setDados] = useState<Dados | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const [mes, setMes] = useState('')
+  const [tipo, setTipo] = useState<'' | Tipo>('')
+
+  useEffect(() => {
+    let vivo = true
+    fetch(`/api/commissions/colaborador/extrato${earner ? `?earner=${encodeURIComponent(earner)}` : ''}`, { credentials: 'include' })
+      .then((r) => r.json())
+      .then((j) => { if (vivo) { if (j.success) setDados(j.data); else setErro(j.error ?? 'Não foi possível montar o extrato.') } })
+      .catch(() => { if (vivo) setErro('Não foi possível montar o extrato.') })
+    return () => { vivo = false }
+  }, [earner])
+
+  const meses = useMemo(() => [...new Set((dados?.lancamentos ?? []).map((l) => mesDe(l.em)))], [dados])
+  const visiveis = (dados?.lancamentos ?? []).filter((l) => (!mes || mesDe(l.em) === mes) && (!tipo || l.tipo === tipo))
+  const noFiltro = { entradas: visiveis.filter((l) => l.valor > 0).reduce((s, l) => s + l.valor, 0), saidas: visiveis.filter((l) => l.valor < 0).reduce((s, l) => s + l.valor, 0) }
+  const t = dados?.totais
+  const p = dados?.provisao
+
+  if (erro) return <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>
+  return (
+    <div className="space-y-5">
+      {/* Resumo */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        {[
+          { rotulo: 'Saldo', valor: t?.saldo, cls: 'border-brand-200 text-brand-700' },
+          { rotulo: 'Comissões', valor: t?.comissoes, cls: 'border-gray-200 text-gray-900' },
+          { rotulo: 'Agregados (trimestral)', valor: t?.agregados, cls: 'border-gray-200 text-gray-900' },
+          { rotulo: 'Pagos / estornos', valor: t ? t.pagamentos + t.estornos : undefined, cls: 'border-gray-200 text-gray-900' },
+          { rotulo: 'Provisão (não faturadas)', valor: p?.total, cls: 'border-amber-200 bg-amber-50/60 text-amber-800' },
+        ].map((c) => (
+          <div key={c.rotulo} className={cn('rounded-xl border bg-white p-3 shadow-card', c.cls)}>
+            <p className="text-[11px] uppercase tracking-wide opacity-70">{c.rotulo}</p>
+            <p className="mt-0.5 text-lg font-bold tabular-nums">{c.valor == null ? '—' : fmt(c.valor)}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Provisão */}
+      {p && p.itens.length > 0 && (
+        <div className="overflow-hidden rounded-xl border border-amber-200 bg-white shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 bg-amber-50/60 px-4 py-2.5">
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-800"><Hourglass size={14} /> Provisão — fichas ainda não faturadas</p>
+            <p className="text-xs text-amber-700">Entram no extrato quando a NF do veículo for autorizada · {fmt(p.comissao)} comissão + {fmt(p.agregados)} agregados</p>
+          </div>
+          <table className="min-w-full divide-y divide-gray-100 text-sm">
+            <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
+              <tr><th className="px-4 py-2 text-left">Emissão</th><th className="px-4 py-2 text-left">Descrição</th><th className="px-4 py-2 text-right">Comissão</th><th className="hidden px-4 py-2 text-right sm:table-cell">Agregados</th><th className="px-4 py-2 text-right">Previsto</th></tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {p.itens.map((i) => (
+                <tr key={i.dealId}>
+                  <td className="whitespace-nowrap px-4 py-2.5 text-gray-600">{i.em ? dataBR(i.em) : '—'}</td>
+                  <td className="px-4 py-2.5">
+                    <p className="font-medium text-gray-900">{i.descricao}{i.situacao && <span className="ml-1.5 text-xs font-normal text-gray-500">({i.situacao})</span>}</p>
+                    {i.detalhe && <p className="text-xs text-gray-500">{i.detalhe}</p>}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-gray-700">{fmt(i.comissao)}</td>
+                  <td className="hidden whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-gray-700 sm:table-cell">{fmt(i.agregados)}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold tabular-nums text-amber-700">{fmt(i.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Extrato */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
+          <select value={mes} onChange={(e) => setMes(e.target.value)} className="input w-auto">
+            <option value="">Todo o período</option>
+            {meses.map((m) => <option key={m} value={m}>{mesTxt(m)}</option>)}
+          </select>
+          <select value={tipo} onChange={(e) => setTipo(e.target.value as '' | Tipo)} className="input w-auto">
+            <option value="">Todos os lançamentos</option>
+            {(Object.keys(TIPO) as Tipo[]).map((k) => <option key={k} value={k}>{TIPO[k].rotulo}</option>)}
+          </select>
+        </div>
+        {(mes || tipo) && <p className="text-xs text-gray-500">No filtro: <span className="text-green-700">+{fmt(noFiltro.entradas)}</span> · <span className="text-red-600">{fmt(noFiltro.saidas)}</span></p>}
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-card">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200 text-sm">
+            <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
+              <tr>
+                <th className="px-4 py-3 text-left">Data</th>
+                <th className="px-2 py-3 text-left">Hora</th>
+                <th className="px-4 py-3 text-left">Descrição</th>
+                <th className="px-4 py-3 text-right">Valor</th>
+                <th className="px-4 py-3 text-right">Saldo</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {!dados ? (
+                Array.from({ length: 5 }).map((_, i) => <tr key={i}>{Array.from({ length: 5 }).map((__, j) => <td key={j} className="px-4 py-3"><div className="h-4 animate-pulse rounded bg-gray-200" /></td>)}</tr>)
+              ) : visiveis.length === 0 ? (
+                <tr><td colSpan={5} className="py-12 text-center text-sm text-gray-400">Nenhum lançamento{mes || tipo ? ' neste filtro' : ''}.</td></tr>
+              ) : visiveis.map((l, i) => {
+                const novoDia = i === 0 || dataBR(visiveis[i - 1].em) !== dataBR(l.em)
+                return (
+                  <tr key={l.id} className={cn(novoDia && i > 0 && 'border-t-2 border-gray-100')}>
+                    <td className="whitespace-nowrap px-4 py-2.5 align-top tabular-nums text-gray-700">{novoDia ? dataBR(l.em) : ''}</td>
+                    <td className="whitespace-nowrap px-2 py-2.5 align-top tabular-nums text-gray-500">{horaBR(l.em)}</td>
+                    <td className="px-4 py-2.5">
+                      <p className="font-medium text-gray-900">
+                        <span className={cn('mr-1.5 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase', TIPO[l.tipo].cor)}>{TIPO[l.tipo].rotulo}</span>
+                        {l.descricao}
+                      </p>
+                      {l.detalhe && <p className="mt-0.5 text-xs text-gray-500">{l.detalhe}</p>}
+                      {l.tipo === 'AGREGADOS' && l.pagamentoEm && <p className="text-[11px] text-blue-600">pago no trimestral em {diaTxt(l.pagamentoEm)}</p>}
+                      {l.tipo === 'COMISSAO' && l.period && <p className="text-[11px] text-gray-400">mês trabalhado {mesTxt(l.period)}{l.status === 'PAGO' ? ' · paga' : ''}</p>}
+                    </td>
+                    <td className={cn('whitespace-nowrap px-4 py-2.5 text-right align-top font-semibold tabular-nums', l.valor >= 0 ? 'text-green-700' : 'text-red-600')}>
+                      {l.valor >= 0 ? '+' : '−'}{fmt(Math.abs(l.valor))}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2.5 text-right align-top tabular-nums text-gray-600">{fmt(l.saldo)}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p className="text-[11px] text-gray-400">Comissão entra na data e hora do faturamento da ficha (NF do veículo autorizada). Saldo = comissões + agregados − estornos − pagamentos. Salário fixo, DSR e impostos ficam na prévia do pagamento.</p>
+    </div>
+  )
+}
