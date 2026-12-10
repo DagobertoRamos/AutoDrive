@@ -210,3 +210,30 @@ export function previaPagamento(i: PreviaInput): Previa {
   const irrf = irrfMensal(bruto, inss, i.dependentes ?? 0, anoPagamento)
   return { period: i.period, pagamentoEm, salarioFixo, comissoes, dsr, outros, bruto, inss, irrf, liquido: r2(bruto - inss - irrf.valor) }
 }
+
+// ── Resumo do MÊS TRABALHADO (competência) ───────────────────────────────────
+// Quanto o mês rendeu, independente de quando cai: líquido do dia 30 (sem o
+// trimestral de outro período) + agregados produzidos no mês (vão para o
+// trimestral, em valor bruto) + VA/VR (benefício, fora do holerite).
+
+/** Dias úteis do calendário (seg–sáb, sem feriados) — padrão de dias trabalhados. */
+export function diasUteisDoMes(period: string, extras?: string[] | null): number {
+  return dsrDoMes(0, period, extras).diasUteis
+}
+
+export interface VaVr { porDia: number; dias: number; diasPadrao: number; diasInformados: boolean; valor: number }
+
+export function vaVrDoMes(porDia: number, period: string, extras?: string[] | null, diasInformados?: number | null): VaVr {
+  const diasPadrao = diasUteisDoMes(period, extras)
+  const informado = diasInformados != null && Number.isFinite(diasInformados) && diasInformados >= 0
+  const dias = informado ? Math.round(diasInformados!) : diasPadrao
+  const pd = Math.max(0, porDia || 0)
+  return { porDia: r2(pd), dias, diasPadrao, diasInformados: informado, valor: r2(pd * dias) }
+}
+
+export interface ResumoMes { liquido: number; agregados: number; vaVr: number; total: number }
+
+export function resumoDoMes(liquidoSemTrimestral: number, agregadosDoMes: number, vaVr: number): ResumoMes {
+  const liquido = r2(liquidoSemTrimestral), agregados = r2(Math.max(0, agregadosDoMes)), va = r2(Math.max(0, vaVr))
+  return { liquido, agregados, vaVr: va, total: r2(liquido + agregados + va) }
+}

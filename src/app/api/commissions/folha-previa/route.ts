@@ -12,8 +12,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { contextoComissao, ehProprio } from '@/lib/commission/alvo'
 import { getFolhaConfig, saveFolhaConfig } from '@/lib/commission/folha-config'
-import { dataPagamento, previaPagamento } from '@/lib/commission/folha-previa'
-import { trimestrePagoNoMes } from '@/lib/commission/trimestral'
+import { dataPagamento, previaPagamento, resumoDoMes, vaVrDoMes } from '@/lib/commission/folha-previa'
+import { trimestrePagoNoMes, trimestrePorChave } from '@/lib/commission/trimestral'
 import { getTrimestralConfig, montarTrimestral } from '@/lib/commission/trimestral-service'
 
 const num = (v: unknown): number => {
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
     const comissoes = rows.reduce((s, r) => s + num(r.commissionValue), 0)
 
     const cfg = await getFolhaConfig(tenantId)
-    const colab = (alvo.userId && cfg.colaboradores[alvo.userId]) || { salarioFixo: 0, dependentes: 0 }
+    const colab = (alvo.userId && cfg.colaboradores[alvo.userId]) || { salarioFixo: 0, dependentes: 0, vaVrDia: 0, diasTrabalhados: {} as Record<string, number> }
     // Trimestral pago neste mesmo dia (jan/abr/jul/out) entra no bruto.
     const outros: Array<{ rotulo: string; valor: number }> = []
     const tcfg = await getTrimestralConfig(tenantId)
@@ -59,15 +59,39 @@ export async function GET(req: NextRequest) {
       const t = await montarTrimestral(tenantId, alvo.sellerId, triPago.key, tcfg).catch(() => null)
       if (t && t.total > 0) outros.push({ rotulo: `Trimestral ${triPago.label}`, valor: t.total })
     }
-    const previa = previaPagamento({
+    const base = {
       period, comissoes, salarioFixo: colab.salarioFixo, dependentes: colab.dependentes,
-      feriadosExtras: cfg.feriadosExtras, dsrAtivo: cfg.dsrAtivo, diaPagamento: cfg.diaPagamento, outros,
-    })
+      feriadosExtras: cfg.feriadosExtras, dsrAtivo: cfg.dsrAtivo, diaPagamento: cfg.diaPagamento,
+    }
+    const previa = previaPagamento({ ...base, outros })
+
+    // Mês TRABALHADO: agregados das fichas faturadas no mês (vão para o
+    // trimestral) + VA/VR por dia trabalhado (fora do holerite).
+    const [pa, pm] = period.split('-').map(Number)
+    const triDoMes = trimestrePorChave(`${pa}-T${Math.floor((pm - 1) / 3) + 1}`, tcfg.diaPagamento)!
+    let agregados = { total: 0, fichas: 0, porItem: {} as Record<string, { qtd: number; valor: number }> }
+    if (alvo.sellerId && tcfg.ativo) {
+      const t = await montarTrimestral(tenantId, alvo.sellerId, triDoMes.key, tcfg).catch(() => null)
+      const doMes = (t?.fichas ?? []).filter((f) => f.faturadaEm?.startsWith(period!))
+      const porItem: Record<string, { qtd: number; valor: number }> = {}
+      for (const f of doMes) for (const l of f.linhas) {
+        porItem[l.item] = { qtd: (porItem[l.item]?.qtd ?? 0) + l.qtd, valor: Math.round(((porItem[l.item]?.valor ?? 0) + l.valor) * 100) / 100 }
+      }
+      agregados = { total: Math.round(doMes.reduce((s, f) => s + f.total, 0) * 100) / 100, fichas: doMes.length, porItem }
+    }
+    const vaVr = vaVrDoMes(colab.vaVrDia, period, cfg.feriadosExtras, colab.diasTrabalhados[period] ?? null)
+    const liquidoSemTrimestral = outros.length ? previaPagamento(base).liquido : previa.liquido
+    const mes = {
+      agregados: { ...agregados, trimestre: triDoMes.label, pagamentoEm: triDoMes.pagamentoEm },
+      vaVr,
+      resumo: resumoDoMes(liquidoSemTrimestral, agregados.total, vaVr.valor),
+    }
 
     return NextResponse.json({
       success: true,
       data: {
         previa,
+        mes,
         lancamentos: rows.length,
         colaborador: { nome: alvo.nome, ...colab, configurado: !!(alvo.userId && cfg.colaboradores[alvo.userId]) },
         loja: { dsrAtivo: cfg.dsrAtivo, diaPagamento: cfg.diaPagamento, feriadosExtras: cfg.feriadosExtras },
@@ -89,15 +113,24 @@ export async function PUT(req: NextRequest) {
     const { user, tenantId, alvo, podeConfigurar } = ctx
 
     const cfg = await getFolhaConfig(tenantId)
-    const mexeColab = 'salarioFixo' in body || 'dependentes' in body
+    const mexeColab = 'salarioFixo' in body || 'dependentes' in body || 'vaVrDia' in body || 'diasTrabalhados' in body
     const mexeLoja = 'feriadosExtras' in body || 'dsrAtivo' in body || 'diaPagamento' in body
 
     if (mexeColab) {
       if (!alvo.userId || !(ehProprio(alvo, user.id) || podeConfigurar)) return NextResponse.json({ success: false, error: 'Acesso negado' }, { status: 403 })
-      const atual = cfg.colaboradores[alvo.userId] ?? { salarioFixo: 0, dependentes: 0 }
+      const atual = cfg.colaboradores[alvo.userId] ?? { salarioFixo: 0, dependentes: 0, vaVrDia: 0, diasTrabalhados: {} }
+      // diasTrabalhados: { period: 'AAAA-MM', dias: number | null } — null volta ao padrão (dias úteis)
+      const dias = { ...atual.diasTrabalhados }
+      const dt = body.diasTrabalhados as { period?: unknown; dias?: unknown } | undefined
+      if (dt && typeof dt.period === 'string' && /^\d{4}-\d{2}$/.test(dt.period)) {
+        if (dt.dias == null || dt.dias === '') delete dias[dt.period]
+        else dias[dt.period] = Number(dt.dias) || 0
+      }
       cfg.colaboradores[alvo.userId] = {
         salarioFixo: 'salarioFixo' in body ? Number(body.salarioFixo) || 0 : atual.salarioFixo,
         dependentes: 'dependentes' in body ? Number(body.dependentes) || 0 : atual.dependentes,
+        vaVrDia: 'vaVrDia' in body ? Number(body.vaVrDia) || 0 : atual.vaVrDia,
+        diasTrabalhados: dias,
       }
     }
     if (mexeLoja) {

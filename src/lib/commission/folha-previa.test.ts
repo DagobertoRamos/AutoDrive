@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dataPagamento, dsrDoMes, feriadosExtrasDoAno, feriadosNacionais, inssEmpregado, irrfMensal, pascoa, previaPagamento } from './folha-previa'
+import { diasUteisDoMes, resumoDoMes, vaVrDoMes, dataPagamento, dsrDoMes, feriadosExtrasDoAno, feriadosNacionais, inssEmpregado, irrfMensal, pascoa, previaPagamento } from './folha-previa'
 
 describe('feriados', () => {
   it('Páscoa e Sexta-feira Santa', () => {
@@ -67,5 +67,20 @@ describe('prévia do pagamento', () => {
   })
   it('DSR desligado', () => {
     expect(previaPagamento({ period: '2026-11', comissoes: 1000, salarioFixo: 0, dsrAtivo: false }).dsr).toBeNull()
+  })
+})
+
+describe('VA/VR e resumo do mês', () => {
+  it('padrão = dias úteis (seg–sáb sem feriado): novembro/2026 = 23 → 38 × 23', () => {
+    expect(diasUteisDoMes('2026-11')).toBe(23)
+    const v = vaVrDoMes(38, '2026-11')
+    expect(v).toMatchObject({ dias: 23, diasInformados: false, valor: 874 })
+  })
+  it('dias informados no mês vencem o padrão (inclusive zero)', () => {
+    expect(vaVrDoMes(38, '2026-11', null, 20).valor).toBe(760)
+    expect(vaVrDoMes(38, '2026-11', null, 0).valor).toBe(0)
+  })
+  it('total do mês = líquido + agregados + VA/VR', () => {
+    expect(resumoDoMes(5203.03, 820, 874)).toEqual({ liquido: 5203.03, agregados: 820, vaVr: 874, total: 6897.03 })
   })
 })

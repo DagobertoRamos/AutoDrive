@@ -2,14 +2,20 @@
 // commission/folha-config.ts — Configuração da PRÉVIA do pagamento (por loja)
 // JSON em SystemSetting (sem migration):
 //   dsrAtivo, diaPagamento, feriadosExtras ('DD/MM' ou 'DD/MM/AAAA') e, por
-//   colaborador (User.id), salário fixo e nº de dependentes do IR.
+//   colaborador (User.id), salário fixo, nº de dependentes do IR, VA/VR por
+//   dia e dias trabalhados por mês.
 // =============================================================================
 
 import { prisma } from '@/lib/prisma'
 
 const KEY = (tenantId: string) => `t:${tenantId}:folha_previa`
 
-export interface FolhaColaborador { salarioFixo: number; dependentes: number }
+export interface FolhaColaborador {
+  salarioFixo: number
+  dependentes: number
+  vaVrDia: number                          // VA/VR por dia trabalhado
+  diasTrabalhados: Record<string, number>  // 'AAAA-MM' → dias (sem = dias úteis do mês)
+}
 export interface FolhaConfig {
   dsrAtivo: boolean
   diaPagamento: number
@@ -30,7 +36,15 @@ export function normalizeFolhaConfig(raw: unknown): FolhaConfig {
   const rc = (o.colaboradores && typeof o.colaboradores === 'object' ? o.colaboradores : {}) as Record<string, unknown>
   for (const [id, v] of Object.entries(rc)) {
     const c = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
-    colabs[id] = { salarioFixo: Math.round(n(c.salarioFixo, 0, 1e7) * 100) / 100, dependentes: Math.round(n(c.dependentes, 0, 20)) }
+    const dias: Record<string, number> = {}
+    const rd = (c.diasTrabalhados && typeof c.diasTrabalhados === 'object' ? c.diasTrabalhados : {}) as Record<string, unknown>
+    for (const [mes, d] of Object.entries(rd)) if (/^\d{4}-\d{2}$/.test(mes) && d != null && d !== '') dias[mes] = Math.round(n(d, 0, 31))
+    colabs[id] = {
+      salarioFixo: Math.round(n(c.salarioFixo, 0, 1e7) * 100) / 100,
+      dependentes: Math.round(n(c.dependentes, 0, 20)),
+      vaVrDia: Math.round(n(c.vaVrDia, 0, 1e4) * 100) / 100,
+      diasTrabalhados: dias,
+    }
   }
   return {
     dsrAtivo: o.dsrAtivo !== false,

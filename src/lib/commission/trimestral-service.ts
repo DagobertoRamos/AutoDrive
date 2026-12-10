@@ -85,6 +85,7 @@ export interface ResultadoTrimestral {
   fichas: FichaTrimestral[]
   total: number
   porItem: Record<string, { qtd: number; valor: number }>
+  porMes: Array<{ mes: string; fichas: number; valor: number }>
 }
 
 /** Fichas da Unidas FATURADAS no trimestre, do vendedor. */
@@ -92,7 +93,7 @@ export async function montarTrimestral(tenantId: string, sellerId: string | null
   const config = cfg ?? await getTrimestralConfig(tenantId)
   const tri = trimestrePorChave(triKey, config.diaPagamento)
   if (!tri) throw new Error('Trimestre inválido')
-  const vazio: ResultadoTrimestral = { trimestre: tri, fichas: [], total: 0, porItem: {} }
+  const vazio: ResultadoTrimestral = { trimestre: tri, fichas: [], total: 0, porItem: {}, porMes: tri.meses.map((mes) => ({ mes, fichas: 0, valor: 0 })) }
   if (!sellerId || !config.ativo) return vazio
 
   // janela folgada pela data da ficha; o corte certo é pela data do faturamento
@@ -128,5 +129,9 @@ export async function montarTrimestral(tenantId: string, sellerId: string | null
     const k = l.item
     porItem[k] = { qtd: (porItem[k]?.qtd ?? 0) + l.qtd, valor: Math.round(((porItem[k]?.valor ?? 0) + l.valor) * 100) / 100 }
   }
-  return { trimestre: tri, fichas, total: Math.round(fichas.reduce((s, f) => s + f.total, 0) * 100) / 100, porItem }
+  const porMes = tri.meses.map((mes) => {
+    const doMes = fichas.filter((f) => f.faturadaEm?.startsWith(mes))
+    return { mes, fichas: doMes.length, valor: Math.round(doMes.reduce((s, f) => s + f.total, 0) * 100) / 100 }
+  })
+  return { trimestre: tri, fichas, porMes, total: Math.round(fichas.reduce((s, f) => s + f.total, 0) * 100) / 100, porItem }
 }

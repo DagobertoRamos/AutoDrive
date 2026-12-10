@@ -23,6 +23,7 @@ interface Valores { retorno: number[]; spf: number; seguroAuto: number; doc: num
 interface Dados {
   trimestre: { key: string; label: string; pagamentoEm: string; meses: string[] }
   fichas: Ficha[]; total: number; porItem: Record<string, { qtd: number; valor: number }>
+  porMes?: Array<{ mes: string; fichas: number; valor: number }>
   atual: string
   historico: Array<{ key: string; label: string; pagamentoEm: string; fichas: number; total: number; emAndamento: boolean }>
   colaborador: { nome: string; temVendedor: boolean }
@@ -32,6 +33,7 @@ interface Dados {
 }
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const dia = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : '—')
 const COLS: Array<{ k: Item; rotulo: string; manual?: boolean }> = [
   { k: 'retorno', rotulo: 'Retorno' }, { k: 'spf', rotulo: 'SPF' }, { k: 'seguroAuto', rotulo: 'Seguro', manual: true },
@@ -191,6 +193,17 @@ export default function TrimestralPage() {
             </div>
             <p className="text-2xl font-bold tabular-nums text-brand-700">{fmt(dados.total)}</p>
           </div>
+          {(dados.porMes ?? []).length > 0 && (
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {(dados.porMes ?? []).map((m) => (
+                <div key={m.mes} className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">
+                  <p className="text-xs capitalize text-gray-500">{MESES[Number(m.mes.slice(5, 7)) - 1]}</p>
+                  <p className="text-sm font-semibold tabular-nums text-gray-900">{fmt(m.valor)}</p>
+                  <p className="text-[11px] text-gray-400">{m.fichas} ficha(s)</p>
+                </div>
+              ))}
+            </div>
+          )}
           {Object.keys(dados.porItem).length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
               {Object.entries(dados.porItem).map(([k, v]) => (

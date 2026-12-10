@@ -21,10 +21,16 @@ interface Previa {
   irrf: { base: number; deducao: number; usouSimplificado: boolean; tabela: number; redutor: number; valor: number }
   liquido: number
 }
+interface Mes {
+  agregados: { total: number; fichas: number; porItem: Record<string, { qtd: number; valor: number }>; trimestre: string; pagamentoEm: string }
+  vaVr: { porDia: number; dias: number; diasPadrao: number; diasInformados: boolean; valor: number }
+  resumo: { liquido: number; agregados: number; vaVr: number; total: number }
+}
 interface Dados {
   previa: Previa
+  mes?: Mes
   lancamentos: number
-  colaborador: { nome: string; salarioFixo: number; dependentes: number; configurado: boolean }
+  colaborador: { nome: string; salarioFixo: number; dependentes: number; vaVrDia?: number; configurado: boolean }
   loja: { dsrAtivo: boolean; diaPagamento: number; feriadosExtras: string[] }
   podeEditarColaborador: boolean
   podeConfigurarLoja: boolean
@@ -35,6 +41,7 @@ const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', curren
 const mesTxt = (p: string) => { const [a, m] = p.split('-').map(Number); return `${MESES[m - 1]}/${a}` }
 const diaTxt = (iso: string) => iso.split('-').reverse().join('/')
 const diaCurto = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7)
+const ITEM_TXT: Record<string, string> = { retorno: 'Retorno', spf: 'SPF', seguroAuto: 'Seguro', doc: 'DOC', garantia: 'Garantia', laudo: 'Laudo', troca: 'Troca' }
 
 export default function PreviaPagamentoCard({ period, earner }: { period?: string; earner?: string }) {
   const [mesEscolhido, setMesEscolhido] = useState('')
@@ -42,7 +49,7 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
   const [erro, setErro] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [editando, setEditando] = useState(false)
-  const [form, setForm] = useState({ salarioFixo: '', dependentes: '', feriados: '', dsrAtivo: true, diaPagamento: '30' })
+  const [form, setForm] = useState({ salarioFixo: '', dependentes: '', feriados: '', dsrAtivo: true, diaPagamento: '30', vaVrDia: '', diasTrabalhados: '' })
   const [salvando, setSalvando] = useState(false)
   const [versao, setVersao] = useState(0)
 
@@ -75,6 +82,8 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
       feriados: dados.loja.feriadosExtras.join(', '),
       dsrAtivo: dados.loja.dsrAtivo,
       diaPagamento: String(dados.loja.diaPagamento),
+      vaVrDia: dados.colaborador.vaVrDia ? String(dados.colaborador.vaVrDia).replace('.', ',') : '',
+      diasTrabalhados: dados.mes?.vaVr.diasInformados ? String(dados.mes.vaVr.dias) : '',
     })
     setEditando(true)
   }
@@ -87,6 +96,8 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
       if (dados.podeEditarColaborador) {
         body.salarioFixo = Number(form.salarioFixo.replace(/\./g, '').replace(',', '.')) || 0
         body.dependentes = Number(form.dependentes) || 0
+        body.vaVrDia = Number(form.vaVrDia.replace(/\./g, '').replace(',', '.')) || 0
+        body.diasTrabalhados = { period: dados.previa.period, dias: form.diasTrabalhados.trim() === '' ? null : Number(form.diasTrabalhados) }
       }
       if (dados.podeConfigurarLoja) {
         body.feriadosExtras = form.feriados.split(/[\s,;]+/).filter(Boolean)
@@ -154,6 +165,12 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
               <label className="text-xs text-gray-600">Dependentes no IR
                 <input className="input mt-1" type="number" min={0} max={20} value={form.dependentes} onChange={(e) => setForm({ ...form, dependentes: e.target.value })} />
               </label>
+              <label className="text-xs text-gray-600">VA/VR por dia trabalhado (R$)
+                <input className="input mt-1" inputMode="decimal" value={form.vaVrDia} onChange={(e) => setForm({ ...form, vaVrDia: e.target.value })} placeholder="38,00" />
+              </label>
+              <label className="text-xs text-gray-600">Dias trabalhados em {p ? mesTxt(p.period) : 'neste mês'}
+                <input className="input mt-1" type="number" min={0} max={31} value={form.diasTrabalhados} onChange={(e) => setForm({ ...form, diasTrabalhados: e.target.value })} placeholder={dados.mes ? `${dados.mes.vaVr.diasPadrao} (dias úteis)` : ''} />
+              </label>
             </div>
           )}
           {dados.podeConfigurarLoja && (
@@ -205,6 +222,28 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
           <p className="mt-2 text-[11px] text-gray-400">
             Prévia com as tabelas de INSS e IR de {p.pagamentoEm.slice(0, 4)}. Vale-transporte, adiantamento e faltas não entram — confira com o holerite.
           </p>
+
+          {dados.mes && (
+            <div className="mt-4 border-t border-dashed border-gray-200 pt-3">
+              <p className="text-sm font-semibold text-gray-900">Resumo do mês trabalhado — {mesTxt(p.period)}</p>
+              <p className="mb-1 text-xs text-gray-500">Quanto {mesTxt(p.period)} rendeu, mesmo o que é pago em outra data.</p>
+              {linha('Líquido do dia 30', dados.mes.resumo.liquido, { detalhe: `salário + comissões 0,8% + DSR − INSS − IRRF${(p.outros ?? []).length ? ' (sem o trimestral de outro período)' : ''}` })}
+              {linha('Agregados do mês (trimestral)', dados.mes.agregados.total, {
+                detalhe: dados.mes.agregados.fichas
+                  ? `${dados.mes.agregados.fichas} ficha(s): ${Object.entries(dados.mes.agregados.porItem).map(([k, v]) => `${ITEM_TXT[k] ?? k} ${v.qtd}× ${fmt(v.valor)}`).join(' · ')} — pago em ${diaTxt(dados.mes.agregados.pagamentoEm)} (${dados.mes.agregados.trimestre}), valor bruto`
+                  : `nenhuma ficha faturada no mês — trimestral pago em ${diaTxt(dados.mes.agregados.pagamentoEm)}`,
+              })}
+              {linha('VA/VR', dados.mes.vaVr.valor, {
+                detalhe: dados.mes.vaVr.porDia
+                  ? `${fmt(dados.mes.vaVr.porDia)} × ${dados.mes.vaVr.dias} dias ${dados.mes.vaVr.diasInformados ? 'trabalhados (informado)' : 'úteis (seg–sáb sem feriado)'} · benefício, fora do holerite`
+                  : 'valor por dia não informado — clique em Ajustar',
+              })}
+              <div className="mt-1 flex items-center justify-between rounded-lg bg-emerald-50 px-3 py-2">
+                <p className="text-sm font-semibold text-emerald-800">Total do mês</p>
+                <p className="text-lg font-bold tabular-nums text-emerald-800">{fmt(dados.mes.resumo.total)}</p>
+              </div>
+            </div>
+          )}
         </div>
       ) : null}
     </div>
