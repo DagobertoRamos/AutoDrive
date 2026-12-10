@@ -69,10 +69,27 @@ function extrairTitulo(texto) {
 }
 const num = (s) => (String(s || '').match(/[\d.]+/) || [''])[0].replace(/\./g, '')
 
+// PLANILHA-OLX.csv na raiz da pasta (separador ;): pasta;placa;km;preco;marcar;…;obs
+// Quando existe, ela manda em placa/KM/preço/marcado de cada carro.
+function lerPlanilha(texto) {
+  const linhas = texto.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim())
+  if (!linhas.length) return {}
+  const cab = linhas[0].split(';').map((c) => c.trim().toLowerCase())
+  const mapa = {}
+  for (const l of linhas.slice(1)) {
+    const v = l.split(';'), o = {}
+    cab.forEach((c, i) => { o[c] = (v[i] || '').trim() })
+    if (o.pasta) mapa[o.pasta] = o
+  }
+  return mapa
+}
+
 async function lerPasta(files) {
   const porCarro = new Map()
+  let planilha = {}
   for (const f of files) {
     const partes = f.webkitRelativePath.split('/')
+    if (partes.length === 2 && /^planilha-olx\.csv$/i.test(partes[1])) planilha = lerPlanilha(await f.text())
     if (partes.length < 3) continue
     const pasta = partes[1]
     if (IGNORAR.test(pasta)) continue
@@ -101,7 +118,7 @@ async function lerPasta(files) {
       finalPlaca: leg.match(/FINAL DA PLACA:\s*(\w)/i)?.[1] || '',
     })
   }
-  return lista
+  return { lista, planilha }
 }
 
 // ---------- tabela ----------
@@ -138,7 +155,7 @@ function desenhar() {
     const opts = CEPS.map(([cep, nome]) => `<option value="${cep}" ${cep === c.cep ? 'selected' : ''}>${cep} · ${nome}</option>`).join('')
     tr.innerHTML = `
       <td><input type="checkbox" data-k="marcado" ${c.marcado ? 'checked' : ''} ${c.status === 'publicado' ? 'disabled' : ''}></td>
-      <td title="${c.titulo.replace(/"/g, '&quot;')}"><b>${c.pasta}</b><div class="st" style="color:#6b7280">${c.titulo !== c.pasta ? c.titulo : ''}</div></td>
+      <td title="${c.titulo.replace(/"/g, '&quot;')}"><b>${c.pasta}</b><div class="st" style="color:#6b7280">${c.obs || (c.titulo !== c.pasta ? c.titulo : '')}</div></td>
       <td>${c.fotos.length}</td>
       <td><input type="text" data-k="placa" value="${c.placa}" placeholder="${c.finalPlaca ? `final ${c.finalPlaca}` : 'ABC1D23'}" maxlength="8" style="width:92px;text-transform:uppercase"></td>
       <td><input type="text" data-k="km" value="${c.km}" style="width:80px"></td>
@@ -284,13 +301,23 @@ $('pasta').addEventListener('change', async (e) => {
   if (!files.length) return
   log(`Lendo ${files.length} arquivos…`)
   await carregarSalvos()
-  const lidos = await lerPasta(files)
+  const { lista: lidos, planilha } = await lerPasta(files)
+  const temPlanilha = Object.keys(planilha).length > 0
   carros = lidos.map((c, i) => {
     const s = salvos[c.pasta] || {}
-    return { ...c, placa: s.placa || c.placa, km: s.km || c.km, preco: s.preco || c.preco, cep: s.cep || CEPS[i % CEPS.length][0], marcado: s.marcado ?? true, status: s.status === 'publicado' ? 'publicado' : '', anuncioId: s.anuncioId || '' }
+    const pl = planilha[c.pasta]
+    const base = { ...c, placa: s.placa || c.placa, km: s.km || c.km, preco: s.preco || c.preco, cep: s.cep || CEPS[i % CEPS.length][0], marcado: s.marcado ?? true, status: s.status === 'publicado' ? 'publicado' : '', anuncioId: s.anuncioId || '', obs: '' }
+    if (pl) {
+      base.placa = (pl.placa || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+      base.km = (pl.km || '').replace(/\D/g, '') || base.km
+      base.preco = (pl.preco || '').replace(/\D/g, '')
+      base.marcado = pl.marcar === '1'
+      base.obs = [pl.modelo, pl.cor, pl.loja, pl.cupom && pl.cupom !== '-' ? `bônus ${pl.bonus} (${pl.cupom})` : '', pl.obs].filter(Boolean).join(' · ')
+    }
+    return base
   })
   await salvar()
-  log(`${carros.length} carros encontrados.`)
+  log(`${carros.length} carros encontrados${temPlanilha ? ' — placa, KM e preço vieram da PLANILHA-OLX.csv' : ''}.`)
   desenhar()
 })
 $('comecar').addEventListener('click', () => { if (!rodando) rodarFila() })
