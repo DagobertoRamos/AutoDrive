@@ -124,7 +124,14 @@ async function lerPasta(files) {
 // ---------- tabela ----------
 async function carregarSalvos() { salvos = (await chrome.storage.local.get(CHAVE))[CHAVE] || {} }
 async function salvar() {
-  for (const c of carros) salvos[c.pasta] = { placa: c.placa, km: c.km, preco: c.preco, cep: c.cep, marcado: c.marcado, status: c.status, anuncioId: c.anuncioId }
+  // relê antes de gravar: com dois painéis abertos (fila dividida), um não apaga o "publicado" do outro
+  const atual = (await chrome.storage.local.get(CHAVE))[CHAVE] || {}
+  salvos = { ...salvos, ...atual }
+  for (const c of carros) {
+    const antes = salvos[c.pasta] || {}
+    const pub = (antes.status === 'publicado' && c.status !== 'publicado') || (antes.status === 'rodando' && !c.status)
+    salvos[c.pasta] = pub ? antes : { placa: c.placa, km: c.km, preco: c.preco, cep: c.cep, marcado: c.marcado, status: c.status, anuncioId: c.anuncioId }
+  }
   await chrome.storage.local.set({ [CHAVE]: salvos })
 }
 
@@ -273,7 +280,9 @@ async function rodarFila() {
   let feitos = 0
   for (const c of ok) {
     if (pararPedido) break
-    c.status = 'rodando'; desenhar()
+    const outro = ((await chrome.storage.local.get(CHAVE))[CHAVE] || {})[c.pasta]
+    if (outro && (outro.status === 'publicado' || outro.status === 'rodando')) { log(`  ↷ ${c.pasta} já está com o outro painel — pulando.`); if (outro.status === 'publicado') c.status = 'publicado'; desenhar(); continue }
+    c.status = 'rodando'; await salvar(); desenhar()
     try {
       const cota = await anunciarCarro(c)
       c.status = 'publicado'; c.marcado = false; feitos++
