@@ -18,6 +18,7 @@ import { CancelModal, RedoModal } from './RedoModals'
 import { useSession } from 'next-auth/react'
 import { CadastroForm, internalEndpoints } from './CadastroForm'
 import { PostApproval } from './PostApproval'
+import { DealLinkBar } from './DealLink'
 import { TrackerBar } from './TrackerBar'
 import { DetailsPanel, DocumentsPanel, TechLogs, Timeline } from './FichaTabs'
 import { Modal } from './ui'
@@ -245,10 +246,11 @@ export default function FichaView({ id }: { id: string }) {
       {v.selectedSubmissionId && (
         <Section title={`Formalização — ${selected?.bankName ?? 'banco'}`} actions={perms.formalizar && v.postApproval.formalization.status === 'NAO_INICIADA' ? <button className="text-xs font-medium text-gray-600 hover:underline disabled:opacity-50" disabled={busy === 'unsel'} onClick={async () => { setBusy('unsel'); const r = await api(`/api/financing/proposals/${v.id}/select`, { method: 'DELETE' }); setBusy(null); if (!r.ok) setActionError(r.error); load() }}>Desfazer escolha</button> : undefined}>
           <PostApproval view={v} canFormalize={!!perms.formalizar} onChanged={load} />
-          {!v.deal && <p className="mt-3 text-xs text-amber-800">Ficha sem negociação: vincule-a a uma negociação para gerar o recebimento no financeiro.</p>}
+          <DealLinkBar view={v} canEdit={!!perms.editarFicha} onChanged={load} />
           {v.money && (
             <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
-              <MoneyItem label="Recebimento do banco" item={v.money.funding} />
+              <MoneyItem label={v.deal?.external ? 'Entrada do banco' : 'Recebimento do banco'} item={v.money.funding} />
+              {v.money.repasse && <MoneyItem label={`Repasse à ${v.money.repasse.to ?? 'Unidas'}`} item={v.money.repasse} negative />}
               {seeReturn && <MoneyItem label="Retorno" hint item={v.money.return} />}
               {seeReturn && <MoneyItem label="Estorno do banco" item={v.money.chargeback} negative />}
               {seeReturn && typeof v.money.netReturn === 'number' && <div className="rounded-lg bg-gray-50 px-3 py-2"><dt className="text-xs text-gray-500">Retorno líquido recebido</dt><dd className="font-semibold">{brlOrDash(v.money.netReturn)}</dd></div>}

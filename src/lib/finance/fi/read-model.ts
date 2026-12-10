@@ -8,6 +8,8 @@ import { cnhOf, manterEntradaOf } from './cnh'
 import { prisma } from '@/lib/prisma'
 import type { FiCapability } from '@/lib/finance/fi-permissions'
 import { CHARGEBACK_SOURCE_PREFIX } from '@/lib/finance/fi-chargeback'
+import { EXTERNAL_DEAL_SOURCES } from '@/lib/finance/external-deals'
+import { REPASSE_IN_PREFIX, REPASSE_OUT_PREFIX } from './deal-link-core'
 import { FI_RETURN_SOURCE_PREFIX, FI_PLUS_SOURCE_PREFIX, PAYMENT_SOURCE_PREFIX } from '@/lib/finance/deal-finance-sync'
 import {
   ATTEMPT_STATUS_META, FORMALIZATION_META, FUNDING_META, LIEN_META, PROPOSAL_STATUS_META,
@@ -43,13 +45,13 @@ export function maskPhone(p: string | null | undefined): string | null {
 type Perms = Partial<Record<FiCapability, boolean>>
 
 export interface MoneyEntry { status: 'PREVISTO' | 'RECEBIDO' | 'CONCILIADO' | 'ESTORNADO'; amount: number; dueDate: string | null; paidDate: string | null }
-export interface FiMoney { funding: MoneyEntry | null; return?: MoneyEntry | null; plus?: MoneyEntry | null; chargeback?: MoneyEntry | null; netReturn?: number }
+export interface FiMoney { funding: MoneyEntry | null; repasse?: (MoneyEntry & { to: string | null }) | null; return?: MoneyEntry | null; plus?: MoneyEntry | null; chargeback?: MoneyEntry | null; netReturn?: number }
 
 export async function buildProposalView(proposalId: string, perms: Perms) {
   await ensureFiCode(proposalId)
   const p = await prisma.financeProposal.findUniqueOrThrow({
     where: { id: proposalId },
-    include: { proponent: true, coProponent: { select: { id: true, nomeCompleto: true, razaoSocial: true, personType: true, cpf: true, cnpj: true } }, deal: { select: { id: true, dealNumber: true, status: true } } },
+    include: { proponent: true, coProponent: { select: { id: true, nomeCompleto: true, razaoSocial: true, personType: true, cpf: true, cnpj: true } }, deal: { select: { id: true, dealNumber: true, status: true, source: true } } },
   })
   const tenantId = p.tenantId!
   const [subs, docs, events, tenantBanks] = await Promise.all([
@@ -163,6 +165,18 @@ export async function buildProposalView(proposalId: string, perms: Perms) {
     }
   }
 
+  // Venda de terceiro (Unidas): entrada do banco + repasse à Unidas (deal-link).
+  const external = !!p.deal && EXTERNAL_DEAL_SOURCES.includes(String(p.deal.source ?? '').toUpperCase())
+  if (p.dealId && external) {
+    const rows = await prisma.financialEntry.findMany({ where: { source: { in: [`${REPASSE_IN_PREFIX}${p.id}`, `${REPASSE_OUT_PREFIX}${p.id}`] } }, select: { source: true, status: true, amount: true, dueDate: true, paidDate: true, counterparty: true } })
+    const mv = (src: string): MoneyEntry | null => {
+      const e = rows.find((x) => x.source === src)
+      return e ? { status: e.status === 'CANCELADO' ? 'ESTORNADO' : (e.status === 'RECEBIDO' || e.status === 'PAGO') ? 'RECEBIDO' : 'PREVISTO', amount: Number(e.amount), dueDate: iso(e.dueDate), paidDate: iso(e.paidDate) } : null
+    }
+    const out = mv(`${REPASSE_OUT_PREFIX}${p.id}`)
+    money = { funding: mv(`${REPASSE_IN_PREFIX}${p.id}`), repasse: out ? { ...out, to: rows.find((x) => x.source === `${REPASSE_OUT_PREFIX}${p.id}`)?.counterparty ?? null } : null }
+  }
+
   const waitingDays = p.fundingStatus === 'AGUARDANDO' || p.fundingStatus === 'ENVIADO_PAGAMENTO'
     ? Math.floor((Date.now() - (p.contractSignedAt ?? p.updatedAt).getTime()) / 86_400_000) : null
 
@@ -181,7 +195,7 @@ export async function buildProposalView(proposalId: string, perms: Perms) {
     possuiCnh: cnhOf(p.originMeta),
     manterEntrada: manterEntradaOf(p.originMeta),
     terms: { vehicleValue: num(p.vehicleValue), downPayment: num(p.downPayment), amount, installments: p.installments },
-    deal: p.deal ? { id: p.deal.id, number: p.deal.dealNumber, status: p.deal.status } : null,
+    deal: p.deal ? { id: p.deal.id, number: p.deal.dealNumber, status: p.deal.status, source: p.deal.source, external } : null,
     leadId: p.leadId,
     banks: banks.map((b) => ({ ...b, canCheckStatus: !!apiOf.get(b.bankId)?.status })), ranking, rankingLabels: OFFER_RANKING_LABEL,
     selectedSubmissionId: p.selectedSubmissionId,

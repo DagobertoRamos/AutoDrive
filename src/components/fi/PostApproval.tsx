@@ -140,7 +140,7 @@ function StepDrawer({ view, kind, onClose, onDone }: { view: ProposalView; kind:
           <div><FieldLabel>{paid ? 'Data do pagamento' : to === 'AGUARDANDO' ? 'Previsão de pagamento' : 'Data'}</FieldLabel><input type="date" className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} /></div>
         )}
         {paid && <div><FieldLabel required>Valor pago pelo banco</FieldLabel><MoneyInput className={inputClass} value={amount} onChange={setAmount} /></div>}
-        {paid && !view.deal && <Alert tone="warning">Vincule a ficha a uma negociação: o recebimento entra no financeiro pela negociação.</Alert>}
+        {paid && !view.deal && <Alert tone="info">Ficha ainda sem negociação: ao confirmar, o sistema procura a negociação pelo CPF do cliente e pela placa do carro. Se não achar, use “Vincular negociação”.</Alert>}
         <div><FieldLabel>Observação</FieldLabel><input className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} /></div>
         {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       </div>

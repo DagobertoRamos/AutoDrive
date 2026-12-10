@@ -385,6 +385,8 @@ export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, se
   }, { timeout: 20_000 })
 
   await sincronizarComissao(tenantId, dealId, status, f, vendedor.userId)
+  // Ficha F&I do mesmo cliente/carro: liga sozinha e lança entrada/repasse quando paga.
+  try { const { afterDealChanged } = await import('@/lib/finance/fi/deal-link'); await afterDealChanged(dealId) } catch (e) { console.error('[unidas-fichas-venda] F&I', f.codigo, e) }
 
   let leadId: string | null = null
   try {

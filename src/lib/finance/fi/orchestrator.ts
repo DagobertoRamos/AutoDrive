@@ -21,6 +21,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { createSafeAuditLog } from '@/lib/auth-guards'
 import { syncDealFinanceSafe } from '@/lib/finance/deal-finance-sync'
+import { EXTERNAL_DEAL_SOURCES } from '@/lib/finance/external-deals'
 import { markTrackPaid, saveTrack } from '@/lib/finance/fi-contract-track'
 import { logDealChild } from '@/lib/negotiation/children-sync'
 import { chooseReturnRule } from '@/lib/finance/simulation-service'
@@ -47,7 +48,7 @@ const n = (v: Prisma.Decimal | number | null | undefined): number | null => (v =
 const dec = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? null : new Prisma.Decimal(v))
 
 /** Serializa operações da mesma ficha (duplo clique, duas abas, webhook durante consulta). */
-async function lockProposal(tx: Tx, proposalId: string) {
+export async function lockProposal(tx: Tx, proposalId: string) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`fi:proposal:${proposalId}`}))`
 }
 
@@ -573,7 +574,14 @@ export async function selectOffer(proposalId: string, submissionId: string, acto
   })
   if (!res.noop) {
     await createSafeAuditLog({ userId: actor.id, tenantId: p.tenantId, action: 'FI_ESCOLHA_PROPOSTA', entity: 'FinanceProposal', entityId: proposalId, userName: actor.name ?? null, userRole: actor.role, afterData: { submissionId } })
-    if (p.dealId) await linkFinancingToDeal(proposalId, actor)
+    if (p.dealId) {
+      await linkFinancingToDeal(proposalId, actor)
+      const { syncThirdPartyFunding } = await import('./deal-link')
+      await syncThirdPartyFunding(proposalId)
+    } else {
+      const { autoLinkProposal } = await import('./deal-link')
+      await autoLinkProposal(proposalId, actor)
+    }
   }
   return res
 }
@@ -601,8 +609,10 @@ export async function unselectOffer(proposalId: string, actor: Actor) {
 export async function linkFinancingToDeal(proposalId: string, actor: Actor): Promise<{ paymentId: string } | null> {
   const p = await prisma.financeProposal.findUnique({ where: { id: proposalId } })
   if (!p?.dealId || !p.tenantId || !p.selectedSubmissionId) return null
-  const deal = await prisma.deal.findFirst({ where: { id: p.dealId, tenantId: p.tenantId }, select: { id: true, status: true } })
+  const deal = await prisma.deal.findFirst({ where: { id: p.dealId, tenantId: p.tenantId }, select: { id: true, status: true, source: true } })
   if (!deal) throw new FiError('Negociação não encontrada nesta loja.', 404)
+  // Venda de terceiro (Unidas): pagamentos são da Ficha Única; o dinheiro do F&I vai pelo repasse (deal-link).
+  if (EXTERNAL_DEAL_SOURCES.includes(String(deal.source ?? '').toUpperCase())) return null
   if (deal.status === 'CANCELADA') throw new FiError('A negociação está cancelada.', 409)
   const a = await prisma.financeProposalSubmission.findUniqueOrThrow({ where: { id: p.selectedSubmissionId } })
   const bank = a.bankId ? await prisma.financeBank.findUnique({ where: { id: a.bankId }, select: { name: true } }) : null
@@ -677,9 +687,12 @@ function dayOf(s: string | null | undefined): Date | null {
 }
 
 export async function advancePostApproval(proposalId: string, kind: PostKind, input: PostInput, actor: Actor) {
-  const p = await loadFull(proposalId)
+  let p = await loadFull(proposalId)
   if ((input.to === 'PAGO' || input.to === 'PAGO_PARCIAL') && kind === 'funding' && !p.dealId) {
-    throw new FiError('Vincule a ficha a uma negociação antes de registrar o pagamento do banco — o recebimento entra no financeiro pela negociação.', 422, 'SEM_NEGOCIACAO')
+    // Antes de recusar, procura a negociação sozinho (CPF + placa).
+    const { autoLinkProposal } = await import('./deal-link')
+    if (await autoLinkProposal(proposalId, actor)) p = await loadFull(proposalId)
+    if (!p.dealId) throw new FiError('Não achamos a negociação desta ficha pelo CPF e pela placa. Vincule-a manualmente (botão "Vincular negociação") antes de registrar o pagamento do banco.', 422, 'SEM_NEGOCIACAO')
   }
   const res = await prisma.$transaction(async (tx) => {
     await lockProposal(tx, proposalId)
@@ -744,6 +757,11 @@ export async function advancePostApproval(proposalId: string, kind: PostKind, in
   }
   if (kind === 'formalization' && input.to === 'AGUARDANDO_ASSINATURA') await notifyWatchers(proposalId, 'Contrato aguardando assinatura', 'O contrato de financiamento aguarda a assinatura do cliente.')
   if (kind !== 'lien') await notifyTrackerAfterChange(proposalId, { status: res.cur.status, formalizationStatus: res.cur.formalizationStatus, fundingStatus: res.cur.fundingStatus })
+  if (kind === 'funding' && fresh.dealId) {
+    // Venda de terceiro (Unidas): entrada do banco + repasse à Unidas, automáticos.
+    const { syncThirdPartyFunding } = await import('./deal-link')
+    await syncThirdPartyFunding(proposalId)
+  }
   return { changed: true }
 }
 
