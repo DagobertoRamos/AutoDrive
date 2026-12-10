@@ -288,6 +288,11 @@ chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
     setTimeout(() => sendResponse(true), Math.max(0, Math.min(Number(req.ms) || 0, 30000)))
     return true
   }
+  // fandi.js pede a janela do robô na frente (lista do cadastro não pegou): mesma cutucada do alarme, na hora.
+  if (req?.type === 'fandiTrazerFrente') {
+    getLocal(FANDI_ROBO_ATUAL).then((st) => fandiRoboAcordar(st[FANDI_ROBO_ATUAL])).catch(() => {}).finally(() => sendResponse(true))
+    return true
+  }
   // FANDI (fandi.js): fichas do AutoDrive para o preenchimento automático.
   if (req?.type === 'fandiApi') {
     (async () => {

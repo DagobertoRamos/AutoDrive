@@ -212,11 +212,19 @@
     }
     const vs = el.closest('.v-select, .v-autocomplete')
     if (vs) {
+      // O aviso "O FANDI já está aberto em outra janela" rouba o foco e a lista fecha na hora (10/12: todas as
+      // listas da Renda e Referências davam "nenhuma opção"). Tira o aviso antes de abrir.
+      await liberarSessao()
       const fld = vs.querySelector('.v-field') || vs
-      fld.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); fld.click()
-      await sleep(500)
       const inp = vs.querySelector('input:not([type=hidden])')
       const itens = () => [...document.querySelectorAll('.v-overlay--active .v-list-item')].filter(visivel).filter((x) => !/nenhum dado dispon/i.test(x.innerText))
+      // Lista simples (v-select): escolhe pelo teclado, como numa <select> — o Vuetify do FANDI acha a opção
+      // pelo começo do texto SEM precisar abrir a lista (funciona com a janela coberta/oculta e com aviso na tela).
+      if (!vs.classList.contains('v-autocomplete') && inp && await escolherPorTeclado(vs, inp, valor)) return true
+      fld.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); fld.click()
+      await sleep(500)
+      // A lista pode demorar a desenhar: espera até ~3 s antes de desistir.
+      if (!vs.classList.contains('v-autocomplete')) for (let w = 0; w < 10 && !itens().length; w++) await sleep(250)
       let o = null
       if (vs.classList.contains('v-autocomplete') && inp) {
         // Lista virtual (ex.: 645 cidades de SP): só filtrando a opção aparece. O texto vai INTEIRO de uma vez —
@@ -251,6 +259,67 @@
     o.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
     o.click()
     await sleep(250)
+    return true
+  }
+
+  /** Texto escolhido hoje numa lista do Vuetify. */
+  const escolhidoEm = (vs) => { const t = vs.querySelector('.v-select__selection-text, .v-autocomplete__selection-text, .v-chip'); return t ? t.innerText : '' }
+  // Outros nomes com que a opção aparece no FANDI (a escolha por teclado casa pelo COMEÇO do texto).
+  const APELIDOS = { c6: ['C6 BANK', 'BANCO C6', '336', 'C6 S.A', 'C6 S/A'], corrente: ['CONTA CORRENTE', 'CC'], amigo: ['AMIGO(A)', 'AMIGA'] }
+  /**
+   * Escolhe a opção de um v-select digitando o começo do texto no campo (o "pula para a letra" do Vuetify:
+   * ele grava a opção cujo título começa com o que foi digitado em menos de 1 s). Não depende da lista abrir.
+   */
+  async function escolherPorTeclado(vs, inp, valor) {
+    const alvo = norm(valor)
+    const casa = () => { const a = norm(escolhidoEm(vs)); return !!a && (a === alvo || a.startsWith(alvo) || a.includes(alvo) || [...(APELIDOS[alvo] || [])].some((x) => a.includes(norm(x)))) }
+    if (casa()) return true
+    const original = escolhidoEm(vs)
+    const tecla = (ch) => inp.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true, cancelable: true }))
+    // O Vue redesenha em microtarefa: uma volta de MessageChannel (não é freada com a janela oculta, ao contrário do setTimeout) basta.
+    const microtarefas = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r() }; c.port2.postMessage(0) })
+    for (const termo of [String(valor), ...(APELIDOS[alvo] || [])]) {
+      inp.focus()
+      // Letra por letra SEM pausas de relógio (passou de 1 s o Vuetify recomeça a busca). Depois de cada letra
+      // confere: a opção escolhida tem que começar com o que já foi digitado. Se não começa, essa opção não
+      // existe e o Vuetify pulou para outra qualquer pela última letra — para e desfaz.
+      let digitado = '', errou = false
+      for (const ch of termo.toLowerCase()) {
+        tecla(ch); digitado += ch
+        await microtarefas()
+        const agora = String(escolhidoEm(vs)).toLowerCase()
+        if (!agora.startsWith(digitado)) { errou = true; break }
+      }
+      inp.blur() // fecha a lista se o espaço a abriu (Escape poderia fechar a janela do cadastro inteira)
+      await sleep(300)
+      if (!errou && casa()) { vs.__adErrado = false; await sleep(200); return true }
+      if (norm(escolhidoEm(vs)) !== norm(original)) {
+        // Desfaz o engano: volta à opção de antes (digitando-a) ou marca para avisar se não der.
+        await sleep(1100)
+        if (original) { inp.focus(); for (const ch of original.toLowerCase()) tecla(ch); await microtarefas(); inp.blur(); await sleep(300) }
+        vs.__adErrado = norm(escolhidoEm(vs)) !== norm(original)
+      }
+      await sleep(1100) // zera a busca do Vuetify antes do próximo termo
+    }
+    return false
+  }
+
+  /**
+   * Aviso "O FANDI já está aberto em outra janela. Deseja continuar usando por aqui?" — aparece nesta aba
+   * quando outra aba do FANDI (a do monitor, ou uma aberta à mão) carrega. Enquanto está na tela, o foco
+   * fica preso nele e as listas não abrem. Com ficha em andamento nesta aba: clica em "Usar aqui".
+   */
+  async function liberarSessao() {
+    if (!TOP) return false
+    const re = /ja esta aberto em outra janela|outra janela|simultane|outra aba|outro dispositivo|outro navegador|outra sessao/
+    const dlg = [...document.querySelectorAll('[role=dialog], .v-dialog, .v-overlay__content, .modal')].filter(visivel).find((d) => re.test(norm(d.innerText)) && !d.querySelector('input[type=password]'))
+    if (!dlg) return false
+    const b = [...dlg.querySelectorAll('button, a, [role=button]')].filter(visivel)
+      .find((x) => /usar aqui|continuar|acessar aqui|manter|^sim|^ok/.test(norm(x.innerText)) && !/sair|cancelar|^nao|fechar|voltar/.test(norm(x.innerText)))
+    if (!b) return false
+    await rel('Aviso "FANDI aberto em outra janela": o robô ficou com a sessão (Usar aqui).')
+    await clicarReal(b)
+    await sleep(1500)
     return true
   }
 
@@ -377,7 +446,9 @@
     else if ((el.type || '') === 'date') { const [d, m, a] = valor.split('/'); setNativo(el, `${a}-${m}-${d}`); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })) }
     else if (mascara) await digitar(el, valor)
     else { el.focus(); setNativo(el, valor); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.dispatchEvent(new Event('blur', { bubbles: true })) }
-    await rel(ok ? `${nome} ✓` : `${nome}: opção "${valor}" não encontrada`, ok)
+    const vsE = !ok && el.closest('.v-select, .v-autocomplete')
+    if (vsE && vsE.__adErrado) await rel(`${nome}: falta escolher — ficou "${escolhidoEm(vsE)}" e não é "${valor}". Confira.`, false)
+    else await rel(ok ? `${nome} ✓` : `${nome}: opção "${valor}" não encontrada${document.hidden ? ' — janela do FANDI oculta' : ''}`, ok)
     await sleep(120)
   }
 
@@ -558,7 +629,9 @@
     if (!el) { await rel(`${nome}: campo não encontrado`, false); return }
     if (!vazio(el) && (!forcar || confere(el, ...candidatos))) return
     for (const c of candidatos.filter(Boolean)) if (await selecionar(el, c)) { await rel(`${nome} ✓ (${c})`); return }
-    await rel(`${nome}: nenhuma opção (${candidatos.filter(Boolean).join(' / ')})`, false)
+    const vs = el.closest('.v-select, .v-autocomplete')
+    if (vs && vs.__adErrado) { await rel(`${nome}: falta escolher — ficou "${escolhidoEm(vs)}" e não é o da ficha (${candidatos.filter(Boolean).join(' / ')}). Confira.`, false); return }
+    await rel(`${nome}: nenhuma opção (${candidatos.filter(Boolean).join(' / ')})${document.hidden ? ' — janela do FANDI oculta' : ''}`, false)
   }
   /** N-ésimo campo com o mesmo rótulo na seção (ex.: os dois "Dígito"). */
   async function preencherNth(em, rotulos, n, valor, nome, forcar = false) {
@@ -754,13 +827,9 @@
     }
 
     // Aviso de acesso simultâneo com botão para continuar aqui: só a aba dona da ficha aceita.
-    if (ativo && dona && /simultane|outra aba|outro dispositivo|outro navegador|outra sessao/.test(tela)) {
-      const dlg = [...document.querySelectorAll('[role=dialog], .v-dialog, .v-overlay__content, .modal')].filter(visivel).find((d) => /simultane|outra aba|outro dispositivo|outro navegador|outra sessao/.test(norm(d.innerText)))
-      if (dlg && !dlg.querySelector('input[type=password]')) {
-        const b = [...dlg.querySelectorAll('button, a, [role=button]')].filter(visivel)
-          .find((x) => /continuar|usar aqui|acessar aqui|manter|entrar|confirmar|^sim|^ok/.test(norm(x.innerText)) && !/sair|cancelar|^nao|fechar|voltar/.test(norm(x.innerText)))
-        if (b) { await rel('Acesso simultâneo no FANDI: o robô ficou com a sessão (continuar aqui).'); await clicarReal(b); await sleep(2500); return true }
-      }
+    // (Inclui "O FANDI já está aberto em outra janela" — antes não era reconhecido e travava a ficha.)
+    if (ativo && dona && /outra janela|simultane|outra aba|outro dispositivo|outro navegador|outra sessao/.test(tela)) {
+      if (await liberarSessao()) return true
     }
 
     const senhaEl = [...document.querySelectorAll('input[type=password]')].find(visivel)
@@ -905,7 +974,7 @@
               // fim o Enviar era bloqueado por esse aviso falso. Agora espera enquanto o cadastro anda.
               const clicouEm = Date.now()
               const aindaAqui = () => textoTela().includes('informe os dados basicos do cliente') && campo(['Nome Completo'])
-              for (let w = 0; w < 80 && aindaAqui(); w++) {
+              for (let w = 0; w < 200 && aindaAqui(); w++) {
                 await sleep(1500)
                 const l = (await get(K_REL)) || []
                 const cadastroAndando = l.some((x) => x.t >= clicouEm && x.frame !== FRAME && Date.now() - x.t < 12000)
@@ -1095,54 +1164,73 @@
           })
         } else {
           await passo('renda', async () => {
-            await sleep(1200)
-            // Profissão — vínculo primeiro: os demais campos aparecem conforme a escolha.
-            const VINC = { ASSALARIADO: ['ASSALARIADO', 'CLT', 'EMPREGADO'], 'EMPRESÁRIO': ['EMPRESÁRIO', 'SÓCIO', 'PROPRIETÁRIO'], 'AUTÔNOMO': ['AUTÔNOMO', 'AUTONOMO'], APOSENTADO: ['APOSENTADO'], PENSIONISTA: ['PENSIONISTA'], 'FUNCIONÁRIO PÚBLICO': ['FUNCIONÁRIO PÚBLICO', 'SERVIDOR'], 'PROFISSIONAL LIBERAL': ['PROFISSIONAL LIBERAL', 'LIBERAL'] }
-            await preencherOpcoes(['Vínculo empregatício', 'Vinculo empregaticio'], VINC[f.ocupacao] || [f.ocupacao], 'Vínculo empregatício', 'Profissão')
-            await sleep(1200) // os campos abaixo aparecem conforme o vínculo
-            const P = 'Profissão', E = 'Dados da empresa'
-            if (campoEm(P, ['Cargo'])) await preencher(['Cargo'], f.profissao, 'Cargo', { select: true, em: P })
-            await preencher(['Valor da renda', 'Renda'], f.renda, 'Valor da renda', { mascara: true, em: P })
-            // Assalariado: "Data de início"; empresário: "Sócio desde" (sem data na ficha, o AutoDrive manda a abertura da empresa).
-            if (campoEm(P, ['Sócio desde', 'Socio desde'])) await preencher(['Sócio desde', 'Socio desde'], f.admissao, 'Sócio desde', { mascara: true, em: P })
-            else await preencher(['Data de início', 'Data de inicio', 'Data de admissão'], f.admissao, 'Data de início', { mascara: true, em: P })
-            // Empresário: CNPJ da empresa (o nome/telefone/endereço vêm da Receita pelo AutoDrive quando faltam).
-            if (campoEm(E, ['CNPJ'])) {
-              if (f.empresaCnpj) { await preencher(['CNPJ'], f.empresaCnpj, 'CNPJ da empresa', { mascara: true, em: E }); await sleep(1500) }
-              else await rel('CNPJ da empresa: a ficha não tem — informe no F&I (Cadastro › Empresa)', false)
+            // Até 3 voltas: uma lista que não pegou (aviso na tela, janela coberta) ganha outra chance sozinha —
+            // só preenche o que ainda está vazio. Antes parava na 1ª e pedia para completar à mão.
+            for (let tent = 1; ; tent++) {
+              await sleep(1200)
+              // Profissão — vínculo primeiro: os demais campos aparecem conforme a escolha.
+              const VINC = { ASSALARIADO: ['ASSALARIADO', 'CLT', 'EMPREGADO'], 'EMPRESÁRIO': ['EMPRESÁRIO', 'SÓCIO', 'PROPRIETÁRIO'], 'AUTÔNOMO': ['AUTÔNOMO', 'AUTONOMO'], APOSENTADO: ['APOSENTADO'], PENSIONISTA: ['PENSIONISTA'], 'FUNCIONÁRIO PÚBLICO': ['FUNCIONÁRIO PÚBLICO', 'SERVIDOR'], 'PROFISSIONAL LIBERAL': ['PROFISSIONAL LIBERAL', 'LIBERAL'] }
+              await preencherOpcoes(['Vínculo empregatício', 'Vinculo empregaticio'], VINC[f.ocupacao] || [f.ocupacao], 'Vínculo empregatício', 'Profissão')
+              await sleep(1200) // os campos abaixo aparecem conforme o vínculo
+              const P = 'Profissão', E = 'Dados da empresa'
+              if (campoEm(P, ['Cargo'])) await preencher(['Cargo'], f.profissao, 'Cargo', { select: true, em: P })
+              await preencher(['Valor da renda', 'Renda'], f.renda, 'Valor da renda', { mascara: true, em: P })
+              // Assalariado: "Data de início"; empresário: "Sócio desde" (sem data na ficha, o AutoDrive manda a abertura da empresa).
+              if (campoEm(P, ['Sócio desde', 'Socio desde'])) await preencher(['Sócio desde', 'Socio desde'], f.admissao, 'Sócio desde', { mascara: true, em: P })
+              else await preencher(['Data de início', 'Data de inicio', 'Data de admissão'], f.admissao, 'Data de início', { mascara: true, em: P })
+              // Empresário: CNPJ da empresa (o nome/telefone/endereço vêm da Receita pelo AutoDrive quando faltam).
+              if (campoEm(E, ['CNPJ'])) {
+                if (f.empresaCnpj) { await preencher(['CNPJ'], f.empresaCnpj, 'CNPJ da empresa', { mascara: true, em: E }); await sleep(1500) }
+                else await rel('CNPJ da empresa: a ficha não tem — informe no F&I (Cadastro › Empresa)', false)
+              }
+              await preencher(['Nome da empresa', 'Razão social', 'Razao social'], f.empresa, 'Nome da empresa', { em: E })
+              if (campoEm(E, ['Fonte de renda'])) await preencherOpcoes(['Fonte de renda'], [f.ocupacao === 'FUNCIONÁRIO PÚBLICO' ? 'GOVERNO' : 'EMPRESA PRIVADA'], 'Fonte de renda', E)
+              // "Ramo de atividade" no FANDI é o TIPO da empresa: ECONOMIA MISTA, EMPRESA PRIVADA, GOVERNO ESTADUAL /
+              // FEDERAL / MUNICIPAL, PESSOA FÍSICA (não existe "PRESTAÇÃO DE SERVIÇOS" — era 1 campo vazio em toda ficha).
+              if (campoEm(E, ['Ramo de atividade'])) {
+                const emp = norm(f.empresa)
+                const gov = /prefeitura|municip|camara municipal/.test(emp) ? 'GOVERNO MUNICIPAL' : /federal|inss|receita federal|uniao\b/.test(emp) ? 'GOVERNO FEDERAL' : /estad|governo do estado/.test(emp) ? 'GOVERNO ESTADUAL' : null
+                const ramos = [f.ramo, gov || (f.ocupacao === 'FUNCIONÁRIO PÚBLICO' ? 'GOVERNO MUNICIPAL' : null), 'EMPRESA PRIVADA']
+                await preencherOpcoes(['Ramo de atividade'], [...new Set(ramos.filter(Boolean))], 'Ramo de atividade', E)
+              }
+              await preencher(['Telefone'], f.empresaTelefone, 'Telefone da empresa', { mascara: true, em: E })
+              // Endereço profissional (aparece para assalariado/empresário): CEP preenche o resto.
+              if (secao('Endereço profissional') && f.empresaCep) {
+                const EP = 'Endereço profissional'
+                await preencher(['CEP'], f.empresaCep, 'CEP da empresa', { mascara: true, em: EP })
+                await sleep(2500)
+                await preencher(['Número', 'Numero'], f.empresaNumero || 'SN', 'Número da empresa', { em: EP })
+                if (f.empresaComplemento && campoEm(EP, ['Complemento'])) await preencher(['Complemento'], f.empresaComplemento, 'Complemento da empresa', { em: EP })
+              } else if (secao('Endereço profissional')) await rel('Endereço profissional: a ficha não tem o CEP da empresa', false)
+              // Dados fixos (regra do Beto, 05/12/2026): PEP sempre Não, referência pessoal e bancária sempre as mesmas.
+              await radio('Parente politicamente exposto', 'Não', 'Parente politicamente exposto')
+              // Referências pessoais
+              const ref = FIXOS.referencias[0]
+              await preencher(['Nome'], ref.nome, 'Referência — nome', { em: 'Referências pessoais', forcar: true })
+              await preencherOpcoes(['Relação', 'Relacao', 'Grau de relacionamento'], [ref.relacao], 'Referência — relação', 'Referências pessoais', true)
+              await preencher(['Telefone', 'Celular'], ref.telefone, 'Referência — telefone', { mascara: true, em: 'Referências pessoais', forcar: true })
+              // Referências bancárias
+              const bco = FIXOS.bancos[0]
+              const B = 'Referências bancárias'
+              await preencher(['Banco'], bco.banco, 'Banco', { select: true, em: B, forcar: true })
+              await preencherOpcoes(['Tipo de conta'], [bco.tipoConta], 'Tipo de conta', B, true)
+              await preencher(['Agência', 'Agencia'], bco.agencia, 'Agência', { em: B, forcar: true })
+              await preencherNth(B, ['Dígito', 'Digito'], 0, bco.agenciaDigito, 'Dígito da agência', true)
+              await preencher(['Conta'], bco.conta, 'Conta', { em: B, forcar: true })
+              await preencherNth(B, ['Dígito', 'Digito'], 1, bco.contaDigito, 'Dígito da conta', true)
+              await preencher(['Cliente desde'], bco.desde, 'Cliente desde', { mascara: true, em: B, forcar: true })
+              await sleep(800)
+              const erros = [...document.querySelectorAll('.v-messages__message, .v-input--error')].filter(visivel)
+              if (!erros.length) break
+              if (tent < 3) {
+                await rel(`Renda e Referências: ${erros.length} campo(s) ainda vazio(s)${document.hidden ? ' (janela do FANDI oculta)' : ''} — tentando de novo (${tent + 1}/3)`)
+                await liberarSessao()
+                await bg({ type: 'fandiTrazerFrente' })
+                await sleep(2500)
+                continue
+              }
+              await rel(`${erros.length} campo(s) obrigatório(s) vazio(s) ou com erro — complete e clique em Finalizar`, false); erros[0].scrollIntoView({ block: 'center' }); return
             }
-            await preencher(['Nome da empresa', 'Razão social', 'Razao social'], f.empresa, 'Nome da empresa', { em: E })
-            if (campoEm(E, ['Fonte de renda'])) await preencherOpcoes(['Fonte de renda'], [f.ocupacao === 'FUNCIONÁRIO PÚBLICO' ? 'GOVERNO' : 'EMPRESA PRIVADA'], 'Fonte de renda', E)
-            if (campoEm(E, ['Ramo de atividade'])) await preencherOpcoes(['Ramo de atividade'], [f.ramo || 'PRESTAÇÃO DE SERVIÇOS'], 'Ramo de atividade', E)
-            await preencher(['Telefone'], f.empresaTelefone, 'Telefone da empresa', { mascara: true, em: E })
-            // Endereço profissional (aparece para assalariado/empresário): CEP preenche o resto.
-            if (secao('Endereço profissional') && f.empresaCep) {
-              const EP = 'Endereço profissional'
-              await preencher(['CEP'], f.empresaCep, 'CEP da empresa', { mascara: true, em: EP })
-              await sleep(2500)
-              await preencher(['Número', 'Numero'], f.empresaNumero || 'SN', 'Número da empresa', { em: EP })
-              if (f.empresaComplemento && campoEm(EP, ['Complemento'])) await preencher(['Complemento'], f.empresaComplemento, 'Complemento da empresa', { em: EP })
-            } else if (secao('Endereço profissional')) await rel('Endereço profissional: a ficha não tem o CEP da empresa', false)
-            // Dados fixos (regra do Beto, 05/12/2026): PEP sempre Não, referência pessoal e bancária sempre as mesmas.
-            await radio('Parente politicamente exposto', 'Não', 'Parente politicamente exposto')
-            // Referências pessoais
-            const ref = FIXOS.referencias[0]
-            await preencher(['Nome'], ref.nome, 'Referência — nome', { em: 'Referências pessoais', forcar: true })
-            await preencherOpcoes(['Relação', 'Relacao', 'Grau de relacionamento'], [ref.relacao], 'Referência — relação', 'Referências pessoais', true)
-            await preencher(['Telefone', 'Celular'], ref.telefone, 'Referência — telefone', { mascara: true, em: 'Referências pessoais', forcar: true })
-            // Referências bancárias
-            const bco = FIXOS.bancos[0]
-            const B = 'Referências bancárias'
-            await preencher(['Banco'], bco.banco, 'Banco', { select: true, em: B, forcar: true })
-            await preencherOpcoes(['Tipo de conta'], [bco.tipoConta], 'Tipo de conta', B, true)
-            await preencher(['Agência', 'Agencia'], bco.agencia, 'Agência', { em: B, forcar: true })
-            await preencherNth(B, ['Dígito', 'Digito'], 0, bco.agenciaDigito, 'Dígito da agência', true)
-            await preencher(['Conta'], bco.conta, 'Conta', { em: B, forcar: true })
-            await preencherNth(B, ['Dígito', 'Digito'], 1, bco.contaDigito, 'Dígito da conta', true)
-            await preencher(['Cliente desde'], bco.desde, 'Cliente desde', { mascara: true, em: B, forcar: true })
-            await sleep(800)
-            const erros = [...document.querySelectorAll('.v-messages__message, .v-input--error')].filter(visivel)
-            if (erros.length) { await rel(`${erros.length} campo(s) obrigatório(s) vazio(s) ou com erro — complete e clique em Finalizar`, false); erros[0].scrollIntoView({ block: 'center' }); return }
             await clicar(['Finalizar'], 'Finalizar cadastro do cliente')
             // Cliente que já existia no FANDI: cadastro atualizado na tela do cliente → agora a operação.
             if (ativo.fase === 'cadastro' && /\/cliente\/view/.test(location.pathname)) {
