@@ -15,6 +15,7 @@ interface Previa {
   salarioFixo: number
   comissoes: number
   dsr: { diasUteis: number; domingos: number; feriados: string[]; descansos: number; valor: number } | null
+  outros?: Array<{ rotulo: string; valor: number }>
   bruto: number
   inss: number
   irrf: { base: number; deducao: number; usouSimplificado: boolean; tabela: number; redutor: number; valor: number }
@@ -190,6 +191,7 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
           {p.dsr && linha('DSR sobre comissões', p.dsr.valor, {
             detalhe: `${fmt(p.comissoes)} ÷ ${p.dsr.diasUteis} dias úteis × ${p.dsr.descansos} (${p.dsr.domingos} domingos${p.dsr.feriados.length ? ` + feriados ${p.dsr.feriados.map(diaCurto).join(', ')}` : ''})`,
           })}
+          {(p.outros ?? []).map((o) => <div key={o.rotulo}>{linha(o.rotulo, o.valor, { detalhe: 'Agregados do trimestre, pagos junto neste dia' })}</div>)}
           {linha('Bruto', p.bruto, { forte: true })}
           {linha('INSS', p.inss, { neg: true })}
           {linha('IRRF', p.irrf.valor, {

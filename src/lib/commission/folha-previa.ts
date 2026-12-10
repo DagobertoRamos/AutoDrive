@@ -182,6 +182,7 @@ export interface PreviaInput {
   feriadosExtras?: string[] | null
   dsrAtivo?: boolean
   diaPagamento?: number
+  outros?: Array<{ rotulo: string; valor: number }> // ex.: trimestral pago neste dia
 }
 
 export interface Previa {
@@ -190,6 +191,7 @@ export interface Previa {
   salarioFixo: number
   comissoes: number
   dsr: DsrMes | null
+  outros: Array<{ rotulo: string; valor: number }>
   bruto: number
   inss: number
   irrf: Irrf
@@ -202,8 +204,9 @@ export function previaPagamento(i: PreviaInput): Previa {
   const dsr = i.dsrAtivo === false ? null : dsrDoMes(comissoes, i.period, i.feriadosExtras)
   const pagamentoEm = dataPagamento(i.period, i.diaPagamento ?? 30)
   const anoPagamento = Number(pagamentoEm.slice(0, 4))
-  const bruto = r2(salarioFixo + comissoes + (dsr?.valor ?? 0))
+  const outros = (i.outros ?? []).filter((o) => o.valor > 0).map((o) => ({ rotulo: o.rotulo, valor: r2(o.valor) }))
+  const bruto = r2(salarioFixo + comissoes + (dsr?.valor ?? 0) + outros.reduce((s, o) => s + o.valor, 0))
   const inss = inssEmpregado(bruto, anoPagamento)
   const irrf = irrfMensal(bruto, inss, i.dependentes ?? 0, anoPagamento)
-  return { period: i.period, pagamentoEm, salarioFixo, comissoes, dsr, bruto, inss, irrf, liquido: r2(bruto - inss - irrf.valor) }
+  return { period: i.period, pagamentoEm, salarioFixo, comissoes, dsr, outros, bruto, inss, irrf, liquido: r2(bruto - inss - irrf.valor) }
 }
