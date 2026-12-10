@@ -58,6 +58,9 @@ export default function TrimestralPage() {
 
   const alvo = earner
   const colaboradores = dados?.vendedores ?? []
+  // Gestão sem cadastro de vendedor: nada de abrir o trimestral de outra pessoa
+  // como se fosse o dela — escolhe o vendedor primeiro.
+  const semAlvo = !!dados && !dados.colaborador.temVendedor && !earner && colaboradores.length > 0
 
   useEffect(() => {
     let vivo = true
@@ -68,8 +71,6 @@ export default function TrimestralPage() {
       if (!vivo) return
       if (j.success) {
         setDados(j.data); setErro(null)
-        // gestão sem cadastro de vendedor e só 1 vendedor na loja → abre direto nele
-        if (!alvo && !j.data.colaborador.temVendedor && j.data.vendedores?.length === 1) setEarner(j.data.vendedores[0].id)
       } else { setErro(j.error ?? 'Não foi possível carregar o trimestral.') }
     }).catch(() => { if (vivo) setErro('Não foi possível carregar o trimestral.') }).finally(() => { if (vivo) setLoading(false) })
     return () => { vivo = false }
@@ -137,7 +138,7 @@ export default function TrimestralPage() {
         <div className="flex flex-wrap gap-2">
           {colaboradores.length > 0 && (
             <select value={earner} onChange={(e) => { setLoading(true); setEarner(e.target.value) }} className="input w-auto">
-              <option value="">{dados?.colaborador.temVendedor && !earner ? dados.colaborador.nome : 'Escolha o vendedor'}</option>
+              <option value="">{dados?.colaborador.temVendedor ? `${dados.colaborador.nome} (eu)` : 'Escolha o vendedor'}</option>
               {colaboradores.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
           )}
@@ -174,8 +175,14 @@ export default function TrimestralPage() {
         </div>
       )}
 
+      {semAlvo && (
+        <div className="rounded-xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-500">
+          Escolha o vendedor acima para ver o trimestral dele.
+        </div>
+      )}
+
       {/* Trimestres */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {!semAlvo && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {(dados?.historico ?? []).map((h) => (
           <button
             key={h.key}
@@ -191,9 +198,9 @@ export default function TrimestralPage() {
             </p>
           </button>
         ))}
-      </div>
+      </div>}
 
-      {dados && (
+      {dados && !semAlvo && (
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-card">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -227,7 +234,7 @@ export default function TrimestralPage() {
       )}
 
       {/* Fichas */}
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-card">
+      {!semAlvo && <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-card">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200 text-sm">
             <thead className="bg-gray-50">
@@ -317,7 +324,7 @@ export default function TrimestralPage() {
         <p className="border-t px-4 py-2 text-xs text-gray-400">
           Automático da Ficha Única: troca, DOC, garantia, SPF e retorno (quando a ficha traz a taxa). Seguro do carro, laudo de entrada e Starglass: marque no lápis. <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> = marcado à mão.</span>
         </p>
-      </div>
+      </div>}
     </div>
   )
 }
