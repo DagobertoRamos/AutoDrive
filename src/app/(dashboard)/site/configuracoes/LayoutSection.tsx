@@ -108,6 +108,12 @@ export function LayoutSection({ cfg, dis, onChange }: { cfg: SiteConfig; dis: bo
                     {def.fields.includes('title2') && <label><span className={small}>Título</span><input disabled={dis} className={input} value={b.title2} maxLength={120} onChange={(e) => setBlock(i, { title2: e.target.value })} /></label>}
                     {def.fields.includes('text2') && <label className="md:col-span-2"><span className={small}>Texto</span><textarea disabled={dis} rows={2} className={input} value={b.text2} maxLength={500} onChange={(e) => setBlock(i, { text2: e.target.value })} /></label>}
                     {def.fields.includes('bullets') && <label className="md:col-span-2"><span className={small}>Tópicos (um por linha, até 6)</span><textarea disabled={dis} rows={3} className={input} value={b.bullets.join('\n')} onChange={(e) => setBlock(i, { bullets: e.target.value.split('\n').slice(0, 6) })} /></label>}
+                    {def.fields.includes('offer') && (
+                      <label className="md:col-span-2 flex items-start gap-2 text-sm text-gray-800">
+                        <input type="checkbox" disabled={dis} checked={b.offerVehicles} onChange={(e) => setBlock(i, { offerVehicles: e.target.checked })} className="mt-0.5 rounded border-gray-300 text-brand-600" />
+                        <span>Lojistas podem oferecer veículos à loja<span className="block text-xs text-gray-500">Desligado: a página de lojistas serve só para comprar os carros da loja (o formulário não pergunta mais o que ele quer oferecer).</span></span>
+                      </label>
+                    )}
                     {def.fields.includes('cards') && (
                       <div className="md:col-span-2">
                         <span className={small}>Cartões</span>

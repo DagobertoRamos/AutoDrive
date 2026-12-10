@@ -103,14 +103,20 @@ export interface HomeBlock {
   bullets: string[]
   /** Cartões (Como podemos ajudar?). */
   cards: ActionCard[]
+  /** Parceiros: lojista pode OFERECER veículos à loja. Desligado = a página de
+   *  lojistas serve só para comprar os carros da loja. */
+  offerVehicles: boolean
 }
+
+/** Opção do formulário de lojista quando a loja só vende para lojistas. */
+export const PARTNER_BUY_ONLY = 'Comprar veículos da loja'
 
 export interface HomeBlockDef {
   type: HomeBlockType
   label: string
   hint: string
   /** Campos de texto próprios do bloco (os demais vêm de outras seções). */
-  fields: ('eyebrow' | 'title' | 'text' | 'eyebrow2' | 'title2' | 'text2' | 'bullets' | 'cards')[]
+  fields: ('eyebrow' | 'title' | 'text' | 'eyebrow2' | 'title2' | 'text2' | 'bullets' | 'cards' | 'offer')[]
 }
 
 export const HOME_BLOCKS: HomeBlockDef[] = [
@@ -120,7 +126,7 @@ export const HOME_BLOCKS: HomeBlockDef[] = [
   { type: 'brands', label: 'Marcas do estoque (logos)', hint: 'Logos das marcas que têm carro no estoque; cada uma abre o estoque filtrado. Marca sem carro não aparece.', fields: ['title'] },
   { type: 'showcase', label: 'Vitrine de destaques', hint: 'Os carros do estoque. Título e texto ficam em “Página inicial”.', fields: [] },
   { type: 'benefits', label: 'Diferenciais', hint: 'Faixa com até 4 diferenciais (edite em “Página inicial”).', fields: [] },
-  { type: 'partners', label: 'Parceiros (para lojistas)', hint: 'Convite para lojistas oferecerem estoque ou buscarem carros. Com o bloco ligado, o item “Quero ser parceiro” do menu abre a página de cadastro de parceiros (formulário que vira lead).', fields: ['eyebrow', 'title', 'text', 'bullets'] },
+  { type: 'partners', label: 'Parceiros (para lojistas)', hint: 'Convite para lojistas oferecerem estoque ou comprarem carros da loja. Com o bloco ligado, o item “Quero ser parceiro” do menu abre a página de cadastro de lojistas (formulário que vira lead).', fields: ['eyebrow', 'title', 'text', 'bullets', 'offer'] },
   { type: 'financeSell', label: 'Financiamento + Venda seu carro', hint: 'Dois quadros lado a lado com os botões de simular e de enviar o carro.', fields: ['eyebrow', 'title', 'text', 'eyebrow2', 'title2', 'text2'] },
   { type: 'services', label: 'Quadros de serviços', hint: 'Quadros de Financiamento, Financia Fácil, Venda e Encontre seu carro (modelo antigo).', fields: [] },
   { type: 'testimonials', label: 'Depoimentos', hint: 'Os depoimentos ficam em Site → Banners. Sem depoimento, o bloco não aparece.', fields: ['eyebrow', 'title'] },
@@ -138,7 +144,7 @@ export const ACTION_DEFS: { kind: ActionKind; path: string; service: SiteService
   { kind: 'sobre', path: '/sobre', service: 'sobre', title: 'Conheça a loja', text: 'Saiba quem somos e como trabalhamos.', cta: 'Sobre nós' },
 ]
 
-const BASE: Omit<HomeBlock, 'type' | 'visible'> = { eyebrow: '', title: '', text: '', eyebrow2: '', title2: '', text2: '', bullets: [], cards: [] }
+const BASE: Omit<HomeBlock, 'type' | 'visible'> = { eyebrow: '', title: '', text: '', eyebrow2: '', title2: '', text2: '', bullets: [], cards: [], offerVehicles: true }
 
 export function defaultHomeBlocks(storeName: string, on: (s: SiteServiceKey) => boolean): HomeBlock[] {
   const cards: ActionCard[] = ACTION_DEFS.map((a) => ({
@@ -209,6 +215,7 @@ export function sanitizeHomeBlocks(input: unknown, storeName: string, on: (s: Si
       text2: str(b.text2, 500) || d.text2,
       bullets: Array.isArray(b.bullets) ? b.bullets.map((x) => str(x, 100)).filter(Boolean).slice(0, 6) : d.bullets,
       cards,
+      offerVehicles: b.offerVehicles !== false,
     })
   }
   // Bloco novo do produto entra no fim, desligado — exceto os que são padrão

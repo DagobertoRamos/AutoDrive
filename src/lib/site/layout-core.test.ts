@@ -70,3 +70,14 @@ describe('blocos da página inicial', () => {
     expect(defaultSiteConfig('Loja').homeBlocks.length).toBe(HOME_BLOCKS.length)
   })
 })
+
+describe('parceiros: lojista oferecendo veículos', () => {
+  it('padrão permite oferecer; desligado fica gravado só no bloco de parceiros', () => {
+    const on = (k: string) => k === 'atacado'
+    const def = sanitizeHomeBlocks(undefined, 'Loja', on)
+    expect(def.find((b) => b.type === 'partners')?.offerVehicles).toBe(true)
+    const off = sanitizeHomeBlocks(def.map((b) => b.type === 'partners' ? { ...b, offerVehicles: false } : b), 'Loja', on)
+    expect(off.find((b) => b.type === 'partners')?.offerVehicles).toBe(false)
+    expect(off.find((b) => b.type === 'actions')?.offerVehicles).toBe(true)
+  })
+})

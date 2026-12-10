@@ -9,6 +9,7 @@ import { useState, type FormEvent } from 'react'
 import { formatCnpj } from '@/lib/site/leads-core'
 import { submitSiteLead } from './lead-utils'
 import { Chips, ContactFields, DonePanel, FormCard, FormFooter, onMoney, Section } from './SiteFormKit'
+import { PARTNER_BUY_ONLY } from '@/lib/site/layout-core'
 
 // Venda seu carro: passo a passo de fotos (arquivo próprio).
 export { SiteSellCarForm } from './SiteSellCarWizard'
@@ -147,21 +148,27 @@ export function SiteWholesaleForm({ apiUrl, privacyHref, whatsappHref }: { apiUr
   )
 }
 
-export function SitePartnerForm({ apiUrl, privacyHref, whatsappHref }: { apiUrl: string; privacyHref: string; whatsappHref?: string }) {
+export function SitePartnerForm({ apiUrl, privacyHref, whatsappHref, buyOnly = false }: { apiUrl: string; privacyHref: string; whatsappHref?: string; buyOnly?: boolean }) {
   const { state, msg, protocol, submit, reset, sending } = useSubmit(apiUrl, 'partner')
-  const [type, setType] = useState('')
-  const head = { eyebrow: 'Parceria', title: 'Quero ser parceiro', subtitle: 'Para lojistas e profissionais do setor.' }
+  const [type, setType] = useState(buyOnly ? PARTNER_BUY_ONLY : '')
+  const head = buyOnly
+    ? { eyebrow: 'Para lojistas', title: 'Comprar para minha loja', subtitle: 'Cadastro para lojistas e profissionais do setor.' }
+    : { eyebrow: 'Parceria', title: 'Quero ser parceiro', subtitle: 'Para lojistas e profissionais do setor.' }
   if (state === 'done') {
-    return <FormCard {...head}><DonePanel protocol={protocol} text="Nossa equipe vai analisar o cadastro e falar com você pelo WhatsApp." whatsappHref={whatsappHref} whatsappText={`Olá! Fiz pelo site o cadastro de parceiro${protocol ? ` (protocolo ${protocol})` : ''}.`} onAgain={() => { setType(''); reset() }} /></FormCard>
+    return <FormCard {...head}><DonePanel protocol={protocol} text="Nossa equipe vai analisar o cadastro e falar com você pelo WhatsApp." whatsappHref={whatsappHref} whatsappText={`Olá! Fiz pelo site o cadastro de parceiro${protocol ? ` (protocolo ${protocol})` : ''}.`} onAgain={() => { setType(buyOnly ? PARTNER_BUY_ONLY : ''); reset() }} /></FormCard>
   }
   return (
     <FormCard {...head}>
       <form className="vlead-form" method="post" onSubmit={submit}>
         <h2>Cadastre sua loja</h2>
-        <p className="vlead-lead">Conte como quer trabalhar com a gente. A equipe retorna com os próximos passos.</p>
-        <Section legend="Como quer ser parceiro?">
-          <Chips name="partnerType" label="Tipo de parceria" required options={['Oferecer veículos do meu estoque', 'Procuro veículos para meu estoque', 'Os dois']} value={type} onChange={setType} />
-        </Section>
+        <p className="vlead-lead">{buyOnly ? 'Conte que carros procura. A equipe retorna com as opções e as condições.' : 'Conte como quer trabalhar com a gente. A equipe retorna com os próximos passos.'}</p>
+        {buyOnly
+          ? <input type="hidden" name="partnerType" value={PARTNER_BUY_ONLY} />
+          : (
+            <Section legend="Como quer ser parceiro?">
+              <Chips name="partnerType" label="Tipo de parceria" required options={['Oferecer veículos do meu estoque', 'Procuro veículos para meu estoque', 'Os dois']} value={type} onChange={setType} />
+            </Section>
+          )}
         <Section legend="Sua loja">
           <label className="vlead-full">Nome da loja / empresa *<input name="companyName" required maxLength={160} autoComplete="organization" /></label>
           <label>CNPJ<input name="cnpj" inputMode="numeric" maxLength={18} placeholder="00.000.000/0000-00" onInput={cnpjMask} /></label>
@@ -170,7 +177,7 @@ export function SitePartnerForm({ apiUrl, privacyHref, whatsappHref }: { apiUrl:
         </Section>
         <Section legend="Responsável"><ContactFields nameLabel="Nome" /></Section>
         <Section legend="Veículos">
-          <label className="vlead-full">Que carros você oferece ou procura?<input name="interest" maxLength={200} placeholder="Ex.: SUVs e sedãs 2018+, populares para repasse" /></label>
+          <label className="vlead-full">{buyOnly ? 'Que carros você procura?' : 'Que carros você oferece ou procura?'}<input name="interest" maxLength={200} placeholder={buyOnly ? 'Ex.: SUVs e sedãs 2020+, populares' : 'Ex.: SUVs e sedãs 2018+, populares para repasse'} /></label>
         </Section>
         <FormFooter privacyHref={privacyHref} button="Enviar cadastro" sending={sending} error={state === 'error' ? msg : ''} />
       </form>

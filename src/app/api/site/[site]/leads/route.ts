@@ -21,6 +21,7 @@ import { createEvalPhotoToken, createLeadPhotoToken } from '@/lib/site/lead-phot
 import { parseInspection, type PreEvalInspection } from '@/lib/evaluation/site-pre-evaluation'
 import { createSitePreEvaluation } from '@/lib/evaluation/site-pre-evaluation-server'
 import { parseSiteLead } from '@/lib/site/leads-core'
+import { PARTNER_BUY_ONLY } from '@/lib/site/layout-core'
 import { processInboxEvent, receiveEvent } from '@/lib/integrations/inbox'
 import { handleSiteLeadEvent, SITE_PROVIDER } from '@/lib/site/site-lead-intake'
 
@@ -57,6 +58,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ site: s
     return NextResponse.json({ success: false, error: parsed.error }, { status: parsed.status })
   }
   const input = parsed.value
+  // Loja que não recebe estoque de lojistas: o cadastro de parceiro vira só compra,
+  // mesmo que alguém mande outro tipo direto na API.
+  if (input.kind === 'partner' && resolved.config.homeBlocks.find((b) => b.type === 'partners')?.offerVehicles === false) {
+    input.details = { ...input.details, partnerType: PARTNER_BUY_ONLY }
+  }
   let inspection: PreEvalInspection | null = null
   if (input.kind === 'sell_car' && body && typeof body === 'object' && 'inspection' in body) {
     const insp = parseInspection((body as Record<string, unknown>).inspection)
