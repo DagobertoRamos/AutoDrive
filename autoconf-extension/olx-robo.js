@@ -57,6 +57,24 @@
     return false
   }
 
+  // Telefone NUNCA aparece no anúncio: acha qualquer checkbox/switch cujo rótulo
+  // fale de telefone e deixa no estado "escondido".
+  async function esconderTelefone() {
+    const els = [...document.querySelectorAll('input[type=checkbox], [role=switch], [role=checkbox]')]
+    for (const el of els) {
+      const lbl = (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)) || el.closest('label')
+      // OLX: switch "Exibir meu telefone no anúncio" (deve ficar desligado) ou
+      // checkbox "Ocultar meu telefone neste anúncio" (deve ficar marcado)
+      let rot = el.getAttribute('aria-label') || txt(lbl) || ''
+      if (!rot) { let p = el.parentElement; for (let i = 0; i < 3 && p && txt(p).length < 4; i++) p = p.parentElement; rot = txt(p).slice(0, 160) }
+      const r = semAcento(rot)
+      if (!/telefone|celular|whats/.test(r)) continue
+      const ligado = el.matches('input') ? el.checked : el.getAttribute('aria-checked') === 'true'
+      const querLigado = /ocultar|esconder|nao (mostrar|exibir)|privad/.test(r)
+      if (ligado !== querLigado) { (el.matches('input') && !visivel(el) && lbl ? lbl : el).click(); await sleep(300); progresso(`telefone escondido (${rot.slice(0, 60)})`) }
+    }
+  }
+
   const titulos = () => [...document.querySelectorAll('h1, h2, h3')].filter(visivel).map(txt).join(' | ')
 
   // Qual tela está na frente? A ordem importa (modal por cima da placa; preço antes de tudo).
@@ -144,6 +162,7 @@
     for (let volta = 0; volta < 80; volta++) {
       if (fecharAvisos()) { await sleep(1500); continue }
       const t = await esperar(tela, 25000)
+      await esconderTelefone()
       if (!t) {
         const h = titulos().slice(0, 200)
         throw new Error(`tela não reconhecida${h ? `: "${h}"` : ''}`)
@@ -224,11 +243,20 @@
           if (el.value.replace(/\D/g, '') !== preco) throw new Error(`preço não ficou certo (${el.value})`)
           const troca = document.getElementById('toggle-switch-label-exchange') || document.querySelector('input[name=exchange]')
           if (troca && !!carro.troca !== troca.checked) { troca.click(); await sleep(300) }
+          await esconderTelefone()
           if (!publicar) { responder({ ok: true, fase: 'revisao' }); return }
           const b = await esperar(() => { const x = continuarBtn(); return x && !x.disabled ? x : null }, 10000)
           if (!b) throw new Error('Continuar do preço não habilitou')
+          await esconderTelefone()
           responder({ ok: true, fase: 'publicando' })
-          setTimeout(() => b.click(), 600)
+          await sleep(600); b.click()
+          // se em 8 s ainda estiver no preço, clica de novo (o 1º clique às vezes não pega)
+          for (let i = 0; i < 3; i++) {
+            await sleep(8000)
+            const x = continuarBtn()
+            if (!x || tela() !== 'preco') break
+            if (!x.disabled) x.click()
+          }
           return
         }
       }
