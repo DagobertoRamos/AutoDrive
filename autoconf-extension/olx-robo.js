@@ -153,6 +153,92 @@
     progresso(`Subindo ${fotos.length} fotos…`)
     const ok = await esperar(() => document.querySelectorAll('button.image-item-button').length >= fotos.length, 180000, 1000)
     if (!ok) throw new Error(`só ${document.querySelectorAll('button.image-item-button').length} de ${fotos.length} fotos subiram`)
+    await garantirFotos(fotos)
+  }
+
+  // ---- conferência das fotos: nada de "Erro ao carregar" nem rodinha girando ----
+  const ERRO_FOTO = /erro ao carregar esta imagem/i
+  function quadroDe(el) {
+    // sobe até o quadro da foto (o que tem o botão ⋮ / image-item-button)
+    let p = el
+    for (let i = 0; i < 8 && p; i++, p = p.parentElement) {
+      if (p.querySelector?.('button.image-item-button') || p.matches?.('[class*=image-item]')) return p
+    }
+    return el.parentElement
+  }
+  function fotosComErro() {
+    const nos = [...document.querySelectorAll('p, span, div')].filter((e) => visivel(e) && ERRO_FOTO.test(e.textContent || '') && e.children.length === 0)
+    return [...new Set(nos.map(quadroDe))].filter(Boolean)
+  }
+  function fotosCarregando() {
+    // grade das fotos = ancestral comum dos quadros
+    const q = document.querySelector('button.image-item-button')
+    let area = q ? quadroDe(q).parentElement : null
+    while (area && area.querySelectorAll('button.image-item-button').length < document.querySelectorAll('button.image-item-button').length) area = area.parentElement
+    if (!area) return 0
+    // rodinha = qualquer elemento visível animado na grade
+    const animados = [...area.querySelectorAll('svg, svg *, div, span')].filter((e) => visivel(e) && getComputedStyle(e).animationName !== 'none').length
+    if (animados) return animados
+    return [...area.querySelectorAll('[role=progressbar], [class*=spinner], [class*=Spinner], [class*=loading], [class*=Loading]')].filter(visivel).length
+  }
+  function numeroDoQuadro(q) {
+    if (/foto de capa/i.test(txt(q))) return 1
+    const m = txt(q).match(/^\s*(\d{1,2})\b/) || txt(q).match(/\b(\d{2})\b/)
+    return m ? Number(m[1]) : 0
+  }
+  async function excluirQuadro(q) {
+    const menu = q.querySelector('button.image-item-button') || [...q.querySelectorAll('button')].find(visivel)
+    if (!menu) return false
+    menu.click(); await sleep(600)
+    const opc = [...document.querySelectorAll('button, li, [role=menuitem], a')].filter(visivel)
+      .find((b) => /^(excluir|remover|apagar|deletar)( foto| imagem)?$/i.test(txt(b)))
+    if (!opc) { document.body.click(); return false }
+    opc.click(); await sleep(800)
+    const conf = [...document.querySelectorAll('button')].filter(visivel).find((b) => /^(excluir|remover|sim|confirmar)$/i.test(txt(b)))
+    if (conf) { conf.click(); await sleep(800) }
+    return true
+  }
+  async function garantirFotos(fotos) {
+    for (let ciclo = 0; ciclo < 3; ciclo++) {
+      // 1) espera as rodinhas e vai clicando "Tentar novamente" nas que deram erro
+      for (let rodada = 0; rodada < 6; rodada++) {
+        await esperar(() => fotosCarregando() === 0, 60000, 1000)
+        const erros = fotosComErro()
+        if (!erros.length) { progresso('Todas as fotos carregaram.'); return }
+        progresso(`${erros.length} foto(s) com erro — tentando de novo (${rodada + 1})`)
+        for (const q of erros) {
+          const b = [...q.querySelectorAll('button, a, span')].find((x) => visivel(x) && /^tentar novamente$/i.test(txt(x)))
+          b?.click(); await sleep(400)
+        }
+        await sleep(6000)
+      }
+      // 2) ainda com erro: apaga essas e sobe as mesmas fotos de novo
+      const erros = fotosComErro()
+      const nums = erros.map(numeroDoQuadro).filter((n) => n >= 1 && n <= fotos.length)
+      progresso(`Apagando ${erros.length} foto(s) que não carregaram e subindo de novo…`)
+      for (const q of erros) await excluirQuadro(q)
+      await sleep(1500)
+      const reenviar = (nums.length ? nums.map((n) => fotos[n - 1]) : []).filter(Boolean)
+      if (reenviar.length) {
+        const input = document.getElementById('lastStepImageInput')
+        const dt = new DataTransfer()
+        for (const f of reenviar) {
+          const blob = await (await fetch(f.dataUrl)).blob()
+          dt.items.add(new File([blob], f.nome, { type: blob.type || 'image/jpeg' }))
+        }
+        input.files = dt.files
+        input.dispatchEvent(new Event('change', { bubbles: true }))
+        await sleep(4000)
+      }
+    }
+    // última conferência: o que sobrou com erro sai do anúncio
+    await esperar(() => fotosCarregando() === 0, 60000, 1000)
+    const resto = fotosComErro()
+    for (const q of resto) await excluirQuadro(q)
+    if (fotosComErro().length) throw new Error('fotos com erro de carregamento não saíram')
+    const total = document.querySelectorAll('button.image-item-button').length
+    if (total < 6) throw new Error(`só ${total} fotos carregaram`)
+    progresso(`Fotos ok (${total}).`)
   }
 
   async function anunciar(carro, publicar, responder) {
