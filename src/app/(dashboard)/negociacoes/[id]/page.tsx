@@ -6,7 +6,7 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useSession } from 'next-auth/react'
-import { useRouter, useParams } from 'next/navigation'
+import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import {
   Handshake,
@@ -1115,7 +1115,9 @@ export default function NegociacaoDetailPage() {
   const [loading, setLoading] = useState(true)
   const [acting, setActing]   = useState(false)
   const [toast, setToast]     = useState<{ msg: string; ok: boolean } | null>(null)
-  const [tab, setTab]         = useState<Tab>('resumo')
+  // ?aba=nfe abre direto numa aba (ex.: atalho "notas fiscais" da ficha do F&I)
+  const abaUrl = useSearchParams().get('aba')
+  const [tab, setTab]         = useState<Tab>(() => (abaUrl && ['resumo', 'veiculos', 'valores', 'servicos', 'contratos', 'nfe', 'renave', 'garantias', 'anotacoes', 'timeline'].includes(abaUrl) ? abaUrl as Tab : 'resumo'))
   const [modal, setModal]     = useState<ModalType>(null)
 
   // Auditoria (aba Auditoria, gerência)

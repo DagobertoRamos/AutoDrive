@@ -17,9 +17,11 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { recalculateNegotiationCommissions } from '@/lib/commission-generator'
+import { danfesAnexadas } from './unidas-danfe'
+import { notasSemDanfe } from './unidas-danfe-core'
 import { isCommissionEligibleStatus } from '@/lib/commission/status'
 import {
-  type FichaVenda, type FichaVendaIn, UNIDAS_DEAL_SOURCE,
+  type FichaVenda, type FichaVendaIn, type NotaFicha, UNIDAS_DEAL_SOURCE,
   assinatura, dealExternalId, faturamentoDaFicha, dealNumberOf, mesmoVendedor, nomeChave, notasDaFicha, pagamentosDaFicha, parseFichaVenda,
   resumoValores, servicosDaFicha, situacaoFinal, statusDaSituacao, telChave,
 } from './unidas-fichas-venda-core'
@@ -32,7 +34,7 @@ const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 const asObj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
 const dia = (iso: string | null | undefined) => (iso ? new Date(`${iso}T12:00:00-03:00`) : null)
 
-export interface FichaConhecida { codigo: string; situacao: string | null; final: boolean; dealId: string | null; leadId: string | null; lidaEm: string | null; ignorada?: boolean }
+export interface FichaConhecida { codigo: string; situacao: string | null; final: boolean; dealId: string | null; leadId: string | null; lidaEm: string | null; ignorada?: boolean; danfes?: string[]; faltaDanfe?: boolean }
 
 // Fichas de OUTROS vendedores da mesma unidade (a lista "Minhas Fichas" mostra a
 // unidade toda): não viram negociação; guardamos código → situação para a
@@ -56,12 +58,17 @@ export async function fichasConhecidas(tenantId: string): Promise<FichaConhecida
     where: { tenantId, source: UNIDAS_DEAL_SOURCE, externalId: { startsWith: 'UNIDAS:' } },
     select: { id: true, externalId: true, sourceSectionHashes: true },
   })
+  const anexadas = await danfesAnexadas(deals.map((d) => d.id)).catch(() => new Map<string, string[]>())
   return deals.map((d): FichaConhecida => {
     const u = asObj(asObj(d.sourceSectionHashes).unidas)
     const situacao = typeof u.situacao === 'string' ? u.situacao : null
+    const danfes = anexadas.get(d.id) ?? []
+    const notas = (asObj(u.ficha).notas ?? null) as NotaFicha[] | null
     return {
       codigo: String(d.externalId).slice('UNIDAS:'.length), situacao, final: situacaoFinal(situacao), dealId: d.id,
       leadId: typeof u.leadId === 'string' ? u.leadId : null, lidaEm: typeof u.lidaEm === 'string' ? u.lidaEm : null,
+      // a extensão relê a ficha (mesmo fechada) até baixar o PDF de toda nota autorizada
+      danfes, faltaDanfe: Array.isArray(notas) && notasSemDanfe(notas, danfes).length > 0,
     }
   }).concat(Object.entries(await lerIgnoradas(tenantId))
     .filter(([codigo]) => !deals.some((d) => d.externalId === dealExternalId(codigo)))
@@ -250,7 +257,7 @@ async function ligarLead(tenantId: string, dealId: string, f: FichaVenda, vended
   return lead.id
 }
 
-export interface ResultadoFicha { codigo: string; acao: 'criada' | 'atualizada' | 'igual' | 'ignorada' | 'apagada' | 'erro'; dealId?: string; leadId?: string | null; erro?: string }
+export interface ResultadoFicha { codigo: string; acao: 'criada' | 'atualizada' | 'igual' | 'ignorada' | 'apagada' | 'erro'; dealId?: string; leadId?: string | null; erro?: string; danfes?: number; erroDanfe?: string }
 
 export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, sellerEmail?: string | null, cache: { leads?: LeadRow[] } = {}): Promise<ResultadoFicha> {
   const f = parseFichaVenda(input)

@@ -900,6 +900,66 @@ async function unidasFvPedir(tabId, msg, tentativas = 20) {
   return r
 }
 
+// DANFE: roda NO MUNDO DA PÁGINA (a própria página chama a API com a sessão dela;
+// a extensão não lê token nenhum). Clica em cada "Download DANFE" das notas que
+// faltam, pega da resposta o link assinado do PDF e BLOQUEIA o download/aba
+// durante a captura (nada é salvo no PC). O AutoDrive baixa o PDF pelo link.
+function fvDanfesNaPagina(jaTem) {
+  const norm = (s) => String(s || '').trim().replace(/^0+(?=\d)/, '')
+  const tem = new Set((jaTem || []).map(norm))
+  const botoes = [...document.querySelectorAll('button')].filter((b) => /Download DANFE/i.test(b.textContent || ''))
+  const oSend = XMLHttpRequest.prototype.send, oClick = HTMLAnchorElement.prototype.click, oOpen = window.open, oFetch = window.fetch
+  let esperando = null
+  const entregar = (txt) => { if (esperando) { const f = esperando; esperando = null; f(txt) } }
+  XMLHttpRequest.prototype.send = function (...a) {
+    this.addEventListener('load', () => { try { if (/notas-fiscais\/danfe/i.test(this.responseURL)) entregar(typeof this.response === 'string' ? this.response : JSON.stringify(this.response)) } catch (e) {} })
+    return oSend.apply(this, a)
+  }
+  window.fetch = function (...a) {
+    const p = oFetch.apply(this, a)
+    try { const u = String(a[0] && a[0].url || a[0]); if (/notas-fiscais\/danfe/i.test(u)) p.then((r) => r.clone().text()).then(entregar).catch(() => {}) } catch (e) {}
+    return p
+  }
+  HTMLAnchorElement.prototype.click = function () { /* captura: não baixa */ }
+  window.open = function () { return null }
+  const restaurar = () => { XMLHttpRequest.prototype.send = oSend; HTMLAnchorElement.prototype.click = oClick; window.open = oOpen; window.fetch = oFetch }
+  return (async () => {
+    const danfes = [], erros = []
+    try {
+      for (const b of botoes) {
+        const cab = b.closest('[class*="nota-fiscal__header"]') || b.parentElement
+        const txt = (cab && cab.innerText) || ''
+        const m = txt.match(/NF\s+([0-9A-Za-z-]+)/)
+        if (!m || m[1] === '-') continue
+        const numero = m[1]
+        if (tem.has(norm(numero))) continue
+        const ref = /Placa:/i.test(txt) ? 'VEICULO' : /despachante/i.test(txt) ? 'DESPACHANTE' : ((txt.split(/\n/).map((x) => x.trim()).filter((x) => x && !/^(description|arrow_downward|Download DANFE)$/i.test(x) && !/^NF\s/.test(x))[0]) || 'OUTRA')
+        const resp = new Promise((res) => { const meu = (t) => res(t); esperando = meu; setTimeout(() => { if (esperando === meu) entregar(null) }, 15000) })
+        b.click()
+        const corpo = await resp
+        if (!corpo) { erros.push(`NF ${numero}: a Unidas não respondeu`); continue }
+        let j = null
+        try { j = JSON.parse(corpo) } catch (e) {}
+        const item = j && Array.isArray(j.data) ? j.data[0] : null
+        const url = item && typeof item.urlFile === 'string' ? item.urlFile : null
+        const b64 = item && typeof item.NfDanfe === 'string' && item.NfDanfe.length < 2800000 ? item.NfDanfe : null
+        if (!url && !b64) { erros.push(`NF ${numero}: sem PDF na resposta`); continue }
+        danfes.push({ numero, referencia: ref.slice(0, 60), ...(url ? { url } : { base64: b64 }) })
+        tem.add(norm(numero))
+        await new Promise((r) => setTimeout(r, 400))
+      }
+    } finally { restaurar() }
+    return { danfes, erro: erros.join('; ') || null }
+  })()
+}
+
+async function unidasFvCapturarDanfes(tabId, jaTem) {
+  try {
+    const [r] = await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: fvDanfesNaPagina, args: [jaTem || []] })
+    return (r && r.result) || { danfes: [] }
+  } catch (e) { return { danfes: [], erro: String(e && e.message || e).slice(0, 120) } }
+}
+
 async function unidasFichasVendaRodada(manual = false) {
   const cfg = await unidasCfg()
   if (!cfg.token) return { ok: false, error: 'Falta o token do AutoDrive (Leads Unidas).' }
@@ -948,14 +1008,15 @@ async function unidasFichasVendaRodada(manual = false) {
       if (!k) return true
       if ((k.situacao || '') !== (c.situacao || '')) return true
       if (k.ignorada) return false // ficha de outro vendedor, sem mudança
+      if (k.faltaDanfe) return true // nota autorizada sem o PDF no AutoDrive
       return !fechada(c.situacao) || manual && !k.leadId
     })
-    let criadas = 0, atualizadas = 0, iguais = 0, erros = 0, ligadas = 0, ignoradas = 0, apagadas = (kb.apagadas || []).length, recomeco = (kb.recomeco && kb.recomeco.negociacoes) || 0, falhas = []
+    let criadas = 0, atualizadas = 0, iguais = 0, erros = 0, ligadas = 0, ignoradas = 0, notas = 0, falhasDanfe = [], apagadas = (kb.apagadas || []).length, recomeco = (kb.recomeco && kb.recomeco.negociacoes) || 0, falhas = []
     let lote = []
     const enviar = async () => {
       if (!lote.length) return
       const r = await unidasPostar('/api/integrations/unidas/fichas-venda', { fichas: lote, sellerEmail: cfg.sellerEmail || null }, cfg)
-      criadas += r.criadas || 0; atualizadas += r.atualizadas || 0; iguais += r.iguais || 0; ignoradas += r.ignoradas || 0; apagadas += r.apagadas || 0; erros += r.erros || 0; ligadas += r.ligadasAoLead || 0
+      criadas += r.criadas || 0; atualizadas += r.atualizadas || 0; iguais += r.iguais || 0; ignoradas += r.ignoradas || 0; apagadas += r.apagadas || 0; erros += r.erros || 0; ligadas += r.ligadasAoLead || 0; notas += r.danfes || 0; falhasDanfe.push(...(r.errosDanfe || []))
       for (const x of r.resultados || []) if (x.acao === 'erro') falhas.push(`${x.codigo}: ${x.erro}`)
       lote = []
     }
@@ -965,13 +1026,20 @@ async function unidasFichasVendaRodada(manual = false) {
       const r = await unidasFvPedir(tab.id, { type: 'unidasFvLerFicha' }, 15)
       if (r && r.deslogado) { await enviar(); return await fim('DESLOGADO', 'A Ficha Única pediu login.') }
       if (!r || !r.ok || !r.ficha) { falhas.push(`${c.codigo}: ${(r && (r.motivo || r.error)) || 'não li a ficha'}`); continue }
-      lote.push({ ...r.ficha, unidade: c.unidade })
-      if (lote.length >= 5) await enviar()
+      // PDFs das notas autorizadas que o AutoDrive ainda não tem (botão "Download DANFE")
+      let danfes = []
+      if (/Download DANFE/i.test(r.ficha.texto || '')) {
+        const cap = await unidasFvCapturarDanfes(tab.id, (conhecidas.get(c.codigo) || {}).danfes || [])
+        danfes = cap.danfes || []
+        if (cap.erro) falhasDanfe.push(`${c.codigo}: ${cap.erro}`)
+      }
+      lote.push({ ...r.ficha, unidade: c.unidade, ...(danfes.length ? { danfes } : {}) })
+      if (lote.length >= (danfes.length ? 2 : 5)) await enviar()
     }
     await enviar()
     chrome.tabs.update(tab.id, { url: UNIDAS_LISTA }).catch(() => {})
-    const msg = (recomeco ? `${recomeco} negociações antigas da Ficha Única apagadas do AutoDrive · ` : '') + `${lista.length} fichas na Ficha Única (VAUT+VAUF) · ${abrir.length} lidas · ${criadas} novas, ${atualizadas} atualizadas, ${iguais} sem mudança · ${ligadas} ligadas a lead` + (ignoradas ? ` · ${ignoradas} de outros vendedores ignoradas` : '') + (apagadas ? ` · ${apagadas} de outros vendedores apagadas do AutoDrive` : '') + (falhas.length ? ` · ${falhas.length} com erro (${falhas.slice(0, 3).join('; ')})` : '')
-    return await fim(falhas.length && !criadas && !atualizadas && !iguais && !ignoradas ? 'ERRO' : 'OK', msg, { total: lista.length, lidas: abrir.length, criadas, atualizadas, iguais, ignoradas, apagadas, erros: falhas.length, ligadas })
+    const msg = (recomeco ? `${recomeco} negociações antigas da Ficha Única apagadas do AutoDrive · ` : '') + `${lista.length} fichas na Ficha Única (VAUT+VAUF) · ${abrir.length} lidas · ${criadas} novas, ${atualizadas} atualizadas, ${iguais} sem mudança · ${ligadas} ligadas a lead` + (ignoradas ? ` · ${ignoradas} de outros vendedores ignoradas` : '') + (apagadas ? ` · ${apagadas} de outros vendedores apagadas do AutoDrive` : '') + (notas ? ` · ${notas} nota(s) fiscal(is) anexada(s)` : '') + (falhasDanfe.length ? ` · ${falhasDanfe.length} nota(s) sem PDF (${falhasDanfe.slice(0, 2).join('; ')})` : '') + (falhas.length ? ` · ${falhas.length} com erro (${falhas.slice(0, 3).join('; ')})` : '')
+    return await fim(falhas.length && !criadas && !atualizadas && !iguais && !ignoradas ? 'ERRO' : 'OK', msg, { total: lista.length, lidas: abrir.length, criadas, atualizadas, iguais, ignoradas, apagadas, erros: falhas.length, ligadas, notas })
   } catch (e) {
     return await fim('ERRO', String(e && e.message || e).slice(0, 200))
   } finally {

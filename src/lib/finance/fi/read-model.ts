@@ -177,6 +177,12 @@ export async function buildProposalView(proposalId: string, perms: Perms) {
     money = { funding: mv(`${REPASSE_IN_PREFIX}${p.id}`), repasse: out ? { ...out, to: rows.find((x) => x.source === `${REPASSE_OUT_PREFIX}${p.id}`)?.counterparty ?? null } : null }
   }
 
+  // Notas fiscais da negociação (aba NF-e; as da Unidas chegam sozinhas da Ficha Única)
+  const notasFiscais = p.dealId
+    ? (await prisma.dealAttachment.findMany({ where: { dealId: p.dealId, category: 'NFE' }, orderBy: { uploadedAt: 'asc' }, select: { id: true, fileName: true, notes: true, fileSize: true, uploadedAt: true, uploadedByName: true } }))
+      .map((a) => ({ id: a.id, fileName: a.fileName, label: (a.notes ?? '').replace(/\s*\[unidas-nf:[^\]]+\]/, '').split(' — ')[0] || a.fileName, size: a.fileSize, uploadedAt: iso(a.uploadedAt), by: a.uploadedByName, url: `/api/financing/proposals/${p.id}/notas/${a.id}` }))
+    : []
+
   const waitingDays = p.fundingStatus === 'AGUARDANDO' || p.fundingStatus === 'ENVIADO_PAGAMENTO'
     ? Math.floor((Date.now() - (p.contractSignedAt ?? p.updatedAt).getTime()) / 86_400_000) : null
 
@@ -196,6 +202,7 @@ export async function buildProposalView(proposalId: string, perms: Perms) {
     manterEntrada: manterEntradaOf(p.originMeta),
     terms: { vehicleValue: num(p.vehicleValue), downPayment: num(p.downPayment), amount, installments: p.installments },
     deal: p.deal ? { id: p.deal.id, number: p.deal.dealNumber, status: p.deal.status, source: p.deal.source, external } : null,
+    notasFiscais,
     leadId: p.leadId,
     banks: banks.map((b) => ({ ...b, canCheckStatus: !!apiOf.get(b.bankId)?.status })), ranking, rankingLabels: OFFER_RANKING_LABEL,
     selectedSubmissionId: p.selectedSubmissionId,

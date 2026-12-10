@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Link2, Search, Unlink } from 'lucide-react'
+import { FileText, Link2, Search, Unlink } from 'lucide-react'
 import type { ProposalView } from '@/lib/finance/fi/read-model'
 import { Alert, api, btnPrimary, btnSecondary, inputClass, Modal } from './ui'
 
@@ -45,6 +45,7 @@ export function DealLinkBar({ view, canEdit, onChanged }: { view: ProposalView; 
           {canEdit && <button className={btnSecondary} onClick={() => setOpen(true)}><Link2 size={14} />Vincular negociação</button>}
         </div>
       )}
+      {view.deal && <NotasFiscais view={view} />}
       {error && <p className="mt-1 text-xs text-red-600" role="alert">{error}</p>}
       {open && <LinkDealModal view={view} onClose={() => setOpen(false)} onDone={() => { setOpen(false); onChanged() }} />}
     </div>
@@ -106,5 +107,33 @@ function LinkDealModal({ view, onClose, onDone }: { view: ProposalView; onClose:
         {error && <Alert tone="danger">{error}</Alert>}
       </div>
     </Modal>
+  )
+}
+
+/** Notas fiscais da negociação ligada (as da Unidas chegam sozinhas da Ficha Única). */
+function NotasFiscais({ view }: { view: ProposalView }) {
+  const notas = view.notasFiscais ?? []
+  return (
+    <div className="mt-2 border-t border-gray-100 pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-medium text-gray-600">Notas fiscais</p>
+        <Link className="text-xs font-medium text-brand-700 hover:underline" href={`/negociacoes/${view.deal!.id}?aba=nfe`}>Anexar ou ver na negociação</Link>
+      </div>
+      {notas.length ? (
+        <ul className="mt-1 space-y-1">
+          {notas.map((n) => (
+            <li key={n.id}>
+              <a className="inline-flex items-center gap-1.5 text-sm text-brand-700 hover:underline" href={n.url} target="_blank" rel="noopener noreferrer">
+                <FileText size={14} />{n.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-0.5 text-xs text-gray-500">
+          {view.deal!.external ? 'Ainda sem nota. Quando a Unidas emitir, a extensão baixa a DANFE da Ficha Única e ela aparece aqui.' : 'Nenhuma nota anexada na negociação ainda.'}
+        </p>
+      )}
+    </div>
   )
 }
