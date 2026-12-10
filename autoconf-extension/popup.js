@@ -734,6 +734,16 @@ $('import').addEventListener('click', () => {
 })
 
 // =============================================================================
+// ROBÔ OLX — painel de anúncios (olx.html)
+// =============================================================================
+const btnOlx = document.getElementById('abrirOlx')
+if (btnOlx) {
+  btnOlx.addEventListener('click', () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL('olx.html') })
+  })
+}
+
+// =============================================================================
 // CAMPANHA FEIRÃO — atalho para a tela de campanha (convite de troca por WhatsApp)
 // =============================================================================
 const btnCampanha = document.getElementById('abrirCampanha')

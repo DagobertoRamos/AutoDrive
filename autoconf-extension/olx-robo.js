@@ -1,0 +1,251 @@
+// Robô de anúncio OLX — roda DENTRO da aba www2.olx.com.br/desapega.
+// Injetado pelo painel (olx.js) via chrome.scripting. Recebe um carro e anda
+// pelas telas do "Desapega" (mapeadas em README-OLX-ANUNCIO.md) até a tela de
+// PREÇO. ⚠️ O "Continuar" do preço é o que PUBLICA: só é clicado com
+// publicar=true. A tela de destaques (outro domínio) é tratada pelo painel.
+;(() => {
+  if (window.__olxRobo) return
+  window.__olxRobo = true
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+  const visivel = (el) => !!el && !!(el.offsetParent || el.getClientRects().length)
+  const txt = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim()
+  const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  const progresso = (texto) => { try { chrome.runtime.sendMessage({ type: 'olxProgresso', texto }) } catch {} }
+
+  async function esperar(fn, ms = 20000, passo = 300) {
+    const fim = Date.now() + ms
+    while (Date.now() < fim) {
+      try { const v = fn(); if (v) return v } catch {}
+      await sleep(passo)
+    }
+    return null
+  }
+
+  function setValue(el, v) {
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    el.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+
+  const botoes = () => [...document.querySelectorAll('button')].filter(visivel)
+  const botaoTexto = (t) => botoes().find((b) => txt(b) === t)
+  const continuarBtn = () => botoes().find((b) => txt(b) === 'Continuar' && b.classList.contains('olx-core-button--primary'))
+    || botoes().find((b) => txt(b) === 'Continuar')
+
+  async function continuar(ms = 20000) {
+    const b = await esperar(() => { const x = continuarBtn(); return x && !x.disabled ? x : null }, ms)
+    if (!b) throw new Error('o botão Continuar não habilitou (campo obrigatório faltando?)')
+    b.click()
+  }
+
+  function chip(texto) {
+    return [...document.querySelectorAll('button.olx-core-chip')].filter(visivel).find((c) => txt(c) === texto)
+  }
+  async function marcarChip(texto) {
+    const c = chip(texto)
+    if (c && c.getAttribute('data-selected') !== 'true') { c.click(); await sleep(150) }
+  }
+
+  // Avisos que a OLX abre no meio do caminho e só pedem para seguir em frente
+  // (ex.: "Adicione mais fotos…" quando há menos de 6 fotos).
+  const SEGUIR = ['Continuar sem adicionar']
+  function fecharAvisos() {
+    const b = SEGUIR.map(botaoTexto).find(Boolean)
+    if (b) { b.click(); return true }
+    return false
+  }
+
+  const titulos = () => [...document.querySelectorAll('h1, h2, h3')].filter(visivel).map(txt).join(' | ')
+
+  // Qual tela está na frente? A ordem importa (modal por cima da placa; preço antes de tudo).
+  function tela() {
+    if ([...document.querySelectorAll('button.model-card')].some(visivel)) return 'modelos'
+    if (visivel(document.getElementById('price')) || botaoTexto('Inserir preço manual')) return 'preco'
+    if (visivel(document.getElementById('zipcode'))) return 'cep'
+    if (visivel(document.getElementById('body-text-area'))) return 'descricao'
+    if (document.getElementById('lastStepImageInput')) return 'fotos'
+    if (document.querySelector('input[type=file][aria-label="Enviar vídeo"]') || /Adicione um v[íi]deo/i.test(titulos())) return 'video'
+    if (botaoTexto('Combinado, vamos continuar')) return 'intro2'
+    if (chip('IPVA pago')) return 'mais'
+    if (chip('Airbag')) return 'itens'
+    if (visivel(document.getElementById('mileage'))) return 'km'
+    if (visivel(document.getElementById('cartype')) || visivel(document.getElementById('gearbox'))) return 'tecnicos'
+    if (visivel(document.getElementById('digit-0'))) return 'placa'
+    if (botaoTexto('Entendi, vamos começar')) return 'intro1'
+    if ([...document.querySelectorAll('div.subcategory-item')].some(visivel)) return 'subcategoria'
+    if (document.querySelector('[aria-label^="Selecionar categoria Automóveis"]')) return 'categoria'
+    // Tela nova que a OLX marcou como opcional: só seguir.
+    if (/\(opcional\)/i.test(titulos()) && continuarBtn()) return 'opcional'
+    return null
+  }
+
+  const ITENS = [
+    // null = sempre marca (todo seminovo recente tem)
+    ['Airbag', null],
+    ['Ar Condicionado', null],
+    ['Trava elétrica', null],
+    ['Vidro elétrico', null],
+    ['Alarme', /alarme/],
+    ['Camera de ré', /camera de re/],
+    ['Sensor de ré', /sensor(es)? de (re|estacionamento)/],
+    ['Teto Solar', /teto solar|teto panoramico/],
+    ['Bancos de Couro', /couro/],
+    ['Conexão USB', /usb|multimidia|carplay/],
+    ['Volante multifuncional', /multifuncional/],
+    ['Interface Bluetooth', /bluetooth|multimidia|carplay|android auto/],
+    ['Som', /\bsom\b|multimidia|radio/],
+    ['Computador de bordo', /computador de bordo|painel digital/],
+    ['Navegador GPS', /gps|navegador/],
+    ['Controle automático de velocidade', /piloto automatico|controle de cruzeiro|cruise|controle automatico de velocidade/],
+    ['Tração 4x4', /4x4|\bawd\b|quattro|4wd/],
+    ['Rodas de liga leve', /liga leve/],
+  ]
+  const MAIS = [
+    ['IPVA pago', /ipva[^\n]{0,15}pago/],
+    ['Com chave reserva', /duas chaves|chave reserva|2 chaves/],
+    ['Com manual', /manual do proprietario|com manual/],
+    ['Único dono', /unico dono/],
+    ['Revisões feitas em concessionária', /revis[oõ]es? (feitas )?(em|na) concessionaria/],
+  ]
+
+  function escolherModelo(carro) {
+    const cards = [...document.querySelectorAll('button.model-card')].filter(visivel)
+    if (cards.length <= 1) return cards[0]
+    const alvo = semAcento(`${carro.titulo || ''} ${carro.pasta || ''}`).split(/[^a-z0-9.]+/).filter((w) => w.length > 1)
+    let melhor = cards[0], nota = -1
+    for (const c of cards) {
+      const t = semAcento(txt(c))
+      const n = alvo.reduce((s, w) => s + (t.includes(w) ? 1 : 0), 0)
+      if (n > nota) { nota = n; melhor = c }
+    }
+    return melhor
+  }
+
+  async function enviarFotos(fotos) {
+    const input = document.getElementById('lastStepImageInput')
+    const dt = new DataTransfer()
+    for (let i = 0; i < fotos.length; i++) {
+      const blob = await (await fetch(fotos[i].dataUrl)).blob()
+      dt.items.add(new File([blob], fotos[i].nome, { type: blob.type || 'image/jpeg' }))
+    }
+    input.files = dt.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    progresso(`Subindo ${fotos.length} fotos…`)
+    const ok = await esperar(() => document.querySelectorAll('button.image-item-button').length >= fotos.length, 180000, 1000)
+    if (!ok) throw new Error(`só ${document.querySelectorAll('button.image-item-button').length} de ${fotos.length} fotos subiram`)
+  }
+
+  async function anunciar(carro, publicar, responder) {
+    const desc = semAcento(carro.descricao)
+    const feito = {}
+    let anterior = null, repet = 0
+    for (let volta = 0; volta < 80; volta++) {
+      if (fecharAvisos()) { await sleep(1500); continue }
+      const t = await esperar(tela, 25000)
+      if (!t) {
+        const h = titulos().slice(0, 200)
+        throw new Error(`tela não reconhecida${h ? `: "${h}"` : ''}`)
+      }
+      if (t === anterior) { if (++repet > 4) throw new Error(`parado na tela "${t}"`) } else repet = 0
+      anterior = t
+      progresso(`Tela: ${t}`)
+      switch (t) {
+        case 'categoria':
+          document.querySelector('[aria-label^="Selecionar categoria Automóveis"]').click(); break
+        case 'subcategoria': {
+          const s = [...document.querySelectorAll('div.subcategory-item')].filter(visivel).find((d) => txt(d).includes('Carros, vans e utilitários'))
+          if (!s) throw new Error('subcategoria "Carros, vans e utilitários" não apareceu')
+          s.click(); break
+        }
+        case 'intro1': botaoTexto('Entendi, vamos começar').click(); break
+        case 'placa': {
+          const placa = String(carro.placa || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+          if (placa.length !== 7) throw new Error('placa inválida ou faltando')
+          for (let i = 0; i < 7; i++) {
+            const el = document.getElementById(`digit-${i}`)
+            el.focus(); setValue(el, placa[i]); await sleep(120)
+          }
+          await continuar()
+          // Espera o modal de versão (ou um erro de placa).
+          const r = await esperar(() => [...document.querySelectorAll('button.model-card')].some(visivel) ? 'ok'
+            : (/n[ãa]o encontramos|placa inv[áa]lida/i.test(document.body.innerText) ? 'erro' : null), 25000)
+          if (r === 'erro') throw new Error('a OLX não encontrou o veículo por essa placa')
+          break
+        }
+        case 'modelos': {
+          const c = escolherModelo(carro)
+          c.click(); await sleep(400)
+          progresso(`Versão: ${txt(c).slice(0, 80)}`)
+          const b = await esperar(() => { const x = document.getElementById('models-modal-confirm-button'); return x && !x.disabled ? x : null }, 10000)
+          if (!b) throw new Error('não deu para confirmar a versão')
+          b.click(); break
+        }
+        case 'tecnicos': await continuar(); break
+        case 'km': {
+          const km = String(carro.km || '').replace(/\D/g, '')
+          if (!km) throw new Error('quilometragem faltando')
+          setValue(document.getElementById('mileage'), km); await sleep(400)
+          await continuar(); break
+        }
+        case 'itens':
+          for (const [nome, re] of ITENS) if (!re || re.test(desc)) await marcarChip(nome)
+          await continuar(); break
+        case 'mais':
+          for (const [nome, re] of MAIS) if (re.test(desc)) await marcarChip(nome)
+          { const q = document.getElementById('1'); if (q && !q.checked) q.click() } // Veículo quitado
+          await continuar(); break
+        case 'intro2': botaoTexto('Combinado, vamos continuar').click(); break
+        case 'fotos':
+          if (!feito.fotos) { await enviarFotos(carro.fotos); feito.fotos = true }
+          await continuar(60000); break
+        case 'video': case 'opcional': await continuar(); break
+        case 'descricao': {
+          const ta = document.getElementById('body-text-area')
+          setValue(ta, String(carro.descricao || '').slice(0, 6000)); await sleep(500)
+          await continuar(); break
+        }
+        case 'cep': {
+          const cep = String(carro.cep || '').replace(/\D/g, '')
+          if (cep.length !== 8) throw new Error('CEP inválido')
+          const el = document.getElementById('zipcode')
+          setValue(el, ''); await sleep(200)
+          setValue(el, cep); await sleep(2500)
+          await continuar(); break
+        }
+        case 'preco': {
+          if (!visivel(document.getElementById('price'))) { botaoTexto('Inserir preço manual')?.click(); await sleep(600) }
+          const el = await esperar(() => { const x = document.getElementById('price'); return visivel(x) ? x : null }, 8000)
+          if (!el) throw new Error('campo de preço manual não apareceu')
+          const preco = String(carro.preco || '').replace(/\D/g, '')
+          if (!preco) throw new Error('preço faltando')
+          setValue(el, preco); await sleep(500)
+          if (el.value.replace(/\D/g, '') !== preco) throw new Error(`preço não ficou certo (${el.value})`)
+          const troca = document.getElementById('toggle-switch-label-exchange') || document.querySelector('input[name=exchange]')
+          if (troca && !!carro.troca !== troca.checked) { troca.click(); await sleep(300) }
+          if (!publicar) { responder({ ok: true, fase: 'revisao' }); return }
+          const b = await esperar(() => { const x = continuarBtn(); return x && !x.disabled ? x : null }, 10000)
+          if (!b) throw new Error('Continuar do preço não habilitou')
+          responder({ ok: true, fase: 'publicando' })
+          setTimeout(() => b.click(), 600)
+          return
+        }
+      }
+      // espera a tela mudar (ou um aviso aparecer) antes de reavaliar
+      await esperar(() => tela() !== t || SEGUIR.some(botaoTexto), 15000)
+      await sleep(500)
+    }
+    throw new Error('fluxo longo demais (mais de 80 passos)')
+  }
+
+  chrome.runtime.onMessage.addListener((msg, _s, sendResponse) => {
+    if (msg?.type !== 'olxAnunciar') return
+    let respondeu = false
+    const responder = (r) => { if (!respondeu) { respondeu = true; sendResponse(r) } }
+    anunciar(msg.carro, msg.publicar === true, responder)
+      .then(() => responder({ ok: false, erro: 'terminou sem chegar ao preço' }))
+      .catch((e) => responder({ ok: false, erro: String(e?.message || e), tela: tela() }))
+    return true
+  })
+})()

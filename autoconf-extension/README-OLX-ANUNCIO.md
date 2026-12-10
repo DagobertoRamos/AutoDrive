@@ -1,0 +1,214 @@
+# Anunciar carro na OLX — mapeamento do fluxo (para a futura função da extensão)
+
+Mapeado em 07/12/2026 no Chrome, conta OLX do Dagoberto (já logada), com o
+Fiat Pulse branco 2026 da pasta `Anúncios OLX\09 pulse branca 2026`.
+Nada foi implementado ainda; isto é a especificação para implementar.
+
+## ⚠️ Pontos críticos (ler antes de implementar)
+
+1. **O anúncio é criado ao clicar em "Continuar" na tela de PREÇO**, não no botão
+   "Finalizar anúncio". Depois do preço a OLX já redireciona para
+   `https://adquirir.olx.com.br/destaques?action=insert&legacyAdId=<ID>&referral=AI`
+   e o anúncio já aparece em *Meus anúncios → Publicados*. Ou seja: o "último
+   clique" real é o Continuar do preço. Se a extensão tiver um modo "preencher e
+   parar para revisão", ela precisa parar **na tela de preço**, antes desse Continuar.
+2. **Tela de destaques (paga)**: regra do Dagoberto = **sempre "Anunciar sem
+   destacar" (R$ 0,00)**, nunca plano pago. Selecionar o 1º card e clicar
+   "Finalizar anúncio".
+3. **Cota de anúncios grátis**: ao finalizar, a OLX avisou *"Esse foi seu último
+   anúncio do período. O próximo anúncio na categoria Carros, vans e utilitários
+   estará disponível a partir de 05/06/2027."* A conta pessoal só tem anúncios
+   grátis limitados por período; para anunciar em volume é preciso plano
+   profissional (botão "Conhecer os Planos Profissionais"). A extensão deve
+   detectar esse aviso / bloqueio e avisar o usuário.
+4. Telefone/WhatsApp na descrição: removido por precaução (regras de conteúdo da
+   OLX costumam barrar contato no texto). O contato é pelo chat da OLX.
+
+## Visão geral
+
+- URL de início: `https://www2.olx.com.br/desapega` (SPA; a URL não muda entre
+  as telas até o redirecionamento para `adquirir.olx.com.br`).
+- Componentes do design system "olx-core": selects customizados (sem `<select>`),
+  chips (`button.olx-core-chip`), radios reais (`input[type=radio]`).
+- Botão de avançar em quase todas as telas: `button.olx-core-button--primary`
+  com texto **"Continuar"** (fica `disabled` até a tela estar válida).
+  Botão "Voltar": `button.olx-core-button--link`.
+- Clique via JS (`el.click()`) funcionou em todos os selects, chips e toggles.
+  Para inputs de texto: digitar com teclado OU setter nativo + evento `input`
+  (testado no textarea da descrição, funcionou — contador atualizou e o
+  Continuar habilitou).
+
+Helper de setter (React):
+
+```js
+function setValue(el, v) {
+  const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+```
+
+Helper de select customizado (testado):
+
+```js
+async function pick(id, texto) {
+  const cb = document.getElementById(id);            // div[role=combobox]
+  if (cb.getAttribute('aria-expanded') !== 'true') cb.click();
+  await sleep(400);
+  const opt = [...document.querySelectorAll('[role=option]')]
+    .filter(o => o.offsetParent)                      // só as visíveis (lista aberta)
+    .find(o => o.textContent.trim() === texto);
+  opt.click();
+  await sleep(400);
+  return cb.textContent.trim();                       // valor exibido
+}
+```
+
+## Passo a passo
+
+### 0. Categoria
+- Tela "O que você gostaria de anunciar hoje?"
+- Botão `aria-label="Selecionar categoria Automóveis, Peças e Acessórios"`.
+- Abre um dialog; clicar no `div.subcategory-item` com texto
+  **"Carros, vans e utilitários"** (outras: Motos, Ônibus, Caminhões, Barcos e
+  aeronaves, Autopeças).
+
+### 1. Intro "Etapa 1 de 2"
+- Botão **"Entendi, vamos começar"**.
+
+### 2. Placa
+- 7 inputs `#digit-0` … `#digit-6` (`maxlength=1`, `aria-label="Dígito N da placa"`).
+  Focar `#digit-0` e digitar a placa inteira: o foco avança sozinho.
+- A placa não aparece no anúncio; serve para identificar o veículo.
+- Continuar → modal **"Encontramos seu veículo. Selecione e confirme a versão."**
+  - Card `button.model-card` (com radio dentro), ex.: "Fiat Pulse Drive 1.3 8V Flex Aut. 2026".
+  - Confirmar: `#models-modal-confirm-button` ("Continuar").
+  - Alternativa: "Não tem minha versão" (fluxo manual marca/modelo/versão — não mapeado).
+- APIs que a página usa (catálogo OLX, GET, úteis para validar versão):
+  - `https://valet.olx.com.br/api/v1/ad-insertion/brands?include=logo&logoSize=48&groupBrands=car&hasCar=true`
+  - `https://valet.olx.com.br/api/v1/ad-insertion/brands/{marca}/CARRO/models?hasVariants=true&onlyUnhidden=true`
+  - `https://valet.olx.com.br/api/v1/model/years?brandLegacyCode=25&modelLegacyCode=39&vehicleType=CARRO`
+  - `https://valet.olx.com.br/api/v1/variants?brandLegacyCode=25&modelLegacyCode=39&year=2026&vehicleType=CARRO&...`
+  (Fiat = 25, Pulse = 39.)
+
+### 3. "Últimos detalhes técnicos" (opcional)
+Selects customizados (`div[role=combobox]` com `id`). Vários vêm
+pré-preenchidos pela placa (no teste: Câmbio, Combustível, Potência, Cor).
+
+| id | Rótulo | Opções |
+|---|---|---|
+| `cartype` | Tipo de veículo | Buggy, Caminhão Leve, Conversível, Coupé, Hatch, Perua, Pick-up, Sedã, SUV, Van/Utilitário |
+| `gearbox` | Câmbio | Manual, Automático, Semi-Automático, Automatizado |
+| `doors` | Portas | 2 portas, 4 portas, 3 portas |
+| `fuel` | Combustível | Gasolina, Álcool, Flex, Diesel, Híbrido, Elétrico |
+| `car_steering` | Direção | Hidráulica, Elétrica, Mecânica, Eletro-hidráulica |
+| `motorpower` | Potência do motor | 1.0, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0 - 2.9, 3.0 - 3.9, 4.0 ou mais |
+| `carcolor` | Cor | Amarelo, Azul, Branco, Cinza, Laranja, Prata, Preto, Verde, Vermelho, Outra |
+
+Preencher só os vazios ("Selecionar"); respeitar os que a placa trouxe.
+
+### 4. Quilometragem
+- Input `#mileage` (`inputmode=numeric`, placeholder "0"). Digitar só números
+  (ex.: `56749` → exibe "56.749"). Continuar só habilita com valor.
+- Aparece um aviso "N possíveis compradores…" (fechável, irrelevante).
+
+### 5. Itens de série
+- Chips `button.olx-core-chip`; estado em **`data-selected="true|false"`**
+  (clique alterna). Nenhum veio pré-marcado no teste, apesar do texto dizer que
+  a placa identificou alguns.
+- Grupos e textos exatos:
+  - Segurança e Proteção: Airbag, Alarme, Camera de ré, Sensor de ré, Blindado
+  - Conforto e Conveniência: Ar Condicionado, Teto Solar, Bancos de Couro, Trava elétrica, Vidro elétrico
+  - Tecnologia e Conectividade: Conexão USB, Volante multifuncional, Interface Bluetooth, Som, Computador de bordo, Navegador GPS
+  - Desempenho e Outros: Controle automático de velocidade, Tração 4x4, Rodas de liga leve, Com Kit GNV
+
+### 6. "Quer adicionar mais detalhes?" (opcional)
+- Estado financeiro: radios `input#1` (Veículo quitado) / `input#2` (Veículo em financiamento).
+- Chips (mesmo padrão `data-selected`):
+  - Documentação e regularização: IPVA pago, Com multas, Veículo de leilão
+  - Conservação e garantia: Único dono, Com chave reserva, Com manual, Com garantia de fábrica, Revisões feitas em concessionária
+
+### 7. Intro "Etapa 2 de 2"
+- Botão **"Combinado, vamos continuar"**.
+
+### 8. Fotos
+- `input#lastStepImageInput` (`type=file`, `multiple`,
+  `accept=".jpg, .jpeg, .gif, .png, .heic, .webp"`, `aria-label="Adicionar fotos"`).
+- Máximo **20 fotos**. A 1ª vira "Foto de capa" (ordem = ordem dos arquivos).
+- Upload imediato: cada arquivo vira `https://img.olx.com.br/images/..../<id>.jpg`.
+- Cada miniatura tem `button.image-item-button` (`aria-label="Mostrar opções de imagem"`) — menu de opções (não aberto no teste).
+- No teste: 18 PNGs de ~3 MB convertidos para JPEG q88 (~400 KB cada) antes do
+  envio; subiram em poucos segundos. Para a extensão: montar `DataTransfer` com
+  os `File`s e disparar `change` no input.
+
+### 9. Vídeo (opcional, novo)
+- `input[type=file][aria-label="Enviar vídeo"]`, `accept="video/mp4,video/quicktime,video/webm"`, máx. 1min30s.
+- Pular: Continuar direto.
+
+### 10. Descrição
+- `textarea#body-text-area`, limite **6000** caracteres (contador "N/6000").
+- Botão "Gerar descrição automática" (IA da OLX) — não usar.
+- **Não há campo de título**: a OLX gera o título com a versão da placa
+  (ficou "Fiat Pulse Drive 1.3 8V Flex Aut. 2026").
+
+### 11. CEP
+- `input#zipcode` (placeholder `00000-000`). Vem pré-preenchido com o CEP da
+  conta (no teste 06090-010 → "Centro, Osasco - SP"). Para usar o CEP por carro
+  (ex. LEGENDA-OLX.txt), limpar e digitar; esperar o bairro/cidade aparecer.
+
+### 12. Preço — ⚠️ o Continuar daqui PUBLICA
+- Título "Qual preço de seu Pulse?". Três sugestões em `input[type=radio]`
+  (value = preço, ex. 89440 "imbatível", 94150 "ideal" pré-marcado, 99100 "médio").
+- **"Inserir preço manual"** (botão `olx-core-button--neutral`) → aparece um 4º
+  radio (value vazio) e `input#price` (`inputmode=numeric`). Digitar só números
+  (`93556` → "93.556").
+- Mostra o valor FIPE (no teste R$ 97.130).
+- Toggle "Aceita troca": `input#toggle-switch-label-exchange` (`name=exchange`, checkbox).
+- Continuar → **anúncio criado** e redireciona para a tela de destaques.
+
+### 13. Destaques (adquirir.olx.com.br/destaques?action=insert&legacyAdId=…)
+- Cards com radios: Anunciar sem destacar (R$ 0,00) | Destaque Prata | Destaque Ouro | Destaque Diamante (pagos).
+- **Regra: marcar "Anunciar sem destacar"** (1º radio) e clicar **"Finalizar anúncio"**.
+- Modal final: "Anúncio enviado com sucesso! Estamos processando…" + aviso de
+  cota (ver ponto crítico 3) + botões "Conhecer os Planos Profissionais" /
+  "Acessar meus anúncios".
+- `legacyAdId` da URL = id do anúncio (guardar no sistema para editar/pausar depois).
+
+## Conferência
+- Meus anúncios: `https://conta.olx.com.br/anuncios/publicados`
+  (abas Publicados / Vendidos / Aguardando Publicação / Acima do Limite / Inativos / Expirados).
+  Cada item tem Editar, Já vendi, Excluir.
+
+## Dados usados no teste (Pulse 09)
+- Placa TEN9B52 → OLX encontrou "Fiat Pulse Drive 1.3 8V Flex Aut. 2026".
+- KM 56.749 (lido do painel na foto `18_quadro_instrumentos`; a pasta 09 não tem LEGENDA-OLX.txt).
+- Tipo SUV, 4 portas, direção elétrica; câmbio/combustível/motor/cor vieram da placa.
+- Itens: Airbag, Ar Condicionado, Trava elétrica, Vidro elétrico, Conexão USB,
+  Volante multifuncional, Interface Bluetooth, Som, Computador de bordo, Rodas de liga leve; IPVA pago.
+- 18 fotos tratadas; descrição do `DESCRICAO_OLX.txt` (sem o WhatsApp, + KM).
+- Preço manual R$ 93.556, aceita troca; CEP da conta (Osasco); sem destaque.
+- Anúncio id 1833221578.
+
+## Implementação (0.65.0)
+
+- Popup → **Abrir Robô OLX** abre `olx.html` (painel). Escolha a pasta
+  **Anúncios OLX**: uma subpasta por carro; fotos da subpasta `fotos tratadas…`
+  mais recente (até 20, em ordem de nome, convertidas para JPEG ≤1920 px q0,88);
+  descrição de `DESCRICAO_OLX.txt` ou do bloco DESCRIÇÃO do `LEGENDA-OLX.txt`
+  (linhas com WhatsApp/telefone e "Observação:" são removidas); KM/preço do
+  `LEGENDA-OLX.txt` quando houver. Placa, KM, preço e CEP são editáveis e ficam
+  salvos em `chrome.storage.local` (`olxCarros`), junto com "publicado" + id.
+- CEP: 30 CEPs da região (Osasco 9, Carapicuíba 5, Barueri 5, Cotia 4, Itapevi 3,
+  Santana de Parnaíba 2, Jandira 2), distribuídos em sequência.
+- `olx-robo.js` é injetado na aba `www2.olx.com.br/desapega` e reconhece a tela
+  pela própria página (não por ordem fixa). Avisos como "Adicione mais fotos"
+  (menos de 6) são fechados com "Continuar sem adicionar"; telas "(opcional)",
+  como a de vídeo, são puladas.
+- Modo revisão (padrão): para no preço; quando você clica Continuar, o painel
+  detecta `adquirir.olx.com.br/destaques`, marca "Anunciar sem destacar",
+  finaliza e segue. "Publicar direto" clica sozinho. Aviso de cota/limite para a fila.
+- Testado em 10/12/2026 (Pulse TEN9B52) da categoria até o preço, sem publicar.
+  Achados: "Aceita Trocas" agora é checkbox `input[name=exchange]`; o preço
+  aparece grande com lápis, mas `#price` funciona; a tela "Combinado, vamos
+  continuar" não apareceu. Tela de destaques ainda não exercitada pelo robô.
