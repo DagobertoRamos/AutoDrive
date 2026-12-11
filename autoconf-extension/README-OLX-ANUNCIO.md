@@ -258,3 +258,14 @@ exposição; comparações usam visitas e leads por carro/dia.
 
 **Auto-atualização:** não recarrega a extensão com a fila de publicação ativa
 (`olxFilaRodando`) nem com o rodízio no meio de uma troca.
+
+### 0.68.1 — correções do 1º dia no ar
+- O campo `#zipcode` é **recriado** pela OLX a cada mudança: apagar antes e depois
+  escrever no mesmo elemento deixava o CEP vazio ("Campo obrigatório") e a edição
+  não salvava. Agora: busca o campo de novo, `select()` + `execCommand('insertText')`
+  por cima, e só segue com o CEP no campo, bairro achado e sem erro.
+- A tela de destaques da edição pode abrir com **Destaque Diamante (pago) marcado**
+  e botão "Continuar". O robô marca "Continuar sem destacar" e só clica em
+  "Finalizar edição" se nenhuma opção paga estiver marcada.
+- Registro e métricas por **listId** (há placa repetida: TEN9B52 no 09 e no 13).
+  `olxDia` → `olxDiaV2`.

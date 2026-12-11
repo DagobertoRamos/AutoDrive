@@ -12,7 +12,7 @@
 //          → adquirir…/destaques?action=edition → "Continuar sem destacar"
 //          → "Finalizar edição".
 
-const OLXK = { ads: 'olxAds', dia: 'olxDia', leads: 'olxLeads', sync: 'olxSync', reg: 'olxRodizio', cfg: 'olxRodizioCfg', log: 'olxRodizioLog', nomes: 'olxCepNomes', carros: 'olxCarros' }
+const OLXK = { ads: 'olxAds', dia: 'olxDiaV2', leads: 'olxLeads', sync: 'olxSync', reg: 'olxRodizio', cfg: 'olxRodizioCfg', log: 'olxRodizioLog', nomes: 'olxCepNomes', carros: 'olxCarros' }
 const OLX_ALARM = 'olxCockpit'
 const OLX_CFG_PADRAO = { ativo: true, horas: 48, porRodada: 4 }
 const olxSleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -89,8 +89,8 @@ async function olxSincronizar() {
       const j = await olxJson(`https://zelador.olx.com.br/v2/performance/performance-by-ad-container?page=${p}&field=visits&sort=DESC&startDate=${iso}&endDate=${iso}`)
       const it = j?.leads?.items || []
       for (const x of it) {
-        const k = String(x.vehicleTag || '').toUpperCase() || `#${x.listId}`
-        porPlaca[k] = { v: x.visits || 0, chat: x.chat || 0, tel: x.phone || 0, wa: x.whatsapp || 0, mail: x.email || 0, fin: (x.autosFinancing || 0) + (x.autosLeads || 0), topo: x.bump || 0, listId: String(x.listId), titulo: x.title, preco: x.price }
+        const k = String(x.listId)
+        porPlaca[k] = { placa: String(x.vehicleTag || '').toUpperCase(), v: x.visits || 0, chat: x.chat || 0, tel: x.phone || 0, wa: x.whatsapp || 0, mail: x.email || 0, fin: (x.autosFinancing || 0) + (x.autosLeads || 0), topo: x.bump || 0, listId: String(x.listId), titulo: x.title, preco: x.price }
       }
       if (p >= (j?.leads?.totalPages || 1)) break
     }
@@ -116,9 +116,10 @@ async function olxSincronizar() {
   for (const [pasta, c] of Object.entries(carros)) if (c?.placa) cepDaPlanilha[String(c.placa).toUpperCase()] = { cep: OLX.dig(c.cep), pasta }
   const ativos = new Set()
   for (const a of Object.values(ads)) {
-    const k = a.placa || `#${a.listId}`
+    const k = a.listId
     ativos.add(k)
     const pub = a.publicadoEm || agora
+    if (!reg[k] && a.placa && reg[a.placa]?.listId === a.listId) { reg[k] = reg[a.placa]; delete reg[a.placa] } // versão 0.68.0 guardava por placa
     let r = reg[k]
     if (!r) {
       const pl = cepDaPlanilha[a.placa]
@@ -133,6 +134,7 @@ async function olxSincronizar() {
     }
     Object.assign(r, { listId: a.listId, adId: a.adId, titulo: a.titulo, pasta: cepDaPlanilha[a.placa]?.pasta || r.pasta || '', inativo: false })
   }
+  for (const k of Object.keys(reg)) if (!/^\d+$/.test(k)) delete reg[k]
   for (const [k, r] of Object.entries(reg)) if (!ativos.has(k) && !r.inativo) { r.inativo = true; const at = OLX.atual(r.hist); if (at && !at.ate) at.ate = agora }
 
   // 5) nomes dos CEPs que não são da nossa lista
@@ -143,6 +145,7 @@ async function olxSincronizar() {
     try { const j = await olxJson(`https://busca-cep.olx.com.br/cep/${c}`, false); const x = j?.result || {}; nomes[c] = { bairro: String(x.bairro_distrito || '').replace(/[/.].*$/, '').trim(), cidade: x.localidade || '', rua: x.logradouro || '' } } catch {}
   }
 
+  await chrome.storage.local.remove('olxDia').catch(() => {})
   await chrome.storage.local.set({ [OLXK.ads]: ads, [OLXK.dia]: dia, [OLXK.leads]: leads, [OLXK.reg]: reg, [OLXK.nomes]: nomes, [OLXK.sync]: { em: agora, erro: null, plano } })
   return { ads: Object.keys(ads).length, plano }
 }
@@ -196,9 +199,9 @@ async function olxTrocarCep(r, cep) {
 
 // ---------- rodízio ----------
 let olxRodizioRodando = false
-async function olxRodizioTick({ forcar = false, soSincronizar = false, placa = null } = {}) {
+async function olxRodizioTick({ forcar = false, soSincronizar = false, chave = null } = {}) {
   if (olxRodizioRodando) return { ok: false, erro: 'o rodízio já está rodando' }
-  try { if (typeof olxFocoTab !== 'undefined' && olxFocoTab && !placa) return { ok: false, erro: 'fila de anúncios rodando — o rodízio espera' } } catch {}
+  try { if (typeof olxFocoTab !== 'undefined' && olxFocoTab && !chave) return { ok: false, erro: 'fila de anúncios rodando — o rodízio espera' } } catch {}
   olxRodizioRodando = true
   await olxSet('olxRodizioAgora', { em: Date.now(), placa: null })
   try {
@@ -209,23 +212,24 @@ async function olxRodizioTick({ forcar = false, soSincronizar = false, placa = n
     } finally { await olxFecharAbaApoio() }
     if (soSincronizar) return { ok: true }
     const cfg = { ...OLX_CFG_PADRAO, ...(await olxGet(OLXK.cfg, {})) }
-    if (!cfg.ativo && !forcar && !placa) return { ok: true, pulado: 'rodízio desligado' }
+    if (!cfg.ativo && !forcar && !chave) return { ok: true, pulado: 'rodízio desligado' }
     const reg = await olxGet(OLXK.reg, {})
     const sync = await olxGet(OLXK.sync, {})
     const cic = OLX.ciclo(sync.plano)
     const agora = Date.now(), prazo = (Number(cfg.horas) || 48) * 3600e3
     const devidos = Object.entries(reg)
-      .filter(([k, r]) => !r.inativo && r.listId && (placa ? k === placa : (agora - (OLX.atual(r.hist)?.de || agora) >= prazo && (!r.proximaTentativa || agora >= r.proximaTentativa))))
+      .filter(([k, r]) => !r.inativo && r.listId && (chave ? k === String(chave) : (agora - (OLX.atual(r.hist)?.de || agora) >= prazo && (!r.proximaTentativa || agora >= r.proximaTentativa))))
       .sort((a, b) => (OLX.atual(a[1].hist)?.de || 0) - (OLX.atual(b[1].hist)?.de || 0))
-      .slice(0, placa ? 1 : Math.max(1, Number(cfg.porRodada) || 4))
+      .slice(0, chave ? 1 : Math.max(1, Number(cfg.porRodada) || 4))
     let feitos = 0
     for (const [k, r] of devidos) {
       const ocup = {}
       for (const x of Object.values(reg)) if (!x.inativo) { const c = OLX.dig(OLX.atual(x.hist)?.cep); if (c) ocup[c] = (ocup[c] || 0) + 1 }
-      const novo = OLX.escolherCep(k, r.hist, cic.inicio, ocup)
-      if (!novo) { r.proximaTentativa = cic.fim; await olxLog(`${k}: já passou pelos ${OLX.CEPS.length} CEPs neste ciclo — volta a girar na renovação.`, 'aviso', { placa: k }); continue }
+      const nome = `${r.placa || k}${r.titulo ? ` (${OLX.modeloDe(r.titulo)})` : ''}`
+      const novo = OLX.escolherCep(r.placa || k, r.hist, cic.inicio, ocup)
+      if (!novo) { r.proximaTentativa = cic.fim; await olxLog(`${nome}: já passou pelos ${OLX.CEPS.length} CEPs neste ciclo — volta a girar na renovação.`, 'aviso', { chave: k }); continue }
       const de = OLX.dig(OLX.atual(r.hist)?.cep)
-      await olxSet('olxRodizioAgora', { em: Date.now(), placa: k, de, para: novo })
+      await olxSet('olxRodizioAgora', { em: Date.now(), placa: nome, de, para: novo })
       try {
         await olxTrocarCep(r, novo)
         const t = Date.now(), at = OLX.atual(r.hist)
@@ -233,12 +237,12 @@ async function olxRodizioTick({ forcar = false, soSincronizar = false, placa = n
         r.hist.push({ cep: novo, de: t })
         r.falhas = 0; r.proximaTentativa = null; r.ultimoErro = null
         feitos++
-        await olxLog(`${k} (${r.titulo || ''}): CEP ${OLX.fmtCep(de)} → ${OLX.fmtCep(novo)}`, 'ok', { placa: k, de, para: novo })
+        await olxLog(`${nome}: CEP ${OLX.fmtCep(de)} → ${OLX.fmtCep(novo)}`, 'ok', { chave: k, de, para: novo })
       } catch (e) {
         r.falhas = (r.falhas || 0) + 1
         r.ultimoErro = String(e?.message || e)
         r.proximaTentativa = Date.now() + Math.min(6, r.falhas) * 30 * 60e3
-        await olxLog(`${k}: não troquei o CEP (${r.ultimoErro})`, 'erro', { placa: k })
+        await olxLog(`${nome}: não troquei o CEP (${r.ultimoErro})`, 'erro', { chave: k })
       }
       reg[k] = r
       await olxSet(OLXK.reg, reg)
@@ -254,6 +258,6 @@ chrome.alarms.create(OLX_ALARM, { periodInMinutes: 20, delayInMinutes: 1 })
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === OLX_ALARM) olxRodizioTick().catch(() => {}) })
 chrome.runtime.onMessage.addListener((req, _s, responder) => {
   if (req?.type === 'olxCockpitSync') { olxRodizioTick({ soSincronizar: true }).then(responder, (e) => responder({ ok: false, erro: String(e) })); return true }
-  if (req?.type === 'olxRodizioAgora') { olxRodizioTick({ forcar: true, placa: req.placa || null }).then(responder, (e) => responder({ ok: false, erro: String(e) })); return true }
+  if (req?.type === 'olxRodizioAgora') { olxRodizioTick({ forcar: true, chave: req.chave || null }).then(responder, (e) => responder({ ok: false, erro: String(e) })); return true }
   if (req?.type === 'olxRodizioOcupado') { responder({ ocupado: olxRodizioRodando }); return }
 })

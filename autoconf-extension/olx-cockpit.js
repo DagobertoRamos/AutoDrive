@@ -31,11 +31,11 @@
   const ordem = { anuncios: ['leads', -1], modelos: ['leads', -1], ceps: ['lcd', -1] }
 
   // ---------- dados ----------
-  const CHAVES = ['olxAds', 'olxDia', 'olxLeads', 'olxSync', 'olxRodizio', 'olxRodizioCfg', 'olxRodizioLog', 'olxCepNomes', 'olxRodizioAgora', 'olxCarros']
+  const CHAVES = ['olxAds', 'olxDiaV2', 'olxLeads', 'olxSync', 'olxRodizio', 'olxRodizioCfg', 'olxRodizioLog', 'olxCepNomes', 'olxRodizioAgora', 'olxCarros']
   async function carregar() {
     const s = await chrome.storage.local.get(CHAVES)
     D = {
-      ads: s.olxAds || {}, dia: s.olxDia || {}, leads: s.olxLeads || {}, sync: s.olxSync || {}, reg: s.olxRodizio || {},
+      ads: s.olxAds || {}, dia: s.olxDiaV2 || {}, leads: s.olxLeads || {}, sync: s.olxSync || {}, reg: s.olxRodizio || {},
       cfg: { ativo: true, horas: 48, porRodada: 4, ...(s.olxRodizioCfg || {}) }, log: s.olxRodizioLog || [], nomes: s.olxCepNomes || {},
       agora: s.olxRodizioAgora || null, carros: s.olxCarros || {},
     }
@@ -51,7 +51,9 @@
   }
   const diasAnteriores = (lista) => lista.map((d) => OLX.diaIso(new Date(Date.parse(`${d}T12:00:00`) - lista.length * 86400e3)))
 
-  const chaveAd = (a) => a.placa || `#${a.listId}`
+  const chaveAd = (a) => a.listId
+  // lead só traz a placa: acha o anúncio dessa placa que estava no ar no dia
+  const regDaPlaca = (placa, dia) => { const xs = Object.values(D.reg).filter((r) => r.placa === placa); return xs.find((r) => dia && noAr(r, dia)) || xs.find((r) => !r.inativo) || xs[0] }
   const cidadeDe = (cep) => OLX.cepInfo(cep, D.nomes).cidade || '—'
   // carro estava no ar nesse dia? (pelo histórico do rodízio)
   function noAr(r, d) {
@@ -199,7 +201,7 @@
     const al2 = []
     if (D.sync.erro) al2.push(['erro', `Sincronização: ${esc(D.sync.erro)}`])
     for (const a of ads.filter((x) => !x.telOculto)) al2.push(['erro', `Telefone visível: <b>${esc(a.titulo)}</b> (${esc(a.placa)}) — edite e marque "Ocultar meu telefone".`])
-    for (const r of Object.values(D.reg).filter((x) => !x.inativo && x.ultimoErro)) al2.push(['aviso', `Rodízio falhou em <b>${esc(r.placa)}</b>: ${esc(r.ultimoErro)} — tenta de novo ${rel(r.proximaTentativa)}.`])
+    for (const r of Object.values(D.reg).filter((x) => !x.inativo && x.ultimoErro)) al2.push(['aviso', `Rodízio falhou em <b>${esc(OLX.modeloDe(r.titulo))} ${esc(r.placa)}</b>: ${esc(r.ultimoErro)} — tenta de novo ${rel(r.proximaTentativa)}.`])
     const ult3 = dias().slice(-3)
     const parados = ads.filter((a) => (a.publicadoEm || 0) < Date.now() - 3 * 86400e3 && ult3.every((d) => !(D.dia[d]?.[chaveAd(a)]?.v)))
     if (parados.length) al2.push(['aviso', `${parados.length} anúncio(s) sem nenhuma visita há 3 dias: ${parados.slice(0, 4).map((a) => esc(OLX.modeloDe(a.titulo)) + ' ' + esc(a.placa)).join(', ')}${parados.length > 4 ? '…' : ''}`])
@@ -209,7 +211,7 @@
     if (!al2.length) al2.push(['ok', 'Tudo em ordem.'])
     el('alertas').innerHTML = al2.map(([c, t]) => `<li class="${c}">${t}</li>`).join('')
 
-    const nomeAd = (x) => { const a = Object.values(D.ads).find((y) => chaveAd(y) === x.k); return a ? `${OLX.modeloDe(a.titulo)} ${a.placa}` : x.k }
+    const nomeAd = (x) => { const a = D.ads[x.k]; return a ? `${OLX.modeloDe(a.titulo)} ${a.placa}` : (D.reg[x.k]?.placa || x.k) }
     el('topAds').innerHTML = ranking(Object.values(ag.porAd).filter((x) => x.l || x.v).sort((a, b) => b.l - a.l || b.v - a.v).slice(0, 7), { nome: nomeAd, valor: (x) => x.l, sub: (x) => `${nf(x.v)} visitas · ${nf(pct(x.l, x.v), 1)}% conversão` })
     el('topModelos').innerHTML = ranking(Object.values(ag.porModelo).sort((a, b) => b.l - a.l || b.v - a.v).slice(0, 7), { nome: (x) => x.modelo, valor: (x) => x.l, sub: (x) => `${x.ads.size} anúncio(s) · ${nf(x.v)} visitas` })
     el('topCidades').innerHTML = ranking(Object.values(ag.porCidade).filter((x) => x.exp >= 2).sort((a, b) => b.l / b.exp - a.l / a.exp || b.v / b.exp - a.v / a.exp).slice(0, 7), { nome: (x) => x.cidade, valor: (x) => x.v / x.exp, fmt: (v) => `${nf(v, 1)} vis/dia`, sub: (x) => `${pl(x.l, 'lead', 'leads')} · ${x.exp} carro-dias` })
@@ -246,9 +248,9 @@
       }).join('') || '<tr><td colspan="12" class="vazio">Nenhum anúncio. Clique em "Atualizar dados".</td></tr>'}</tbody>`
     ligarOrdem(t, 'anuncios')
     t.querySelectorAll('[data-trocar]').forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm(`Trocar agora o CEP do anúncio ${b.dataset.trocar}? O robô edita o anúncio na OLX (sem destaque).`)) return
+      if (!confirm(`Trocar agora o CEP do anúncio ${D.ads[b.dataset.trocar]?.placa || b.dataset.trocar}? O robô edita o anúncio na OLX (sem destaque).`)) return
       b.disabled = true; b.textContent = 'Trocando…'
-      const r = await chrome.runtime.sendMessage({ type: 'olxRodizioAgora', placa: b.dataset.trocar }).catch((e) => ({ ok: false, erro: String(e) }))
+      const r = await chrome.runtime.sendMessage({ type: 'olxRodizioAgora', chave: b.dataset.trocar }).catch((e) => ({ ok: false, erro: String(e) }))
       if (!r?.ok) alert(`Não deu: ${r?.erro || 'erro'}`)
       await atualizar()
     }))
@@ -331,8 +333,8 @@
     ].join('')
     el('tabLeads').innerHTML = `<thead><tr><th>Data</th><th>Comprador</th><th>Origem</th><th>Temperatura</th><th>Carro</th><th>Onde o carro estava</th><th>Status</th></tr></thead><tbody>${
       lista.map((l) => {
-        const r = D.reg[l.placa], cep = r ? OLX.cepNoDia(r.hist, l.dia) : '', i = cep ? OLX.cepInfo(cep, D.nomes) : null
-        const ad = Object.values(D.ads).find((a) => a.placa === l.placa)
+        const r = regDaPlaca(l.placa, l.dia), cep = r ? OLX.cepNoDia(r.hist, l.dia) : '', i = cep ? OLX.cepInfo(cep, D.nomes) : null
+        const ad = r ? D.ads[r.listId] : Object.values(D.ads).find((a) => a.placa === l.placa)
         return `<tr><td>${l.dia ? l.dia.split('-').reverse().join('/') : '—'}</td><td><b>${esc(l.nome || '—')}</b></td><td>${esc(ORIGEM[l.origem] || l.origem)}</td>
           <td>${TEMP[l.temp] ? `<span class="tag ${TEMP[l.temp][1]}">${TEMP[l.temp][0]}</span>` : l.temp ? `<span class="tag">${esc(l.temp)}</span>` : '—'}</td>
           <td>${esc(ad ? ad.titulo : l.modelo)}<div class="mut">${esc(l.placa)}</div></td>
@@ -358,7 +360,7 @@
       lista.map(({ k, r, prox }) => {
         const at = OLX.atual(r.hist), i = OLX.cepInfo(at?.cep, D.nomes)
         const usados = [...OLX.usadosNoCiclo(r.hist, cic.inicio)].map((c) => OLX.cepInfo(c, D.nomes))
-        return `<tr><td><b>${esc(OLX.modeloDe(r.titulo))}</b> <span class="mut">${esc(k)}</span></td>
+        return `<tr><td><b>${esc(OLX.modeloDe(r.titulo))}</b> <span class="mut">${esc(r.placa || k)}</span></td>
           <td class="cep">${esc(i.bairro)}, ${esc(i.cidade)}<div class="mut">${esc(i.cep)}</div></td>
           <td class="cep">${prox <= Date.now() ? '<span class="tag a">na fila</span>' : `<span class="tag b">${rel(prox)}</span>`}<div class="mut">${dataHoraBR(prox)}</div>${r.ultimoErro ? `<div class="mut down" title="${esc(r.ultimoErro)}">última tentativa falhou</div>` : ''}</td>
           <td><span class="mut">${usados.length}/${OLX.CEPS.length}:</span> ${usados.map((u) => `<span class="tag p" title="${esc(u.cep)}">${esc(u.bairro)}</span>`).join(' ')}</td></tr>`

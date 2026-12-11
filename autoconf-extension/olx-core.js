@@ -118,7 +118,11 @@
         .sort((a, b) => txt(a).length - txt(b).length)[0]
       if (alvo) {
         const r = alvo.querySelector('input[type=radio]')
-        if (!r.checked) { r.click(); await sleep(500) }
+        if (!r.checked) { r.click(); await sleep(800) }
+        // trava: a tela às vezes abre com um destaque PAGO marcado (ex.: Diamante).
+        // Só segue se a única opção marcada for a grátis.
+        const pagos = [...document.querySelectorAll('input[type=radio]')].filter((x) => x !== r && x.checked)
+        if (!r.checked || pagos.length) { await sleep(1000); continue }
         const btn = [...document.querySelectorAll('button')].find((b) => /Finalizar (an[úu]ncio|edi[çc][ãa]o)/i.test(txt(b)) && !b.disabled)
         if (btn) {
           btn.click()

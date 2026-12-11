@@ -359,26 +359,31 @@
     cep = String(cep || '').replace(/\D/g, '')
     if (cep.length !== 8) throw new Error('CEP inválido')
     // o formulário só está pronto quando o CEP atual já veio preenchido
-    const z = await esperar(() => { const x = document.getElementById('zipcode'); return x && x.value.replace(/\D/g, '').length === 8 ? x : null }, 45000)
-    if (!z) throw new Error('o formulário de edição não carregou (CEP vazio)')
-    const btn = await esperar(() => document.getElementById('ad_insertion_submit_button'), 15000)
-    if (!btn) throw new Error('botão "Editar anúncio" não apareceu')
+    // ⚠️ o campo de CEP é RECRIADO pela OLX a cada mudança: sempre buscar de novo
+    // pelo id e nunca apagar antes (apagar gera um campo novo e o valor some).
+    const Z = () => document.getElementById('zipcode')
+    const z0 = await esperar(() => { const x = Z(); return x && x.value.replace(/\D/g, '').length === 8 ? x : null }, 45000)
+    if (!z0) throw new Error('o formulário de edição não carregou (CEP vazio)')
+    if (!(await esperar(() => document.getElementById('ad_insertion_submit_button'), 15000))) throw new Error('botão "Editar anúncio" não apareceu')
     await esperar(() => !fotosCarregando(), 30000)
-    await sleep(4000)
-    const antes = z.value.replace(/\D/g, '')
-    z.scrollIntoView({ block: 'center' })
-    setValue(z, ''); await sleep(300)
-    setValue(z, cep)
-    const ok = await esperar(() => z.value.replace(/\D/g, '') === cep, 8000)
-    if (!ok) throw new Error(`o CEP não ficou certo no campo (${z.value})`)
-    await sleep(3000) // a OLX busca o bairro/cidade do CEP
-    const caixa = z.closest('div')?.parentElement?.parentElement
-    if (/CEP (deve|inv[áa]lido|n[ãa]o encontrado)/i.test(caixa?.innerText || '')) throw new Error(`a OLX recusou o CEP ${cep}`)
+    await sleep(3000)
+    const antes = z0.value.replace(/\D/g, '')
+    const local = () => [...document.querySelectorAll('body *')].filter((e) => e.childElementCount === 0 && visivel(e) && / - [A-Z]{2}$/.test(txt(e))).map(txt).join(' | ')
+    const erroCampo = () => [...document.querySelectorAll('body *')].some((e) => e.childElementCount === 0 && visivel(e) && /campo obrigat[óo]rio|CEP (deve|inv[áa]lido|n[ãa]o encontrado)/i.test(txt(e)))
+    let ok = false
+    for (let t = 0; t < 3 && !ok; t++) {
+      const z = Z()
+      z.scrollIntoView({ block: 'center' }); z.focus(); z.select()
+      if (!document.execCommand('insertText', false, cep)) setValue(z, cep)
+      await sleep(3500) // a OLX busca o bairro/cidade do CEP
+      ok = Z()?.value.replace(/\D/g, '') === cep && !!local() && !erroCampo()
+    }
+    if (!ok) throw new Error(`o CEP ${cep} não ficou no campo (está "${Z()?.value || ''}"${erroCampo() ? ', com erro' : ''})`)
     await esconderTelefone()
-    progresso(`CEP ${antes} → ${cep}; salvando a edição…`)
-    responder({ ok: true, antes })
+    progresso(`CEP ${antes} → ${cep} (${local()}); salvando a edição…`)
+    responder({ ok: true, antes, local: local() })
     await sleep(500)
-    btn.click()
+    document.getElementById('ad_insertion_submit_button').click()
   }
 
   chrome.runtime.onMessage.addListener((msg, _s, sendResponse) => {
