@@ -212,3 +212,49 @@ Preencher só os vazios ("Selecionar"); respeitar os que a placa trouxe.
   Achados: "Aceita Trocas" agora é checkbox `input[name=exchange]`; o preço
   aparece grande com lápis, mas `#price` funciona; a tela "Combinado, vamos
   continuar" não apareceu. Tela de destaques ainda não exercitada pelo robô.
+
+## Cockpit OLX + rodízio de CEP (0.68.0, 11/12/2026)
+
+`olx.html` virou um cockpit (menu lateral): Visão geral, Anúncios, Modelos,
+Regiões e CEPs, Leads, Rodízio de CEP e Publicar carros (o robô de antes).
+Arquivos: `olx-core.js` (regras, lista de CEPs, compartilhado), `olx-rodizio.js`
+(service worker), `olx-cockpit.js` + `olx.css` (telas).
+
+**Plano (confirmado na OLX em 11/12/2026):** `SUBSCRIPTION_VEHICLES_30`, ativo
+desde 10/12/2026, renovação **10/01/2027** — o ciclo vira todo **dia 10**, não dia 05.
+O cockpit lê as datas do próprio `account_plan` (lastRenewDate/nextRenewDate).
+
+**Fontes (sessão logada, sem chave de API):**
+- `apigw.olx.com.br/mydata/v1/data?status=published&page=N&page_size=50&hv=1` →
+  anúncios (listId, adId, vehicleTag, zipcode, phone_hidden, list_time, price…) +
+  `account_plan` (cota, renovação) + `products_balances` (Destaque Ouro).
+- `zelador.olx.com.br/v2/performance/performance-by-ad-container?page=N&field=visits&sort=DESC&startDate=D&endDate=D`
+  → por anúncio/dia: visits, chat, phone, whatsapp, email, autosFinancing, bump (20 por página).
+- `zelador.olx.com.br/performance/leads?page=N&pageSize=100&startDate&endDate&sortBy=NEW_HOT_LEADS`
+  → leads com placa, origem, data, temperatura.
+- `busca-cep.olx.com.br/cep/<cep>` → bairro/cidade (sem login).
+
+**Edição (troca de CEP):** `apigw.olx.com.br/mydata/v1/data/edit?listId=X&o=myads-edit`
+redireciona para `www2.olx.com.br/desapega?a=<adId>&l=<listId>&o=myads-edit`
+(formulário único). `#zipcode` → aguarda a OLX achar o bairro → telefone oculto
+(`#toggle-switch-label-phone_hidden`) → `#ad_insertion_submit_button` ("Editar
+anúncio") → `adquirir.olx.com.br/destaques?action=edition` → "Continuar sem
+destacar" → "Finalizar edição" → "Anúncio editado com sucesso!". O anúncio segue
+publicado (testado no Polo Track GJW8G22: 06122-160 → 06020-015). Às vezes o
+"Editando seu anúncio…" trava: o robô espera 75 s, recarrega e refaz (até 3×) e
+no fim confere o CEP pela API.
+
+**Rodízio:** alarme a cada 20 min sincroniza a conta e troca até 4 anúncios
+vencidos (48 h desde a publicação ou a última troca), em aba de fundo. Nunca
+repete um CEP do mesmo carro dentro do ciclo do plano (30 CEPs; um ciclo de
+~31 dias usa ~15). Escolha: CEP com menos carros agora → outra cidade → hash da
+placa. Falha = nova tentativa em 30 min × nº de falhas. Não roda com a fila de
+publicação ativa. Histórico em `olxRodizio` (por placa) e `olxRodizioLog`.
+
+**Métricas:** visitas/leads por dia e placa ficam em `olxDia`; cada dia é
+atribuído ao CEP em que o carro estava ao meio-dia (histórico do rodízio). Leads =
+chat + telefone + WhatsApp + e-mail + simulação de financiamento. "Carro-dia" =
+exposição; comparações usam visitas e leads por carro/dia.
+
+**Auto-atualização:** não recarrega a extensão com a fila de publicação ativa
+(`olxFilaRodando`) nem com o rodízio no meio de uma troca.

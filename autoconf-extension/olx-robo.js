@@ -353,7 +353,41 @@
     throw new Error('fluxo longo demais (mais de 80 passos)')
   }
 
+  // Edição de anúncio já publicado (rodízio de CEP): formulário único da OLX.
+  // Responde ANTES de clicar em "Editar anúncio" (a página navega em seguida).
+  async function trocarCep(cep, responder) {
+    cep = String(cep || '').replace(/\D/g, '')
+    if (cep.length !== 8) throw new Error('CEP inválido')
+    // o formulário só está pronto quando o CEP atual já veio preenchido
+    const z = await esperar(() => { const x = document.getElementById('zipcode'); return x && x.value.replace(/\D/g, '').length === 8 ? x : null }, 45000)
+    if (!z) throw new Error('o formulário de edição não carregou (CEP vazio)')
+    const btn = await esperar(() => document.getElementById('ad_insertion_submit_button'), 15000)
+    if (!btn) throw new Error('botão "Editar anúncio" não apareceu')
+    await esperar(() => !fotosCarregando(), 30000)
+    await sleep(4000)
+    const antes = z.value.replace(/\D/g, '')
+    z.scrollIntoView({ block: 'center' })
+    setValue(z, ''); await sleep(300)
+    setValue(z, cep)
+    const ok = await esperar(() => z.value.replace(/\D/g, '') === cep, 8000)
+    if (!ok) throw new Error(`o CEP não ficou certo no campo (${z.value})`)
+    await sleep(3000) // a OLX busca o bairro/cidade do CEP
+    const caixa = z.closest('div')?.parentElement?.parentElement
+    if (/CEP (deve|inv[áa]lido|n[ãa]o encontrado)/i.test(caixa?.innerText || '')) throw new Error(`a OLX recusou o CEP ${cep}`)
+    await esconderTelefone()
+    progresso(`CEP ${antes} → ${cep}; salvando a edição…`)
+    responder({ ok: true, antes })
+    await sleep(500)
+    btn.click()
+  }
+
   chrome.runtime.onMessage.addListener((msg, _s, sendResponse) => {
+    if (msg?.type === 'olxTrocarCep') {
+      let r = false
+      const resp = (x) => { if (!r) { r = true; sendResponse(x) } }
+      trocarCep(msg.cep, resp).catch((e) => resp({ ok: false, erro: String(e?.message || e) }))
+      return true
+    }
     if (msg?.type !== 'olxAnunciar') return
     let respondeu = false
     const responder = (r) => { if (!respondeu) { respondeu = true; sendResponse(r) } }

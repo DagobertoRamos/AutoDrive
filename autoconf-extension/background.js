@@ -1606,8 +1606,10 @@ async function autoAtualizar() {
     const disco = (await r.json()).version
     const atual = chrome.runtime.getManifest().version
     if (!disco || disco === atual) return
-    const st = await getLocal([FANDI_ROBO_ATUAL, 'fandiAtivo'])
+    const st = await getLocal([FANDI_ROBO_ATUAL, 'fandiAtivo', 'olxFilaRodando'])
     const ocupado = !!st[FANDI_ROBO_ATUAL] || !!(st.fandiAtivo && st.fandiAtivo.ficha && Date.now() - st.fandiAtivo.inicio < FANDI_ROBO_MAX_MS) || fandiAcompRodando || fandiRoboRodando
+      || (st.olxFilaRodando && Date.now() - st.olxFilaRodando < 3 * 3600e3)
+      || (typeof olxFocoTab !== 'undefined' && olxFocoTab) || (typeof olxRodizioRodando !== 'undefined' && olxRodizioRodando)
     if (ocupado) return
     await setLocal({ autoUpdateUltimo: { de: atual, para: disco, em: Date.now() } })
     chrome.runtime.reload()
@@ -1645,3 +1647,7 @@ chrome.runtime.onMessage.addListener((req) => {
     olxFocar()
   } else olxPararFoco()
 })
+
+// ---- Cockpit OLX: métricas da conta + rodízio de CEP a cada 48 h ----
+try { importScripts('olx-core.js', 'olx-rodizio.js') }
+catch (e) { console.warn('[olx] cockpit não carregou:', e) }

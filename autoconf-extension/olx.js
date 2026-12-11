@@ -2,38 +2,7 @@
 // da OLX (olx-robo.js faz as telas; aqui ficam fotos, fila e a tela de destaques).
 
 // 30 CEPs da região (conferidos no ViaCEP em 10/12/2026), distribuídos por população.
-const CEPS = [
-  ['06013-000', 'R. Antônio Agu — Centro, Osasco'],
-  ['06020-015', 'Av. dos Autonomistas — Vila Yara, Osasco'],
-  ['06010-060', 'Av. Maria Campos — Centro, Osasco'],
-  ['06060-010', 'Av. Analice Sakatauskas — Bela Vista, Osasco'],
-  ['06086-075', 'Av. Santo Antônio — Vila Osasco, Osasco'],
-  ['06233-020', 'Av. Getúlio Vargas — Piratininga, Osasco'],
-  ['06194-025', 'Av. Visc. de Nova Granada — Km 18, Osasco'],
-  ['06122-160', 'Av. Gen. Pedro Pinho — Pestana, Osasco'],
-  ['06065-155', 'Av. Visc. de Nova Granada — Jaguaribe, Osasco'],
-  ['06311-000', 'Av. Rui Barbosa — Centro, Carapicuíba'],
-  ['06310-160', 'Av. Dep. Emílio Carlos — Vila Caldas, Carapicuíba'],
-  ['06330-010', 'Av. Marginal do Ribeirão — Pq. Jandaia, Carapicuíba'],
-  ['06310-260', 'R. Consolação — Vila Gustavo Correia, Carapicuíba'],
-  ['06341-150', 'R. Tiradentes — Pq. Santa Teresa, Carapicuíba'],
-  ['06401-015', 'Av. Henriqueta Mendes Guerra — Centro, Barueri'],
-  ['06401-125', 'Av. Arnaldo R. Bittencourt — Centro, Barueri'],
-  ['06454-000', 'Alameda Rio Negro — Alphaville, Barueri'],
-  ['06460-000', 'Av. Tamboré — Tamboré, Barueri'],
-  ['06414-007', 'Av. Sebastião Davino dos Reis — Jd. Tupanci, Barueri'],
-  ['06700-075', 'R. Senador Feijó — Centro, Cotia'],
-  ['06709-150', 'Av. São Camilo — Granja Viana, Cotia'],
-  ['06707-000', 'Rod. Raposo Tavares km 26–28 — Granja Viana, Cotia'],
-  ['06717-100', 'Av. Prof. Manoel José Pedroso — Pq. Bahia, Cotia'],
-  ['06653-005', 'Av. Rubens Caramez — Centro, Itapevi'],
-  ['06653-020', 'Av. Cesário de Abreu — Centro, Itapevi'],
-  ['06694-000', 'Av. Presidente Vargas — Nova Itapevi, Itapevi'],
-  ['06541-038', 'Av. Yojiro Takaoka — Alphaville, Santana de Parnaíba'],
-  ['06525-001', 'Estr. Tenente Marques — Fazendinha, Santana de Parnaíba'],
-  ['06600-080', 'R. Conceição Sammartino — Centro, Jandira'],
-  ['06618-000', 'Av. Antônio Bardella — Jd. São Luiz, Jandira'],
-]
+const CEPS = OLX.CEPS // lista única (olx-core.js), a mesma do rodízio
 const CHAVE = 'olxCarros'
 const FOTO_OK = /\.(jpe?g|png|webp)$/i
 const IGNORAR = /^(output|tmp)$/i
@@ -213,34 +182,7 @@ async function esperarAba(tabId, cond, ms) {
   return null
 }
 
-// Roda na página de destaques (adquirir.olx.com.br): "Anunciar sem destacar" + "Finalizar anúncio".
-async function finalizarSemDestaque() {
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-  const txt = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim()
-  for (let i = 0; i < 60; i++) {
-    const alvo = [...document.querySelectorAll('label, [role=radio], div, li')].filter((e) => /Anunciar sem destacar/i.test(txt(e)) && e.querySelector('input[type=radio]'))
-      .sort((a, b) => txt(a).length - txt(b).length)[0]
-    if (alvo) {
-      const r = alvo.querySelector('input[type=radio]')
-      if (!r.checked) { r.click(); await sleep(500) }
-      const btn = [...document.querySelectorAll('button')].find((b) => /Finalizar an[úu]ncio/i.test(txt(b)) && !b.disabled)
-      if (btn) {
-        btn.click()
-        for (let j = 0; j < 20; j++) {
-          await sleep(1000)
-          const corpo = document.body.innerText
-          if (/sucesso|processando/i.test(corpo)) {
-            const cota = corpo.match(/[^\n]*(último anúncio|limite)[^\n]*/i)?.[0] || ''
-            return { ok: true, cota }
-          }
-        }
-        return { ok: true, cota: '', incerto: true }
-      }
-    }
-    await sleep(1000)
-  }
-  return { ok: false, erro: 'não achei "Anunciar sem destacar"/"Finalizar anúncio"' }
-}
+const finalizarSemDestaque = OLX.finalizarSemDestaque
 
 async function anunciarCarro(c) {
   const publicar = $('publicar').checked
@@ -285,7 +227,10 @@ async function rodarFila() {
   const incompletos = fila.filter((c) => faltando(c).length)
   if (incompletos.length) log(`Pulando ${incompletos.length} sem dados: ${incompletos.map((c) => `${c.pasta} (${faltando(c).join(', ')})`).join('; ')}`)
   const ok = fila.filter((c) => !faltando(c).length)
+  const ocup = await chrome.runtime.sendMessage({ type: 'olxRodizioOcupado' }).catch(() => null)
+  if (ocup?.ocupado) log('O rodízio de CEP está trocando um anúncio agora — a fila começa assim mesmo (abas separadas).')
   rodando = true; pararPedido = false
+  await chrome.storage.local.set({ olxFilaRodando: Date.now() }) // segura a auto-atualização da extensão
   $('comecar').disabled = true; $('parar').disabled = false
   let feitos = 0
   const podeRepetir = (c) => c.status?.startsWith('erro') && !/login|tela de destaques|parado/i.test(c.status)
@@ -297,11 +242,12 @@ async function rodarFila() {
     if (pararPedido) break
     const outro = ((await chrome.storage.local.get(CHAVE))[CHAVE] || {})[c.pasta]
     if (outro && (outro.status === 'publicado' || rodandoVivo(outro))) { log(`  ↷ ${c.pasta} já está com o outro painel — pulando.`); if (outro.status === 'publicado') c.status = 'publicado'; desenhar(); continue }
-    c.status = 'rodando'; c.rodandoEm = Date.now(); await salvar(); desenhar()
+    c.status = 'rodando'; c.rodandoEm = Date.now(); await chrome.storage.local.set({ olxFilaRodando: Date.now() }); await salvar(); desenhar()
     try {
       const cota = await anunciarCarro(c)
       c.status = 'publicado'; c.marcado = false; feitos++
       log(`  ✓ ${c.pasta} publicado.`)
+      chrome.runtime.sendMessage({ type: 'olxCockpitSync' }).catch(() => {})
       await salvar(); desenhar()
       if (/último anúncio|limite/i.test(cota)) { log('■ A OLX avisou que acabou a cota. Fila parada.'); pararPedido = true; break }
     } catch (e) {
@@ -317,6 +263,7 @@ async function rodarFila() {
   const sobraram = ok.filter((c) => c.status?.startsWith('erro'))
   if (sobraram.length) log(`⚠ Ficaram com erro: ${sobraram.map((c) => `${c.pasta} (${c.status})`).join('; ')}`)
   rodando = false
+  await chrome.storage.local.set({ olxFilaRodando: 0 })
   $('parar').disabled = true
   log(`Fila encerrada: ${feitos} publicado(s).`)
   desenhar()

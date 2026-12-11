@@ -2,58 +2,165 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <title>Robô OLX — anúncios</title>
-  <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-    body { margin: 0; padding: 20px 24px; background: #f3f4f6; color: #111827; font-size: 13px; }
-    h1 { font-size: 20px; margin: 0 0 4px; color: #6d28d9; }
-    p.sub { margin: 0 0 14px; color: #4b5563; max-width: 900px; line-height: 1.45; }
-    .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
-    button { border: 0; border-radius: 6px; padding: 9px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
-    button:disabled { opacity: .5; cursor: not-allowed; }
-    .primary { background: #6d28d9; color: #fff; }
-    .ghost { background: #fff; border: 1px solid #d1d5db; }
-    .danger { background: #fee2e2; color: #991b1b; }
-    label.chk { display: flex; gap: 6px; align-items: center; }
-    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; }
-    th, td { padding: 6px 8px; border-bottom: 1px solid #f1f5f9; text-align: left; vertical-align: middle; }
-    th { background: #f9fafb; font-size: 11px; text-transform: uppercase; color: #6b7280; letter-spacing: .4px; }
-    td input[type=text] { width: 100%; padding: 5px 6px; border: 1px solid #e5e7eb; border-radius: 5px; font-size: 12px; }
-    td select { padding: 5px; border: 1px solid #e5e7eb; border-radius: 5px; font-size: 12px; max-width: 260px; }
-    .falta { border-color: #f59e0b !important; background: #fffbeb; }
-    .st { font-size: 12px; }
-    .ok { color: #047857; font-weight: 600; }
-    .err { color: #b91c1c; }
-    .run { color: #6d28d9; font-weight: 600; }
-    #log { margin-top: 12px; background: #111827; color: #d1d5db; font: 11px/1.5 Consolas, monospace; padding: 10px; border-radius: 8px; max-height: 220px; overflow: auto; white-space: pre-wrap; }
-    .aviso { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; max-width: 900px; }
-  </style>
+  <title>Cockpit OLX — AutoDrive</title>
+  <link rel="stylesheet" href="olx.css" />
 </head>
 <body>
-  <h1>Robô OLX — anunciar carros</h1>
-  <p class="sub">Escolha a pasta <b>Anúncios OLX</b> (uma subpasta por carro, com <i>fotos tratadas…</i> e <i>DESCRICAO_OLX.txt</i> / <i>LEGENDA-OLX.txt</i>). Confira placa, KM, preço e CEP de cada carro e comece a fila. O robô abre a OLX, preenche tudo e anuncia <b>sempre sem destaque</b>. Deixe esta aba aberta enquanto a fila roda; o que você digita aqui fica salvo neste PC.</p>
-  <div class="aviso">No modo revisão o robô para na tela de <b>preço</b>: confira e clique <b>Continuar</b> na OLX — aí ele marca "sem destaque", finaliza e segue para o próximo carro. Com <b>Publicar direto</b>, ele clica sozinho.</div>
+  <aside class="side">
+    <div class="marca">
+      <div class="logo">AD</div>
+      <div><b>Cockpit OLX</b><span>AutoDrive · anúncios</span></div>
+    </div>
+    <nav id="nav">
+      <a data-sec="visao" class="on"><i>◎</i>Visão geral</a>
+      <a data-sec="anuncios"><i>▤</i>Anúncios<em id="navAds"></em></a>
+      <a data-sec="modelos"><i>◆</i>Modelos</a>
+      <a data-sec="regioes"><i>⌖</i>Regiões e CEPs</a>
+      <a data-sec="leads"><i>✉</i>Leads<em id="navLeads"></em></a>
+      <a data-sec="rodizio"><i>↻</i>Rodízio de CEP</a>
+      <a data-sec="publicar"><i>＋</i>Publicar carros</a>
+    </nav>
+    <div class="side-pe">
+      <div id="syncInfo" class="sync">—</div>
+      <button id="btnSync" class="btn claro mini">Atualizar dados</button>
+    </div>
+  </aside>
 
-  <div class="bar">
-    <button id="escolher" class="primary">Escolher pasta "Anúncios OLX"</button>
-    <input id="pasta" type="file" webkitdirectory directory multiple hidden />
-    <span id="resumo" class="st"></span>
-  </div>
+  <main>
+    <header class="topo">
+      <div>
+        <h1 id="titulo">Visão geral</h1>
+        <div id="subtitulo" class="sub">Desempenho dos anúncios da OLX</div>
+      </div>
+      <div class="topo-dir">
+        <div id="planoChips" class="chips"></div>
+        <div class="seg" id="periodo">
+          <button data-p="7">7 dias</button><button data-p="14">14 dias</button><button data-p="30" class="on">30 dias</button><button data-p="ciclo">Ciclo</button>
+        </div>
+      </div>
+    </header>
+    <div id="faixaErro" class="faixa erro" hidden></div>
 
-  <div class="bar">
-    <label class="chk"><input id="publicar" type="checkbox" /> Publicar direto (sem parar no preço)</label>
-    <label class="chk"><input id="troca" type="checkbox" checked /> Aceita troca</label>
-    <label class="chk">Pausa entre carros <input id="pausa" type="number" min="5" value="20" style="width:60px;padding:4px" /> s</label>
-    <button id="comecar" class="primary" disabled>Começar fila</button>
-    <button id="parar" class="danger" disabled>Parar</button>
-    <button id="marcarTodos" class="ghost">Marcar/desmarcar todos</button>
-  </div>
+    <!-- VISÃO GERAL -->
+    <section id="sec-visao" class="sec on">
+      <div id="kpis" class="kpis"></div>
+      <div class="grade g-2-1">
+        <div class="card">
+          <div class="card-t"><h3>Visitas e leads por dia</h3><span class="legenda"><i class="lv"></i>visitas <i class="ll"></i>leads</span></div>
+          <div id="grafDia" class="graf"></div>
+        </div>
+        <div class="card">
+          <div class="card-t"><h3>Precisa de atenção</h3></div>
+          <ul id="alertas" class="alertas"></ul>
+        </div>
+      </div>
+      <div class="grade g-3">
+        <div class="card"><div class="card-t"><h3>Anúncios que mais geram leads</h3></div><div id="topAds"></div></div>
+        <div class="card"><div class="card-t"><h3>Modelos mais procurados</h3></div><div id="topModelos"></div></div>
+        <div class="card"><div class="card-t"><h3>Cidades que mais respondem</h3><span class="nota">visitas por carro/dia</span></div><div id="topCidades"></div></div>
+      </div>
+    </section>
 
-  <table>
-    <thead><tr><th></th><th>Carro (pasta)</th><th>Fotos</th><th>Placa</th><th>KM</th><th>Preço (R$)</th><th>CEP do anúncio</th><th>Situação</th></tr></thead>
-    <tbody id="linhas"><tr><td colspan="8" class="st">Nenhuma pasta escolhida.</td></tr></tbody>
-  </table>
-  <div id="log"></div>
+    <!-- ANÚNCIOS -->
+    <section id="sec-anuncios" class="sec">
+      <div class="card">
+        <div class="card-t">
+          <h3>Anúncios ativos</h3>
+          <input id="buscaAds" class="busca" placeholder="Buscar por modelo, placa ou CEP…" />
+        </div>
+        <div class="tabela-wrap"><table class="tab" id="tabAds"></table></div>
+      </div>
+    </section>
+
+    <!-- MODELOS -->
+    <section id="sec-modelos" class="sec">
+      <div class="card">
+        <div class="card-t"><h3>Aceitação por modelo</h3><span class="nota">conversão = leads a cada 100 visitas · exposição = carros × dias no ar</span></div>
+        <div class="tabela-wrap"><table class="tab" id="tabModelos"></table></div>
+      </div>
+      <div class="card">
+        <div class="card-t"><h3>Onde cada modelo é mais aceito</h3><span class="nota">visitas por carro/dia em cada cidade · número = leads</span></div>
+        <div class="tabela-wrap"><table class="tab mapa" id="mapaModelos"></table></div>
+      </div>
+    </section>
+
+    <!-- REGIÕES -->
+    <section id="sec-regioes" class="sec">
+      <div class="grade g-1-1">
+        <div class="card"><div class="card-t"><h3>Resposta por cidade</h3><span class="nota">visitas por carro/dia no ar · leads no período</span></div><div id="grafCidades" class="graf"></div></div>
+        <div class="card"><div class="card-t"><h3>Resumo das regiões</h3></div><div id="resumoRegioes"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-t"><h3>Desempenho por CEP</h3><span class="nota">verde = CEPs que mais geram leads · vermelho = menos leads (com exposição mínima)</span></div>
+        <div class="tabela-wrap"><table class="tab" id="tabCeps"></table></div>
+      </div>
+    </section>
+
+    <!-- LEADS -->
+    <section id="sec-leads" class="sec">
+      <div id="kpisLeads" class="kpis"></div>
+      <div class="card">
+        <div class="card-t"><h3>Leads recebidos</h3><a class="btn claro mini" href="https://planoprofissional.olx.com.br/performance" target="_blank">Abrir na OLX</a></div>
+        <div class="tabela-wrap"><table class="tab" id="tabLeads"></table></div>
+      </div>
+    </section>
+
+    <!-- RODÍZIO -->
+    <section id="sec-rodizio" class="sec">
+      <div class="grade g-1-2">
+        <div class="card">
+          <div class="card-t"><h3>Regras do rodízio</h3></div>
+          <div class="form">
+            <label class="sw"><input type="checkbox" id="cfgAtivo" /><span></span>Rodízio automático ligado</label>
+            <label>Trocar o CEP a cada <input type="number" id="cfgHoras" min="12" max="240" /> horas</label>
+            <label>Máximo de trocas por rodada (a cada 20 min) <input type="number" id="cfgPorRodada" min="1" max="15" /></label>
+            <div id="cicloInfo" class="info"></div>
+            <div class="acoes"><button id="btnRodar" class="btn">Rodar rodízio agora</button></div>
+            <div id="rodizioAgora" class="info vivo" hidden></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-t"><h3>Próximas trocas</h3><span class="nota">nunca repete um CEP no mesmo ciclo do plano</span></div>
+          <div class="tabela-wrap"><table class="tab" id="tabProx"></table></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-t"><h3>Histórico de trocas</h3></div>
+        <div class="tabela-wrap baixo"><table class="tab" id="tabLog"></table></div>
+      </div>
+    </section>
+
+    <!-- PUBLICAR (robô de anúncio) -->
+    <section id="sec-publicar" class="sec">
+      <div class="card">
+        <div class="card-t"><h3>Publicar carros da pasta "Anúncios OLX"</h3></div>
+        <p class="sub">Uma subpasta por carro, com <i>fotos tratadas…</i> e <i>DESCRICAO_OLX.txt</i> / <i>LEGENDA-OLX.txt</i>. A <b>PLANILHA-OLX.csv</b> manda em placa, KM e preço. O robô anuncia <b>sempre sem destaque</b> e com o telefone oculto. Com <b>Publicar direto</b> ele clica sozinho no preço; sem isso para lá para você conferir.</p>
+        <div class="barra">
+          <button id="escolher" class="btn">Escolher pasta "Anúncios OLX"</button>
+          <input id="pasta" type="file" webkitdirectory directory multiple hidden />
+          <span id="resumo" class="st"></span>
+        </div>
+        <div class="barra">
+          <label class="chk"><input id="publicar" type="checkbox" /> Publicar direto</label>
+          <label class="chk"><input id="troca" type="checkbox" checked /> Aceita troca</label>
+          <label class="chk">Pausa entre carros <input id="pausa" type="number" min="5" value="20" class="num" /> s</label>
+          <button id="comecar" class="btn" disabled>Começar fila</button>
+          <button id="parar" class="btn perigo" disabled>Parar</button>
+          <button id="marcarTodos" class="btn claro">Marcar/desmarcar todos</button>
+        </div>
+        <div class="tabela-wrap">
+          <table class="tab">
+            <thead><tr><th></th><th>Carro (pasta)</th><th>Fotos</th><th>Placa</th><th>KM</th><th>Preço (R$)</th><th>CEP inicial</th><th>Situação</th></tr></thead>
+            <tbody id="linhas"><tr><td colspan="8" class="st">Nenhuma pasta escolhida.</td></tr></tbody>
+          </table>
+        </div>
+        <div id="log"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="olx-core.js"></script>
   <script src="olx.js"></script>
+  <script src="olx-cockpit.js"></script>
 </body>
 </html>
