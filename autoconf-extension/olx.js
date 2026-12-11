@@ -123,14 +123,16 @@ async function lerPasta(files) {
 
 // ---------- tabela ----------
 async function carregarSalvos() { salvos = (await chrome.storage.local.get(CHAVE))[CHAVE] || {} }
+// "rodando" só vale por 12 min: painel fechado/parado no meio não pode travar o carro para sempre
+const rodandoVivo = (x) => x?.status === 'rodando' && Date.now() - (x.rodandoEm || 0) < 12 * 60000
 async function salvar() {
   // relê antes de gravar: com dois painéis abertos (fila dividida), um não apaga o "publicado" do outro
   const atual = (await chrome.storage.local.get(CHAVE))[CHAVE] || {}
   salvos = { ...salvos, ...atual }
   for (const c of carros) {
     const antes = salvos[c.pasta] || {}
-    const pub = (antes.status === 'publicado' && c.status !== 'publicado') || (antes.status === 'rodando' && !c.status)
-    salvos[c.pasta] = pub ? antes : { placa: c.placa, km: c.km, preco: c.preco, cep: c.cep, marcado: c.marcado, status: c.status, anuncioId: c.anuncioId }
+    const pub = (antes.status === 'publicado' && c.status !== 'publicado') || (rodandoVivo(antes) && !c.status)
+    salvos[c.pasta] = pub ? antes : { placa: c.placa, km: c.km, preco: c.preco, cep: c.cep, marcado: c.marcado, status: c.status, anuncioId: c.anuncioId, rodandoEm: c.status === 'rodando' ? (c.rodandoEm || Date.now()) : 0 }
   }
   await chrome.storage.local.set({ [CHAVE]: salvos })
 }
@@ -294,8 +296,8 @@ async function rodarFila() {
   for (const c of lista) {
     if (pararPedido) break
     const outro = ((await chrome.storage.local.get(CHAVE))[CHAVE] || {})[c.pasta]
-    if (outro && (outro.status === 'publicado' || outro.status === 'rodando')) { log(`  ↷ ${c.pasta} já está com o outro painel — pulando.`); if (outro.status === 'publicado') c.status = 'publicado'; desenhar(); continue }
-    c.status = 'rodando'; await salvar(); desenhar()
+    if (outro && (outro.status === 'publicado' || rodandoVivo(outro))) { log(`  ↷ ${c.pasta} já está com o outro painel — pulando.`); if (outro.status === 'publicado') c.status = 'publicado'; desenhar(); continue }
+    c.status = 'rodando'; c.rodandoEm = Date.now(); await salvar(); desenhar()
     try {
       const cota = await anunciarCarro(c)
       c.status = 'publicado'; c.marcado = false; feitos++
