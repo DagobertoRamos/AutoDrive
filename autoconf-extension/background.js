@@ -1028,7 +1028,12 @@ async function unidasFichasVendaRodada(manual = false) {
     for (const c of abrir.slice(0, 60)) {
       const t = await unidasFvIr(tab.id, `https://vendaseminovos.unidas.com.br/ficha/minha-ficha-detalhamento/${c.codigo}`)
       if (deslogadoUrl(t && t.url)) { await enviar(); return await fim('DESLOGADO', 'A Ficha Única pediu login.') }
-      const r = await unidasFvPedir(tab.id, { type: 'unidasFvLerFicha' }, 15)
+      let r = await unidasFvPedir(tab.id, { type: 'unidasFvLerFicha' }, 15)
+      if (r && !r.deslogado && (!r.ok || !r.ficha)) {
+        // ficha recém-editada às vezes não termina de carregar: recarrega 1x
+        await unidasFvIr(tab.id, `https://vendaseminovos.unidas.com.br/ficha/minha-ficha-detalhamento/${c.codigo}`)
+        r = await unidasFvPedir(tab.id, { type: 'unidasFvLerFicha' }, 15)
+      }
       if (r && r.deslogado) { await enviar(); return await fim('DESLOGADO', 'A Ficha Única pediu login.') }
       if (!r || !r.ok || !r.ficha) { falhas.push(`${c.codigo}: ${(r && (r.motivo || r.error)) || 'não li a ficha'}`); continue }
       // PDFs das notas autorizadas que o AutoDrive ainda não tem (botão "Download DANFE")

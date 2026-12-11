@@ -1270,9 +1270,12 @@
     const codigo = m[1]
     const pronto = await esperarEl(() => {
       const t = document.body.innerText
-      return new RegExp(`Código da Ficha\\s*${codigo}\\b`).test(t) && /Produtos Agregados/.test(t) && /Nota Fiscal/.test(t) && document.querySelectorAll('mat-slide-toggle').length ? true : null
-    }, 30_000)
-    if (!pronto) return { ok: false, final: true, motivo: `a ficha ${codigo} não carregou` }
+      // o quadro do veículo (placa e VALOR) carrega à parte: logo depois de uma
+      // edição na Ficha Única ele demora e a leitura saía sem placa e sem valor
+      const veiculo = /^[A-Z]{3}\d[A-Z0-9]\d{2}$/m.test(t) || /VALOR\s*\n\s*R\$\s*[\d.]+,\d{2}/.test(t)
+      return new RegExp(`Código da Ficha\\s*${codigo}\\b`).test(t) && veiculo && /Produtos Agregados/.test(t) && /Nota Fiscal/.test(t) && document.querySelectorAll('mat-slide-toggle').length ? true : null
+    }, 45_000)
+    if (!pronto) return { ok: false, final: true, motivo: `a ficha ${codigo} não carregou (sem placa/valor ou sem produtos)` }
     await espera(2000) // pagamentos e notas terminam de carregar depois do cabeçalho
     const toggles = [...document.querySelectorAll('mat-slide-toggle')].map((s) => ({
       label: (s.closest('div')?.previousElementSibling?.innerText || s.innerText || '').trim().slice(0, 100),
