@@ -247,7 +247,10 @@ async function anunciarCarro(c) {
   for (const f of c.fotos) fotos.push({ nome: f.name.replace(/\.\w+$/, '.jpg'), dataUrl: await fotoParaDataUrl(f) })
   const aba = await chrome.tabs.create({ url: 'https://www2.olx.com.br/desapega', active: true })
   chrome.runtime.sendMessage({ type: 'olxFoco', tabId: aba.id }).catch(() => {})
-  try { return await anunciarNaAba(c, aba, fotos, publicar) } finally { chrome.runtime.sendMessage({ type: 'olxFoco', tabId: null }).catch(() => {}) }
+  try { return await anunciarNaAba(c, aba, fotos, publicar) } catch (e) {
+    if (!/tela de destaques/i.test(String(e?.message || e))) chrome.tabs.remove(aba.id).catch(() => {})
+    throw e
+  } finally { chrome.runtime.sendMessage({ type: 'olxFoco', tabId: null }).catch(() => {}) }
 }
 
 async function anunciarNaAba(c, aba, fotos, publicar) {
@@ -283,7 +286,12 @@ async function rodarFila() {
   rodando = true; pararPedido = false
   $('comecar').disabled = true; $('parar').disabled = false
   let feitos = 0
-  for (const c of ok) {
+  const podeRepetir = (c) => c.status?.startsWith('erro') && !/login|tela de destaques|parado/i.test(c.status)
+  for (let rodada = 0; rodada < 3 && !pararPedido; rodada++) {
+  const lista = rodada === 0 ? ok : ok.filter(podeRepetir)
+  if (!lista.length) break
+  if (rodada) { log(`↻ Rodada ${rodada + 1}: tentando de novo ${lista.length} que deram erro (${lista.map((c) => c.pasta).join(', ')})…`); await sleep(10000) }
+  for (const c of lista) {
     if (pararPedido) break
     const outro = ((await chrome.storage.local.get(CHAVE))[CHAVE] || {})[c.pasta]
     if (outro && (outro.status === 'publicado' || outro.status === 'rodando')) { log(`  ↷ ${c.pasta} já está com o outro painel — pulando.`); if (outro.status === 'publicado') c.status = 'publicado'; desenhar(); continue }
@@ -293,15 +301,19 @@ async function rodarFila() {
       c.status = 'publicado'; c.marcado = false; feitos++
       log(`  ✓ ${c.pasta} publicado.`)
       await salvar(); desenhar()
-      if (/último anúncio|limite/i.test(cota)) { log('■ A OLX avisou que acabou a cota. Fila parada.'); break }
+      if (/último anúncio|limite/i.test(cota)) { log('■ A OLX avisou que acabou a cota. Fila parada.'); pararPedido = true; break }
     } catch (e) {
       c.status = `erro: ${String(e?.message || e)}`
       log(`  ✗ ${c.pasta}: ${c.status}`)
       await salvar(); desenhar()
       if (/login/i.test(c.status)) break
     }
-    if (!pararPedido && c !== ok[ok.length - 1]) await sleep(Math.max(5, Number($('pausa').value) || 20) * 1000)
+    if (!pararPedido && c !== lista[lista.length - 1]) await sleep(Math.max(5, Number($('pausa').value) || 20) * 1000)
   }
+  if (lista.some((c) => /login|cota/i.test(c.status || ''))) break
+  }
+  const sobraram = ok.filter((c) => c.status?.startsWith('erro'))
+  if (sobraram.length) log(`⚠ Ficaram com erro: ${sobraram.map((c) => `${c.pasta} (${c.status})`).join('; ')}`)
   rodando = false
   $('parar').disabled = true
   log(`Fila encerrada: ${feitos} publicado(s).`)
