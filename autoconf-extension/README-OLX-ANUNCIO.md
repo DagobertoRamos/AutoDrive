@@ -281,3 +281,7 @@ exposição; comparações usam visitas e leads por carro/dia.
 - Novos ajustes: limite de trocas por dia (80), trocas por rodada (6) e agenda editável no painel. O rodízio roda a cada 5 min e lê a OLX a cada 15 min.
 - O modo antigo continua disponível: "Só trocar a cada X horas".
 - O estudo completo está em `ESTUDO-CEPS-OLX.md`.
+
+### 0.69.1 — trava da fila
+
+- A trava que segura a auto-atualização durante a fila de publicação (`olxFilaRodando`) agora expira em 20 min sem renovar, em vez de 3 h. Ela é renovada a cada carro, então uma fila que foi interrompida no meio não segura mais a extensão por horas.
