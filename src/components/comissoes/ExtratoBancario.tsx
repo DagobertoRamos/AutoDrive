@@ -7,13 +7,19 @@
 // GET /api/commissions/colaborador/extrato?earner=…
 // =============================================================================
 
-import { useEffect, useMemo, useState } from 'react'
-import { Hourglass } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
+import { ChevronRight, Hourglass } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 type Tipo = 'COMISSAO' | 'AGREGADOS' | 'ESTORNO' | 'PAGAMENTO'
 interface Lanc { id: string; em: string; tipo: Tipo; descricao: string; detalhe: string | null; valor: number; saldo: number; period: string | null; status: string | null; pagamentoEm?: string | null }
-interface Prov { dealId: string; codigo: string | null; em: string | null; situacao: string | null; descricao: string; detalhe: string | null; comissao: number; agregados: number; total: number }
+interface Abertura {
+  cliente: string | null; modelo: string | null; placa: string | null; cupom: string | null
+  comissoes: { base: number; pct: number | null; valor: number; regra: string | null }[]
+  agregados: { rotulo: string; qtd: number; unitario: number; valor: number; manual: boolean }[]
+  promocoes: string[]; trimestralEm: string | null
+}
+interface Prov { abertura?: Abertura;  dealId: string; codigo: string | null; em: string | null; situacao: string | null; descricao: string; detalhe: string | null; comissao: number; agregados: number; total: number }
 interface Dados {
   lancamentos: Lanc[]
   totais: { comissoes: number; agregados: number; estornos: number; pagamentos: number; saldo: number }
@@ -37,11 +43,49 @@ const TIPO: Record<Tipo, { rotulo: string; cor: string }> = {
   PAGAMENTO: { rotulo: 'Pagamento', cor: 'bg-gray-200 text-gray-700' },
 }
 
+/** Conta da ficha provisionada, linha a linha. */
+function ProvisaoAberta({ i }: { i: Prov }) {
+  const a = i.abertura
+  if (!a) return null
+  const dados = [['Cliente', a.cliente], ['Veículo', [a.modelo, a.placa].filter(Boolean).join(' · ') || null], ['Cupom', a.cupom], ['Promoção', a.promocoes.join(', ') || null]] as const
+  const linha = (k: string, nome: string, conta: string, valor: number) => (
+    <div key={k} className="flex items-baseline justify-between gap-3 py-1.5">
+      <p className="min-w-0 text-gray-800">{nome}<span className="block text-xs text-gray-500">{conta}</span></p>
+      <p className="whitespace-nowrap tabular-nums text-gray-900">{fmt(valor)}</p>
+    </div>
+  )
+  return (
+    <div className="space-y-3 text-sm">
+      <div className="flex flex-wrap gap-x-6 gap-y-1">
+        {dados.filter(([, v]) => v).map(([r, v]) => <p key={r} className="text-xs text-gray-500">{r}: <span className="font-medium text-gray-800">{v}</span></p>)}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div>
+          <p className="text-xs font-semibold text-gray-600">Comissão da venda</p>
+          <div className="divide-y divide-gray-100">
+            {a.comissoes.length === 0 && <p className="py-1.5 text-xs text-gray-500">Nenhuma regra de comissão vale para esta ficha.</p>}
+            {a.comissoes.map((c, k) => linha(`c${k}`, c.pct != null ? `${c.pct.toLocaleString('pt-BR')}% do valor do carro` : c.regra ?? 'Comissão', c.pct != null ? `${fmt(c.base)} × ${c.pct.toLocaleString('pt-BR')}%` : 'valor fixo', c.valor))}
+          </div>
+        </div>
+        <div>
+          <p className="text-xs font-semibold text-gray-600">Agregados{a.trimestralEm && <span className="font-normal text-gray-500"> · se faturar hoje, pagos no trimestral em {diaTxt(a.trimestralEm)}</span>}</p>
+          <div className="divide-y divide-gray-100">
+            {a.agregados.length === 0 && <p className="py-1.5 text-xs text-gray-500">Nenhum agregado nesta ficha.</p>}
+            {a.agregados.map((g) => linha(g.rotulo, g.rotulo, `${g.qtd} × ${fmt(g.unitario)} · ${g.manual ? 'marcado à mão' : 'lido da Ficha Única'}`, g.valor))}
+          </div>
+        </div>
+      </div>
+      <p className="border-t border-amber-200 pt-2 text-right text-gray-700">{fmt(i.comissao)} + {fmt(i.agregados)} = <b className="tabular-nums text-amber-800">{fmt(i.total)}</b> <span className="text-xs text-gray-500">(antes de DSR e impostos)</span></p>
+    </div>
+  )
+}
+
 export default function ExtratoBancario({ earner }: { earner?: string }) {
   const [dados, setDados] = useState<Dados | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [mes, setMes] = useState('')
   const [tipo, setTipo] = useState<'' | Tipo>('')
+  const [aberta, setAberta] = useState<string | null>(null)
 
   useEffect(() => {
     let vivo = true
@@ -90,16 +134,19 @@ export default function ExtratoBancario({ earner }: { earner?: string }) {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {p.itens.map((i) => (
-                <tr key={i.dealId}>
+                <Fragment key={i.dealId}>
+                <tr onClick={() => setAberta(aberta === i.dealId ? null : i.dealId)} className="cursor-pointer hover:bg-amber-50/50">
                   <td className="whitespace-nowrap px-4 py-2.5 text-gray-600">{i.em ? dataBR(i.em) : '—'}</td>
                   <td className="px-4 py-2.5">
-                    <p className="font-medium text-gray-900">{i.descricao}{i.situacao && <span className="ml-1.5 text-xs font-normal text-gray-500">({i.situacao})</span>}</p>
+                    <button type="button" aria-expanded={aberta === i.dealId} onClick={(e) => { e.stopPropagation(); setAberta(aberta === i.dealId ? null : i.dealId) }} className="text-left font-medium text-gray-900"><ChevronRight size={14} className={cn('mr-1 inline transition-transform', aberta === i.dealId && 'rotate-90')} />{i.descricao}{i.situacao && <span className="ml-1.5 text-xs font-normal text-gray-500">({i.situacao})</span>}</button>
                     {i.detalhe && <p className="text-xs text-gray-500">{i.detalhe}</p>}
                   </td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-gray-700">{fmt(i.comissao)}</td>
                   <td className="hidden whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-gray-700 sm:table-cell">{fmt(i.agregados)}</td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold tabular-nums text-amber-700">{fmt(i.total)}</td>
                 </tr>
+                {aberta === i.dealId && <tr><td colSpan={5} className="bg-amber-50/30 px-4 py-3"><ProvisaoAberta i={i} /></td></tr>}
+                </Fragment>
               ))}
             </tbody>
           </table>

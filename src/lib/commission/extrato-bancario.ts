@@ -39,10 +39,20 @@ export interface LancamentoExtrato {
   /** agregados: dia em que o trimestral é pago */
   pagamentoEm?: string | null
 }
+/** Conta aberta da provisão (mesmos dados que geram os totais da linha). */
+export interface ProvisaoDetalhe {
+  cliente: string | null; modelo: string | null; placa: string | null; cupom: string | null
+  comissoes: { base: number; pct: number | null; valor: number; regra: string | null }[]
+  agregados: { rotulo: string; qtd: number; unitario: number; valor: number; manual: boolean }[]
+  promocoes: string[]
+  /** quando seria pago se faturasse hoje */
+  trimestralEm: string | null
+}
 export interface ProvisaoItem {
   dealId: string; codigo: string | null; em: string | null; situacao: string | null
   descricao: string; detalhe: string | null
   comissao: number; agregados: number; total: number
+  abertura: ProvisaoDetalhe
 }
 
 function rotuloFicha(f: FichaVenda | null, cliente: string | null) {
@@ -119,7 +129,8 @@ export async function extratoBancario(tenantId: string, alvo: Alvo) {
       const fat = faturamentoDaFicha(f)
       const ctx = contextoDaFicha(f, d.id, marcas)
       if (!fat.faturada) ctx.faturadaEm = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)
-      const { valores } = valoresComPromocao(tcfg.valores, promocoesQueValem(promos, ctx))
+      const valem = promocoesQueValem(promos, ctx)
+      const { valores } = valoresComPromocao(tcfg.valores, valem)
       const ag = tcfg.ativo ? valorDosItens(aplicarManual(itensAutoDaFicha(f), manuais[d.id] ?? null), valores) : { linhas: [], total: 0 }
       const itensTxt = ag.linhas.map((l) => `${l.rotulo}${l.qtd > 1 ? ` ×${l.qtd}` : ''} ${brl(l.valor)}`).join(' + ')
 
@@ -137,15 +148,25 @@ export async function extratoBancario(tenantId: string, alvo: Alvo) {
       }
       // Não faturada → provisão (o que a ficha renderia se faturasse hoje)
       const sim = await generateCommissionsForDeal({ dealId: d.id, tenantId, triggeredBy: 'provisao', provisao: true }).catch(() => null)
-      const comissao = r2((sim?.items ?? [])
-        .filter((it) => it.matched && it.employeeKind === 'SELLER' && it.employeeId === alvo.sellerId)
-        .reduce((s, it) => s + (it.matched?.commissionValue ?? 0), 0))
+      const minhas = (sim?.items ?? []).filter((it) => it.matched && it.employeeKind === 'SELLER' && it.employeeId === alvo.sellerId)
+      const comissao = r2(minhas.reduce((s, it) => s + (it.matched?.commissionValue ?? 0), 0))
       const emissao = f?.emissao ? new Date(`${f.emissao}T12:00:00-03:00`) : d.createdAt
       provisao.push({
         dealId: d.id, codigo: f?.codigo ?? d.dealNumber ?? null, em: emissao.toISOString(), situacao: f?.situacao ?? null,
         descricao: `Ficha ${f?.codigo ?? d.dealNumber ?? ''} · aguardando faturamento`.trim(),
         detalhe: [rotuloFicha(f, d.customer?.name ?? null), itensTxt ? `agregados: ${itensTxt}` : null].filter(Boolean).join(' · '),
         comissao, agregados: r2(ag.total), total: r2(comissao + ag.total),
+        abertura: {
+          cliente: d.customer?.name ?? f?.cliente?.nome ?? null,
+          modelo: f?.veiculo?.modelo ?? null, placa: f?.veiculo?.placa ?? null, cupom: f?.cupom?.codigo ?? null,
+          comissoes: minhas.map((it) => ({
+            base: num(it.baseValue), pct: it.matched?.rateApplied != null ? num(it.matched.rateApplied) : null,
+            valor: r2(num(it.matched?.commissionValue)), regra: it.matched?.ruleName ?? null,
+          })),
+          agregados: ag.linhas.map((l) => ({ rotulo: l.rotulo, qtd: l.qtd, unitario: l.unitario, valor: l.valor, manual: l.item in (manuais[d.id] ?? {}) })),
+          promocoes: valem.map((x) => x.nome),
+          trimestralEm: ag.total > 0 ? trimestreDaData(new Date(), tcfg.diaPagamento).pagamentoEm : null,
+        },
       })
     }
   }
