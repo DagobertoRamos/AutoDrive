@@ -1,0 +1,829 @@
+﻿CEP;Rua;Bairro;Cidade;Tipo;Km da loja;Latitude;Longitude
+06013-000;R. Antônio Agu;Centro;Osasco;Empresas;7,0;-23.47543;-46.77737
+06020-015;Av. dos Autonomistas;Vila Yara;Osasco;Empresas;2,0;-23.55077;-46.76166
+06010-060;Av. Maria Campos;Centro;Osasco;Empresas;7,0;-23.47543;-46.77737
+06060-010;Av. Analice Sakatauskas;Bela Vista;Osasco;Residencial;1,9;-23.55401;-46.78275
+06086-075;Av. Santo Antônio;Vila Osasco;Osasco;Trajeto;0,7;-23.53911;-46.78236
+06233-020;Av. Getúlio Vargas;Piratininga;Osasco;Trajeto;3,0;-23.51787;-46.7945
+06194-025;Av. Visconde de Nova Granada;Km 18;Osasco;Trajeto;3,3;-23.52486;-46.80434
+06122-160;Av. General Pedro Pinho;Pestana;Osasco;Residencial;3,1;-23.54417;-46.80544
+06065-155;Av. Visconde de Nova Granada;Jaguaribe;Osasco;Trajeto;2,3;-23.55668;-46.78747
+06311-000;Av. Rui Barbosa;Centro;Carapicuíba;Trajeto;6,2;-23.52647;-46.83567
+06310-160;Av. Deputado Emílio Carlos;Vila Caldas;Carapicuíba;Trajeto;7,1;-23.52212;-46.84328
+06330-010;Av. Marginal do Ribeirão;Parque Jandaia;Carapicuíba;Residencial;5,3;-23.553;-46.82583
+06310-260;R. Consolação;Vila Gustavo Correia;Carapicuíba;Residencial;6,2;-23.51846;-46.83303
+06341-150;R. Tiradentes;Parque Santa Teresa;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06401-015;Av. Henriqueta Mendes Guerra;Centro;Barueri;Trajeto;10,5;-23.51146;-46.87458
+06401-125;Av. Arnaldo Rodrigues Bittencourt;Centro;Barueri;Empresas;10,5;-23.51146;-46.87458
+06454-000;Alameda Rio Negro;Alphaville;Barueri;Empresas;8,6;-23.49935;-46.84823
+06460-000;Av. Tamboré;Tamboré;Barueri;Empresas;6,0;-23.50994;-46.82533
+06414-007;Av. Sebastião Davino dos Reis;Jardim Tupanci;Barueri;Residencial;10,8;-23.49389;-46.87007
+06700-075;R. Senador Feijó;Centro;Cotia;Empresas;30,0;-23.68731;-47.0222
+06709-150;Av. São Camilo;Granja Viana;Cotia;Empresas;10,3;-23.59811;-46.85296
+06707-000;Rod. Raposo Tavares km 26–28;Granja Viana;Cotia;Trajeto;10,3;-23.59811;-46.85296
+06717-100;Av. Prof. Manoel José Pedroso;Parque Bahia;Cotia;Trajeto;15,7;-23.60486;-46.9117
+06653-005;Av. Rubens Caramez;Centro;Itapevi;Empresas;16,0;-23.54579;-46.93282
+06653-020;Av. Cesário de Abreu;Centro;Itapevi;Trajeto;16,0;-23.54579;-46.93282
+06694-000;Av. Presidente Vargas;Nova Itapevi;Itapevi;Residencial;17,2;-23.52415;-46.94377
+06541-038;Av. Yojiro Takaoka;Alphaville;Santana de Parnaíba;Empresas;13,8;-23.45713;-46.8784
+06525-001;Estrada Tenente Marques;Fazendinha;Santana de Parnaíba;Residencial;18,6;-23.40773;-46.88963
+06600-080;R. Conceição Sammartino;Centro;Jandira;Empresas;13,0;-23.52915;-46.90292
+06618-000;Av. Antônio Bardella;Jardim São Luiz;Jandira;Residencial;12,9;-23.5275;-46.9023
+06080-090;Rua José Veríssimo;Vila Osasco;Osasco;Residencial;0,7;-23.53911;-46.78236
+06253-120;Rua José Rosa;Helena Maria;Osasco;Residencial;1,7;-23.5324;-46.7916
+06142-310;Rua São José;Novo Osasco;Osasco;Residencial;1,7;-23.5324;-46.7916
+06132-070;Rua José Gomes;Santo Antônio;Osasco;Residencial;1,7;-23.5324;-46.7916
+06250-252;Rua José Maria;Jardim Elvira;Osasco;Residencial;1,7;-23.5324;-46.7916
+06170-130;Rua José Alves;Jardim Roberto;Osasco;Residencial;1,7;-23.5324;-46.7916
+06162-120;Rua José Nabor;Padroeira;Osasco;Residencial;1,7;-23.5324;-46.7916
+06126-140;Rua José Nunes;Vila Yolanda;Osasco;Residencial;1,7;-23.5324;-46.7916
+06296-020;Rua José Ricci;Remédios;Osasco;Residencial;1,7;-23.5324;-46.7916
+06038-120;Rua José Tieri;Jardim D'Abril;Osasco;Residencial;1,7;-23.5324;-46.7916
+06154-020;Rua José Fortuna;Veloso;Osasco;Residencial;1,7;-23.5324;-46.7916
+06186-060;Rua José Fedrigo;São Pedro;Osasco;Residencial;1,7;-23.5324;-46.7916
+06283-125;Avenida São José;Ayrosa;Osasco;Residencial;1,7;-23.5324;-46.7916
+06160-460;Rua José Domingues;Bandeiras;Osasco;Residencial;1,7;-23.5324;-46.7916
+06023-040;Rua José Bacarelli;Vila Campesina;Osasco;Residencial;1,7;-23.5324;-46.7916
+06149-213;Rua Ganymédes José;Santa Maria;Osasco;Residencial;1,7;-23.5324;-46.7916
+06036-090;Rua José Cid Stella;Umuarama;Osasco;Residencial;1,7;-23.5324;-46.7916
+06149-070;Rua José Pascowitch;Raposo Tavares;Osasco;Residencial;1,7;-23.5324;-46.7916
+06278-230;Avenida José Zanardo;Santa Fé;Osasco;Residencial;1,7;-23.5324;-46.7916
+06145-200;Rua Samaria;Conceição;Osasco;Residencial;1,7;-23.5324;-46.7916
+06150-250;Rua Maria Menck;Metalúrgicos;Osasco;Residencial;1,7;-23.5324;-46.7916
+06056-130;Rua Santa Maria;Bussocaba;Osasco;Residencial;1,7;-23.5324;-46.7916
+06264-007;Rua Maria Bonita;Portal D'Oeste;Osasco;Residencial;1,7;-23.5324;-46.7916
+06288-130;Rua Maria Sampaio;Vila Menck;Osasco;Residencial;1,7;-23.5324;-46.7916
+06266-100;Rua Maria José Freire;Baronesa;Osasco;Residencial;1,7;-23.5324;-46.7916
+06210-070;Rua Maria Carmem Panica;Presidente Altino;Osasco;Residencial;1,7;-23.5324;-46.7916
+06186-210;Rua Maria Fontes Moreira;Quitaúna;Osasco;Residencial;1,7;-23.5324;-46.7916
+06040-275;Rua Antônio Vianni;City Bussocaba;Osasco;Residencial;1,7;-23.5324;-46.7916
+06075-270;Rua Antônio Massaro;Cipava;Osasco;Residencial;1,7;-23.5324;-46.7916
+06236-130;Rua João Arnus;Aliança;Osasco;Residencial;1,7;-23.5324;-46.7916
+06120-340;Rua João Botti;Jardim das Flores;Osasco;Residencial;1,7;-23.5324;-46.7916
+06226-266;Rua João Pessoa;Rochdale;Osasco;Residencial;1,7;-23.5324;-46.7916
+06240-155;Rua João de Souza;Munhoz Júnior;Osasco;Residencial;1,7;-23.5324;-46.7916
+06236-020;Avenida João del Papa;I.A.P.I.;Osasco;Residencial;1,7;-23.5324;-46.7916
+06030-410;Rua Maria Grandin dos Santos;Adalgisa;Osasco;Residencial;1,7;-23.5324;-46.7916
+06266-307;Rua José Rodrigues dos Santos;Jardim Bonança;Osasco;Residencial;1,7;-23.5324;-46.7916
+06216-040;Rua Benedito Arlindo Silva;Bonfim;Osasco;Residencial;1,7;-23.5324;-46.7916
+06060-110;Rua José Scalco;Bela Vista;Osasco;Residencial;1,9;-23.55401;-46.78275
+06026-160;Rua Franz Maria Sohn;Vila Yara;Osasco;Residencial;2,0;-23.55077;-46.76166
+06050-310;Rua José Rinaldi;Jaguaribe;Osasco;Residencial;2,3;-23.55668;-46.78747
+06230-160;Rua Maria Urbana;Piratininga;Osasco;Residencial;3,0;-23.51787;-46.7945
+06180-008;Rua Marianna Fiorita;Pestana;Osasco;Residencial;3,1;-23.54417;-46.80544
+06114-010;Rua José Peres;Km 18;Osasco;Residencial;3,3;-23.52486;-46.80434
+06333-250;Rua São José do Egito;Parque Jandaia;Carapicuíba;Residencial;5,3;-23.553;-46.82583
+05859-000;Avenida Ellis Maas;Capão Redondo;São Paulo;Residencial;6,2;-23.56;-46.72
+05777-000;Estrada do Campo Limpo;Vila Prel;São Paulo;Residencial;6,2;-23.56;-46.72
+05787-000;Estrada do Campo Limpo;Pirajussara;São Paulo;Residencial;6,2;-23.56;-46.72
+05537-000;Avenida Ministro Laudo Ferreira de Camargo;Jardim Peri Peri;São Paulo;Residencial;6,2;-23.56;-46.72
+05537-001;Avenida Ministro Laudo Ferreira de Camargo;Jardim Peri Peri;São Paulo;Residencial;6,2;-23.56;-46.72
+05348-020;Avenida José Maria da Silva;Jaguaré;São Paulo;Residencial;6,2;-23.56;-46.72
+05329-000;Avenida Dracena;Jaguaré;São Paulo;Residencial;6,2;-23.56;-46.72
+05564-000;Avenida Engenheiro Heitor Antônio Eiras Garcia;Jardim Esmeralda;São Paulo;Residencial;6,2;-23.56;-46.72
+05564-200;Avenida Engenheiro Heitor Antônio Eiras Garcia;Jardim Esmeralda;São Paulo;Residencial;6,2;-23.56;-46.72
+05359-000;Avenida Nossa Senhora da Assunção;Vila Butantã;São Paulo;Residencial;6,2;-23.56;-46.72
+05359-001;Avenida Nossa Senhora da Assunção;Vila Butantã;São Paulo;Residencial;6,2;-23.56;-46.72
+05618-000;Avenida Jorge João Saad;Vila Progredior;São Paulo;Residencial;6,2;-23.56;-46.72
+05618-001;Avenida Jorge João Saad;Vila Progredior;São Paulo;Residencial;6,2;-23.56;-46.72
+05013-000;Rua Cardoso de Almeida;Perdizes;São Paulo;Residencial;6,2;-23.56;-46.72
+05008-000;Rua João Ramalho;Perdizes;São Paulo;Residencial;6,2;-23.56;-46.72
+05008-001;Rua João Ramalho;Perdizes;São Paulo;Residencial;6,2;-23.56;-46.72
+05005-000;Rua Turiassu;Perdizes;São Paulo;Residencial;6,2;-23.56;-46.72
+05005-001;Rua Turiassu;Perdizes;São Paulo;Residencial;6,2;-23.56;-46.72
+05276-110;Estrada de Perus;Anhangüera;São Paulo;Residencial;6,2;-23.56;-46.72
+06310-470;Rua Radialista José Ferreira;Vila Gustavo Correia;Carapicuíba;Residencial;6,2;-23.51846;-46.83303
+06397-650;Rua Dom José;Vila Helemar;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06380-210;Rua José Braz;Vila Mercês;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06386-010;Rua São José;Jardim Ângela Maria;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06332-210;Rua São José;Jardim Alice;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06332-365;Rua São José;Jardim Santa Tereza;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06321-690;Rua José Codó;Vila Jussara;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06315-440;Rua José Pinto;Jardim das Belezas;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06342-190;Rua José Guardino;Parque Primavera;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06382-030;Rua José Capriotti;Vila Capriotti;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06390-427;Rua José F. da Silva;Cidade Ariston Estela Azevedo;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06341-230;Rua José de Anchieta;Parque Santa Teresa;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06317-220;Rua José Colão Sama;Jardim Tucunduva;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06364-120;Rua Manuel José Garcia;Jardim Ana Estela;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06397-510;Rua José Ferreira Costa;Jardim Santa Rita;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06365-610;Rua José Gurjão Cotrim;Jardim Angélica;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06340-660;Rua José Carlos Giovani;Jardim Mesquita;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06342-080;Rua Maria José Ferreira;Jardim Helena;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06382-220;Rua José Xavier de Lima;Vila Silviânia;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06343-360;Rua Anderson José Duarte;Vila Dirce;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06385-810;Rua Cavalheiro José Dias;Vila Menk;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06365-080;Rua Armindo José da Silva;Jardim Tonato;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06321-220;Rua José Gonçalves Franca;Parque José Alex André;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06365-150;Rua Clemente José da Silva;Jardim Roseli;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06322-690;Rua José Benício dos Santos;Jardim Carapicuíba;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06365-725;Rua São José dos Operários;Jardim Primeiro de Maio;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06382-170;Rua José Fortunato Sartòrio;Jardim Leopoldina;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06386-250;Rua José Custódio de Almeida;Vila Clara;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06365-384;Rua Maria José Franga da Silva;Jardim Maria Beatriz;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06361-409;Travessa Maria José Costa Silva;Alto de Santa Lúcia;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06317-270;Rua José Fernandes Teixeira Zuza;Vila Rosa;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06327-340;Rua Tenente Alcides José de Freitas;Conjunto Habitacional Presidente Castelo Branco;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06386-720;Travessa Josefa Prudente de França Pereira;Vila Creti;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06363-215;Rua Mariana;Jardim Lice;Carapicuíba;Residencial;6,8;-23.5235;-46.8407
+06756-070;Rua São José;Parque Monte Alegre;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06754-140;Rua José Mari;Parque Assunção;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06787-510;Rua José Bueno;Jardim Saint Moritz;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06755-275;Rua José Azzar;Jardim Monte Alegre;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06783-240;Rua José Mielli;Jardim Trianon;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06753-220;Rua José Bellum;Jardim Kuabara;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06766-420;Rua José Milani;Jardim Irapua;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06764-390;Rua José Copazi;Parque Albina;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06763-200;Rua José Pestana;Jardim Maria Rosa;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06787-370;Rua Alberto José;Jardim Salete;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06765-490;Rua José Ruscitto;Vila das Oliveiras;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06784-310;Avenida José Paris;Jardim Freitas Júnior;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06785-370;Rua José de Alencar;Jardim Santo Onofre;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06773-040;Rua Josefina Fonseca;Jardim Suína;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06786-350;Rua José Maria de Melo;Vila Francisco Remeikis;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06795-010;Rua José de Souza Costa;Parque Laguna;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06786-558;Rua José Romão Gabriel;Jardim Comunitário;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06770-320;Rua José Miguel Arcanjo;Jardim Clementino;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06790-250;Rua José Antônio Greco;Parque das Cigarreiras;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06755-060;Rua José Dias dos Santos;Jardim Ouro Preto;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06766-125;Rua Josefa Maria de Jesus;Parque Pinheiros;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06786-500;Rua José Rodrigues Filho;Vila Indiana;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06790-200;Rua José Paulino Almeida;Jardim Mirna;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+06786-000;Rua Luiz José da Paixão;Jardim São Judas Tadeu;Taboão da Serra;Residencial;7,4;-23.6019;-46.7526
+05042-000;Rua Clélia;Água Branca;São Paulo;Residencial;9,1;-23.52129;-46.6889
+05042-001;Rua Clélia;Água Branca;São Paulo;Residencial;9,1;-23.52129;-46.6889
+06709-285;Rua José de Moraes Costa;Granja Viana;Cotia;Residencial;10,3;-23.59811;-46.85296
+06447-330;Rua José;Jardim Júlio;Barueri;Residencial;11,1;-23.5057;-46.879
+06463-340;Rua José Luza;Jardim Mutinga;Barueri;Residencial;11,1;-23.5057;-46.879
+06404-060;Rua São José;Vila Osmany;Barueri;Residencial;11,1;-23.5057;-46.879
+06421-035;Rua José Fabro;Jardim Maria Cristina;Barueri;Residencial;11,1;-23.5057;-46.879
+06406-150;Rua José Roberto;Vila Ceres;Barueri;Residencial;11,1;-23.5057;-46.879
+06434-120;Rua José Ilhéus;Jardim Silveira;Barueri;Residencial;11,1;-23.5057;-46.879
+06462-230;Rua José Martinho;Parque Imperial;Barueri;Residencial;11,1;-23.5057;-46.879
+06435-010;Rua José de Alencar;Jardim Tupan;Barueri;Residencial;11,1;-23.5057;-46.879
+06415-170;Rua José Bonifácio;Vila Engenho Novo;Barueri;Residencial;11,1;-23.5057;-46.879
+06413-740;Rua José Carlos Pace;Vila São Luiz (Valparaízo);Barueri;Residencial;11,1;-23.5057;-46.879
+06409-055;Rua José Espregacinere;Jardim Califórnia;Barueri;Residencial;11,1;-23.5057;-46.879
+06402-060;Rua São José Operário;Vila Pouso Alegre;Barueri;Residencial;11,1;-23.5057;-46.879
+06412-100;Rua Vereador José Vieira;Jardim Regina Alice;Barueri;Residencial;11,1;-23.5057;-46.879
+06447-185;Rua Pedro José de Andrade;Jardim Paulista;Barueri;Residencial;11,1;-23.5057;-46.879
+06443-001;Avenida José Dias da Silva;Votupoca;Barueri;Residencial;11,1;-23.5057;-46.879
+06404-010;Rua Sargento José de Paula;Vila Sargento José de Paula;Barueri;Residencial;11,1;-23.5057;-46.879
+06401-170;Rua José Augusto de Camargo;Vila São João;Barueri;Residencial;11,1;-23.5057;-46.879
+06434-245;Rua José Roberto Berti Biziko;Jardim Santa Mônica;Barueri;Residencial;11,1;-23.5057;-46.879
+06412-180;Avenida Sargento José Siqueira;Jardim Paraíso;Barueri;Residencial;11,1;-23.5057;-46.879
+06420-470;Rua José Martiniano de Alencar;Jardim Belval;Barueri;Residencial;11,1;-23.5057;-46.879
+06436-290;Rua Maria;Parque dos Camargos;Barueri;Residencial;11,1;-23.5057;-46.879
+06407-090;Rua Maria Eliza;Vila Universal;Barueri;Residencial;11,1;-23.5057;-46.879
+06418-060;Rua Maria Fernanda;Jardim Graziela;Barueri;Residencial;11,1;-23.5057;-46.879
+06433-070;Rua Maria Luiza Marques;Jardim Audir;Barueri;Residencial;11,1;-23.5057;-46.879
+06449-027;Rua Maria de Lourdes Costa;Parque Viana;Barueri;Residencial;11,1;-23.5057;-46.879
+06410-070;Rua Professora Ivani Maria Paes;Jardim dos Camargos;Barueri;Residencial;11,1;-23.5057;-46.879
+06413-230;Rua Mariana Antônia do Espirito Santo;Vila Pindorama;Barueri;Residencial;11,1;-23.5057;-46.879
+06402-000;Rua Santo Antônio;Vila São Jorge;Barueri;Residencial;11,1;-23.5057;-46.879
+06411-080;Rua Antônio Chalupe;Vila Boa Vista;Barueri;Residencial;11,1;-23.5057;-46.879
+06440-020;Rua Antônio Pasinato;Jardim Timbauhy/Aldeia;Barueri;Residencial;11,1;-23.5057;-46.879
+05161-000;Estrada Turística do Jaraguá;Vila Jaraguá;São Paulo;Residencial;12,2;-23.43;-46.79
+06608-010;Rua São José;Jardim Belmont;Jandira;Residencial;12,9;-23.5275;-46.9023
+06608-340;Rua José Longo;Jardim Sagrado Coração;Jandira;Residencial;12,9;-23.5275;-46.9023
+06626-090;Rua Maria José;Jardim Europa;Jandira;Residencial;12,9;-23.5275;-46.9023
+06604-260;Rua José Ribeiro;Jardim Brotinho;Jandira;Residencial;12,9;-23.5275;-46.9023
+06612-200;Rua José Milanes;Jardim Alvorada;Jandira;Residencial;12,9;-23.5275;-46.9023
+06618-005;Avenida José Pedro;Jardim São Luiz;Jandira;Residencial;12,9;-23.5275;-46.9023
+06616-080;Rua José Bonifácio;Vila Ouro Verde;Jandira;Residencial;12,9;-23.5275;-46.9023
+06606-390;Rua José A. Sampaio;Jardim Centenário;Jandira;Residencial;12,9;-23.5275;-46.9023
+06624-160;Rua José M. Machado;Jardim Nossa Senhora de Fátima;Jandira;Residencial;12,9;-23.5275;-46.9023
+06624-460;Rua José Pedro Leite;Jardim Gabriela III;Jandira;Residencial;12,9;-23.5275;-46.9023
+06604-150;Rua José Albuquerque;Jardim Mase;Jandira;Residencial;12,9;-23.5275;-46.9023
+06600-210;Rua José Jorge Salum;Vila Anita Costa;Jandira;Residencial;12,9;-23.5275;-46.9023
+06636-110;Rua José Calvo Filho;Parque Nova Jandira;Jandira;Residencial;12,9;-23.5275;-46.9023
+06606-040;Rua Deputado José Costa;Jardim Jandira;Jandira;Residencial;12,9;-23.5275;-46.9023
+06624-176;Rua Leandro José da Silva;Vila Dolores Paschoalin;Jandira;Residencial;12,9;-23.5275;-46.9023
+06626-175;Rua Sebastião José Vieira;Vila Santo Antônio;Jandira;Residencial;12,9;-23.5275;-46.9023
+06606-290;Rua José Rufino de Oliveira;Vila Ipê;Jandira;Residencial;12,9;-23.5275;-46.9023
+06626-330;Rua José Justino de Oliveira;Vila Lucinda;Jandira;Residencial;12,9;-23.5275;-46.9023
+02842-280;Avenida João Paulo I;Jardim Maracanã;São Paulo;Residencial;13,0;-23.445;-46.7
+02020-000;Rua Marechal Hermes da Fonseca;Santana;São Paulo;Residencial;13,9;-23.5329;-46.6395
+02020-001;Rua Marechal Hermes da Fonseca;Santana;São Paulo;Residencial;13,9;-23.5329;-46.6395
+01251-000;Rua Cardoso de Almeida;Sumaré;São Paulo;Residencial;14,3;-23.548;-46.636
+05201-050;Avenida Fiorelli Peccicacco;Vila Fanton;São Paulo;Residencial;14,4;-23.41;-46.76
+06814-110;Rua São José;Jardim São Marcos;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06843-200;Rua São José;Maria Auxiliadora;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06805-393;Rua José Wilker;Jardim Colibri;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06833-083;Rua Joseph Celano;Jardim Magaly;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06823-570;Rua José Linhares;Jardim Santa Emília;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06816-080;Rua José Cachoeira;Gramado;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06826-080;Rua José Bonifácio;Jardim Independência;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06823-440;Rua José Lins do Rego;Jardim Taima;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06824-340;Rua José Manoel Nicoli;Jardim Ângela;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06835-274;Rua José Maciel Bomfim;Quinta do Morro;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06814-405;Rua José Manoel Nicoli;Jardim São Francisco;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06824-175;Rua José Manoel Nicoli;Jardim da Luz;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06835-392;Rua José Ledo Sobrinho;Jardim Pinheirinho;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06824-395;Rua José Manoel Nicoli;Jardim Santa Rita;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06824-445;Rua José Manoel Nicoli;Jardim Batista;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06810-170;Rua José do Patrocínio;Jardim Flórida;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06813-350;Rua Clotilde José Silva;Vila Regina;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06816-475;Rua José Salgueiro Silva;Jardim São Luiz;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06814-204;Rua José Soares da Silva;Jardim dos Moraes;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+06813-310;Rua José Mendes Ferreira;Jardim Casa Branca;Embu das Artes;Residencial;14,4;-23.6437;-46.8579
+04690-090;Rua Agostino Togneri;Jurubatuba;São Paulo;Residencial;14,6;-23.64;-46.685
+04462-000;Estrada do Alvarenga;Jardim da Pedreira;São Paulo;Residencial;14,6;-23.64;-46.685
+04467-000;Estrada do Alvarenga;Balneário Mar Paulista;São Paulo;Residencial;14,6;-23.64;-46.685
+04812-010;Avenida Lourenço Cabreira;Jardim Ana Lúcia;São Paulo;Residencial;14,6;-23.64;-46.685
+06660-555;Rua San José;Jardim Santa Rita - 2a Parte;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06680-656;Rua José Alves;Jardim Cruzeiro;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06675-466;Rua José Martins;Quatro Encruzilhadas;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06694-720;Rua José Trevisan;Vila Licia;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06680-550;Rua José Valêncio;Amador Bueno;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06657-160;Rua José Januário;Jardim Rosemary;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06693-005;Rua José Michelotti;Cidade da Saúde;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06680-060;Rua José de Alencar;Vila Santa Flora;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06660-460;Avenida José Chaluppe;Jardim Itacolomi;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06663-330;Rua José de Paula Gomes;Jardim Paulista;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06695-460;Rua José Aguilar Sanches;Estância São Francisco;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06670-712;Rua José Nicanor Galvão;Jardim da Serra;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06654-535;Rua José Silvestre Nunes;Jardim São Paulo;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06660-130;Rua Otávio José Ferreira;Jardim Santa Rita;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06654-040;Rua José Ribeiro da Silva;Vila Aparecida;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06660-565;Rua José Cícero da Silva;Vila Santa Rita;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06654-020;Rua Maria José dos Santos;Parque Ciras;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06695-280;Rua José Ribeiro de Souza;Jardim Sorocabana;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06656-410;Rua José Avelino da Costa;Jardim da Rainha;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06655-140;Rua José Pedro de Oliveira;Vila Olinda;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06683-205;Rua Henrique José da Costa;Parque Mira Flores;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06695-010;Rua José Amaro de Oliveira;Jardim Portela;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06657-020;Rua Agnaldo José dos Santos;Vila Aurora;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06657-245;Rua Witermite José Cerqueira;Jardim Jurema;Itapevi;Residencial;16,0;-23.5488;-46.9327
+06700-633;Rua São José;Parque Santa Rita de Cássia;Cotia;Residencial;16,2;-23.6022;-46.919
+06714-240;Rua José Balo;Parque Alexandre;Cotia;Residencial;16,2;-23.6022;-46.919
+06708-341;Rua São José;Vila Santo Antônio;Cotia;Residencial;16,2;-23.6022;-46.919
+06700-127;Rua José Bruno;Jardim Central;Cotia;Residencial;16,2;-23.6022;-46.919
+06724-310;Rua José Salto;Ressaca;Cotia;Residencial;16,2;-23.6022;-46.919
+06716-670;Rua Victor José;Parque Isaac Pires;Cotia;Residencial;16,2;-23.6022;-46.919
+06705-462;Rua José Menino;Parque Rincão;Cotia;Residencial;16,2;-23.6022;-46.919
+06707-100;Avenida José Giorgi;Granja Viana II;Cotia;Residencial;16,2;-23.6022;-46.919
+06722-270;Rua José Bonifácio;Paisagem Casa Grande;Cotia;Residencial;16,2;-23.6022;-46.919
+06727-630;Rua José Bueno Filho;Nhambuca ( Caucaia do Alto);Cotia;Residencial;16,2;-23.6022;-46.919
+06726-100;Rua José de Anchieta;Jardim Japão (Caucaia do Alto);Cotia;Residencial;16,2;-23.6022;-46.919
+06711-508;Rua José Lopes Vigara;Jardim da Glória;Cotia;Residencial;16,2;-23.6022;-46.919
+06726-650;Travessa José Matheus;Dos Pereiras (Caucaia do Alto);Cotia;Residencial;16,2;-23.6022;-46.919
+06725-161;Rua Ademir José Germano;Água Espraiada (Caucaia do Alto);Cotia;Residencial;16,2;-23.6022;-46.919
+06728-500;Rua José Espinosa Lopes;Dos Pires (Caucaia do Alto);Cotia;Residencial;16,2;-23.6022;-46.919
+06727-145;Rua José do Patrocínio;Altos de Caucaia (Caucaia do Alto);Cotia;Residencial;16,2;-23.6022;-46.919
+06721-540;Rua José Paulo Alixandre;Graça;Cotia;Residencial;16,2;-23.6022;-46.919
+06729-510;Rua José Mendes da Silva;Dos Mendes (Caucaia do Alto);Cotia;Residencial;16,2;-23.6022;-46.919
+06706-083;Rua José Luiz Nascimento;São Paulo II;Cotia;Residencial;16,2;-23.6022;-46.919
+06717-126;Rua José Augusto Pedroso;Vila São Francisco de Assis;Cotia;Residencial;16,2;-23.6022;-46.919
+06717-185;Rua Vereador José de Souza;Vila Monte Serrat;Cotia;Residencial;16,2;-23.6022;-46.919
+03023-000;Rua Rio Bonito;Brás;São Paulo;Residencial;16,3;-23.54511;-46.61632
+02850-105;Avenida Deputado Cantídio Sampaio;Parque Belém;São Paulo;Residencial;16,5;-23.485;-46.625
+02855-035;Avenida Deputado Cantídio Sampaio;Jardim Carombé;São Paulo;Residencial;16,5;-23.485;-46.625
+02738-000;Avenida João Paulo I;Parque Monteiro Soares;São Paulo;Residencial;16,5;-23.485;-46.625
+02987-100;Avenida Fernando Mendes de Almeida;Parque Taipas;São Paulo;Residencial;16,5;-23.485;-46.625
+06694-095;Rua José Miguel Soares;Nova Itapevi;Itapevi;Residencial;17,2;-23.52415;-46.94377
+06502-170;Rua José Deghi;Jardim Deghi;Santana de Parnaíba;Residencial;17,9;-23.4439;-46.9178
+06528-315;Rua José Butura;Vila Anoral;Santana de Parnaíba;Residencial;17,9;-23.4439;-46.9178
+06537-055;Rua José de Dome;Colinas da Anhangüera;Santana de Parnaíba;Residencial;17,9;-23.4439;-46.9178
+06502-030;Rua José Ruiz Moreno;Jardim Professor Benoá;Santana de Parnaíba;Residencial;17,9;-23.4439;-46.9178
+06535-030;Rua José Pedroso Filho;Cidade São Pedro - Gleba A;Santana de Parnaíba;Residencial;17,9;-23.4439;-46.9178
+06519-142;Rua José Pedroso Vieira;Quintas de Maria Elvira;Santana de Parnaíba;Residencial;17,9;-23.4439;-46.9178
+06509-151;Rua José Olinto da Silva;Suru;Santana de Parnaíba;Residencial;17,9;-23.4439;-46.9178
+06501-237;Rua José Marques da Silva;Campo da Vila;Santana de Parnaíba;Residencial;17,9;-23.4439;-46.9178
+06530-115;Rua Joaquim José Amarante;Parque dos Eucaliptos (Fazendinha);Santana de Parnaíba;Residencial;17,9;-23.4439;-46.9178
+06513-325;Rua José Ivan de Oliveira;Germano;Santana de Parnaíba;Residencial;17,9;-23.4439;-46.9178
+06503-015;Rua José Pontes Zé Buraco;Parque Fernão Dias;Santana de Parnaíba;Residencial;17,9;-23.4439;-46.9178
+06524-275;Rua José Braga de Oliveira;Residencial Santa Helena - Gleba II;Santana de Parnaíba;Residencial;17,9;-23.4439;-46.9178
+06524-015;Rua João José de Oliveira;Residencial Santa Helena - Gleba I;Santana de Parnaíba;Residencial;17,9;-23.4439;-46.9178
+06513-020;Rua Joaquim José de Oliveira;Votuparim;Santana de Parnaíba;Residencial;17,9;-23.4439;-46.9178
+06509-090;Rua Narciso José do Rosário;Capela Velha;Santana de Parnaíba;Residencial;17,9;-23.4439;-46.9178
+06533-320;Rua José Clemente Pedroso de Siqueira;Jardim Clementino (Fazendinha);Santana de Parnaíba;Residencial;17,9;-23.4439;-46.9178
+04846-000;Avenida Dona Belmira Marin;Parque Brasil;São Paulo;Residencial;19,5;-23.69;-46.68
+04846-010;Avenida Dona Belmira Marin;Parque Brasil;São Paulo;Residencial;19,5;-23.69;-46.68
+07713-130;Rua José Toso;Serpa;Caieiras;Residencial;20,1;-23.3607;-46.7397
+07700-085;Rua São José;Região Central;Caieiras;Residencial;20,1;-23.3607;-46.7397
+07747-150;Rua José Lopes;Laranjeiras;Caieiras;Residencial;20,1;-23.3607;-46.7397
+07749-115;Rua José Bertti;Vila Rosina;Caieiras;Residencial;20,1;-23.3607;-46.7397
+07704-170;Rua José Fackri;Nova Caieiras;Caieiras;Residencial;20,1;-23.3607;-46.7397
+07717-480;Rua José Santino;Vera Tereza;Caieiras;Residencial;20,1;-23.3607;-46.7397
+07726-550;Rua José Primo Mollo;Morro Grande;Caieiras;Residencial;20,1;-23.3607;-46.7397
+07722-045;Rua Luiz Antonio Maia;Calcárea;Caieiras;Residencial;20,1;-23.3607;-46.7397
+06868-705;Rua São José;Mombaça;Itapecerica da Serra;Residencial;21,4;-23.7161;-46.8572
+06865-830;Rua São José;Jardim do Carmo II;Itapecerica da Serra;Residencial;21,4;-23.7161;-46.8572
+06867-302;Rua José Trape;Crispim;Itapecerica da Serra;Residencial;21,4;-23.7161;-46.8572
+06851-090;Rua José da Silva;Jardim Paraíso;Itapecerica da Serra;Residencial;21,4;-23.7161;-46.8572
+06867-701;Rua José de Paula;Jardim Pelúcio;Itapecerica da Serra;Residencial;21,4;-23.7161;-46.8572
+06866-465;Rua José da Silva;Cidade Santa Júlia;Itapecerica da Serra;Residencial;21,4;-23.7161;-46.8572
+06874-257;Rua José Rodrigues;Itaquaciara;Itapecerica da Serra;Residencial;21,4;-23.7161;-46.8572
+06850-310;Rua José Lourenço;Parque Paraíso;Itapecerica da Serra;Residencial;21,4;-23.7161;-46.8572
+06855-870;Rua José Ricardo Faria;Jardim Branca Flor;Itapecerica da Serra;Residencial;21,4;-23.7161;-46.8572
+06856-710;Rua José Manoel Nicoli;Jardim Valo Velho;Itapecerica da Serra;Residencial;21,4;-23.7161;-46.8572
+06860-372;Rua José Vaz Domingues;Da Lagoa;Itapecerica da Serra;Residencial;21,4;-23.7161;-46.8572
+06854-020;Rua José Antonio da Luz;Embu Mirim;Itapecerica da Serra;Residencial;21,4;-23.7161;-46.8572
+09930-340;Rua José Berto;Taboão;Diadema;Residencial;22,4;-23.6813;-46.6205
+09951-160;Rua José Masson;Vila Nogueira;Diadema;Residencial;22,4;-23.6813;-46.6205
+09973-020;Rua José Vicente;Inamar;Diadema;Residencial;22,4;-23.6813;-46.6205
+09981-484;Rua José Saramago;Serraria;Diadema;Residencial;22,4;-23.6813;-46.6205
+09961-070;Rua José Pancetti;Casa Grande;Diadema;Residencial;22,4;-23.6813;-46.6205
+09990-630;Rua José Micheloni;Conceição;Diadema;Residencial;22,4;-23.6813;-46.6205
+09971-788;Rua Rio José Afonso;Eldorado;Diadema;Residencial;22,4;-23.6813;-46.6205
+09950-590;Rua José Francisco Brás;Piraporinha;Diadema;Residencial;22,4;-23.6813;-46.6205
+09931-240;Rua José Saturnino Martins;Campanário;Diadema;Residencial;22,4;-23.6813;-46.6205
+09942-000;Avenida Antônio Piranga;Canhema;Diadema;Residencial;22,4;-23.6813;-46.6205
+07790-570;Rua José Saturno;Polvilho (Polvilho);Cajamar;Residencial;22,9;-23.355;-46.8781
+07778-760;Rua José Barbosa;São Benedito (Jordanésia);Cajamar;Residencial;22,9;-23.355;-46.8781
+07786-785;Rua José de Almeida;Altos de Jordanésia (Jordanésia);Cajamar;Residencial;22,9;-23.355;-46.8781
+07752-295;Rua Olivio José Brasil;Água Fria;Cajamar;Residencial;22,9;-23.355;-46.8781
+07776-460;Rua Vereador José Mendes;Jordanésia (Jordanésia);Cajamar;Residencial;22,9;-23.355;-46.8781
+07793-340;Rua São José dos Campos;São Luiz (Polvilho);Cajamar;Residencial;22,9;-23.355;-46.8781
+07794-375;Rua São José dos Campos;Paraíso (Polvilho);Cajamar;Residencial;22,9;-23.355;-46.8781
+07768-490;Rua José Rodrigues Pontes;Ponunduva;Cajamar;Residencial;22,9;-23.355;-46.8781
+03928-240;Avenida Arquiteto Vilanova Artigas;Conjunto Habitacional Teotonio Vilela;São Paulo;Residencial;24,1;-23.553;-46.54
+03177-010;Rua Doutor João Batista de Lacerda;Quarta Parada;São Paulo;Residencial;24,1;-23.553;-46.54
+03361-000;Avenida João XXIII;Vila Formosa;São Paulo;Residencial;24,1;-23.553;-46.54
+03361-001;Avenida João XXIII;Vila Formosa;São Paulo;Residencial;24,1;-23.553;-46.54
+03586-000;Avenida Líder;Cidade Líder;São Paulo;Residencial;24,1;-23.553;-46.54
+03949-000;Avenida Mateo Bei;Cidade São Mateus;São Paulo;Residencial;24,1;-23.553;-46.54
+03949-011;Avenida Mateo Bei;São Mateus;São Paulo;Residencial;24,1;-23.553;-46.54
+03924-300;Avenida Adutora do Rio Claro;Jardim Sapopemba;São Paulo;Residencial;24,1;-23.553;-46.54
+03303-000;Rua Padre Adelino;Quarta Parada;São Paulo;Residencial;24,1;-23.553;-46.54
+03342-000;Avenida Regente Feijó;Vila Regente Feijó;São Paulo;Residencial;24,1;-23.553;-46.54
+03694-000;Avenida Águia de Haia;Parque Paineiras;São Paulo;Residencial;24,1;-23.553;-46.54
+03337-010;Rua Professor João de Oliveira Torres;Jardim Anália Franco;São Paulo;Residencial;24,1;-23.553;-46.54
+03717-002;Avenida Doutor Assis Ribeiro;Cangaíba;São Paulo;Residencial;24,1;-23.553;-46.54
+03827-000;Avenida Doutor Assis Ribeiro;Ermelino Matarazzo;São Paulo;Residencial;24,1;-23.553;-46.54
+03619-000;Avenida São Miguel;Vila Marieta;São Paulo;Residencial;24,1;-23.553;-46.54
+03870-000;Avenida São Miguel;Vila Rio Branco;São Paulo;Residencial;24,1;-23.553;-46.54
+09550-640;Rua São José;Prosperidade;São Caetano do Sul;Residencial;24,4;-23.6229;-46.5548
+09540-010;Rua José Santi;Cerâmica;São Caetano do Sul;Residencial;24,4;-23.6229;-46.5548
+09570-670;Rua José Lopes;São José;São Caetano do Sul;Residencial;24,4;-23.6229;-46.5548
+09572-220;Rua José Olanda;Boa Vista;São Caetano do Sul;Residencial;24,4;-23.6229;-46.5548
+09521-370;Rua José Paolone;Santa Paula;São Caetano do Sul;Residencial;24,4;-23.6229;-46.5548
+09560-150;Rua José Pereira;Santa Maria;São Caetano do Sul;Residencial;24,4;-23.6229;-46.5548
+09571-450;Rua José Roberto;Nova Gerty;São Caetano do Sul;Residencial;24,4;-23.6229;-46.5548
+09530-110;Rua José Ferrari;Santo Antônio;São Caetano do Sul;Residencial;24,4;-23.6229;-46.5548
+09561-010;Rua José Bontempo;Olímpico;São Caetano do Sul;Residencial;24,4;-23.6229;-46.5548
+09580-540;Rua José Salustiano Santana;Mauá;São Caetano do Sul;Residencial;24,4;-23.6229;-46.5548
+07863-490;Rua José Faria;Jardim Sinki;Franco da Rocha;Residencial;24,5;-23.3229;-46.729
+07807-170;Rua José Fontes;Vila Rosalina;Franco da Rocha;Residencial;24,5;-23.3229;-46.729
+07866-120;Rua José Donola;Estância Lago Azul;Franco da Rocha;Residencial;24,5;-23.3229;-46.729
+07858-100;Rua José Munhoz;Parque Munhos;Franco da Rocha;Residencial;24,5;-23.3229;-46.729
+07808-230;Rua José Toledo;Jardim Alice;Franco da Rocha;Residencial;24,5;-23.3229;-46.729
+07810-290;Rua José Barbosa;Jardim Luciana;Franco da Rocha;Residencial;24,5;-23.3229;-46.729
+07809-120;Rua José de Souza;Parque Santa Delfa;Franco da Rocha;Residencial;24,5;-23.3229;-46.729
+07845-100;Rua Francisco José;Jardim dos Reis;Franco da Rocha;Residencial;24,5;-23.3229;-46.729
+07860-400;Rua José de Alencar;Parque Lanel;Franco da Rocha;Residencial;24,5;-23.3229;-46.729
+07856-070;Rua José Maria Lira;Parque Vitória;Franco da Rocha;Residencial;24,5;-23.3229;-46.729
+06735-294;Rua Josefina;Jardim Portão Vermelho;Vargem Grande Paulista;Residencial;26,0;-23.5993;-47.022
+06742-116;Rua San José;San José II;Vargem Grande Paulista;Residencial;26,0;-23.5993;-47.022
+06741-656;Rua José Menino;Parque do Agreste;Vargem Grande Paulista;Residencial;26,0;-23.5993;-47.022
+06736-268;Rua José Rafael;Capela de São Pedro;Vargem Grande Paulista;Residencial;26,0;-23.5993;-47.022
+06733-096;Rua José Pinto Mendes;São Judas Tadeu;Vargem Grande Paulista;Residencial;26,0;-23.5993;-47.022
+06738-706;Rua José Coelho Casas;Mariápolis Ginetta;Vargem Grande Paulista;Residencial;26,0;-23.5993;-47.022
+07093-080;Rua Josefina;Vila Progresso;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07025-160;Rua José Momo;Vila Augusta;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07261-680;Rua São José;Parque Jandaia II;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07062-152;Rua São José;Parque Santo Antônio;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07273-510;Rua José Riso;Jardim Bela Vista;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07064-151;Rua São José;Vila Rosália;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07140-370;Rua José Melo;Jardim Marilena;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07177-100;Rua José Dias;Jardim Fátima;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07243-170;Rua José Diogo;Jardim Silvestre;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07151-340;Rua José Molon;Cidade Seródio;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07197-160;Rua José Lopes;Macedo;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07196-110;Rua José Volpi;Vila Flórida;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07081-070;Rua José Liotta;Jardim Rosa de Franca;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07252-515;Rua José Ferraz;Jardim Nova Cidade;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07021-120;Rua José Carlos;Vila Moreira;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07130-460;Rua José Artoni;Jardim Testae;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07142-353;Rua José Vilano;Parque Mikail;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07113-080;Rua José da Luz;Jardim Gabriela;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07260-180;Rua José Franca;Parque São Miguel;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07153-250;Rua José Kabzas;Jardim Fortaleza;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07115-315;Rua José Martins;Parque Renato Maia;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07013-121;Rua José Triglia;Vila das Palmeiras;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07133-140;Rua José Gouveia;Jardim Divinolândia;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+07032-350;Rua José Pessini;Ponte Grande;Guarulhos;Residencial;26,5;-23.4538;-46.5333
+09830-330;Rua José;Rio Grande;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09785-100;Rua São José;Montanhão;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09725-450;Rua José Lobo;Jardim Maria Adelaide;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09642-040;Rua José Mori;Rudge Ramos;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09693-070;Rua São José;Paulicéia;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09860-090;Rua José Campi;Independência;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09760-800;Rua José Rusig;Baeta Neves;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09810-415;Rua José Daré;Assunção;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09831-650;Rua José Farhat;Dos Finco;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09890-440;Rua José Garcia;Planalto;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09812-230;Rua José Romano;Dos Casa;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09842-181;Rua José Cardoso;Batistini;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09822-230;Rua José Roberto;Balneária;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09837-232;Rua José Damião;Tatetos;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09732-170;Rua José Zobolli;Anchieta;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09780-510;Rua José Rolando;Nova Petrópolis;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09842-140;Rua José Trindade;Alvarenga;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09781-380;Rua Josephine Baker;Santa Terezinha;São Bernardo do Campo;Residencial;27,4;-23.6914;-46.5646
+09241-120;Rua Dom José;Vila Francisco Matarazzo;Santo André;Residencial;28,1;-23.6737;-46.5432
+09220-601;Rua São José;Vila Metalúrgica;Santo André;Residencial;28,1;-23.6737;-46.5432
+09132-688;Rua São José;Jardim Santo André CDHU;Santo André;Residencial;28,1;-23.6737;-46.5432
+09132-090;Rua Maria José;Jardim Santo André;Santo André;Residencial;28,1;-23.6737;-46.5432
+09061-835;Rua José Brasil;Vila Aquilino;Santo André;Residencial;28,1;-23.6737;-46.5432
+09182-540;Rua José Marcon;Jardim Las Vegas;Santo André;Residencial;28,1;-23.6737;-46.5432
+09040-150;Rua José Albano;Jardim Bela Vista;Santo André;Residencial;28,1;-23.6737;-46.5432
+09030-580;Rua José de Melo;Vila Assunção;Santo André;Residencial;28,1;-23.6737;-46.5432
+09170-580;Rua José Poletto;Jardim Irene;Santo André;Residencial;28,1;-23.6737;-46.5432
+09181-660;Rua José Pezzolo;Vila Alzira;Santo André;Residencial;28,1;-23.6737;-46.5432
+09175-850;Rua José Marruchel;Vila Linda;Santo André;Residencial;28,1;-23.6737;-46.5432
+09172-605;Rua José Apolônio;Vila Junqueira;Santo André;Residencial;28,1;-23.6737;-46.5432
+09051-090;Rua José D'Ângelo;Jardim Bom Pastor;Santo André;Residencial;28,1;-23.6737;-46.5432
+09060-605;Travessa José Noé;Vila Valparaíso;Santo André;Residencial;28,1;-23.6737;-46.5432
+09111-140;Rua José Veríssimo;Vila Homero Thon;Santo André;Residencial;28,1;-23.6737;-46.5432
+09131-250;Rua José de Alencar;Condomínio Maracanã;Santo André;Residencial;28,1;-23.6737;-46.5432
+09150-400;Rua José Carlos Pace;Jardim Joaquim Eugênio de Lima;Santo André;Residencial;28,1;-23.6737;-46.5432
+09060-335;Rua José Lins do Rego;Vila Alice;Santo André;Residencial;28,1;-23.6737;-46.5432
+07994-140;Rua José Lima;Jardim Olga;Francisco Morato;Residencial;29,0;-23.2792;-46.7448
+07951-100;Rua José Luiz;Jardim Silvia;Francisco Morato;Residencial;29,0;-23.2792;-46.7448
+07991-080;Rua José Felipe;Jardim Rosa;Francisco Morato;Residencial;29,0;-23.2792;-46.7448
+07911-105;Travessa São José;Jardim São José;Francisco Morato;Residencial;29,0;-23.2792;-46.7448
+07934-440;Rua Maria José Dias;Jardim São João;Francisco Morato;Residencial;29,0;-23.2792;-46.7448
+07930-060;Rua José Fracarolli;Jardim Nossa Senhora Aparecida;Francisco Morato;Residencial;29,0;-23.2792;-46.7448
+07908-180;Rua José Bonifácio;Jardim Sinobe;Francisco Morato;Residencial;29,0;-23.2792;-46.7448
+07912-105;Rua José Mauro Curty;Parque Água Vermelha;Francisco Morato;Residencial;29,0;-23.2792;-46.7448
+07952-090;Rua José Vicente Lemos;Jardim Vassouras;Francisco Morato;Residencial;29,0;-23.2792;-46.7448
+07980-000;Rua José Ortiz Sanches;Recanto Feliz;Francisco Morato;Residencial;29,0;-23.2792;-46.7448
+07908-050;Rua José Garcia Meraio;Vila Natal;Francisco Morato;Residencial;29,0;-23.2792;-46.7448
+07906-105;Rua José do Patrocínio;Residencial Casa Grande I;Francisco Morato;Residencial;29,0;-23.2792;-46.7448
+07661-305;Rua São José;Terra Preta (Terra Preta);Mairiporã;Residencial;31,1;-23.3171;-46.5897
+07627-275;Rua São José;Luiz Fagundes;Mairiporã;Residencial;31,1;-23.3171;-46.5897
+07612-760;Rua José Nardi;Boa Vista;Mairiporã;Residencial;31,1;-23.3171;-46.5897
+07600-529;Rua Paulo José;Lavapés;Mairiporã;Residencial;31,1;-23.3171;-46.5897
+07629-494;Rua José de Souza;Capoavinha;Mairiporã;Residencial;31,1;-23.3171;-46.5897
+06900-415;Rua São José;Jardim Emília;Embu-Guaçu;Residencial;32,6;-23.8297;-46.8136
+06907-230;Rua Maria José;Parque Itararé;Embu-Guaçu;Residencial;32,6;-23.8297;-46.8136
+06900-535;Rua José Gomes;Jardim Brasil;Embu-Guaçu;Residencial;32,6;-23.8297;-46.8136
+06910-330;Rua José Sechi;Santa Isabel;Embu-Guaçu;Residencial;32,6;-23.8297;-46.8136
+06932-460;Rua José Flose;Sol Nascente;Embu-Guaçu;Residencial;32,6;-23.8297;-46.8136
+08270-140;Rua Cachoeira Utupanema;Vila Carmosina;São Paulo;Residencial;33,7;-23.535;-46.445
+08280-005;Avenida Líder;Cidade Líder;São Paulo;Residencial;33,7;-23.535;-46.445
+08041-000;Avenida Pires do Rio;Jardim São Sebastião;São Paulo;Residencial;33,7;-23.535;-46.445
+08240-005;Avenida Pires do Rio;Jardim Norma;São Paulo;Residencial;33,7;-23.535;-46.445
+09370-230;Rua São José;Matriz;Mauá;Residencial;35,1;-23.6677;-46.4613
+09311-050;Rua José Pinto;Jardim Santa Lídia;Mauá;Residencial;35,1;-23.6677;-46.4613
+09390-330;Rua José Madeo;Jardim Rosina;Mauá;Residencial;35,1;-23.6677;-46.4613
+09350-350;Rua José Falchi;Vila Falchi;Mauá;Residencial;35,1;-23.6677;-46.4613
+09340-320;Rua José Pagano;Jardim Mauá;Mauá;Residencial;35,1;-23.6677;-46.4613
+09370-760;Rua José Delpoio;Vila Assis Brasil;Mauá;Residencial;35,1;-23.6677;-46.4613
+09320-780;Rua José Gabriel;Jardim Zaira;Mauá;Residencial;35,1;-23.6677;-46.4613
+09340-600;Rua José Ferrari;Jardim Estrela;Mauá;Residencial;35,1;-23.6677;-46.4613
+09361-360;Rua José Zerbetti;Jardim São Jorge do Guapituba;Mauá;Residencial;35,1;-23.6677;-46.4613
+09330-401;Rua José Scudeiro;Jardim Luzitano;Mauá;Residencial;35,1;-23.6677;-46.4613
+09351-390;Rua José Leardini;Jardim Itapark;Mauá;Residencial;35,1;-23.6677;-46.4613
+09341-470;Rua José Silvério;Jardim Maria Eneida;Mauá;Residencial;35,1;-23.6677;-46.4613
+08471-000;Avenida dos Metalúrgicos;Cidade Tiradentes;São Paulo;Residencial;38,6;-23.58;-46.4
+08471-002;Avenida dos Metalúrgicos;Cidade Tiradentes;São Paulo;Residencial;38,6;-23.58;-46.4
+13216-479;Rua José Dias;Jardim Tarumã;Jundiaí;Residencial;41,2;-23.1852;-46.8974
+13216-612;Rua José Serem;Loteamento Portal da Colina;Jundiaí;Residencial;41,2;-23.1852;-46.8974
+13201-141;Rua José Amato;Ponte de Campinas;Jundiaí;Residencial;41,2;-23.1852;-46.8974
+13218-202;Rua José Peres;Jardim Pacaembu;Jundiaí;Residencial;41,2;-23.1852;-46.8974
+13210-780;Rua José Spina;Vila Nova Jundiainópolis;Jundiaí;Residencial;41,2;-23.1852;-46.8974
+13219-050;Rua José Censi;Recanto Parrilo;Jundiaí;Residencial;41,2;-23.1852;-46.8974
+08534-470;Rua José Vaz;Jardim Júlio de Carvalho;Ferraz de Vasconcelos;Residencial;41,3;-23.5411;-46.371
+08531-150;Rua José Bio;Vila Central;Ferraz de Vasconcelos;Residencial;41,3;-23.5411;-46.371
+08535-510;Rua José Nogy;Jardim Capim-Guassu;Ferraz de Vasconcelos;Residencial;41,3;-23.5411;-46.371
+08500-230;Rua José Masi;Jardim San Giovani;Ferraz de Vasconcelos;Residencial;41,3;-23.5411;-46.371
+08541-140;Rua São José;Jardim São Lázaro;Ferraz de Vasconcelos;Residencial;41,3;-23.5411;-46.371
+08503-340;Rua São José;Parque São Judas Tadeu;Ferraz de Vasconcelos;Residencial;41,3;-23.5411;-46.371
+09425-510;Rua São José;Bocaina;Ribeirão Pires;Residencial;42,1;-23.7067;-46.4058
+09424-400;Rua José Mortari;Suíssa;Ribeirão Pires;Residencial;42,1;-23.7067;-46.4058
+09413-300;Rua José Tondato;Represa;Ribeirão Pires;Residencial;42,1;-23.7067;-46.4058
+09403-660;Rua José Belotti;Aliança;Ribeirão Pires;Residencial;42,1;-23.7067;-46.4058
+08565-240;Rua São José;Jardim Itamarati;Poá;Residencial;43,7;-23.5333;-46.3473
+08557-650;Rua Maria José;Jardim Bela Vista;Poá;Residencial;43,7;-23.5333;-46.3473
+08599-480;Rua São José;Campo da Venda;Itaquaquecetuba;Residencial;44,3;-23.4835;-46.3457
+08583-641;Travessa José;Parque Piratininga;Itaquaquecetuba;Residencial;44,3;-23.4835;-46.3457
+08572-009;Rua São José;Pedreira;Itaquaquecetuba;Residencial;44,3;-23.4835;-46.3457
+08598-586;Rua José Martinez;Jardim Odete II;Itaquaquecetuba;Residencial;44,3;-23.4835;-46.3457
+08570-255;Rua José de Alencar;Vila Maria Augusta;Itaquaquecetuba;Residencial;44,3;-23.4835;-46.3457
+08597-044;Rua José de Alencar;Quinta da Boa Vista (Residencial);Itaquaquecetuba;Residencial;44,3;-23.4835;-46.3457
+08588-823;Rua João José Pinto;Altos do Pinheirinho;Itaquaquecetuba;Residencial;44,3;-23.4835;-46.3457
+08594-610;Rua José Lins do Rego;Parque Residencial Marengo;Itaquaquecetuba;Residencial;44,3;-23.4835;-46.3457
+08613-215;Rua José Aro;Jardim Nazareth;Suzano;Residencial;47,4;-23.5448;-46.3112
+08693-220;Rua São José;Cidade Boa Vista;Suzano;Residencial;47,4;-23.5448;-46.3112
+08694-440;Rua São José;Vila Célia;Suzano;Residencial;47,4;-23.5448;-46.3112
+08695-530;Rua José Roque;Veraneio Juruá;Suzano;Residencial;47,4;-23.5448;-46.3112
+08664-230;Rua José Renzi;Jardim Realce;Suzano;Residencial;47,4;-23.5448;-46.3112
+08655-625;Rua José Alves;Jardim Pompéia;Suzano;Residencial;47,4;-23.5448;-46.3112
+08685-080;Rua José Dantas;Vila Maluf;Suzano;Residencial;47,4;-23.5448;-46.3112
+08625-375;Rua José Rangel;Jardim Amazonas;Suzano;Residencial;47,4;-23.5448;-46.3112
+06030-000;Avenida Doutor Martin Luther King;Umuarama;Osasco;Empresas;1,7;-23.5324;-46.7916
+06030-006;Avenida Doutor Martin Luther King;Umuarama;Osasco;Empresas;1,7;-23.5324;-46.7916
+06030-013;Avenida Doutor Martin Luther King;Umuarama;Osasco;Empresas;1,7;-23.5324;-46.7916
+06216-240;Rua Ari Barroso;Presidente Altino;Osasco;Empresas;1,7;-23.5324;-46.7916
+06028-000;Rua Deputado Emílio Carlos;Vila Campesina;Osasco;Empresas;1,7;-23.5324;-46.7916
+06028-005;Rua Deputado Emílio Carlos;Vila Campesina;Osasco;Empresas;1,7;-23.5324;-46.7916
+06028-010;Rua Deputado Emílio Carlos;Vila Campesina;Osasco;Empresas;1,7;-23.5324;-46.7916
+06020-000;Avenida dos Autonomistas;Vila Yara;Osasco;Empresas;2,0;-23.55077;-46.76166
+06194-050;Avenida dos Autonomistas;Km 18;Osasco;Empresas;3,3;-23.52486;-46.80434
+06460-040;Avenida Marcos Penteado de Ulhôa Rodrigues;Tamboré;Barueri;Empresas;6,0;-23.50994;-46.82533
+06460-120;Avenida Ceci;Tamboré;Barueri;Empresas;6,0;-23.50994;-46.82533
+05509-000;Rua Alvarenga;Butantã;São Paulo;Empresas;6,2;-23.56;-46.72
+05509-002;Rua Alvarenga;Butantã;São Paulo;Empresas;6,2;-23.56;-46.72
+05509-004;Rua Alvarenga;Butantã;São Paulo;Empresas;6,2;-23.56;-46.72
+05073-000;Rua Doze de Outubro;Lapa;São Paulo;Empresas;6,2;-23.56;-46.72
+05073-001;Rua Doze de Outubro;Lapa;São Paulo;Empresas;6,2;-23.56;-46.72
+05305-000;Avenida Imperatriz Leopoldina;Vila Leopoldina;São Paulo;Empresas;6,2;-23.56;-46.72
+05305-002;Avenida Imperatriz Leopoldina;Vila Leopoldina;São Paulo;Empresas;6,2;-23.56;-46.72
+05305-010;Avenida Imperatriz Leopoldina;Vila Leopoldina;São Paulo;Empresas;6,2;-23.56;-46.72
+05303-000;Rua Carlos Weber;Vila Leopoldina;São Paulo;Empresas;6,2;-23.56;-46.72
+05311-000;Avenida Mofarrej;Vila Leopoldina;São Paulo;Empresas;6,2;-23.56;-46.72
+06090-010;Avenida dos Autonomistas;Centro;Osasco;Empresas;7,0;-23.47543;-46.77737
+06013-006;Rua Antônio Agu;Centro;Osasco;Empresas;7,0;-23.47543;-46.77737
+06093-003;Rua Antônio Agu;Centro;Osasco;Empresas;7,0;-23.47543;-46.77737
+06010-000;Rua Dona Primitiva Vianco;Centro;Osasco;Empresas;7,0;-23.47543;-46.77737
+06010-007;Rua Dona Primitiva Vianco;Centro;Osasco;Empresas;7,0;-23.47543;-46.77737
+06016-004;Rua Dona Primitiva Vianco;Centro;Osasco;Empresas;7,0;-23.47543;-46.77737
+06010-065;Avenida Maria Campos;Centro;Osasco;Empresas;7,0;-23.47543;-46.77737
+06010-170;Avenida Hilário Pereira de Souza;Centro;Osasco;Empresas;7,0;-23.47543;-46.77737
+06018-090;Rua Narciso Sturlini;Centro;Osasco;Empresas;7,0;-23.47543;-46.77737
+06018-095;Rua Narciso Sturlini;Centro;Osasco;Empresas;7,0;-23.47543;-46.77737
+06018-100;Rua Narciso Sturlini;Centro;Osasco;Empresas;7,0;-23.47543;-46.77737
+06097-090;Avenida João Batista;Centro;Osasco;Empresas;7,0;-23.47543;-46.77737
+06097-095;Avenida João Batista;Centro;Osasco;Empresas;7,0;-23.47543;-46.77737
+06097-100;Avenida João Batista;Centro;Osasco;Empresas;7,0;-23.47543;-46.77737
+06763-040;Avenida Aprígio Bezerra da Silva;Chácara Agrindus;Taboão da Serra;Empresas;7,4;-23.6019;-46.7526
+05422-000;Rua dos Pinheiros;Pinheiros;São Paulo;Empresas;8,2;-23.56725;-46.70195
+05422-002;Rua dos Pinheiros;Pinheiros;São Paulo;Empresas;8,2;-23.56725;-46.70195
+05422-011;Rua dos Pinheiros;Pinheiros;São Paulo;Empresas;8,2;-23.56725;-46.70195
+05423-000;Avenida Eusébio Matoso;Pinheiros;São Paulo;Empresas;8,2;-23.56725;-46.70195
+05423-180;Avenida Eusébio Matoso;Pinheiros;São Paulo;Empresas;8,2;-23.56725;-46.70195
+05413-010;Rua Henrique Schaumann;Pinheiros;São Paulo;Empresas;8,2;-23.56725;-46.70195
+05413-011;Rua Henrique Schaumann;Pinheiros;São Paulo;Empresas;8,2;-23.56725;-46.70195
+05413-020;Rua Henrique Schaumann;Pinheiros;São Paulo;Empresas;8,2;-23.56725;-46.70195
+05036-040;Avenida Marquês de São Vicente;Água Branca;São Paulo;Empresas;9,1;-23.52129;-46.6889
+05001-000;Avenida Francisco Matarazzo;Água Branca;São Paulo;Empresas;9,1;-23.52129;-46.6889
+05001-100;Avenida Francisco Matarazzo;Água Branca;São Paulo;Empresas;9,1;-23.52129;-46.6889
+05001-200;Avenida Francisco Matarazzo;Água Branca;São Paulo;Empresas;9,1;-23.52129;-46.6889
+05033-000;Rua Guaicurus;Água Branca;São Paulo;Empresas;9,1;-23.52129;-46.6889
+05033-001;Rua Guaicurus;Água Branca;São Paulo;Empresas;9,1;-23.52129;-46.6889
+05033-002;Rua Guaicurus;Água Branca;São Paulo;Empresas;9,1;-23.52129;-46.6889
+06455-000;Alameda Araguaia;Alphaville Industrial;Barueri;Empresas;11,1;-23.5057;-46.879
+06417-070;Rua Madeira;Vila São Silvestre;Barueri;Empresas;11,1;-23.5057;-46.879
+06454-010;Alameda Madeira;Alphaville Centro Industrial e Empresarial/Alphaville.;Barueri;Empresas;11,1;-23.5057;-46.879
+06473-073;Avenida Sagitário;Sítio Tamboré Alphaville;Barueri;Empresas;11,1;-23.5057;-46.879
+06473-075;Avenida Sagitário;Alphaville Conde I;Barueri;Empresas;11,1;-23.5057;-46.879
+06454-050;Alameda Grajaú;Alphaville Centro Industrial e Empresarial/Alphaville.;Barueri;Empresas;11,1;-23.5057;-46.879
+04551-060;Rua Funchal;Vila Olímpia;São Paulo;Empresas;11,2;-23.59404;-46.68423
+04547-000;Rua Gomes de Carvalho;Vila Olímpia;São Paulo;Empresas;11,2;-23.59404;-46.68423
+04547-002;Rua Gomes de Carvalho;Vila Olímpia;São Paulo;Empresas;11,2;-23.59404;-46.68423
+04547-004;Rua Gomes de Carvalho;Vila Olímpia;São Paulo;Empresas;11,2;-23.59404;-46.68423
+04551-000;Rua Olimpíadas;Vila Olímpia;São Paulo;Empresas;11,2;-23.59404;-46.68423
+04533-000;Rua Tabapuã;Itaim Bibi;São Paulo;Empresas;11,2;-23.58438;-46.67844
+04533-003;Rua Tabapuã;Itaim Bibi;São Paulo;Empresas;11,2;-23.58438;-46.67844
+04533-011;Rua Tabapuã;Itaim Bibi;São Paulo;Empresas;11,2;-23.58438;-46.67844
+04548-000;Avenida Doutor Cardoso de Melo;Vila Olímpia;São Paulo;Empresas;11,2;-23.59404;-46.68423
+04548-002;Avenida Doutor Cardoso de Melo;Vila Olímpia;São Paulo;Empresas;11,2;-23.59404;-46.68423
+04548-004;Avenida Doutor Cardoso de Melo;Vila Olímpia;São Paulo;Empresas;11,2;-23.59404;-46.68423
+04534-000;Rua Joaquim Floriano;Itaim Bibi;São Paulo;Empresas;11,2;-23.58438;-46.67844
+04534-003;Rua Joaquim Floriano;Itaim Bibi;São Paulo;Empresas;11,2;-23.58438;-46.67844
+04534-011;Rua Joaquim Floriano;Itaim Bibi;São Paulo;Empresas;11,2;-23.58438;-46.67844
+01139-000;Avenida Marquês de São Vicente;Várzea da Barra Funda;São Paulo;Empresas;11,8;-23.52465;-46.66144
+01139-002;Avenida Marquês de São Vicente;Várzea da Barra Funda;São Paulo;Empresas;11,8;-23.52465;-46.66144
+01301-000;Rua da Consolação;Consolação;São Paulo;Empresas;11,9;-23.54808;-46.66003
+01301-100;Rua da Consolação;Consolação;São Paulo;Empresas;11,9;-23.54808;-46.66003
+01227-200;Avenida Angélica;Consolação;São Paulo;Empresas;11,9;-23.54808;-46.66003
+01415-000;Rua Bela Cintra;Consolação;São Paulo;Empresas;11,9;-23.54808;-46.66003
+01415-003;Rua Bela Cintra;Consolação;São Paulo;Empresas;11,9;-23.54808;-46.66003
+01415-006;Rua Bela Cintra;Consolação;São Paulo;Empresas;11,9;-23.54808;-46.66003
+01304-000;Rua Augusta;Consolação;São Paulo;Empresas;11,9;-23.54808;-46.66003
+01304-001;Rua Augusta;Consolação;São Paulo;Empresas;11,9;-23.54808;-46.66003
+01401-002;Avenida Brigadeiro Luís Antônio;Jardim Paulista;São Paulo;Empresas;12,2;-23.56522;-46.66018
+01405-000;Rua Pamplona;Jardim Paulista;São Paulo;Empresas;12,2;-23.56522;-46.66018
+01405-002;Rua Pamplona;Jardim Paulista;São Paulo;Empresas;12,2;-23.56522;-46.66018
+01405-100;Rua Pamplona;Jardim Paulista;São Paulo;Empresas;12,2;-23.56522;-46.66018
+04583-110;Avenida Doutor Chucri Zaidan;Vila Cordeiro;São Paulo;Empresas;12,4;-23.61558;-46.6886
+01227-100;Avenida Angélica;Higienópolis;São Paulo;Empresas;12,4;-23.54429;-46.65445
+04719-000;Rua Verbo Divino;Chácara Santo Antônio (Zona Sul);São Paulo;Empresas;12,5;-23.62982;-46.70388
+04719-001;Rua Verbo Divino;Chácara Santo Antônio (Zona Sul);São Paulo;Empresas;12,5;-23.62982;-46.70388
+04719-002;Rua Verbo Divino;Chácara Santo Antônio (Zona Sul);São Paulo;Empresas;12,5;-23.62982;-46.70388
+01211-000;Avenida São João;Santa Cecília;São Paulo;Empresas;12,7;-23.52966;-46.65189
+01227-000;Avenida Angélica;Santa Cecília;São Paulo;Empresas;12,7;-23.52966;-46.65189
+01310-100;Avenida Paulista;Bela Vista;São Paulo;Empresas;13,1;-23.56012;-46.65003
+01310-300;Avenida Paulista;Bela Vista;São Paulo;Empresas;13,1;-23.56012;-46.65003
+01311-100;Avenida Paulista;Bela Vista;São Paulo;Empresas;13,1;-23.56012;-46.65003
+01317-000;Avenida Brigadeiro Luís Antônio;Bela Vista;São Paulo;Empresas;13,1;-23.56012;-46.65003
+01318-000;Avenida Brigadeiro Luís Antônio;Bela Vista;São Paulo;Empresas;13,1;-23.56012;-46.65003
+01039-000;Avenida Ipiranga;República;São Paulo;Empresas;13,6;-23.54533;-46.64226
+01040-000;Avenida Ipiranga;República;São Paulo;Empresas;13,6;-23.54533;-46.64226
+01046-010;Avenida Ipiranga;República;São Paulo;Empresas;13,6;-23.54533;-46.64226
+01035-100;Avenida São João;República;São Paulo;Empresas;13,6;-23.54533;-46.64226
+06540-001;Avenida Yojiro Takaoka;Alphaville;Santana de Parnaíba;Empresas;13,8;-23.45713;-46.8784
+06542-001;Avenida Yojiro Takaoka;Alphaville;Santana de Parnaíba;Empresas;13,8;-23.45713;-46.8784
+01451-000;Avenida Brigadeiro Faria Lima;Jardim Paulistano;São Paulo;Empresas;13,9;-23.5329;-46.6395
+01451-001;Avenida Brigadeiro Faria Lima;Jardim Paulistano;São Paulo;Empresas;13,9;-23.5329;-46.6395
+01452-001;Avenida Brigadeiro Faria Lima;Jardim Paulistano;São Paulo;Empresas;13,9;-23.5329;-46.6395
+04795-000;Avenida das Nações Unidas;Vila Almeida;São Paulo;Empresas;13,9;-23.5329;-46.6395
+04795-100;Avenida das Nações Unidas;Vila Almeida;São Paulo;Empresas;13,9;-23.5329;-46.6395
+04543-000;Avenida Presidente Juscelino Kubitschek;Vila Nova Conceição;São Paulo;Empresas;13,9;-23.5329;-46.6395
+04543-010;Avenida Presidente Juscelino Kubitschek;Vila Nova Conceição;São Paulo;Empresas;13,9;-23.5329;-46.6395
+04543-011;Avenida Presidente Juscelino Kubitschek;Vila Nova Conceição;São Paulo;Empresas;13,9;-23.5329;-46.6395
+01416-001;Rua da Consolação;Cerqueira César;São Paulo;Empresas;13,9;-23.5329;-46.6395
+04707-000;Avenida Roque Petroni Júnior;Jardim das Acácias;São Paulo;Empresas;13,9;-23.5329;-46.6395
+04505-000;Avenida Santo Amaro;Vila Nova Conceição;São Paulo;Empresas;13,9;-23.5329;-46.6395
+04701-100;Avenida Santo Amaro;Santo Amaro;São Paulo;Empresas;13,9;-23.64247;-46.69989
+02010-000;Rua Voluntários da Pátria;Santana;São Paulo;Empresas;13,9;-23.5329;-46.6395
+02011-000;Rua Voluntários da Pátria;Santana;São Paulo;Empresas;13,9;-23.5329;-46.6395
+02401-300;Rua Voluntários da Pátria;Santana;São Paulo;Empresas;13,9;-23.5329;-46.6395
+04626-000;Avenida Washington Luís;Santo Amaro;São Paulo;Empresas;13,9;-23.64247;-46.69989
+04627-002;Avenida Washington Luís;Santo Amaro;São Paulo;Empresas;13,9;-23.64247;-46.69989
+04627-006;Avenida Washington Luís;Santo Amaro;São Paulo;Empresas;13,9;-23.64247;-46.69989
+01414-000;Rua Haddock Lobo;Cerqueira César;São Paulo;Empresas;13,9;-23.5329;-46.6395
+01414-001;Rua Haddock Lobo;Cerqueira César;São Paulo;Empresas;13,9;-23.5329;-46.6395
+01414-002;Rua Haddock Lobo;Cerqueira César;São Paulo;Empresas;13,9;-23.5329;-46.6395
+01418-000;Alameda Santos;Cerqueira César;São Paulo;Empresas;13,9;-23.5329;-46.6395
+01418-102;Alameda Santos;Cerqueira César;São Paulo;Empresas;13,9;-23.5329;-46.6395
+01419-001;Alameda Santos;Cerqueira César;São Paulo;Empresas;13,9;-23.5329;-46.6395
+01412-100;Rua Augusta;Cerqueira César;São Paulo;Empresas;13,9;-23.5329;-46.6395
+01246-000;Avenida Doutor Arnaldo;Pacaembu;São Paulo;Empresas;14,3;-23.548;-46.636
+01120-000;Rua José Paulino;Bom Retiro;São Paulo;Empresas;14,3;-23.548;-46.636
+01120-001;Rua José Paulino;Bom Retiro;São Paulo;Empresas;14,3;-23.548;-46.636
+01140-000;Avenida Thomas Edison;Barra Funda;São Paulo;Empresas;14,3;-23.548;-46.636
+01140-001;Avenida Thomas Edison;Barra Funda;São Paulo;Empresas;14,3;-23.548;-46.636
+04578-000;Avenida das Nações Unidas;Brooklin Paulista;São Paulo;Empresas;14,5;-23.62955;-46.67359
+04555-000;Avenida Santo Amaro;Brooklin Paulista;São Paulo;Empresas;14,5;-23.62955;-46.67359
+04101-000;Rua Vergueiro;Vila Mariana;São Paulo;Empresas;14,6;-23.64;-46.685
+04272-000;Rua Vergueiro;Vila Firmiano Pinto;São Paulo;Empresas;14,6;-23.64;-46.685
+04009-000;Rua Domingos de Morais;Vila Mariana;São Paulo;Empresas;14,6;-23.64;-46.685
+04009-003;Rua Domingos de Morais;Vila Mariana;São Paulo;Empresas;14,6;-23.64;-46.685
+04035-000;Rua Domingos de Morais;Vila Mariana;São Paulo;Empresas;14,6;-23.64;-46.685
+04028-000;Avenida Ibirapuera;Indianópolis;São Paulo;Empresas;14,6;-23.64;-46.685
+04028-002;Avenida Ibirapuera;Indianópolis;São Paulo;Empresas;14,6;-23.64;-46.685
+04029-000;Avenida Ibirapuera;Indianópolis;São Paulo;Empresas;14,6;-23.64;-46.685
+04308-000;Avenida Engenheiro Armando de Arruda Pereira;Jabaquara;São Paulo;Empresas;14,6;-23.64;-46.685
+04308-001;Avenida Engenheiro Armando de Arruda Pereira;Jabaquara;São Paulo;Empresas;14,6;-23.64;-46.685
+04309-011;Avenida Engenheiro Armando de Arruda Pereira;Jabaquara;São Paulo;Empresas;14,6;-23.64;-46.685
+01504-000;Rua Vergueiro;Liberdade;São Paulo;Empresas;15,0;-23.56659;-46.63186
+06657-000;Avenida Rubens Caramez;Vila Aurora;Itapevi;Empresas;16,0;-23.5488;-46.9327
+01017-000;Avenida Rangel Pestana;Brás;São Paulo;Empresas;16,3;-23.54511;-46.61632
+03001-000;Avenida Rangel Pestana;Brás;São Paulo;Empresas;16,3;-23.54511;-46.61632
+03002-000;Avenida Rangel Pestana;Brás;São Paulo;Empresas;16,3;-23.54511;-46.61632
+03016-000;Rua Oriente;Brás;São Paulo;Empresas;16,3;-23.54511;-46.61632
+03016-001;Rua Oriente;Brás;São Paulo;Empresas;16,3;-23.54511;-46.61632
+03081-003;Rua Tuiuti;Tatuapé;São Paulo;Empresas;20,3;-23.54025;-46.57664
+03081-012;Rua Tuiuti;Tatuapé;São Paulo;Empresas;20,3;-23.54025;-46.57664
+03081-015;Rua Tuiuti;Tatuapé;São Paulo;Empresas;20,3;-23.54025;-46.57664
+09920-572;Avenida Fábio Eduardo Ramos Esquivel;Centro;Diadema;Empresas;22,4;-23.6813;-46.6205
+09941-201;Avenida Fábio Eduardo Ramos Esquivel;Canhema;Diadema;Empresas;22,4;-23.6813;-46.6205
+09911-160;Avenida Antônio Piranga;Centro;Diadema;Empresas;22,4;-23.6813;-46.6205
+09521-300;Avenida Goiás;Santo Antônio;São Caetano do Sul;Empresas;24,4;-23.6229;-46.5548
+09550-050;Avenida Goiás;Barcelona;São Caetano do Sul;Empresas;24,4;-23.6229;-46.5548
+09510-100;Rua Manoel Coelho;Centro;São Caetano do Sul;Empresas;24,4;-23.6229;-46.5548
+09510-102;Rua Manoel Coelho;Santo Antônio;São Caetano do Sul;Empresas;24,4;-23.6229;-46.5548
+09560-010;Avenida Presidente Kennedy;Santa Paula;São Caetano do Sul;Empresas;24,4;-23.6229;-46.5548
+09561-065;Avenida Presidente Kennedy;Boa Vista;São Caetano do Sul;Empresas;24,4;-23.6229;-46.5548
+01035-000;Avenida São João;Centro;São Paulo;Empresas;26,2;-23.46855;-46.5303
+01021-000;Rua Vinte e Cinco de Março;Centro;São Paulo;Empresas;26,2;-23.46855;-46.5303
+01021-100;Rua Vinte e Cinco de Março;Centro;São Paulo;Empresas;26,2;-23.46855;-46.5303
+01021-200;Rua Vinte e Cinco de Março;Centro;São Paulo;Empresas;26,2;-23.46855;-46.5303
+01008-000;Rua Líbero Badaró;Centro;São Paulo;Empresas;26,2;-23.46855;-46.5303
+01009-000;Rua Líbero Badaró;Centro;São Paulo;Empresas;26,2;-23.46855;-46.5303
+01014-000;Rua Boa Vista;Centro;São Paulo;Empresas;26,2;-23.46855;-46.5303
+01014-001;Rua Boa Vista;Centro;São Paulo;Empresas;26,2;-23.46855;-46.5303
+01029-000;Rua Florêncio de Abreu;Centro;São Paulo;Empresas;26,2;-23.46855;-46.5303
+01029-001;Rua Florêncio de Abreu;Centro;São Paulo;Empresas;26,2;-23.46855;-46.5303
+01030-000;Rua Florêncio de Abreu;Centro;São Paulo;Empresas;26,2;-23.46855;-46.5303
+07010-001;Avenida Tiradentes;Centro;Guarulhos;Empresas;26,5;-23.4538;-46.5333
+07090-000;Avenida Tiradentes;Jardim Guarulhos;Guarulhos;Empresas;26,5;-23.4538;-46.5333
+07112-000;Avenida Monteiro Lobato;Macedo;Guarulhos;Empresas;26,5;-23.4538;-46.5333
+07180-000;Avenida Monteiro Lobato;Cidade Jardim Cumbica;Guarulhos;Empresas;26,5;-23.4538;-46.5333
+07220-000;Avenida Santos Dumont;Cidade Industrial Satélite de São Paulo;Guarulhos;Empresas;26,5;-23.4538;-46.5333
+07115-000;Avenida Salgado Filho;Centro;Guarulhos;Empresas;26,5;-23.4538;-46.5333
+09710-000;Rua Marechal Deodoro;Centro;São Bernardo do Campo;Empresas;27,4;-23.6914;-46.5646
+09710-190;Rua Marechal Deodoro;Centro;São Bernardo do Campo;Empresas;27,4;-23.6914;-46.5646
+09726-250;Avenida Kennedy;Jardim do Mar;São Bernardo do Campo;Empresas;27,4;-23.6914;-46.5646
+09726-260;Avenida Kennedy;Jardim do Mar;São Bernardo do Campo;Empresas;27,4;-23.6914;-46.5646
+09600-004;Avenida Senador Vergueiro;Anchieta;São Bernardo do Campo;Empresas;27,4;-23.6914;-46.5646
+09602-000;Avenida Senador Vergueiro;Rudge Ramos;São Bernardo do Campo;Empresas;27,4;-23.6914;-46.5646
+09636-000;Avenida Dr. Rudge Ramos;Rudge Ramos;São Bernardo do Campo;Empresas;27,4;-23.6914;-46.5646
+09638-000;Avenida Dr. Rudge Ramos;Rudge Ramos;São Bernardo do Campo;Empresas;27,4;-23.6914;-46.5646
+09010-000;Rua Coronel Oliveira Lima;Centro;Santo André;Empresas;28,1;-23.6737;-46.5432
+09080-500;Avenida Industrial;Jardim;Santo André;Empresas;28,1;-23.6737;-46.5432
+09080-510;Avenida Industrial;Campestre;Santo André;Empresas;28,1;-23.6737;-46.5432
+09010-160;Rua Senador Fláquer;Centro;Santo André;Empresas;28,1;-23.6737;-46.5432
+09040-000;Avenida Portugal;Centro;Santo André;Empresas;28,1;-23.6737;-46.5432
+09040-010;Avenida Portugal;Vila Bastos;Santo André;Empresas;28,1;-23.6737;-46.5432
+09190-610;Avenida Pereira Barreto;Paraíso;Santo André;Empresas;28,1;-23.6737;-46.5432
+13201-010;Rua Barão de Jundiaí;Centro;Jundiaí;Empresas;41,2;-23.1852;-46.8974
+13201-011;Rua Barão de Jundiaí;Centro;Jundiaí;Empresas;41,2;-23.1852;-46.8974
+13201-019;Avenida Nove de Julho;Centro;Jundiaí;Empresas;41,2;-23.1852;-46.8974
+13209-010;Avenida Nove de Julho;Vila Virgínia;Jundiaí;Empresas;41,2;-23.1852;-46.8974
+06083-200;Avenida Santo Antônio;Vila Osasco;Osasco;Trajeto;0,7;-23.53911;-46.78236
+06086-060;Avenida Santo Antônio;Vila Osasco;Osasco;Trajeto;0,7;-23.53911;-46.78236
+06075-130;Avenida Visconde de Nova Granada;Cipava;Osasco;Trajeto;1,7;-23.5324;-46.7916
+06268-000;Avenida Presidente Médici;Aliança;Osasco;Trajeto;1,7;-23.5324;-46.7916
+06273-000;Avenida Presidente Médici;Vila Menck;Osasco;Trajeto;1,7;-23.5324;-46.7916
+06020-190;Avenida Franz Voegeli;Continental;Osasco;Trajeto;1,7;-23.5324;-46.7916
+06160-000;Avenida Benedito Alves Turíbio;Padroeira;Osasco;Trajeto;1,7;-23.5324;-46.7916
+06160-002;Avenida Benedito Alves Turíbio;Padroeira;Osasco;Trajeto;1,7;-23.5324;-46.7916
+06036-080;Avenida Bussocaba;Umuarama;Osasco;Trajeto;1,7;-23.5324;-46.7916
+06180-180;Avenida General Pedro Pinho;Pestana;Osasco;Trajeto;3,1;-23.54417;-46.80544
+05512-000;Avenida Professor Francisco Morato;Butantã;São Paulo;Trajeto;6,2;-23.56;-46.72
+05520-000;Avenida Professor Francisco Morato;Vila Sônia;São Paulo;Trajeto;6,2;-23.56;-46.72
+05339-000;Avenida Corifeu de Azevedo Marques;Vila Lageado;São Paulo;Trajeto;6,2;-23.56;-46.72
+05581-000;Avenida Corifeu de Azevedo Marques;Butantã;São Paulo;Trajeto;6,2;-23.56;-46.72
+05092-040;Avenida Raimundo Pereira de Magalhães;Vila Anastácio;São Paulo;Trajeto;6,2;-23.56;-46.72
+05110-000;Avenida Mutinga;Jardim Santo Elias;São Paulo;Trajeto;6,2;-23.56;-46.72
+05154-000;Avenida Mutinga;Pirituba;São Paulo;Trajeto;6,2;-23.56;-46.72
+05503-000;Avenida Vital Brasil;Butantã;São Paulo;Trajeto;6,2;-23.56;-46.72
+05503-001;Avenida Vital Brasil;Butantã;São Paulo;Trajeto;6,2;-23.56;-46.72
+05730-190;Avenida Carlos Caldeira Filho;Vila Andrade;São Paulo;Trajeto;6,2;-23.56;-46.72
+05798-350;Avenida Carlos Caldeira Filho;Jardim Avenida;São Paulo;Trajeto;6,2;-23.56;-46.72
+05016-090;Avenida Sumaré;Perdizes;São Paulo;Trajeto;6,2;-23.56;-46.72
+05016-110;Avenida Sumaré;Perdizes;São Paulo;Trajeto;6,2;-23.56;-46.72
+05022-000;Avenida Pompéia;Vila Pompéia;São Paulo;Trajeto;6,2;-23.56;-46.72
+05023-000;Avenida Pompéia;Vila Pompéia;São Paulo;Trajeto;6,2;-23.56;-46.72
+05437-000;Rua Heitor Penteado;Sumarezinho;São Paulo;Trajeto;6,2;-23.56;-46.72
+05438-000;Rua Heitor Penteado;Sumarezinho;São Paulo;Trajeto;6,2;-23.56;-46.72
+05501-000;Avenida Valdemar Ferreira;Butantã;São Paulo;Trajeto;6,2;-23.56;-46.72
+05533-000;Avenida Eliseu de Almeida;Instituto de Previdência;São Paulo;Trajeto;6,2;-23.56;-46.72
+05350-000;Avenida Escola Politécnica;Rio Pequeno;São Paulo;Trajeto;6,2;-23.56;-46.72
+05346-000;Avenida Jaguaré;Jaguaré;São Paulo;Trajeto;6,2;-23.56;-46.72
+05379-000;Avenida do Rio Pequeno;Rio Pequeno;São Paulo;Trajeto;6,2;-23.56;-46.72
+05363-000;Avenida Otacílio Tomanik;Vila Polopoli;São Paulo;Trajeto;6,2;-23.56;-46.72
+05363-101;Avenida Otacílio Tomanik;Vila Polopoli;São Paulo;Trajeto;6,2;-23.56;-46.72
+06328-330;Avenida Desembargador Doutor Eduardo Cunha de Abreu;Vila Municipal;Carapicuíba;Trajeto;6,8;-23.5235;-46.8407
+06775-000;Estrada Kizaemon Takeuti;Jardim Clementino;Taboão da Serra;Trajeto;7,4;-23.6019;-46.7526
+06775-001;Estrada Kizaemon Takeuti;Jardim Clementino;Taboão da Serra;Trajeto;7,4;-23.6019;-46.7526
+05405-000;Rua Teodoro Sampaio;Pinheiros;São Paulo;Trajeto;8,2;-23.56725;-46.70195
+05405-250;Rua Teodoro Sampaio;Pinheiros;São Paulo;Trajeto;8,2;-23.56725;-46.70195
+06401-050;Avenida Vinte e Seis de Março;Centro;Barueri;Trajeto;10,5;-23.51146;-46.87458
+06401-160;Avenida Henriqueta Mendes Guerra;Vila São João;Barueri;Trajeto;11,1;-23.5057;-46.879
+06473-000;Avenida Andrômeda;Green Valley Alphaville;Barueri;Trajeto;11,1;-23.5057;-46.879
+04762-000;Avenida Guarapiranga;Vila Socorro;São Paulo;Trajeto;13,5;-23.66;-46.77
+04768-000;Avenida Atlântica;Socorro;São Paulo;Trajeto;13,5;-23.66;-46.77
+04723-000;Avenida João Dias;Santo Amaro;São Paulo;Trajeto;13,9;-23.64247;-46.69989
+04724-000;Avenida João Dias;Santo Amaro;São Paulo;Trajeto;13,9;-23.64247;-46.69989
+01101-010;Avenida Tiradentes;Luz;São Paulo;Trajeto;14,3;-23.548;-46.636
+01102-000;Avenida Tiradentes;Luz;São Paulo;Trajeto;14,3;-23.548;-46.636
+01109-000;Avenida Cruzeiro do Sul;Canindé;São Paulo;Trajeto;14,3;-23.548;-46.636
+06803-000;Avenida Elias Yazbek;Tingidor;Embu das Artes;Trajeto;14,4;-23.6437;-46.8579
+06803-135;Avenida Elias Yazbek;Embuema;Embu das Artes;Trajeto;14,4;-23.6437;-46.8579
+06816-100;Avenida Rotary;Gramado;Embu das Artes;Trajeto;14,4;-23.6437;-46.8579
+04902-005;Avenida Guarapiranga;Parque Alves de Lima;São Paulo;Trajeto;14,6;-23.64;-46.685
+04660-000;Avenida Interlagos;Jardim Marajoara;São Paulo;Trajeto;14,6;-23.64;-46.685
+04661-000;Avenida Interlagos;Jardim Umuarama;São Paulo;Trajeto;14,6;-23.64;-46.685
+04801-000;Avenida Senador Teotônio Vilela;Cidade Dutra;São Paulo;Trajeto;14,6;-23.64;-46.685
+04365-000;Avenida Cupecê;Cidade Ademar;São Paulo;Trajeto;14,6;-23.64;-46.685
+04366-000;Avenida Cupecê;Cidade Ademar;São Paulo;Trajeto;14,6;-23.64;-46.685
+04278-000;Avenida Doutor Gentil de Moura;Ipiranga;São Paulo;Trajeto;14,6;-23.64;-46.685
+04278-080;Avenida Doutor Gentil de Moura;Ipiranga;São Paulo;Trajeto;14,6;-23.64;-46.685
+04123-020;Avenida Doutor Ricardo Jafet;Vila Firmiano Pinto;São Paulo;Trajeto;14,6;-23.64;-46.685
+04123-030;Avenida Doutor Ricardo Jafet;Vila Firmiano Pinto;São Paulo;Trajeto;14,6;-23.64;-46.685
+04447-010;Avenida Nossa Senhora do Sabará;Vila Emir;São Paulo;Trajeto;14,6;-23.64;-46.685
+04685-000;Avenida Nossa Senhora do Sabará;Vila Sofia;São Paulo;Trajeto;14,6;-23.64;-46.685
+04428-000;Avenida Yervant Kissajikian;Vila Joaniza;São Paulo;Trajeto;14,6;-23.64;-46.685
+04657-000;Avenida Yervant Kissajikian;Vila Constança;São Paulo;Trajeto;14,6;-23.64;-46.685
+04772-000;Avenida Atlântica;Jardim Três Marias;São Paulo;Trajeto;15,7;-23.68;-46.78
+06709-015;Rodovia Raposo Tavares;Lageadinho;Cotia;Trajeto;16,2;-23.6022;-46.919
+03101-000;Avenida Alcântara Machado;Brás;São Paulo;Trajeto;16,3;-23.54511;-46.61632
+03102-001;Avenida Alcântara Machado;Brás;São Paulo;Trajeto;16,3;-23.54511;-46.61632
+03014-000;Avenida Celso Garcia;Brás;São Paulo;Trajeto;16,3;-23.54511;-46.61632
+02716-000;Avenida Inajar de Souza;Limão;São Paulo;Trajeto;16,5;-23.485;-46.625
+02717-000;Avenida Inajar de Souza;Limão;São Paulo;Trajeto;16,5;-23.485;-46.625
+02739-000;Avenida Itaberaba;Itaberaba;São Paulo;Trajeto;16,5;-23.485;-46.625
+02413-000;Avenida Engenheiro Caetano Álvares;Imirim;São Paulo;Trajeto;16,5;-23.485;-46.625
+02545-002;Avenida Engenheiro Caetano Álvares;Casa Verde Alta;São Paulo;Trajeto;16,5;-23.485;-46.625
+02801-000;Avenida Elísio Teixeira Leite;Vila Brasilândia;São Paulo;Trajeto;16,5;-23.485;-46.625
+02810-000;Avenida Elísio Teixeira Leite;Sítio Morro Grande;São Paulo;Trajeto;16,5;-23.485;-46.625
+02989-095;Avenida Raimundo Pereira de Magalhães;Jardim Marilu;São Paulo;Trajeto;16,5;-23.485;-46.625
+02924-000;Avenida General Edgar Facó;Vila Arcádia;São Paulo;Trajeto;16,5;-23.485;-46.625
+02924-200;Avenida General Edgar Facó;Vila Olga Cecília;São Paulo;Trajeto;16,5;-23.485;-46.625
+02031-000;Avenida Cruzeiro do Sul;Canindé;São Paulo;Trajeto;16,5;-23.485;-46.625
+02085-000;Avenida Luiz Dumont Villares;Jardim São Paulo(Zona Norte);São Paulo;Trajeto;16,5;-23.485;-46.625
+02085-100;Avenida Luiz Dumont Villares;Jardim São Paulo(Zona Norte);São Paulo;Trajeto;16,5;-23.485;-46.625
+05835-000;Estrada de Itapecerica;Vila das Belezas;São Paulo;Trajeto;16,8;-23.69;-46.78
+05835-004;Estrada de Itapecerica;Vila Prel;São Paulo;Trajeto;16,8;-23.69;-46.78
+03063-000;Avenida Celso Garcia;Tatuapé;São Paulo;Trajeto;20,3;-23.54025;-46.57664
+09910-170;Avenida Alda;Centro;Diadema;Trajeto;22,4;-23.6813;-46.6205
+09950-000;Avenida Piraporinha;Vila Nogueira;Diadema;Trajeto;22,4;-23.6813;-46.6205
+04833-000;Avenida Senador Teotônio Vilela;Vila São José (Cidade Dutra);São Paulo;Trajeto;23,9;-23.735;-46.68
+03345-000;Avenida Sapopemba;Vila Regente Feijó;São Paulo;Trajeto;24,1;-23.553;-46.54
+03374-000;Avenida Sapopemba;Sapopemba;São Paulo;Trajeto;24,1;-23.553;-46.54
+03527-000;Avenida Aricanduva;Vila Aricanduva;São Paulo;Trajeto;24,1;-23.553;-46.54
+03157-200;Avenida Salim Farah Maluf;Parque Sevilha;São Paulo;Trajeto;24,1;-23.553;-46.54
+03157-201;Avenida Salim Farah Maluf;Parque Sevilha;São Paulo;Trajeto;24,1;-23.553;-46.54
+03450-000;Avenida Itaquera;Parque Maria Luiza;São Paulo;Trajeto;24,1;-23.553;-46.54
+03526-000;Avenida Itaquera;Jardim Maringá;São Paulo;Trajeto;24,1;-23.553;-46.54
+03402-000;Avenida Conselheiro Carrão;Chácara Califórnia;São Paulo;Trajeto;24,1;-23.553;-46.54
+03402-001;Avenida Conselheiro Carrão;Vila Carrão;São Paulo;Trajeto;24,1;-23.553;-46.54
+07140-230;Avenida Otávio Braga de Mesquita;Jardim São Geraldo;Guarulhos;Trajeto;26,5;-23.4538;-46.5333
+07050-001;Avenida Emílio Ribas;Jardim Vila Galvão;Guarulhos;Trajeto;26,5;-23.4538;-46.5333
+07051-001;Avenida Emílio Ribas;Jardim Vila Galvão;Guarulhos;Trajeto;26,5;-23.4538;-46.5333
+09210-580;Avenida dos Estados;Santa Terezinha;Santo André;Trajeto;28,1;-23.6737;-46.5432
+09220-570;Avenida dos Estados;Vila Metalúrgica;Santo André;Trajeto;28,1;-23.6737;-46.5432
+09015-311;Avenida Queirós dos Santos;Casa Branca;Santo André;Trajeto;28,1;-23.6737;-46.5432
+08370-225;Travessa da Avenida Jacu Pêssego;Jardim São João (São Rafael);São Paulo;Trajeto;33,7;-23.535;-46.445
+08010-090;Avenida Marechal Tito;São Miguel Paulista;São Paulo;Trajeto;33,7;-23.535;-46.445
+08115-000;Avenida Marechal Tito;Itaim Paulista;São Paulo;Trajeto;33,7;-23.535;-46.445
+08340-000;Avenida Ragueb Chohfi;Parque São Lourenço;São Paulo;Trajeto;33,7;-23.535;-46.445
+08341-410;Avenida Ragueb Chohfi;Parque Boa Esperança;São Paulo;Trajeto;33,7;-23.535;-46.445
+08011-000;Avenida Nordestina;Vila Americana;São Paulo;Trajeto;33,7;-23.535;-46.445
+08042-000;Avenida Nordestina;Cidade Nova São Miguel;São Paulo;Trajeto;33,7;-23.535;-46.445

@@ -1,8 +1,15 @@
 // Cockpit OLX — roda no service worker (importado pelo background.js).
 //  • Sincroniza a conta da OLX: anúncios publicados, plano (cota e renovação),
 //    visitas/leads por anúncio por DIA e a lista de leads.
-//  • Rodízio de CEP: 48 h depois de publicado (ou da última troca) o anúncio
-//    vai para outro CEP, nunca repetindo um CEP no mesmo ciclo do plano.
+//  • Rodízio de CEP — dois modos:
+//    "publico" (padrão): segue o público pelo horário. De manhã e à noite a
+//      frota fica em bairros residenciais, no horário comercial a maior parte
+//      vai para polos de empresas e no fim da tarde para os corredores da
+//      volta para casa (agenda e mix em OLX.AGENDA_PADRAO / olxRodizioCfg).
+//      Com a leitura hora a hora das visitas o mix de cada faixa se ajusta
+//      ao que de fato rende.
+//    "48h": troca o CEP 48 h depois de publicado ou da última troca.
+//    Nos dois: nunca repete um CEP no mesmo carro dentro do ciclo do plano.
 // Fontes (mapeadas em 11/12/2026, sessão logada da OLX):
 //  apigw.olx.com.br/mydata/v1/data?status=published  → anúncios + account_plan
 //  zelador.olx.com.br/v2/performance/performance-by-ad-container → por anúncio/dia
@@ -12,9 +19,10 @@
 //          → adquirir…/destaques?action=edition → "Continuar sem destacar"
 //          → "Finalizar edição".
 
-const OLXK = { ads: 'olxAds', dia: 'olxDiaV2', leads: 'olxLeads', sync: 'olxSync', reg: 'olxRodizio', cfg: 'olxRodizioCfg', log: 'olxRodizioLog', nomes: 'olxCepNomes', carros: 'olxCarros' }
+const OLXK = { horas: 'olxHoras', horasUlt: 'olxHorasUlt', ads: 'olxAds', dia: 'olxDiaV2', leads: 'olxLeads', sync: 'olxSync', reg: 'olxRodizio', cfg: 'olxRodizioCfg', log: 'olxRodizioLog', nomes: 'olxCepNomes', carros: 'olxCarros' }
 const OLX_ALARM = 'olxCockpit'
-const OLX_CFG_PADRAO = { ativo: true, horas: 48, porRodada: 4 }
+const OLX_CFG_PADRAO = { ativo: true, modo: 'publico', horas: 48, porRodada: 6, antecipaMin: 40, maxDia: 80, raio: 50, aprender: true, agenda: null }
+const OLX_SYNC_MIN = 15 // minutos entre leituras completas da OLX
 const olxSleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const olxGet = async (k, def) => (await chrome.storage.local.get(k))[k] ?? def
 const olxSet = (k, v) => chrome.storage.local.set({ [k]: v })
@@ -98,6 +106,27 @@ async function olxSincronizar() {
   }
   for (const k of Object.keys(dia).sort().slice(0, -150)) delete dia[k]
 
+  // 2b) leitura hora a hora: a OLX só dá o acumulado do dia, então a diferença
+  //     entre duas leituras vai para a hora do meio desse intervalo. Intervalo
+  //     maior que 2 h (PC desligado) é descartado para não atribuir errado.
+  const horas = await olxGet(OLXK.horas, {}), ult = await olxGet(OLXK.horasUlt, null)
+  const hojeIso = OLX.diaIso(new Date(agora)), hojeM = dia[hojeIso] || {}
+  const cur = { dia: hojeIso, em: agora, v: {}, l: {} }
+  for (const [k, m] of Object.entries(hojeM)) { cur.v[k] = m.v || 0; cur.l[k] = OLX.somaLeads(m) }
+  const meiaNoite = Date.parse(`${hojeIso}T00:00:00`)
+  const ant = ult && ult.dia === hojeIso ? ult : (agora - meiaNoite <= 2 * 3600e3 ? { dia: hojeIso, em: meiaNoite, v: {}, l: {} } : null)
+  if (ant && agora - ant.em <= 2 * 3600e3 && agora > ant.em) {
+    const meio = new Date((ant.em + agora) / 2)
+    const hk = `${OLX.diaIso(meio)}T${String(meio.getHours()).padStart(2, '0')}`
+    for (const k of Object.keys(cur.v)) {
+      const dv = Math.max(0, cur.v[k] - (ant.v[k] || 0)), dl = Math.max(0, cur.l[k] - (ant.l[k] || 0))
+      if (!dv && !dl) continue
+      const b = ((horas[k] ||= {})[hk] ||= { v: 0, l: 0 }); b.v += dv; b.l += dl
+    }
+  }
+  const lim30 = OLX.diaIso(new Date(agora - 30 * 86400e3))
+  for (const k of Object.keys(horas)) { for (const hk of Object.keys(horas[k])) if (hk < lim30) delete horas[k][hk]; if (!Object.keys(horas[k]).length) delete horas[k] }
+
   // 3) leads (últimos 90 dias)
   const leads = await olxGet(OLXK.leads, {})
   const de90 = OLX.diaIso(new Date(agora - 89 * 86400e3)), hoje = OLX.diaIso(new Date(agora))
@@ -146,7 +175,7 @@ async function olxSincronizar() {
   }
 
   await chrome.storage.local.remove('olxDia').catch(() => {})
-  await chrome.storage.local.set({ [OLXK.ads]: ads, [OLXK.dia]: dia, [OLXK.leads]: leads, [OLXK.reg]: reg, [OLXK.nomes]: nomes, [OLXK.sync]: { em: agora, erro: null, plano } })
+  await chrome.storage.local.set({ [OLXK.horas]: horas, [OLXK.horasUlt]: cur, [OLXK.ads]: ads, [OLXK.dia]: dia, [OLXK.leads]: leads, [OLXK.reg]: reg, [OLXK.nomes]: nomes, [OLXK.sync]: { em: agora, erro: null, plano } })
   return { ads: Object.keys(ads).length, plano }
 }
 
@@ -199,17 +228,34 @@ async function olxTrocarCep(r, cep) {
 
 // ---------- rodízio ----------
 let olxRodizioRodando = false
+const olxNomeCarro = (r, k) => `${r.placa || k}${r.titulo ? ` (${OLX.modeloDe(r.titulo)})` : ''}`
+
+// Plano da faixa: para cada anúncio, o tipo de lugar em que ele deve estar.
+async function olxPlanoAgora(cfg, reg, agora = Date.now()) {
+  const agenda = cfg.agenda || OLX.AGENDA_PADRAO
+  const alvo = OLX.faixaEm(agora + (Number(cfg.antecipaMin) || 0) * 60e3, agenda)
+  const ap = OLX.aprender({ dia: await olxGet(OLXK.dia, {}), horas: await olxGet(OLXK.horas, {}), reg, agora })
+  const ad = cfg.aprender ? OLX.mixAdaptado(alvo, ap) : { mix: alvo.mix, ajustado: false }
+  const carros = Object.entries(reg).filter(([, r]) => !r.inativo && r.listId)
+    .map(([k, r]) => ({ k, placa: r.placa, modelo: OLX.modeloDe(r.titulo), cat: OLX.cepInfo(OLX.atual(r.hist)?.cep).cat || null }))
+  const dest = OLX.planejar(carros, ad.mix, ap.apt, `${OLX.diaIso(new Date(alvo.inicio))} ${alvo.de}`)
+  return { alvo, mix: ad.mix, ajustado: ad.ajustado, dest, ap }
+}
+
 async function olxRodizioTick({ forcar = false, soSincronizar = false, chave = null } = {}) {
   if (olxRodizioRodando) return { ok: false, erro: 'o rodízio já está rodando' }
   try { if (typeof olxFocoTab !== 'undefined' && olxFocoTab && !chave) return { ok: false, erro: 'fila de anúncios rodando — o rodízio espera' } } catch {}
   olxRodizioRodando = true
-  await olxSet('olxRodizioAgora', { em: Date.now(), placa: null })
   try {
-    try { await olxSincronizar() } catch (e) {
-      const s = await olxGet(OLXK.sync, {}); await olxSet(OLXK.sync, { ...s, erro: String(e?.message || e), erroEm: Date.now() })
-      await olxLog(`Sincronização falhou: ${e?.message || e}`, 'erro')
-      return { ok: false, erro: String(e?.message || e) }
-    } finally { await olxFecharAbaApoio() }
+    const sync0 = await olxGet(OLXK.sync, {})
+    if (forcar || soSincronizar || chave || !sync0.em || Date.now() - sync0.em >= OLX_SYNC_MIN * 60e3 - 30e3) {
+      await olxSet('olxRodizioAgora', { em: Date.now(), placa: null })
+      try { await olxSincronizar() } catch (e) {
+        const s = await olxGet(OLXK.sync, {}); await olxSet(OLXK.sync, { ...s, erro: String(e?.message || e), erroEm: Date.now() })
+        await olxLog(`Sincronização falhou: ${e?.message || e}`, 'erro')
+        return { ok: false, erro: String(e?.message || e) }
+      } finally { await olxFecharAbaApoio() }
+    }
     if (soSincronizar) return { ok: true }
     const cfg = { ...OLX_CFG_PADRAO, ...(await olxGet(OLXK.cfg, {})) }
     if (!cfg.ativo && !forcar && !chave) return { ok: true, pulado: 'rodízio desligado' }
@@ -217,27 +263,56 @@ async function olxRodizioTick({ forcar = false, soSincronizar = false, chave = n
     const sync = await olxGet(OLXK.sync, {})
     const cic = OLX.ciclo(sync.plano)
     const agora = Date.now(), prazo = (Number(cfg.horas) || 48) * 3600e3
+    const publico = cfg.modo !== '48h'
+    const plano = publico ? await olxPlanoAgora(cfg, reg, agora) : null
+    if (plano) await olxSet('olxPlano', { em: agora, faixa: { nome: plano.alvo.nome, de: plano.alvo.de, tipo: plano.alvo.tipo, inicio: plano.alvo.inicio }, mix: plano.mix, ajustado: plano.ajustado, dest: plano.dest })
+
+    const catDe = (r) => OLX.cepInfo(OLX.atual(r.hist)?.cep).cat || null
+    // troca por tempo (48 h no mesmo CEP) só das 6h às 22h: de madrugada ninguém vê
+    const horaAgora = new Date(agora).getHours(), acordado = horaAgora >= 6 && horaAgora < 22
+    const vencido = (r) => acordado && agora - (OLX.atual(r.hist)?.de || agora) >= prazo
+    const precisa = (k, r) => (publico ? (plano.dest[k] && plano.dest[k] !== catDe(r)) || vencido(r) : vencido(r))
     const devidos = Object.entries(reg)
-      .filter(([k, r]) => !r.inativo && r.listId && (chave ? k === String(chave) : (agora - (OLX.atual(r.hist)?.de || agora) >= prazo && (!r.proximaTentativa || agora >= r.proximaTentativa))))
-      .sort((a, b) => (OLX.atual(a[1].hist)?.de || 0) - (OLX.atual(b[1].hist)?.de || 0))
-      .slice(0, chave ? 1 : Math.max(1, Number(cfg.porRodada) || 4))
+      .filter(([k, r]) => !r.inativo && r.listId && (chave ? k === String(chave) : precisa(k, r) && (!r.proximaTentativa || agora >= r.proximaTentativa)))
+      // primeiro quem está no tipo de lugar errado para a faixa; depois os que venceram o prazo
+      .sort((a, b) => (publico ? ((plano.dest[b[0]] !== catDe(b[1])) - (plano.dest[a[0]] !== catDe(a[1]))) : 0) || (OLX.atual(a[1].hist)?.de || 0) - (OLX.atual(b[1].hist)?.de || 0))
+
+    // limite diário de edições (proteção da conta)
+    const log0 = await olxGet(OLXK.log, [])
+    const hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0)
+    let feitasHoje = log0.filter((l) => l.tipo === 'ok' && l.em >= hoje0.getTime()).length
+    const lote = devidos.slice(0, chave ? 1 : Math.max(1, Number(cfg.porRodada) || 6))
     let feitos = 0
-    for (const [k, r] of devidos) {
-      const ocup = {}
-      for (const x of Object.values(reg)) if (!x.inativo) { const c = OLX.dig(OLX.atual(x.hist)?.cep); if (c) ocup[c] = (ocup[c] || 0) + 1 }
-      const nome = `${r.placa || k}${r.titulo ? ` (${OLX.modeloDe(r.titulo)})` : ''}`
-      const novo = OLX.escolherCep(r.placa || k, r.hist, cic.inicio, ocup)
-      if (!novo) { r.proximaTentativa = cic.fim; await olxLog(`${nome}: já passou pelos ${OLX.CEPS.length} CEPs neste ciclo — volta a girar na renovação.`, 'aviso', { chave: k }); continue }
+    for (const [k, r] of lote) {
+      if (!chave && feitasHoje >= (Number(cfg.maxDia) || 80)) {
+        if (!log0.some((l) => l.limite && l.em >= hoje0.getTime())) await olxLog(`Limite de ${cfg.maxDia} trocas por dia atingido — o rodízio volta amanhã (ajuste em Rodízio de CEP).`, 'aviso', { limite: true })
+        break
+      }
+      const ocup = {}, modelosNaRegiao = {}, carrosNaRegiao = {}
+      for (const [kx, x] of Object.entries(reg)) {
+        if (x.inativo || kx === k) continue
+        const c = OLX.dig(OLX.atual(x.hist)?.cep); if (!c) continue
+        ocup[c] = (ocup[c] || 0) + 1
+        const rg = OLX.regiaoDe(c)
+        ;(modelosNaRegiao[rg] ||= new Set()).add(OLX.modeloDe(x.titulo))
+        carrosNaRegiao[rg] = (carrosNaRegiao[rg] || 0) + 1
+      }
+      const nome = olxNomeCarro(r, k), catAntes = catDe(r)
+      const cat = publico ? (plano.dest[k] || catAntes || 'RES') : null
+      const opc = { cat, raio: Number(cfg.raio) || 50, perfRegiao: plano?.ap?.perfRegiao, modelo: OLX.modeloDe(r.titulo), modelosNaRegiao, carrosNaRegiao }
+      const novo = OLX.escolherCep(r.placa || k, r.hist, cic.inicio, ocup, opc)
+      if (!novo) { r.proximaTentativa = Math.min(cic.fim, agora + 6 * 3600e3); await olxLog(`${nome}: já usou todos os CEPs${cat ? ` do tipo ${OLX.CATS[cat].nome}` : ''} neste ciclo — tento de novo mais tarde.`, 'aviso', { chave: k }); reg[k] = r; await olxSet(OLXK.reg, reg); continue }
       const de = OLX.dig(OLX.atual(r.hist)?.cep)
-      await olxSet('olxRodizioAgora', { em: Date.now(), placa: nome, de, para: novo })
+      await olxSet('olxRodizioAgora', { em: Date.now(), placa: nome, de, para: novo, cat, faixa: plano?.alvo?.nome || null })
       try {
         await olxTrocarCep(r, novo)
         const t = Date.now(), at = OLX.atual(r.hist)
         if (at) at.ate = t
-        r.hist.push({ cep: novo, de: t })
+        r.hist.push({ cep: novo, de: t, cat: cat || OLX.cepInfo(novo).cat || null, faixa: plano?.alvo?.nome || null })
         r.falhas = 0; r.proximaTentativa = null; r.ultimoErro = null
-        feitos++
-        await olxLog(`${nome}: CEP ${OLX.fmtCep(de)} → ${OLX.fmtCep(novo)}`, 'ok', { chave: k, de, para: novo })
+        feitos++; feitasHoje++
+        const motivo = publico ? (catAntes !== cat ? `${catAntes ? OLX.CATS[catAntes].nome : 'fora da lista'} → ${OLX.CATS[cat].nome} (${plano.alvo.nome})` : `${OLX.CATS[cat].nome}, ${cfg.horas} h no mesmo CEP`) : `${cfg.horas} h no mesmo CEP`
+        await olxLog(`${nome}: CEP ${OLX.fmtCep(de)} → ${OLX.fmtCep(novo)} · ${motivo}`, 'ok', { chave: k, de, para: novo, cat })
       } catch (e) {
         r.falhas = (r.falhas || 0) + 1
         r.ultimoErro = String(e?.message || e)
@@ -254,7 +329,7 @@ async function olxRodizioTick({ forcar = false, soSincronizar = false, chave = n
   }
 }
 
-chrome.alarms.create(OLX_ALARM, { periodInMinutes: 20, delayInMinutes: 1 })
+chrome.alarms.create(OLX_ALARM, { periodInMinutes: 5, delayInMinutes: 1 })
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === OLX_ALARM) olxRodizioTick().catch(() => {}) })
 chrome.runtime.onMessage.addListener((req, _s, responder) => {
   if (req?.type === 'olxCockpitSync') { olxRodizioTick({ soSincronizar: true }).then(responder, (e) => responder({ ok: false, erro: String(e) })); return true }

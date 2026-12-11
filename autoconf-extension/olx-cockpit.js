@@ -13,7 +13,7 @@
     const v = a < 3600 ? `${Math.max(1, Math.round(a / 60))} min` : a < 172800 ? `${Math.round(a / 3600)} h` : `${Math.round(a / 86400)} dias`
     return s >= 0 ? `em ${v}` : `há ${v}`
   }
-  const pl = (n, um, varios) => `${nf(n)} ${n === 1 ? um : varios}`
+  const pl = (n, um, varios) => `${nf(n, Number.isInteger(n) ? 0 : 1)} ${Math.round(n) === 1 ? um : varios}`
   const TEMP = { HOT: ['Quente', 'r'], WARM: ['Morno', 'a'], COLD: ['Frio', 'b'] }
   const ORIGEM = { chat: 'Chat', autosFinancing: 'Simulação de financiamento', phone: 'Telefone', whatsapp: 'WhatsApp', email: 'E-mail' }
   const TITULOS = {
@@ -31,12 +31,13 @@
   const ordem = { anuncios: ['leads', -1], modelos: ['leads', -1], ceps: ['lcd', -1] }
 
   // ---------- dados ----------
-  const CHAVES = ['olxAds', 'olxDiaV2', 'olxLeads', 'olxSync', 'olxRodizio', 'olxRodizioCfg', 'olxRodizioLog', 'olxCepNomes', 'olxRodizioAgora', 'olxCarros']
+  const CHAVES = ['olxPlano', 'olxHoras', 'olxAds', 'olxDiaV2', 'olxLeads', 'olxSync', 'olxRodizio', 'olxRodizioCfg', 'olxRodizioLog', 'olxCepNomes', 'olxRodizioAgora', 'olxCarros']
   async function carregar() {
     const s = await chrome.storage.local.get(CHAVES)
     D = {
       ads: s.olxAds || {}, dia: s.olxDiaV2 || {}, leads: s.olxLeads || {}, sync: s.olxSync || {}, reg: s.olxRodizio || {},
-      cfg: { ativo: true, horas: 48, porRodada: 4, ...(s.olxRodizioCfg || {}) }, log: s.olxRodizioLog || [], nomes: s.olxCepNomes || {},
+      cfg: { ativo: true, modo: 'publico', horas: 48, porRodada: 6, antecipaMin: 40, maxDia: 80, raio: 50, aprender: true, agenda: null, ...(s.olxRodizioCfg || {}) },
+      plano: s.olxPlano || null, horas: s.olxHoras || {}, log: s.olxRodizioLog || [], nomes: s.olxCepNomes || {},
       agora: s.olxRodizioAgora || null, carros: s.olxCarros || {},
     }
   }
@@ -84,13 +85,16 @@
         mo.ads.add(k); mo.v += v; mo.l += l
         const r = D.reg[k]
         if (r && noAr(r, d)) {
-          const cep = OLX.cepNoDia(r.hist, d)
-          const cid = cidadeDe(cep)
-          const c = (porCep[cep] ||= { cep, exp: 0, v: 0, l: 0, carros: new Set() }); c.exp++; c.v += v; c.l += l; c.carros.add(k)
-          const ci = (porCidade[cid] ||= { cidade: cid, exp: 0, v: 0, l: 0, ceps: new Set() }); ci.exp++; ci.v += v; ci.l += l; ci.ceps.add(cep)
+          // o dia do carro é repartido entre os CEPs por onde ele passou
+          // (pelo peso de audiência de cada hora em que esteve em cada um)
           mo.exp++
-          const mc = (mo.cid[cid] ||= { exp: 0, v: 0, l: 0 }); mc.exp++; mc.v += v; mc.l += l
-          ;(mapa[cid] ||= true)
+          for (const [cep, p] of Object.entries(OLX.fatiasDoDia(r.hist, d))) {
+            const cid = cidadeDe(cep)
+            const c = (porCep[cep] ||= { cep, exp: 0, v: 0, l: 0, carros: new Set() }); c.exp += p; c.v += v * p; c.l += l * p; c.carros.add(k)
+            const ci = (porCidade[cid] ||= { cidade: cid, exp: 0, v: 0, l: 0, ceps: new Set() }); ci.exp += p; ci.v += v * p; ci.l += l * p; ci.ceps.add(cep)
+            const mc = (mo.cid[cid] ||= { exp: 0, v: 0, l: 0 }); mc.exp += p; mc.v += v * p; mc.l += l * p
+            ;(mapa[cid] ||= true)
+          }
         }
       }
     }
@@ -171,7 +175,14 @@
   function proximaTroca(r) {
     const at = OLX.atual(r?.hist)
     if (!at) return null
-    const t = at.de + (Number(D.cfg.horas) || 48) * 3600e3
+    if (D.cfg.modo !== '48h' && D.plano?.dest?.[r.listId] && D.plano.dest[r.listId] !== (OLX.cepInfo(at.cep).cat || null)) return Math.max(Date.now() - 1, r.proximaTentativa || 0)
+    let t = at.de + (Number(D.cfg.horas) || 48) * 3600e3
+    if (D.cfg.modo !== '48h') {
+      // a próxima faixa reduz o espaço do tipo de lugar onde o carro está? então ele pode mudar nela
+      const ag = D.cfg.agenda || OLX.AGENDA_PADRAO, cat = OLX.cepInfo(at.cep).cat
+      const fx = OLX.faixaEm(Date.now() + (D.cfg.antecipaMin || 0) * 60e3, ag), px = OLX.proximaFaixa(Date.now(), ag)
+      if (cat && px && (px.mix[cat] || 0) < (fx.mix[cat] || 0)) t = Math.min(t, px.inicio - (D.cfg.antecipaMin || 0) * 60e3)
+    }
     return Math.max(t, r.proximaTentativa || 0)
   }
 
@@ -214,7 +225,7 @@
     const nomeAd = (x) => { const a = D.ads[x.k]; return a ? `${OLX.modeloDe(a.titulo)} ${a.placa}` : (D.reg[x.k]?.placa || x.k) }
     el('topAds').innerHTML = ranking(Object.values(ag.porAd).filter((x) => x.l || x.v).sort((a, b) => b.l - a.l || b.v - a.v).slice(0, 7), { nome: nomeAd, valor: (x) => x.l, sub: (x) => `${nf(x.v)} visitas · ${nf(pct(x.l, x.v), 1)}% conversão` })
     el('topModelos').innerHTML = ranking(Object.values(ag.porModelo).sort((a, b) => b.l - a.l || b.v - a.v).slice(0, 7), { nome: (x) => x.modelo, valor: (x) => x.l, sub: (x) => `${x.ads.size} anúncio(s) · ${nf(x.v)} visitas` })
-    el('topCidades').innerHTML = ranking(Object.values(ag.porCidade).filter((x) => x.exp >= 2).sort((a, b) => b.l / b.exp - a.l / a.exp || b.v / b.exp - a.v / a.exp).slice(0, 7), { nome: (x) => x.cidade, valor: (x) => x.v / x.exp, fmt: (v) => `${nf(v, 1)} vis/dia`, sub: (x) => `${pl(x.l, 'lead', 'leads')} · ${x.exp} carro-dias` })
+    el('topCidades').innerHTML = ranking(Object.values(ag.porCidade).filter((x) => x.exp >= 2).sort((a, b) => b.l / b.exp - a.l / a.exp || b.v / b.exp - a.v / a.exp).slice(0, 7), { nome: (x) => x.cidade, valor: (x) => x.v / x.exp, fmt: (v) => `${nf(v, 1)} vis/dia`, sub: (x) => `${pl(x.l, 'lead', 'leads')} · ${nf(x.exp, 1)} carro-dias` })
   }
 
   function anuncios() {
@@ -282,7 +293,7 @@
         const x = m.cid[c]
         if (!x?.exp) return '<td class="h" style="background:#fafbfd;color:#cbd5e1">—</td>'
         const v = x.v / x.exp, a = 0.08 + 0.82 * (v / max)
-        return `<td class="h" style="background:rgba(109,40,217,${a.toFixed(2)});color:${a > 0.5 ? '#fff' : '#1e1b4b'}" title="${x.exp} carro-dias · ${x.v} visitas · ${x.l} leads">${nf(v, 1)}<small>${x.l} lead${x.l === 1 ? '' : 's'}</small></td>`
+        return `<td class="h" style="background:rgba(109,40,217,${a.toFixed(2)});color:${a > 0.5 ? '#fff' : '#1e1b4b'}" title="${nf(x.exp, 1)} carro-dias · ${nf(x.v)} visitas · ${nf(x.l, 1)} leads">${nf(v, 1)}<small>${nf(x.l, 1)} lead${Math.round(x.l) === 1 ? '' : 's'}</small></td>`
       }).join('')}</tr>`).join('') || '<tr><td class="vazio">Sem dados.</td></tr>'}</tbody>`
   }
 
@@ -295,15 +306,15 @@
       const W = 520, lh = 30, H = cids.length * lh + 10, mx = Math.max(...cids.map((c) => c.v / c.exp), 0.01)
       el('grafCidades').innerHTML = `<svg viewBox="0 0 ${W} ${H}">${cids.map((c, i) => {
         const y = 6 + i * lh, w = (W - 200) * (c.v / c.exp) / mx
-        return `<text x="0" y="${y + 15}" font-size="12" fill="#0f172a">${esc(c.cidade)}</text><rect x="130" y="${y + 3}" width="${Math.max(2, w)}" height="16" rx="4" fill="#a78bfa"/><text x="${136 + w}" y="${y + 15}" font-size="11" fill="#475569">${nf(c.v / c.exp, 1)} vis/dia · ${c.l} lead${c.l === 1 ? '' : 's'}</text>`
+        return `<text x="0" y="${y + 15}" font-size="12" fill="#0f172a">${esc(c.cidade)}</text><rect x="130" y="${y + 3}" width="${Math.max(2, w)}" height="16" rx="4" fill="#a78bfa"/><text x="${136 + w}" y="${y + 15}" font-size="11" fill="#475569">${nf(c.v / c.exp, 1)} vis/dia · ${nf(c.l, 1)} lead${Math.round(c.l) === 1 ? '' : 's'}</text>`
       }).join('')}</svg>`
     }
     const firmes = cids.filter((c) => c.exp >= 3).sort((a, b) => b.l / b.exp - a.l / a.exp || b.v / b.exp - a.v / a.exp)
     const melhor = firmes[0] || cids[0], pior = firmes.length > 1 ? firmes[firmes.length - 1] : null
     const tv = cids.reduce((s, c) => s + c.v, 0), tl = cids.reduce((s, c) => s + c.l, 0)
     el('resumoRegioes').innerHTML = cids.length ? `<ul class="alertas">
-      <li class="ok">Melhor região: <b>${esc(melhor.cidade)}</b> — ${pl(melhor.l, 'lead', 'leads')} em ${melhor.exp} carro-dias (${nf(melhor.v / melhor.exp, 1)} visitas por carro/dia).</li>
-      ${pior && pior !== melhor ? `<li class="erro">Região com menos resposta: <b>${esc(pior.cidade)}</b> — ${pl(pior.l, 'lead', 'leads')} em ${pior.exp} carro-dias (${nf(pior.v / pior.exp, 1)} visitas por carro/dia).</li>` : ''}
+      <li class="ok">Melhor região: <b>${esc(melhor.cidade)}</b> — ${pl(melhor.l, 'lead', 'leads')} em ${nf(melhor.exp, 1)} carro-dias (${nf(melhor.v / melhor.exp, 1)} visitas por carro/dia).</li>
+      ${pior && pior !== melhor ? `<li class="erro">Região com menos resposta: <b>${esc(pior.cidade)}</b> — ${pl(pior.l, 'lead', 'leads')} em ${nf(pior.exp, 1)} carro-dias (${nf(pior.v / pior.exp, 1)} visitas por carro/dia).</li>` : ''}
       <li>${cids.length} cidades e ${Object.keys(ag.porCep).length} CEPs com carros no período · ${nf(tv)} visitas · ${nf(tl)} leads.</li>
       <li>O rodízio passa cada carro por um CEP diferente a cada ${D.cfg.horas} h; com o tempo esta leitura fica mais firme. Leads contam no CEP onde o carro estava no dia do contato.</li>
     </ul>` : '<div class="vazio">Os dados por região aparecem depois da primeira sincronização.</div>'
@@ -316,7 +327,7 @@
     t.innerHTML = cabecalho(t, [['CEP', 'cep'], ['Bairro', 'bairro'], ['Cidade', 'cidade'], ['Carros', 'carrosN', 'n'], ['Carro-dias', 'exp', 'n'], ['Visitas', 'v', 'n'], ['Leads', 'l', 'n'], ['Vis./carro/dia', 'vcd', 'n'], ['Leads/carro/dia', 'lcd', 'n'], ['Conversão', 'conv', 'n']], 'ceps')
       + `<tbody>${lista.map((c) => `<tr class="${bons.has(c.cep) ? 'bom' : ruins.has(c.cep) ? 'ruim' : ''}">
         <td><b>${esc(OLX.fmtCep(c.cep))}</b>${c.nosso ? '' : ' <span class="tag">fora da lista</span>'}</td><td>${esc(c.bairro)}</td><td>${esc(c.cidade)}</td>
-        <td class="n">${c.carrosN}</td><td class="n">${c.exp}</td><td class="n">${nf(c.v)}</td><td class="n"><b>${nf(c.l)}</b></td><td class="n">${nf(c.vcd, 1)}</td><td class="n">${nf(c.lcd, 2)}</td><td class="n">${nf(c.conv, 1)}%</td>
+        <td class="n">${c.carrosN}</td><td class="n">${nf(c.exp, 1)}</td><td class="n">${nf(c.v)}</td><td class="n"><b>${nf(c.l)}</b></td><td class="n">${nf(c.vcd, 1)}</td><td class="n">${nf(c.lcd, 2)}</td><td class="n">${nf(c.conv, 1)}%</td>
       </tr>`).join('') || '<tr><td colspan="10" class="vazio">Sem dados.</td></tr>'}</tbody>`
     ligarOrdem(t, 'ceps')
   }
@@ -343,28 +354,118 @@
       }).join('') || '<tr><td colspan="7" class="vazio">Nenhum lead no período.</td></tr>'}</tbody>`
   }
 
+  // ---------- estratégia / rodízio ----------
+  const catTag = (c) => (c ? `<span class="cat ${c}">${esc(OLX.CATS[c].nome)}</span>` : '<span class="cat X">fora da lista</span>')
+  const barraMix = (m) => `<div class="mixbar">${['RES', 'COM', 'TRA'].map((k) => (m[k] ? `<i style="width:${m[k]}%;background:${OLX.CATS[k].cor}" title="${OLX.CATS[k].nome}: ${nf(m[k])}%"></i>` : '')).join('')}</div>`
+  const legenda = () => `<div class="legenda">${Object.entries(OLX.CATS).map(([k, c]) => `<span style="--c:${c.cor}" title="${esc(c.desc)}">${c.nome}</span>`).join('')}</div>`
+  const hhmm = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  const agendaAtual = () => D.cfg.agenda || OLX.AGENDA_PADRAO
+
   function rodizio() {
-    el('cfgAtivo').checked = !!D.cfg.ativo
-    el('cfgHoras').value = D.cfg.horas
-    el('cfgPorRodada').value = D.cfg.porRodada
+    const cfg = D.cfg, agenda = agendaAtual(), agora = Date.now(), publico = cfg.modo !== '48h'
+    el('cfgAtivo').checked = !!cfg.ativo
+    el('cfgModo').value = publico ? 'publico' : '48h'
+    el('cfgHoras').value = cfg.horas
+    el('cfgAntecipa').value = cfg.antecipaMin
+    el('cfgMaxDia').value = cfg.maxDia
+    el('cfgPorRodada').value = cfg.porRodada
+    el('cfgAprender').checked = !!cfg.aprender
+    ;['cfgAntecipa', 'cfgAprender'].forEach((id) => (el(id).closest('label').style.opacity = publico ? '' : '.45'))
+
+    const ativos = Object.entries(D.reg).filter(([, r]) => !r.inativo && r.listId)
+    const n = ativos.length || 0
+    const dist = { RES: 0, COM: 0, TRA: 0, X: 0 }
+    for (const [, r] of ativos) dist[OLX.cepInfo(OLX.atual(r.hist)?.cep).cat || 'X']++
+    const distPct = { RES: pct(dist.RES, n), COM: pct(dist.COM, n), TRA: pct(dist.TRA, n) }
+    const fx = OLX.faixaEm(agora, agenda), prox = OLX.proximaFaixa(agora, agenda)
+    const alvo = D.plano && agora - D.plano.em < 30 * 60e3 ? D.plano : null
+    const hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0)
+    const trocasHoje = D.log.filter((l) => l.tipo === 'ok' && l.em >= hoje0.getTime()).length
+    const base = OLX.BASE, porCat = { RES: 0, COM: 0, TRA: 0 }
+    for (const b of base) porCat[b.cat] = (porCat[b.cat] || 0) + 1
+    const kpi = (r, v, d, extra = '') => `<div class="kpi"><div class="r">${r}</div><div class="v" style="font-size:19px">${v}</div><div class="d">${d}</div>${extra}</div>`
+    el('kpisEstrategia').innerHTML = publico
+      ? kpi('Faixa agora', esc(fx.nome), `${OLX.NOME_TIPO[fx.tipo]}, desde ${fx.de}`, barraMix(fx.mix))
+        + kpi('Próxima mudança', prox ? esc(prox.nome) : '—', prox ? `${dataHoraBR(prox.inicio)} · começa ${rel(prox.inicio - cfg.antecipaMin * 60e3)}` : '', prox ? barraMix(prox.mix) : '')
+        + kpi('Frota agora', `${nf(n)} anúncios`, `${dist.RES} resid. · ${dist.COM} empresas · ${dist.TRA} trajeto${dist.X ? ` · ${dist.X} fora` : ''}`, barraMix(distPct))
+        + kpi('Alvo do robô', alvo ? esc(alvo.faixa.nome) : 'aguardando rodada', alvo ? `${alvo.ajustado ? 'mix ajustado pelo aprendizado' : 'mix da agenda'} · ${['RES', 'COM', 'TRA'].filter((k) => alvo.mix[k]).map((k) => `${OLX.CATS[k].nome} ${nf(alvo.mix[k])}%`).join(' · ')}` : 'o robô roda a cada 5 min', alvo ? barraMix(alvo.mix) : '')
+        + kpi('Trocas hoje', `${nf(trocasHoje)} / ${nf(cfg.maxDia)}`, 'limite diário de edições', '')
+        + kpi('Base de CEPs', nf(base.length), `${porCat.RES} resid. · ${porCat.COM} empresas · ${porCat.TRA} trajeto`, '')
+      : kpi('Modo', 'A cada ' + cfg.horas + ' h', 'sem seguir horário', '') + kpi('Trocas hoje', `${nf(trocasHoje)} / ${nf(cfg.maxDia)}`, 'limite diário', '') + kpi('Base de CEPs', nf(base.length), 'raio de 50 km da loja', '')
+
     const cic = OLX.ciclo(D.sync.plano), p = D.sync.plano
-    el('cicloInfo').innerHTML = `Ciclo atual do plano: <b>${dataBR(cic.inicio)}</b> até <b>${dataBR(cic.fim)}</b>${p?.proximaRenovacao ? ' (datas lidas da própria OLX — o plano renova todo dia 10)' : ' (sem leitura da OLX ainda — usando dia 10)'}.<br>
-      Cada anúncio troca de CEP ${D.cfg.horas} h depois de publicado ou da última troca e <b>nunca repete um CEP dentro do ciclo</b> (${OLX.CEPS.length} CEPs na lista). Na renovação a lista libera de novo.`
+    el('cicloInfo').innerHTML = `Ciclo do plano: <b>${dataBR(cic.inicio)}</b> até <b>${dataBR(cic.fim)}</b>${p?.proximaRenovacao ? ' (lido da OLX — renova todo dia 10)' : ' (sem leitura da OLX — usando dia 10)'}.<br>`
+      + (publico
+        ? `O robô segue o público: em cada faixa de horário coloca a parte combinada dos anúncios em <b>bairros residenciais</b>, <b>polos de empresas</b> ou <b>corredores da volta para casa</b>, mexendo só nos carros necessários e começando ${cfg.antecipaMin} min antes. Quem fica ${cfg.horas} h no mesmo CEP troca por outro do mesmo tipo. Um carro <b>nunca repete um CEP no ciclo</b> e nunca divide CEP com outro carro.`
+        : `Cada anúncio troca de CEP ${cfg.horas} h depois de publicado ou da última troca, sem repetir CEP no ciclo.`)
     const ag = D.agora
     el('rodizioAgora').hidden = !ag
-    if (ag) el('rodizioAgora').innerHTML = ag.placa ? `Trocando agora: <b>${esc(ag.placa)}</b> ${OLX.fmtCep(ag.de)} → <b>${OLX.fmtCep(ag.para)}</b> (${esc(OLX.cepInfo(ag.para).bairro)}, ${esc(OLX.cepInfo(ag.para).cidade)})…` : 'Lendo a OLX…'
+    if (ag) { const i = ag.para ? OLX.cepInfo(ag.para, D.nomes) : null; el('rodizioAgora').innerHTML = ag.placa ? `Trocando agora: <b>${esc(ag.placa)}</b> ${OLX.fmtCep(ag.de)} → <b>${OLX.fmtCep(ag.para)}</b> (${esc(i.bairro)}, ${esc(i.cidade)}) ${ag.cat ? catTag(ag.cat) : ''}…` : 'Lendo a OLX…' }
     el('btnRodar').disabled = !!ag
 
-    const lista = Object.entries(D.reg).filter(([, r]) => !r.inativo).map(([k, r]) => ({ k, r, prox: proximaTroca(r) || 0 })).sort((a, b) => a.prox - b.prox)
-    el('tabProx').innerHTML = `<thead><tr><th>Anúncio</th><th>CEP atual</th><th>Troca</th><th>CEPs usados no ciclo</th></tr></thead><tbody>${
+    // agenda editável
+    const linhas = []
+    for (const tipo of ['util', 'sab', 'dom']) (agenda[tipo] || []).forEach((f, i) => {
+      const m = OLX.normMix(f.mix), on = fx.tipo === tipo && fx.de === f.de
+      linhas.push(`<tr class="${on ? 'agora' : ''}"><td>${i === 0 ? `<b>${OLX.NOME_TIPO[tipo]}</b>` : ''}</td><td><input type="time" data-t="${tipo}" data-i="${i}" data-c="de" value="${esc(f.de)}" style="width:90px"></td>
+        <td>${esc(f.nome)}${on ? ' <span class="tag v">agora</span>' : ''}</td>
+        ${['RES', 'COM', 'TRA'].map((k) => `<td class="n"><input type="number" min="0" max="100" step="5" data-t="${tipo}" data-i="${i}" data-c="${k}" value="${Math.round(m[k])}"></td>`).join('')}
+        <td style="min-width:140px">${barraMix(m)}</td></tr>`)
+    })
+    el('tabAgenda').innerHTML = `<thead><tr><th>Dia</th><th>Início</th><th>Faixa</th>${['RES', 'COM', 'TRA'].map((k) => `<th class="n">${catTag(k)}</th>`).join('')}<th>Mix</th></tr></thead><tbody>${linhas.join('')}</tbody>`
+    el('agendaSalva').innerHTML = D.cfg.agenda ? 'agenda personalizada' : 'agenda padrão'
+
+    // aprendizado
+    const ap = OLX.aprender({ dia: D.dia, horas: D.horas, reg: D.reg })
+    const temHora = Object.keys(D.horas).length > 0
+    el('notaAprend').textContent = temHora ? 'últimos 21 dias · hora a hora quando há leitura' : 'últimos 21 dias · estimado pelo dia (a leitura hora a hora começa agora)'
+    const lin = (k, x) => `<tr><td>${catTag(k)}</td><td class="n">${nf(x?.exp || 0, 1)}</td><td class="n">${x?.exp ? nf(x.v / x.exp, 1) : '—'}</td><td class="n">${x?.exp ? nf((x.l / x.exp) * 7, 1) : '—'}</td></tr>`
+    const fxs = Object.values(ap.porFaixaCat).sort((a, b) => ['util', 'sab', 'dom'].indexOf(a.tipo) - ['util', 'sab', 'dom'].indexOf(b.tipo) || a.de.localeCompare(b.de))
+    el('aprendizado').innerHTML = `<table class="tab"><thead><tr><th>Tipo de lugar</th><th class="n">Exposição (carro-dias)</th><th class="n">Visitas por carro/dia</th><th class="n">Leads por carro/semana</th></tr></thead><tbody>${['RES', 'COM', 'TRA'].map((k) => lin(k, ap.porCat[k])).join('')}</tbody></table>`
+      + (fxs.length
+        ? `<h4 style="margin:14px 0 6px;font-size:12px">Por faixa de horário — visitas (+20 por lead) por carro-hora, só leitura hora a hora</h4><table class="tab"><thead><tr><th>Faixa</th>${['RES', 'COM', 'TRA'].map((k) => `<th class="n">${catTag(k)}</th>`).join('')}</tr></thead><tbody>${fxs.map((f) => `<tr><td>${esc(f.nome)} <span class="mut">${OLX.NOME_TIPO[f.tipo]} ${f.de}</span></td>${['RES', 'COM', 'TRA'].map((k) => { const x = f.cats[k]; return `<td class="n">${x?.exp ? `${nf((x.v + 20 * x.l) / (x.exp * 24), 2)} <span class="mut">por carro-hora · ${nf(x.exp * 24, 0)} h</span>` : '—'}</td>` }).join('')}</tr>`).join('')}</tbody></table>`
+        : '<div class="info" style="margin-top:12px">Ainda sem leitura hora a hora. A cada 15 min o robô lê o acumulado de visitas de hoje na OLX; a diferença entre leituras mostra em que hora e em que CEP cada visita entrou. Com uns 3 a 5 dias de leitura (Chrome aberto) esta tabela mostra qual tipo de lugar rende em cada faixa, e o mix passa a se ajustar sozinho.</div>')
+      + legenda()
+
+    // visitas por hora
+    const hs = Array.from({ length: 24 }, (_, h) => ap.porHora[h] || { v: 0, l: 0, exp: 0 })
+    const tot = hs.reduce((a, x) => a + x.v, 0)
+    el('notaHoras').textContent = tot ? `${nf(tot)} visitas medidas hora a hora` : 'aguardando leituras'
+    if (!tot) el('grafHoras').innerHTML = '<div class="vazio" style="padding:30px;text-align:center;color:#94a3b8">O gráfico aparece depois das primeiras horas de leitura. Até lá o robô usa a curva padrão de audiência dos classificados (pico à noite).</div>'
+    else {
+      const W = 560, H = 190, pl0 = 30, pb = 22, mx = Math.max(...hs.map((x) => x.v), 1), bw = (W - pl0) / 24
+      let g = `<svg viewBox="0 0 ${W} ${H}" width="100%">`
+      hs.forEach((x, h) => {
+        const hh = ((H - pb - 8) * x.v) / mx, f = OLX.faixaEm(new Date(2026, 11, 14, h, 30).getTime(), agenda)
+        const cor = OLX.CATS[Object.entries(f.mix).sort((a, b) => b[1] - a[1])[0][0]].cor
+        g += `<rect x="${pl0 + h * bw + 2}" y="${H - pb - hh}" width="${bw - 4}" height="${hh}" rx="3" fill="${cor}" opacity=".85"><title>${h}h: ${nf(x.v)} visitas, ${nf(x.l, 1)} leads</title></rect>`
+        if (h % 3 === 0) g += `<text x="${pl0 + h * bw + bw / 2}" y="${H - 6}" font-size="10" text-anchor="middle" fill="#94a3b8">${h}h</text>`
+      })
+      el('grafHoras').innerHTML = g + `<text x="${pl0 - 4}" y="14" font-size="10" text-anchor="end" fill="#94a3b8">${nf(mx)}</text></svg><div class="nota">Cor = tipo de lugar que a agenda de dia útil prioriza naquela hora.</div>`
+    }
+
+    // anúncios: onde estão e para onde vão
+    const lista = ativos.map(([k, r]) => ({ k, r, prox: proximaTroca(r) || 0 })).sort((a, b) => a.prox - b.prox)
+    el('tabProx').innerHTML = `<thead><tr><th>Anúncio</th><th>Onde está</th><th>Plano da faixa</th><th>Próxima troca</th><th>CEPs usados no ciclo</th></tr></thead><tbody>${
       lista.map(({ k, r, prox }) => {
         const at = OLX.atual(r.hist), i = OLX.cepInfo(at?.cep, D.nomes)
-        const usados = [...OLX.usadosNoCiclo(r.hist, cic.inicio)].map((c) => OLX.cepInfo(c, D.nomes))
+        const dest = publico ? alvo?.dest?.[k] : null
+        const usados = [...OLX.usadosNoCiclo(r.hist, cic.inicio)]
+        const porTipo = { RES: 0, COM: 0, TRA: 0 }; usados.forEach((c) => { const t = OLX.cepInfo(c).cat; if (t) porTipo[t]++ })
         return `<tr><td><b>${esc(OLX.modeloDe(r.titulo))}</b> <span class="mut">${esc(r.placa || k)}</span></td>
-          <td class="cep">${esc(i.bairro)}, ${esc(i.cidade)}<div class="mut">${esc(i.cep)}</div></td>
+          <td class="cep">${catTag(i.cat)} ${esc(i.bairro)}, ${esc(i.cidade)}<div class="mut">${esc(i.cep)}${i.km ? ` · ${nf(i.km, 0)} km da loja` : ''} · desde ${dataHoraBR(at?.de)}</div></td>
+          <td>${dest ? (dest === i.cat ? `<span class="mut">fica em</span> ${catTag(dest)}` : `<span class="mut">vai para</span> ${catTag(dest)}`) : '<span class="mut">—</span>'}</td>
           <td class="cep">${prox <= Date.now() ? '<span class="tag a">na fila</span>' : `<span class="tag b">${rel(prox)}</span>`}<div class="mut">${dataHoraBR(prox)}</div>${r.ultimoErro ? `<div class="mut down" title="${esc(r.ultimoErro)}">última tentativa falhou</div>` : ''}</td>
-          <td><span class="mut">${usados.length}/${OLX.CEPS.length}:</span> ${usados.map((u) => `<span class="tag p" title="${esc(u.cep)}">${esc(u.bairro)}</span>`).join(' ')}</td></tr>`
-      }).join('') || '<tr><td colspan="4" class="vazio">Sem anúncios registrados. Clique em "Atualizar dados".</td></tr>'}</tbody>`
+          <td><span class="mut">${usados.length} no ciclo:</span> ${['RES', 'COM', 'TRA'].map((t) => `<span class="cat ${t}" title="de ${porCat[t]} CEPs">${porTipo[t]}/${porCat[t]}</span>`).join(' ')}</td></tr>`
+      }).join('') || '<tr><td colspan="5" class="vazio">Sem anúncios registrados. Clique em "Atualizar dados".</td></tr>'}</tbody>`
+
+    // base de CEPs por cidade
+    const cid = {}
+    for (const b of base) { const c = (cid[b.cidade] ||= { cidade: b.cidade, km: 0, n: 0, RES: 0, COM: 0, TRA: 0 }); c[b.cat]++; c.n++; c.km += b.km || 0 }
+    el('notaBase').textContent = `${nf(base.length)} CEPs em ${Object.keys(cid).length} cidades, até 50 km da loja (Av. dos Autonomistas, Osasco)`
+    el('tabBase').innerHTML = `<thead><tr><th>Cidade</th><th class="n">Distância média</th>${['RES', 'COM', 'TRA'].map((k) => `<th class="n">${catTag(k)}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>${
+      Object.values(cid).sort((a, b) => a.km / a.n - b.km / b.n).map((c) => `<tr><td>${esc(c.cidade)}</td><td class="n">${nf(c.km / c.n, 0)} km</td>${['RES', 'COM', 'TRA'].map((k) => `<td class="n">${c[k] || '<span class="mut">—</span>'}</td>`).join('')}<td class="n"><b>${c.n}</b></td></tr>`).join('')}</tbody>`
+
     el('tabLog').innerHTML = `<thead><tr><th>Quando</th><th></th><th>O que aconteceu</th></tr></thead><tbody>${
       D.log.slice(0, 200).map((l) => `<tr><td class="mut" style="white-space:nowrap">${dataHoraBR(l.em)}</td><td>${l.tipo === 'ok' ? '<span class="tag v">trocado</span>' : l.tipo === 'erro' ? '<span class="tag r">erro</span>' : '<span class="tag">aviso</span>'}</td><td>${esc(l.texto)}${l.para ? ` <span class="mut">(${esc(OLX.cepInfo(l.para, D.nomes).bairro)}, ${esc(OLX.cepInfo(l.para, D.nomes).cidade)})</span>` : ''}</td></tr>`).join('') || '<tr><td colspan="3" class="vazio">Nenhuma troca ainda.</td></tr>'}</tbody>`
   }
@@ -405,10 +506,19 @@
     await atualizar()
   })
   const salvarCfg = async () => {
-    const cfg = { ativo: el('cfgAtivo').checked, horas: Math.max(12, Number(el('cfgHoras').value) || 48), porRodada: Math.min(15, Math.max(1, Number(el('cfgPorRodada').value) || 4)) }
+    const lim = (v, a, b, d) => Math.min(b, Math.max(a, Number(v) || d))
+    const cfg = { ...D.cfg, ativo: el('cfgAtivo').checked, modo: el('cfgModo').value, horas: lim(el('cfgHoras').value, 12, 240, 48), antecipaMin: lim(el('cfgAntecipa').value, 0, 120, 40), maxDia: lim(el('cfgMaxDia').value, 5, 200, 80), porRodada: lim(el('cfgPorRodada').value, 1, 15, 6), aprender: el('cfgAprender').checked }
     await chrome.storage.local.set({ olxRodizioCfg: cfg })
   }
-  ;['cfgAtivo', 'cfgHoras', 'cfgPorRodada'].forEach((id) => el(id).addEventListener('change', salvarCfg))
+  ;['cfgAtivo', 'cfgModo', 'cfgHoras', 'cfgAntecipa', 'cfgMaxDia', 'cfgPorRodada', 'cfgAprender'].forEach((id) => el(id).addEventListener('change', salvarCfg))
+  el('tabAgenda').addEventListener('change', async (e) => {
+    const inp = e.target.closest('input[data-t]'); if (!inp) return
+    const ag = JSON.parse(JSON.stringify(agendaAtual())), f = ag[inp.dataset.t][Number(inp.dataset.i)]
+    if (inp.dataset.c === 'de') { if (!/^\d{2}:\d{2}$/.test(inp.value)) return; f.de = inp.value; ag[inp.dataset.t].sort((a, b) => a.de.localeCompare(b.de)) }
+    else f.mix = { ...OLX.normMix(f.mix), [inp.dataset.c]: Math.max(0, Math.min(100, Number(inp.value) || 0)) }
+    await chrome.storage.local.set({ olxRodizioCfg: { ...D.cfg, agenda: ag } })
+  })
+  el('btnAgendaPadrao').addEventListener('click', async () => { await chrome.storage.local.set({ olxRodizioCfg: { ...D.cfg, agenda: null } }) })
   el('btnRodar').addEventListener('click', async () => {
     el('btnRodar').disabled = true
     const r = await chrome.runtime.sendMessage({ type: 'olxRodizioAgora' }).catch((e) => ({ ok: false, erro: String(e) }))

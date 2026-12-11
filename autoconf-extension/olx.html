@@ -105,28 +105,54 @@
       </div>
     </section>
 
-    <!-- RODÍZIO -->
+    <!-- RODÍZIO / ESTRATÉGIA -->
     <section id="sec-rodizio" class="sec">
+      <div id="kpisEstrategia" class="kpis"></div>
       <div class="grade g-1-2">
         <div class="card">
-          <div class="card-t"><h3>Regras do rodízio</h3></div>
+          <div class="card-t"><h3>Regras</h3></div>
           <div class="form">
             <label class="sw"><input type="checkbox" id="cfgAtivo" /><span></span>Rodízio automático ligado</label>
-            <label>Trocar o CEP a cada <input type="number" id="cfgHoras" min="12" max="240" /> horas</label>
-            <label>Máximo de trocas por rodada (a cada 20 min) <input type="number" id="cfgPorRodada" min="1" max="15" /></label>
+            <label>Modo <select id="cfgModo" class="sel"><option value="publico">Seguir o público (por horário)</option><option value="48h">Só trocar a cada X horas</option></select></label>
+            <label>Trocar de CEP, no mesmo tipo de lugar, depois de <input type="number" id="cfgHoras" min="12" max="240" /> horas</label>
+            <label>Começar a mudança <input type="number" id="cfgAntecipa" min="0" max="120" /> min antes de cada faixa</label>
+            <label>Máximo de trocas por dia <input type="number" id="cfgMaxDia" min="5" max="200" /></label>
+            <label>Trocas seguidas por rodada (a cada 5 min) <input type="number" id="cfgPorRodada" min="1" max="15" /></label>
+            <label class="sw"><input type="checkbox" id="cfgAprender" /><span></span>Ajustar o mix pelo que rende (aprendizado)</label>
             <div id="cicloInfo" class="info"></div>
             <div class="acoes"><button id="btnRodar" class="btn">Rodar rodízio agora</button></div>
             <div id="rodizioAgora" class="info vivo" hidden></div>
           </div>
         </div>
         <div class="card">
-          <div class="card-t"><h3>Próximas trocas</h3><span class="nota">nunca repete um CEP no mesmo ciclo do plano</span></div>
-          <div class="tabela-wrap"><table class="tab" id="tabProx"></table></div>
+          <div class="card-t"><h3>Agenda do público</h3><span class="nota">% dos anúncios em cada tipo de lugar, por faixa de horário</span></div>
+          <div class="tabela-wrap"><table class="tab" id="tabAgenda"></table></div>
+          <div class="acoes" style="margin-top:10px"><button id="btnAgendaPadrao" class="btn claro mini">Voltar à agenda padrão</button><span class="nota" id="agendaSalva"></span></div>
+        </div>
+      </div>
+      <div class="grade g-1-1">
+        <div class="card">
+          <div class="card-t"><h3>O que está rendendo</h3><span class="nota" id="notaAprend"></span></div>
+          <div id="aprendizado"></div>
+        </div>
+        <div class="card">
+          <div class="card-t"><h3>Visitas por hora do dia</h3><span class="nota" id="notaHoras"></span></div>
+          <div id="grafHoras"></div>
         </div>
       </div>
       <div class="card">
-        <div class="card-t"><h3>Histórico de trocas</h3></div>
-        <div class="tabela-wrap baixo"><table class="tab" id="tabLog"></table></div>
+        <div class="card-t"><h3>Anúncios: onde estão e para onde vão</h3><span class="nota">nunca repete um CEP no mesmo carro dentro do ciclo do plano</span></div>
+        <div class="tabela-wrap"><table class="tab" id="tabProx"></table></div>
+      </div>
+      <div class="grade g-1-2">
+        <div class="card">
+          <div class="card-t"><h3>Base de CEPs</h3><span class="nota" id="notaBase"></span></div>
+          <div class="tabela-wrap baixo"><table class="tab" id="tabBase"></table></div>
+        </div>
+        <div class="card">
+          <div class="card-t"><h3>Histórico de trocas</h3></div>
+          <div class="tabela-wrap baixo"><table class="tab" id="tabLog"></table></div>
+        </div>
       </div>
     </section>
 
@@ -159,6 +185,7 @@
     </section>
   </main>
 
+  <script src="olx-ceps.js"></script>
   <script src="olx-core.js"></script>
   <script src="olx.js"></script>
   <script src="olx-cockpit.js"></script>

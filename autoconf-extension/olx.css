@@ -155,3 +155,14 @@ td select { padding: 5px; border: 1px solid var(--borda); border-radius: 6px; fo
 .run { color: var(--roxo); font-weight: 600; }
 #log { margin-top: 12px; background: #0b1220; color: #cbd5e1; font: 11px/1.55 Consolas, monospace; padding: 12px; border-radius: 10px; max-height: 240px; overflow: auto; white-space: pre-wrap; }
 #log:empty { display: none; }
+
+/* estratégia por horário */
+.sel { padding: 6px 8px; border: 1px solid var(--borda); border-radius: 7px; font-size: 12px; }
+.mixbar { display: flex; height: 10px; border-radius: 6px; overflow: hidden; background: #eef0f6; min-width: 120px; }
+.mixbar i { display: block; height: 100%; }
+.cat { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.cat.RES { background: #ede9fe; color: #5b21b6; } .cat.COM { background: #e0f2fe; color: #075985; } .cat.TRA { background: #fef3c7; color: #92400e; } .cat.X { background: #f1f5f9; color: #475569; }
+#tabAgenda input[type=number] { width: 54px; padding: 4px 6px; border: 1px solid var(--borda); border-radius: 6px; }
+#tabAgenda tr.agora td { background: #f5f3ff; }
+.legenda { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: var(--suave); margin-top: 8px; }
+.legenda span::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; background: var(--c); }

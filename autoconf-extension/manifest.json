@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "AutoConf → AutoDrive (importador de negociações)",
-  "version": "0.68.1",
-  "description": "Busca negociações filtradas do AutoConf (sessão logada) e importa no AutoDrive para gerar comissão. Inclui a Campanha Feirão, o envio automático dos documentos do Jotform para a aba Contratos do AutoConf e o tratamento das fotos dos veículos (baixa por parceiro e veículo, trata no chat configurado e publica no site). Painel de Leads Unidas: lê a ficha do CRM da Unidas, abre o WhatsApp com a mensagem pronta e registra o contato no AutoDrive. FANDI: preenche a ficha de financiamento no FANDI da Unidas a partir da ficha do AutoDrive. Robô FANDI: executa neste PC as fichas mandadas de qualquer lugar e acompanha o monitor do FANDI, atualizando o status no AutoDrive. Cockpit OLX: anuncia os carros da pasta \"Anúncios OLX\" sem destaque, acompanha visitas/leads por anúncio, modelo, cidade e CEP e troca o CEP dos anúncios a cada 48 h sem repetir no ciclo do plano.",
+  "version": "0.69.0",
+  "description": "Busca negociações filtradas do AutoConf (sessão logada) e importa no AutoDrive para gerar comissão. Inclui a Campanha Feirão, o envio automático dos documentos do Jotform para a aba Contratos do AutoConf e o tratamento das fotos dos veículos (baixa por parceiro e veículo, trata no chat configurado e publica no site). Painel de Leads Unidas: lê a ficha do CRM da Unidas, abre o WhatsApp com a mensagem pronta e registra o contato no AutoDrive. FANDI: preenche a ficha de financiamento no FANDI da Unidas a partir da ficha do AutoDrive. Robô FANDI: executa neste PC as fichas mandadas de qualquer lugar e acompanha o monitor do FANDI, atualizando o status no AutoDrive. Cockpit OLX: anuncia os carros da pasta \"Anúncios OLX\" sem destaque, acompanha visitas/leads por anúncio, modelo, cidade e CEP e segue o público trocando o CEP dos anúncios pelo horário (bairros residenciais, polos de empresas e corredores da volta) numa base de 800+ CEPs a até 50 km da loja, sem repetir CEP no ciclo do plano.",
   "permissions": [
     "storage",
     "power",

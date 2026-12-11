@@ -269,3 +269,15 @@ exposição; comparações usam visitas e leads por carro/dia.
   "Finalizar edição" se nenhuma opção paga estiver marcada.
 - Registro e métricas por **listId** (há placa repetida: TEN9B52 no 09 e no 13).
   `olxDia` → `olxDiaV2`.
+
+### 0.69.0 — rodízio que segue o público
+
+- Base nova `olx-ceps.js`: 800+ CEPs dos Correios a até 50 km da loja (06090-023), cada um marcado como **Residencial**, **Empresas** ou **Trajeto**. Também existe em `olx-ceps.csv`.
+- Modo novo **"Seguir o público"**, que passa a ser o padrão. Cada faixa de horário tem um mix da frota por tipo de lugar:
+  - dia útil: de manhã em casa; das 8h às 17h, 70% em empresas; das 17h às 19h, 60% no trajeto; à noite em casa;
+  - sábado e domingo com agenda própria.
+- O robô mexe só nos carros necessários e começa 40 min antes de cada faixa. Ele nunca repete CEP no ciclo, nunca põe dois carros no mesmo CEP e evita juntar o mesmo modelo na mesma região.
+- **Leitura hora a hora:** a cada 15 min a diferença de visitas e leads vai para a hora e o CEP em que o carro estava (`olxHoras`). O mix de cada faixa se ajusta ao que rende, se o aprendizado estiver ligado.
+- Novos ajustes: limite de trocas por dia (80), trocas por rodada (6) e agenda editável no painel. O rodízio roda a cada 5 min e lê a OLX a cada 15 min.
+- O modo antigo continua disponível: "Só trocar a cada X horas".
+- O estudo completo está em `ESTUDO-CEPS-OLX.md`.

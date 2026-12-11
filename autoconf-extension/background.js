@@ -1649,5 +1649,5 @@ chrome.runtime.onMessage.addListener((req) => {
 })
 
 // ---- Cockpit OLX: métricas da conta + rodízio de CEP a cada 48 h ----
-try { importScripts('olx-core.js', 'olx-rodizio.js') }
+try { importScripts('olx-ceps.js', 'olx-core.js', 'olx-rodizio.js') }
 catch (e) { console.warn('[olx] cockpit não carregou:', e) }
