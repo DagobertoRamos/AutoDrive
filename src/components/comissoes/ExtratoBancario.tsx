@@ -130,18 +130,19 @@ export default function ExtratoBancario({ earner }: { earner?: string }) {
           </div>
           <table className="min-w-full divide-y divide-gray-100 text-sm">
             <thead className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
-              <tr><th className="px-4 py-2 text-left">Emissão</th><th className="px-4 py-2 text-left">Descrição</th><th className="px-4 py-2 text-right">Comissão</th><th className="hidden px-4 py-2 text-right sm:table-cell">Agregados</th><th className="px-4 py-2 text-right">Previsto</th></tr>
+              <tr><th className="hidden px-4 py-2 text-left sm:table-cell">Emissão</th><th className="px-4 py-2 text-left">Descrição</th><th className="hidden px-4 py-2 text-right sm:table-cell">Comissão</th><th className="hidden px-4 py-2 text-right sm:table-cell">Agregados</th><th className="px-4 py-2 text-right">Previsto</th></tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {p.itens.map((i) => (
                 <Fragment key={i.dealId}>
                 <tr onClick={() => setAberta(aberta === i.dealId ? null : i.dealId)} className="cursor-pointer hover:bg-amber-50/50">
-                  <td className="whitespace-nowrap px-4 py-2.5 text-gray-600">{i.em ? dataBR(i.em) : '—'}</td>
+                  <td className="hidden whitespace-nowrap px-4 py-2.5 text-gray-600 sm:table-cell">{i.em ? dataBR(i.em) : '—'}</td>
                   <td className="px-4 py-2.5">
                     <button type="button" aria-expanded={aberta === i.dealId} onClick={(e) => { e.stopPropagation(); setAberta(aberta === i.dealId ? null : i.dealId) }} className="text-left font-medium text-gray-900"><ChevronRight size={14} className={cn('mr-1 inline transition-transform', aberta === i.dealId && 'rotate-90')} />{i.descricao}{i.situacao && <span className="ml-1.5 text-xs font-normal text-gray-500">({i.situacao})</span>}</button>
-                    {i.detalhe && <p className="text-xs text-gray-500">{i.detalhe}</p>}
+                    {i.em && <p className="text-xs text-gray-500 sm:hidden">emitida em {dataBR(i.em)}</p>}
+                    {i.detalhe && aberta !== i.dealId && <p className="text-xs text-gray-500">{i.detalhe}</p>}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-gray-700">{fmt(i.comissao)}</td>
+                  <td className="hidden whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-gray-700 sm:table-cell">{fmt(i.comissao)}</td>
                   <td className="hidden whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-gray-700 sm:table-cell">{fmt(i.agregados)}</td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold tabular-nums text-amber-700">{fmt(i.total)}</td>
                 </tr>
