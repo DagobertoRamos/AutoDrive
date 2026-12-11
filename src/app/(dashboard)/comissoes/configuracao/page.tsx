@@ -13,11 +13,11 @@ import { useEffect, useState } from 'react'
 import { BadgePercent, CalendarRange, Plus, Receipt, Settings2, Trash2, Wallet } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-type Alcance = 'TODAS' | 'MARCADAS' | 'PLACAS'
+type Alcance = 'TODAS' | 'MARCADAS' | 'PLACAS' | 'CUPOM'
 type ItemK = 'spf' | 'seguroAuto' | 'doc' | 'garantia' | 'laudo' | 'troca' | 'starglass'
 interface Valores { retorno: number[]; spf: number; seguroAuto: number; doc: number; garantia: number; laudo: number; troca: number; starglass: number }
 interface Promo {
-  id: string; nome: string; ativo: boolean; inicio: string | null; fim: string | null; alcance: Alcance; placas: string[]
+  id: string; nome: string; ativo: boolean; inicio: string | null; fim: string | null; alcance: Alcance; placas: string[]; cupons: string[]
   comissaoPct: number | null; itens: { retorno: Array<number | null> } & Record<ItemK, number | null>; obs: string | null
 }
 interface Dados {
@@ -32,7 +32,7 @@ const ITENS: Array<{ k: ItemK; rotulo: string }> = [
   { k: 'spf', rotulo: 'SPF (prestamista)' }, { k: 'seguroAuto', rotulo: 'Seguro do carro' }, { k: 'doc', rotulo: 'DOC (despachante)' },
   { k: 'garantia', rotulo: 'Garantia estendida' }, { k: 'laudo', rotulo: 'Laudo de entrada' }, { k: 'troca', rotulo: 'Trade-in (troca)' }, { k: 'starglass', rotulo: 'Starglass' },
 ]
-const ALCANCE_TXT: Record<Alcance, string> = { TODAS: 'Todas as fichas faturadas', MARCADAS: 'Só fichas marcadas (ex.: carro TP)', PLACAS: 'Só as placas da lista' }
+const ALCANCE_TXT: Record<Alcance, string> = { TODAS: 'Todas as fichas faturadas', MARCADAS: 'Só fichas marcadas (ex.: carro TP)', PLACAS: 'Só as placas da lista', CUPOM: 'Fichas com o cupom (ex.: SUPERTP)' }
 
 /** "1.234,56" / "0,8" / 12 → número; vazio → null. */
 const lerNum = (v: string | number | null | undefined): number | null => {
@@ -129,7 +129,7 @@ export default function ConfiguracaoComissoesPage() {
     setPromo(i, { itens: { retorno: v.retorno.map((x) => x * 2), spf: v.spf * 2, seguroAuto: v.seguroAuto * 2, doc: v.doc * 2, garantia: v.garantia * 2, laudo: v.laudo * 2, troca: v.troca * 2, starglass: v.starglass * 2 } })
   }
   function novaPromo() {
-    setPromos([...promos, { id: `p${Date.now().toString(36)}`, nome: 'Nova promoção', ativo: false, inicio: null, fim: null, alcance: 'TODAS', placas: [], comissaoPct: null, itens: { retorno: [null, null, null, null, null], spf: null, seguroAuto: null, doc: null, garantia: null, laudo: null, troca: null, starglass: null }, obs: null }])
+    setPromos([...promos, { id: `p${Date.now().toString(36)}`, nome: 'Nova promoção', ativo: false, inicio: null, fim: null, alcance: 'TODAS', placas: [], cupons: [], comissaoPct: null, itens: { retorno: [null, null, null, null, null], spf: null, seguroAuto: null, doc: null, garantia: null, laudo: null, troca: null, starglass: null }, obs: null }])
   }
 
   if (erro && !dados) return <div className="p-6 text-sm text-red-600">{erro}</div>
@@ -223,7 +223,7 @@ export default function ConfiguracaoComissoesPage() {
         </div>
       </Secao>
 
-      <Secao icon={BadgePercent} titulo="Promoções" sub="Valem só para fichas FATURADAS entre o início e o término, e só com a promoção ligada. Campo em branco = não muda; a promoção nunca reduz o valor normal.">
+      <Secao icon={BadgePercent} titulo="Promoções" sub="Valem só para fichas FATURADAS entre o início e o término (em branco = sem limite), e só com a promoção ligada. Campo em branco = não muda; a promoção nunca reduz o valor normal.">
         <div className="space-y-3">
           {promos.map((p, i) => (
             <div key={p.id} className={cn('rounded-lg border p-3', p.ativo ? 'border-emerald-200 bg-emerald-50/30' : 'border-gray-200')}>
@@ -251,6 +251,12 @@ export default function ConfiguracaoComissoesPage() {
               {p.alcance === 'PLACAS' && (
                 <label className="mt-3 block text-xs text-gray-600">Placas (separadas por vírgula, espaço ou linha)
                   <textarea className="input mt-1 h-16" defaultValue={p.placas.join(', ')} onBlur={(e) => setPromo(i, { placas: e.target.value.split(/[\s,;]+/).filter(Boolean) })} />
+                </label>
+              )}
+              {p.alcance === 'CUPOM' && (
+                <label className="mt-3 block text-xs text-gray-600">Cupom começa com (separe por vírgula; ex.: SUPERTP pega SUPERTP7KDEZ26)
+                  <input className="input mt-1" defaultValue={(p.cupons ?? []).join(', ')} onBlur={(e) => setPromo(i, { cupons: e.target.value.split(/[\s,;]+/).filter(Boolean) })} />
+                  <span className="mt-1 block text-[11px] text-gray-500">A ficha com esse cupom entra sozinha; dá para marcar outras à mão no Trimestral.</span>
                 </label>
               )}
               {p.alcance === 'MARCADAS' && <p className="mt-2 text-[11px] text-gray-500">Marque as fichas em Comissões → Trimestral (lápis da ficha → Promoções).</p>}

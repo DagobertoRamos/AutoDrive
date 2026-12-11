@@ -31,6 +31,23 @@ describe('promoções de comissão', () => {
     expect(promocoesQueValem(tp({ alcance: 'TODAS' }), { faturadaEm: '2026-12-05', placa: null, marcadas: [] })).toHaveLength(1)
   })
 
+  it('CUPOM: prefixo do cupom da ficha (ex.: SUPERTP) ou marcada à mão', () => {
+    const c = tp({ alcance: 'CUPOM', cupons: 'supertp', comissaoPct: 1.8 })
+    expect(c.promocoes[0].cupons).toEqual(['SUPERTP'])
+    expect(promocoesQueValem(c, { faturadaEm: '2026-12-05', placa: null, cupom: 'SUPERTP7KDEZ26', marcadas: [] })).toHaveLength(1)
+    expect(promocoesQueValem(c, { faturadaEm: '2026-12-05', placa: null, cupom: 'BLACK10', marcadas: [] })).toHaveLength(0)
+    expect(promocoesQueValem(c, { faturadaEm: '2026-12-05', placa: null, cupom: null, marcadas: ['tp'] })).toHaveLength(1)
+    expect(promocoesQueValem(c, { faturadaEm: null, placa: null, cupom: 'SUPERTP7KDEZ26', marcadas: [] })).toHaveLength(0) // não faturada
+  })
+
+  it('datas em branco = sem limite', () => {
+    const c = tp({ inicio: null, fim: null })
+    expect(promocoesQueValem(c, { faturadaEm: '2020-01-01', placa: null, marcadas: ['tp'] })).toHaveLength(1)
+    const soInicio = tp({ fim: null })
+    expect(promocoesQueValem(soInicio, { faturadaEm: '2027-06-01', placa: null, marcadas: ['tp'] })).toHaveLength(1)
+    expect(promocoesQueValem(soInicio, { faturadaEm: '2026-11-30', placa: null, marcadas: ['tp'] })).toHaveLength(0)
+  })
+
   it('comissão: 1,6% substitui 0,8%, nunca reduz', () => {
     const p = tp().promocoes
     expect(comissaoPromocional(p, 0.8)?.pct).toBe(1.6)
@@ -49,7 +66,9 @@ describe('promoções de comissão', () => {
 
   it('validação para ligar', () => {
     const semData = normalizePromocoes({ promocoes: [{ nome: 'X', ativo: true, comissaoPct: 1.6 }] }).promocoes[0]
-    expect(errosDaPromocao(semData).join()).toMatch(/início e término/)
+    expect(errosDaPromocao(semData)).toEqual([]) // datas em branco = sem limite
+    const cupomVazio = normalizePromocoes({ promocoes: [{ nome: 'X', ativo: true, alcance: 'CUPOM', comissaoPct: 1.8 }] }).promocoes[0]
+    expect(errosDaPromocao(cupomVazio).join()).toMatch(/cupom/)
     const invertida = normalizePromocoes({ promocoes: [{ nome: 'X', inicio: '2026-12-10', fim: '2026-12-01' }] }).promocoes[0]
     expect(errosDaPromocao(invertida).join()).toMatch(/antes do início/)
     expect(errosDaPromocao(tp().promocoes[0])).toEqual([])
@@ -57,6 +76,7 @@ describe('promoções de comissão', () => {
 
   it('janela junta configuração antiga e nova', () => {
     expect(janelaDasPromocoes(tp(), tp({ inicio: '2026-11-15', fim: '2026-12-20' }))).toEqual({ de: '2026-11-15', ate: '2026-12-31' })
-    expect(janelaDasPromocoes(normalizePromocoes(null))).toBeNull()
+    expect(janelaDasPromocoes(normalizePromocoes(null))).toEqual({ de: '0000-01-01', ate: '9999-12-31' })
+    expect(janelaDasPromocoes({ promocoes: [] })).toBeNull()
   })
 })

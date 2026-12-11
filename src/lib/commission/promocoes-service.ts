@@ -43,6 +43,7 @@ export function contextoDaFicha(f: FichaVenda | null | undefined, dealId: string
   return {
     faturadaEm: fat.faturada && fat.em ? diaSP(fat.em) : null,
     placa: f?.veiculo?.placa ?? null,
+    cupom: f?.cupom?.codigo ?? null,
     marcadas: marcas[dealId] ?? [],
   }
 }

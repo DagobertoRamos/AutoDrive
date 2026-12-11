@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
         colaborador: { nome: alvo.nome, temVendedor: !!alvo.sellerId },
         config: cfg,
         promocoesMarcaveis: (await getPromocoes(tenantId)).promocoes
-          .filter((p) => p.alcance === 'MARCADAS')
+          .filter((p) => p.alcance === 'MARCADAS' || p.alcance === 'CUPOM')
           .map((p) => ({ id: p.id, nome: p.nome, ativo: p.ativo, inicio: p.inicio, fim: p.fim })),
         podeMarcar: !!alvo.sellerId && (ehProprio(alvo, user.id) || podeConfigurar || VE_TODOS.has(user.role)),
         podeConfigurar,

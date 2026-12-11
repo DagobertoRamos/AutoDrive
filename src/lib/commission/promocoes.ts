@@ -7,6 +7,9 @@
 //   MARCADAS  → só as fichas marcadas à mão (ex.: carro TP / tempo de pátio,
 //               que a Ficha Única não informa)
 //   PLACAS    → só as placas da lista (ex.: a lista de TP que a Unidas manda)
+//   CUPOM     → fichas cujo cupom de desconto começa com um dos prefixos
+//               (ex.: SUPERTP → SUPERTP7KDEZ26) ou marcadas à mão
+// Início/término em branco = sem limite daquele lado.
 // Efeitos (em branco = não mexe):
 //   comissaoPct → % da comissão principal do vendedor (ex.: 1,6 no lugar de 0,8)
 //   itens       → valor promocional de cada item do trimestral (retorno R1–R5,
@@ -16,7 +19,7 @@
 
 import type { TrimestralValores } from './trimestral'
 
-export type AlcancePromocao = 'TODAS' | 'MARCADAS' | 'PLACAS'
+export type AlcancePromocao = 'TODAS' | 'MARCADAS' | 'PLACAS' | 'CUPOM'
 
 export interface ItensPromocao {
   retorno: [number | null, number | null, number | null, number | null, number | null]
@@ -37,6 +40,7 @@ export interface Promocao {
   fim: string | null    // 'AAAA-MM-DD' (inclusive)
   alcance: AlcancePromocao
   placas: string[]
+  cupons: string[]          // prefixos do cupom (alcance CUPOM), ex.: ['SUPERTP']
   comissaoPct: number | null
   itens: ItensPromocao
   obs: string | null
@@ -52,13 +56,14 @@ export const ITENS_PROMO_VAZIOS: ItensPromocao = {
 export const DEFAULT_PROMOCOES: PromocoesConfig = {
   promocoes: [{
     id: 'tp', nome: 'Carros TP (tempo de pátio) — comissão em dobro', ativo: false,
-    inicio: null, fim: null, alcance: 'MARCADAS', placas: [], comissaoPct: 1.6,
+    inicio: null, fim: null, alcance: 'MARCADAS', placas: [], cupons: [], comissaoPct: 1.6,
     itens: { ...ITENS_PROMO_VAZIOS, retorno: [null, null, null, null, null] },
     obs: 'A confirmar com a Unidas. Marque as fichas de carro TP (ou cole a lista de placas).',
   }],
 }
 
 const r2 = (n: number) => Math.round(Number((n * 100).toFixed(6))) / 100
+export const normCupom = (c: string | null | undefined) => String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 export const normPlaca = (p: string | null | undefined) => String(p ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 const DIA = /^\d{4}-\d{2}-\d{2}$/
 
@@ -72,8 +77,9 @@ export function normalizePromocao(raw: unknown, i = 0): Promocao {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const it = (o.itens && typeof o.itens === 'object' ? o.itens : {}) as Record<string, unknown>
   const ret = Array.isArray(it.retorno) ? it.retorno : []
-  const alcance = (['TODAS', 'MARCADAS', 'PLACAS'] as const).includes(o.alcance as AlcancePromocao) ? (o.alcance as AlcancePromocao) : 'MARCADAS'
+  const alcance = (['TODAS', 'MARCADAS', 'PLACAS', 'CUPOM'] as const).includes(o.alcance as AlcancePromocao) ? (o.alcance as AlcancePromocao) : 'MARCADAS'
   const placasRaw = Array.isArray(o.placas) ? o.placas : typeof o.placas === 'string' ? o.placas.split(/[\s,;]+/) : []
+  const cuponsRaw = Array.isArray(o.cupons) ? o.cupons : typeof o.cupons === 'string' ? o.cupons.split(/[\s,;]+/) : []
   const id = String(o.id ?? '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || `p${i + 1}`
   return {
     id,
@@ -83,6 +89,7 @@ export function normalizePromocao(raw: unknown, i = 0): Promocao {
     fim: typeof o.fim === 'string' && DIA.test(o.fim) ? o.fim : null,
     alcance,
     placas: [...new Set(placasRaw.map((p) => normPlaca(String(p))).filter((p) => p.length >= 6))],
+    cupons: [...new Set(cuponsRaw.map((c) => normCupom(String(c))).filter((c) => c.length >= 3))].slice(0, 20),
     comissaoPct: num(o.comissaoPct, 100),
     itens: {
       retorno: [0, 1, 2, 3, 4].map((k) => num(ret[k], 1e5)) as ItensPromocao['retorno'],
@@ -111,9 +118,9 @@ export function normalizePromocoes(raw: unknown): PromocoesConfig {
 /** Erros que impedem salvar (promoção ligada precisa de período válido). */
 export function errosDaPromocao(p: Promocao): string[] {
   const e: string[] = []
-  if (p.ativo && (!p.inicio || !p.fim)) e.push(`"${p.nome}": informe início e término para ligar.`)
   if (p.inicio && p.fim && p.fim < p.inicio) e.push(`"${p.nome}": o término é antes do início.`)
   if (p.ativo && p.alcance === 'PLACAS' && p.placas.length === 0) e.push(`"${p.nome}": cole as placas da promoção.`)
+  if (p.ativo && p.alcance === 'CUPOM' && p.cupons.length === 0) e.push(`"${p.nome}": informe o começo do cupom (ex.: SUPERTP).`)
   const temItem = p.itens.retorno.some((v) => v != null) || (['spf', 'seguroAuto', 'doc', 'garantia', 'laudo', 'troca', 'starglass'] as const).some((k) => p.itens[k] != null)
   if (p.ativo && p.comissaoPct == null && !temItem) e.push(`"${p.nome}": defina a % da comissão ou o valor de algum item.`)
   return e
@@ -124,14 +131,19 @@ export function errosDaPromocao(p: Promocao): string[] {
 export interface ContextoPromocao {
   faturadaEm: string | null // 'AAAA-MM-DD'
   placa: string | null
+  cupom?: string | null     // cupom de desconto da ficha
   marcadas: string[]        // ids das promoções marcadas nesta ficha
 }
 
 export function promocaoVale(p: Promocao, ctx: ContextoPromocao): boolean {
-  if (!p.ativo || !p.inicio || !p.fim || !ctx.faturadaEm) return false
-  if (ctx.faturadaEm < p.inicio || ctx.faturadaEm > p.fim) return false
+  if (!p.ativo || !ctx.faturadaEm) return false
+  if ((p.inicio && ctx.faturadaEm < p.inicio) || (p.fim && ctx.faturadaEm > p.fim)) return false
   if (p.alcance === 'TODAS') return true
   if (p.alcance === 'MARCADAS') return ctx.marcadas.includes(p.id)
+  if (p.alcance === 'CUPOM') {
+    const c = normCupom(ctx.cupom)
+    return ctx.marcadas.includes(p.id) || (!!c && p.cupons.some((pre) => c.startsWith(pre)))
+  }
   return !!ctx.placa && p.placas.includes(normPlaca(ctx.placa))
 }
 
@@ -168,9 +180,9 @@ export function valoresComPromocao(base: TrimestralValores, promos: Promocao[]):
 export function janelaDasPromocoes(...cfgs: Array<PromocoesConfig | null | undefined>): { de: string; ate: string } | null {
   let de: string | null = null, ate: string | null = null
   for (const c of cfgs) for (const p of c?.promocoes ?? []) {
-    if (!p.inicio || !p.fim) continue
-    if (!de || p.inicio < de) de = p.inicio
-    if (!ate || p.fim > ate) ate = p.fim
+    const i = p.inicio ?? '0000-01-01', f = p.fim ?? '9999-12-31' // em branco = sem limite
+    if (!de || i < de) de = i
+    if (!ate || f > ate) ate = f
   }
   return de && ate ? { de, ate } : null
 }
