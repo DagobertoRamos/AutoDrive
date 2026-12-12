@@ -18,7 +18,7 @@ import Link from 'next/link'
 import { AwaitingReleaseBanner } from '../../_components/AwaitingReleaseBanner'
 import { EvaluationSections } from '../../_components/EvaluationSections'
 import { parseOpcionais } from '@/lib/evaluation/rules'
-import { suggestSalePrice, DEFAULT_MARGIN_PCT } from '@/lib/evaluation/suggested-price'
+import { suggestSalePrice, suggestPurchasePrice, DEFAULT_MARGIN_PCT } from '@/lib/evaluation/suggested-price'
 import { needsManagerReview, SITE_PRE_EVAL_SOURCE } from '@/lib/evaluation/site-pre-evaluation'
 import { StockEntryPanel } from '../../_components/StockEntryPanel'
 import { VehicleHistoryPanel } from '@/components/estoque/VehicleHistoryPanel'
@@ -84,6 +84,7 @@ interface Evaluation {
   plate?: string | null; brand?: string | null; model?: string | null
   modelYear?: number | null; km?: number | null
   fipeValue?: number | string | null
+  fipeCode?: string | null
   evaluatedValue?: number | string | null
   suggestedSalePrice?: number | string | null
   totalExpenses?: number | string | null
@@ -214,7 +215,9 @@ export default function InspecaoPage() {
   const fipeTried = useRef(false)
   useEffect(() => {
     if (!data || fipeTried.current) return
-    if (data.fipeValue != null || data._pricingHidden) return
+    // fipeCode não é campo oculto: para quem não vê preços (fipeValue vem
+    // mascarado) é ele que diz se a FIPE já foi preenchida.
+    if (data.fipeValue != null || data.fipeCode) return
     if (['CANCELED', 'CANCELADA'].includes(data.status ?? '')) return
     fipeTried.current = true
     ;(async () => {
@@ -993,6 +996,7 @@ function PrecificarPanel({
     evaluatedValue: parseBRL(avaliado), totalExpenses: data.totalExpenses, fipeValue: data.fipeValue, marginPct,
   })
   const suggestionText = suggestion ? initial(suggestion.value) : ''
+  const purchase = suggestPurchasePrice({ fipeValue: data.fipeValue, totalExpenses: data.totalExpenses, marginPct })
   const sugerido = sugeridoTouched ? sugeridoTyped : suggestionText
 
   async function release() {
@@ -1038,6 +1042,16 @@ function PrecificarPanel({
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-gray-700">Valor Avaliado (R$) <RequiredMark /></span>
           <input className={inputCls} placeholder="0,00" value={avaliado} onChange={(e) => setAvaliado(maskBRLInput(e.target.value))} inputMode="numeric" />
+          {purchase ? (
+            <span className="text-[11px] text-gray-600">
+              Sugestão de compra: <b>{fmtBRL(purchase.value)}</b> (FIPE {fmtBRL(purchase.fipe)} − {purchase.marginPct}% − gastos {fmtBRL(purchase.expenses)})
+              {parseBRL(avaliado) !== purchase.value && (
+                <> · <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => setAvaliado(initial(purchase.value))}>usar</button></>
+              )}
+            </span>
+          ) : (
+            <span className="text-[11px] text-gray-500">Sem FIPE — sem sugestão de compra.</span>
+          )}
         </label>
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-gray-700">Valor Desejado pelo Cliente (R$)</span>

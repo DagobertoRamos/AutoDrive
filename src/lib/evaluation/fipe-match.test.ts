@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pickFipeYear, parseFipePrice, topFipeMatches, normalizeBrandName } from './fipe-match'
+import { pickFipeYear, parseFipePrice, topFipeMatches, rankFipeMatches, tokenizeVehicleName, normalizeBrandName } from './fipe-match'
 
 const years = [
   { code: '2014-5', name: '2014 Flex' },
@@ -43,5 +43,23 @@ describe('helpers FIPE', () => {
   it('normalizeBrandName resolve apelidos', () => {
     expect(normalizeBrandName('VW - VolksWagen')).toBe('VOLKSWAGEN')
     expect(normalizeBrandName('NISSAN')).toBe(normalizeBrandName('Nissan'))
+  })
+})
+
+describe('cilindrada e acabamento pesam na escolha da versão', () => {
+  it('tokeniza a cilindrada inteira', () => {
+    expect(tokenizeVehicleName('FIT LX 1.4 16V FLEX')).toEqual(['FIT', 'LX', '14', '16V', 'FLEX'])
+    expect(tokenizeVehicleName('TIIDA S 1.8/1.8 Flex')).toEqual(['TIIDA', '18', '18', 'FLEX'])
+  })
+  it('Onix LT 1.0 2019: LT 1.0 vence Joy 1.0 e LT 1.4', () => {
+    const list = [
+      { code: 'joy', name: 'ONIX HATCH Joy 1.0 8V Flex 5p Mec.' },
+      { code: 'lt14', name: 'ONIX HATCH LT 1.4 8V FlexPower 5p Mec.' },
+      { code: 'lt10', name: 'ONIX HATCH LT 1.0 8V FlexPower 5p Mec.' },
+      { code: 'activ', name: 'ONIX HATCH ACTIV 1.4 8V Flex 5p Mec.' },
+    ]
+    const r = rankFipeMatches(list, 'ONIX HATCH LT 1.0 12V Flex 5p Mec. 1.0MT LT')
+    expect(r[0].item.code).toBe('lt10')
+    expect(r[0].score).toBeGreaterThan(r[1].score)
   })
 })

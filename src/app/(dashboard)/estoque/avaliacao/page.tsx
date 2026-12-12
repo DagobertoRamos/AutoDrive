@@ -572,6 +572,47 @@ function AvaliacaoForm() {
     return () => { alive = false; clearTimeout(t) }
   }, [brandCode, modelCode, yearModel, year, tipoVeiculo, fuel])
 
+  // ── Modelo sem FIPE no ano → acha a versão certa do mesmo carro ─────────────
+  // O casamento por nome escolhe, p.ex., "ONIX HATCH LT 1.0 12V" (só 2020+)
+  // para um Onix LT 2019, cuja versão FIPE é "ONIX HATCH LT 1.0 8V FlexPower".
+  // O servidor percorre as versões do mesmo modelo que existem no ano: uma só →
+  // troca o modelo sozinho (e a FIPE sai); várias → o usuário escolhe.
+  // Opções guardadas com a chave da busca: só aparecem para o carro/ano atual.
+  const [fipeAlt, setFipeAlt] = useState<{ key: string; options: { modelId: string; modelName?: string; label: string }[] }>({ key: '', options: [] })
+  const fipeAltTried = useRef('')
+  const fipeAltKey = `${brandName}|${modelName}|${Number(yearModel || year) || ''}`
+  const fipeAltOptions = fipeNoYear && fipeAlt.key === fipeAltKey ? fipeAlt.options : []
+  const applyFipeAlt = (o: { modelId: string; modelName?: string }) => {
+    setFipeAlt({ key: '', options: [] })
+    const m = fipeModels.find((x) => x.code === o.modelId)
+    setModelCode(o.modelId)
+    setModelName(m?.name ?? o.modelName ?? '')
+  }
+  useEffect(() => {
+    const y = Number(yearModel || year)
+    if (!fipeNoYear || !brandName || !modelName || !y) return
+    const key = fipeAltKey
+    if (fipeAltTried.current === key) return
+    fipeAltTried.current = key
+    let alive = true
+    fetch('/api/integrations/fipe/resolve', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ vehicleType: tipoVeiculo, brand: brandName, model: modelName, version, modelYear: y, fuel }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!alive || !d) return
+        if (d.status === 'found' && d.fipe?.modelId && d.fipe.modelId !== modelCode) applyFipeAlt({ modelId: d.fipe.modelId, modelName: d.fipe.modelName })
+        else if (d.status === 'choose' && Array.isArray(d.options)) {
+          // Opções de ano-combustível do mesmo modelo viram uma só (o seletor "Versão FIPE" resolve).
+          const seen = new Set<string>()
+          setFipeAlt({ key, options: d.options.filter((o: { modelId: string }) => o.modelId !== modelCode && !seen.has(o.modelId) && seen.add(o.modelId)) })
+        }
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [fipeNoYear, brandName, modelName, yearModel, year, tipoVeiculo, version, fuel, modelCode])  // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!brandCode || !modelCode || !fipeYearCode) return
     let alive = true
@@ -1469,9 +1510,23 @@ function AvaliacaoForm() {
               )}
             </Grid>
             {fipeNoYear && (
-              <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                Este modelo não aparece na FIPE para {yearModel || year}. Confira a versão no campo Modelo — outra versão do mesmo carro deve ter FIPE para esse ano.
-              </p>
+              <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                {fipeAltOptions.length > 0 ? (
+                  <>
+                    <p>Este modelo não aparece na FIPE para {yearModel || year}. Versões desse carro que existem no ano — escolha a do veículo:</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {fipeAltOptions.map((o) => (
+                        <button key={o.modelId} type="button" onClick={() => applyFipeAlt(o)}
+                          className="rounded-md border border-amber-300 bg-white px-2 py-1 text-left font-medium text-amber-900 hover:bg-amber-100">
+                          {o.modelName ?? o.label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p>Este modelo não aparece na FIPE para {yearModel || year}. Confira a versão no campo Modelo — outra versão do mesmo carro deve ter FIPE para esse ano.</p>
+                )}
+              </div>
             )}
           </Section>
 

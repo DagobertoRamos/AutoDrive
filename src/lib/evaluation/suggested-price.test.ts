@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { suggestSalePrice, normalizeMarginPct, DEFAULT_MARGIN_PCT } from './suggested-price'
+import { suggestSalePrice, suggestPurchasePrice, normalizeMarginPct, DEFAULT_MARGIN_PCT } from './suggested-price'
 
 describe('suggestSalePrice', () => {
   it('custo (avaliado + gastos) + margem, arredondado para a centena de cima', () => {
@@ -22,5 +22,22 @@ describe('suggestSalePrice', () => {
     expect(normalizeMarginPct('abc')).toBe(DEFAULT_MARGIN_PCT)
     expect(normalizeMarginPct(-1)).toBe(DEFAULT_MARGIN_PCT)
     expect(normalizeMarginPct('12,5')).toBe(12.5)
+  })
+})
+
+describe('suggestPurchasePrice', () => {
+  it('FIPE ÷ (1 + margem) − gastos, centena de baixo', () => {
+    // 60000 / 1.15 = 52173,91 − 6730 = 45443,91 → 45400
+    expect(suggestPurchasePrice({ fipeValue: 60000, totalExpenses: 6730, marginPct: 15 })?.value).toBe(45400)
+  })
+  it('a venda sugerida a partir da compra sugerida cabe na FIPE', () => {
+    const buy = suggestPurchasePrice({ fipeValue: 60000, totalExpenses: 6730, marginPct: 15 })!
+    const sale = suggestSalePrice({ evaluatedValue: buy.value, totalExpenses: 6730, fipeValue: 60000, marginPct: 15 })!
+    expect(sale.cappedByFipe).toBe(false)
+    expect(sale.value).toBeLessThanOrEqual(60000)
+  })
+  it('sem FIPE ou gastos maiores que a FIPE → null', () => {
+    expect(suggestPurchasePrice({ fipeValue: null, totalExpenses: 0 })).toBeNull()
+    expect(suggestPurchasePrice({ fipeValue: 5000, totalExpenses: 9000 })).toBeNull()
   })
 })

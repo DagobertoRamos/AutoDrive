@@ -41,28 +41,46 @@ export function normalizeModelName(s: string | undefined | null): string {
 
 // Tokeniza um nome de veículo em palavras significativas para matching fuzzy.
 // "FIT LX 1.4 16V FLEX" → ['FIT', 'LX', '14', '16V', 'FLEX']
+// A cilindrada fica inteira ("1.0" → "10", "1.8/1.8" → "18", "18"): antes o
+// ponto quebrava o número em pedaços de 1 caractere, descartados — e "1.0" ×
+// "1.4" não pesava nada na escolha da versão.
 // Filtra stop-words e pedaços muito curtos pra evitar match falso.
 const STOP_WORDS = new Set(['DE', 'DA', 'DO', 'COM', 'P', 'V', 'A', 'O', 'E'])
 export function tokenizeVehicleName(s: string | undefined | null): string[] {
   if (!s) return []
   return String(s)
     .toUpperCase()
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/(\d)[.,](\d)/g, '$1$2')
     .split(/[\s\-\/\.\,\(\)]+/)
     .map((t) => t.replace(/[^A-Z0-9]/g, ''))
     .filter((t) => t.length >= 2 && !STOP_WORDS.has(t))
 }
 
+// Tokens que quase todo modelo tem (combustível, câmbio, portas, válvulas):
+// valem meio ponto, para que o acabamento ("LT", "JOY") e a cilindrada decidam.
+const GENERIC_TOKENS = new Set([
+  'FLEX', 'FLEXPOWER', 'FPOWER', 'TOTALFLEX', 'GASOLINA', 'ALCOOL', 'DIESEL', 'DIES', 'GAS',
+  'MEC', 'AUT', 'AUTOMATICO', 'MANUAL', 'CVT', 'TIPTRONIC',
+  '2P', '3P', '4P', '5P', '8V', '12V', '16V', '20V', '24V', 'TB', 'TURBO', 'HATCH', 'SEDAN',
+])
+function matchScore(target: Set<string>, candidateName: string): number {
+  let score = 0
+  for (const t of new Set(tokenizeVehicleName(candidateName))) {
+    if (target.has(t)) score += GENERIC_TOKENS.has(t) ? 0.5 : 1
+  }
+  return score
+}
+
 /**
  * Faz o melhor match de um modelo da API contra a lista FIPE.
- * Estratégia: tokeniza ambos, conta quantos tokens do TARGET aparecem no
- * candidato. Maior score ganha. Empate é desempatado por menor diferença
- * no comprimento total (modelo mais "enxuto" tipicamente é o certo).
+ * Estratégia: tokeniza ambos e soma os tokens do TARGET que aparecem no
+ * candidato (tokens genéricos valem meio ponto). Maior score ganha. Empate é
+ * desempatado por menor comprimento (modelo mais "enxuto" tipicamente é o certo).
  *
  * Exemplo: target "FIT LX FLEX" (tokens FIT/LX/FLEX) vs candidatos:
- *   - "FIT LX 1.4 16V FLEX MEC."     → score 3, len 27
- *   - "FIT EX 1.5 16V FLEX AUT."     → score 2, len 27
- *   - "FIT TWIST 1.5 16V FLEX AUT."  → score 2, len 28
+ *   - "FIT LX 1.4 16V FLEX MEC."     → score 2.5
+ *   - "FIT EX 1.5 16V FLEX AUT."     → score 1.5
  * Vence o primeiro (FIT LX 1.4 16V FLEX MEC.).
  */
 export function bestFipeMatch<T extends { name: string }>(
@@ -75,9 +93,7 @@ export function bestFipeMatch<T extends { name: string }>(
   if (tTokens.size === 0) return undefined
   let best: { item: T; score: number; len: number; yearMatch: number } | null = null
   for (const item of list) {
-    const cTokens = tokenizeVehicleName(item.name)
-    let score = 0
-    for (const t of cTokens) if (tTokens.has(t)) score++
+    const score = matchScore(tTokens, item.name)
     if (score === 0) continue
     const len = item.name.length
     // Bônus se o nome do candidato menciona o ano modelo (alguns retornos da
@@ -95,6 +111,21 @@ export function bestFipeMatch<T extends { name: string }>(
   return best?.item
 }
 
+/** Todos os candidatos com algum token em comum, do melhor para o pior. */
+export function rankFipeMatches<T extends { name: string }>(
+  list: T[],
+  target: string | undefined | null,
+  max = 20,
+): { item: T; score: number }[] {
+  if (!list.length || !target) return []
+  const tTokens = new Set(tokenizeVehicleName(target))
+  if (tTokens.size === 0) return []
+  return list
+    .map((item) => ({ item, score: matchScore(tTokens, item.name) }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.item.name.length - b.item.name.length)
+    .slice(0, max)
+}
 
 /**
  * Candidatos empatados no melhor score — quando há mais de um, a versão é
@@ -105,23 +136,10 @@ export function topFipeMatches<T extends { name: string }>(
   target: string | undefined | null,
   max = 8,
 ): T[] {
-  if (!list.length || !target) return []
-  const tTokens = new Set(tokenizeVehicleName(target))
-  if (tTokens.size === 0) return []
-  const scored = list
-    .map((item) => {
-      let score = 0
-      for (const t of tokenizeVehicleName(item.name)) if (tTokens.has(t)) score++
-      return { item, score }
-    })
-    .filter((x) => x.score > 0)
-  if (!scored.length) return []
-  const top = Math.max(...scored.map((x) => x.score))
-  return scored
-    .filter((x) => x.score === top)
-    .sort((a, b) => a.item.name.length - b.item.name.length)
-    .slice(0, max)
-    .map((x) => x.item)
+  const ranked = rankFipeMatches(list, target, Number.MAX_SAFE_INTEGER)
+  if (!ranked.length) return []
+  const top = ranked[0].score
+  return ranked.filter((x) => x.score === top).slice(0, max).map((x) => x.item)
 }
 
 // ── Ano/combustível FIPE ─────────────────────────────────────────────────────

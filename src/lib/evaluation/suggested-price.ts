@@ -48,3 +48,23 @@ export function suggestSalePrice(input: {
   if (fipe > 0 && value > fipe) { value = fipe; cappedByFipe = true }
   return { value, cost, marginPct, cappedByFipe }
 }
+
+/**
+ * Sugestão de COMPRA (valor avaliado) — a conta do preço sugerido ao contrário:
+ * quanto pagar para que (compra + gastos) + margem caiba na FIPE.
+ *   compra = FIPE ÷ (1 + margem%) − gastos, arredondado para a centena de baixo.
+ * null sem FIPE ou quando os gastos já comem a FIPE inteira.
+ */
+export function suggestPurchasePrice(input: {
+  fipeValue:     unknown
+  totalExpenses: unknown
+  marginPct?:    unknown
+}): { value: number; fipe: number; expenses: number; marginPct: number } | null {
+  const fipe = num(input.fipeValue)
+  if (fipe <= 0) return null
+  const expenses = Math.max(0, num(input.totalExpenses))
+  const marginPct = input.marginPct == null ? DEFAULT_MARGIN_PCT : normalizeMarginPct(input.marginPct)
+  const value = Math.floor((fipe / (1 + marginPct / 100) - expenses) / 100) * 100
+  if (value <= 0) return null
+  return { value, fipe, expenses, marginPct }
+}
