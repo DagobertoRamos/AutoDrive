@@ -517,9 +517,36 @@ function AvaliacaoForm() {
     return () => { alive = false }
   }, [brandCode, tipoVeiculo])
 
+  // ── Versões FIPE para o usuário escolher (quando a busca fica ambígua) ─────
+  // Guardadas com marca/modelo/ano da busca: só aparecem para o carro atual.
+  type FipeAltOption = { modelId: string; modelName?: string; label: string }
+  const [fipeAlt, setFipeAlt] = useState<{ brandCode: string; modelCode: string; year: number; options: FipeAltOption[] }>({ brandCode: '', modelCode: '', year: 0, options: [] })
+  const applyFipeAlt = (o: { modelId: string; modelName?: string }) => {
+    setFipeAlt({ brandCode: '', modelCode: '', year: 0, options: [] })
+    const m = fipeModels.find((x) => x.code === o.modelId)
+    setModelCode(o.modelId)
+    setModelName(m?.name ?? o.modelName ?? '')
+  }
+  /** Busca no servidor a versão FIPE que existe no ano (mesma busca da avaliação). */
+  const resolveFipeVersion = (model: string, y: number) =>
+    fetch('/api/integrations/fipe/resolve', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ vehicleType: tipoVeiculo, brand: brandName, model, version, modelYear: y, fuel }),
+    }).then((r) => r.json()).catch(() => null) as Promise<
+      | { status: 'found'; fipe: { modelId?: string; modelName?: string } }
+      | { status: 'choose'; options: FipeAltOption[] }
+      | { status: 'not_found' } | null>
+  const uniqueAlt = (options: FipeAltOption[], exclude: string) => {
+    const seen = new Set<string>()
+    return options.filter((o) => o.modelId !== exclude && fipeModels.some((m) => m.code === o.modelId) && !seen.has(o.modelId) && !!seen.add(o.modelId))
+  }
+
   // ── Auto-seleção de modelo FIPE (a partir de lookup de placa OU do documento) ──
-  // Token scoring via bestFipeMatch lida com diferenças entre o que a fonte
-  // retorna ("MOBI LIKE") e o que a FIPE catalogou ("MOBI LIKE 1.0 Fire Flex 5p").
+  // O CRLV traz "ONIX 1.0MT LT"; a FIPE tem várias versões parecidas e cada uma
+  // só existe em alguns anos. Com o ano em mãos, o servidor escolhe entre as
+  // versões QUE EXISTEM NAQUELE ANO (uma só → seleciona; várias → o usuário
+  // escolhe). Sem ano, ou se a busca falhar, cai no casamento por nome.
+  const modelAutoKey = useRef('')
   useEffect(() => {
     if (modelCode) return
     // Para o doc, casa com modelo+versão juntos — o CRLV separa "NOVO" /
@@ -529,13 +556,27 @@ function AvaliacaoForm() {
     const modelSource = lookupData?.model || docModelText || manualModel
     if (!modelSource) return
     if (!fipeModels.length) return
-    const modelYearHint = lookupData?.modelYear ?? extractedData?.modelYear ?? null
-    const hit = bestFipeMatch(fipeModels, modelSource, modelYearHint)
-    if (hit) {
-      setModelCode(hit.code)
-      setModelName(hit.name)
+    const y = Number(lookupData?.modelYear ?? extractedData?.modelYear ?? (yearModel || year)) || 0
+    const key = `${brandCode}|${modelSource}|${y}`
+    if (modelAutoKey.current === key) return
+    modelAutoKey.current = key
+    const byName = () => {
+      const hit = bestFipeMatch(fipeModels, modelSource, y || null)
+      if (hit) { setModelCode(hit.code); setModelName(hit.name) }
     }
-  }, [fipeModels, lookupData?.model, extractedData?.model, extractedData?.version, manualModel, lookupData?.modelYear, extractedData?.modelYear, modelCode])
+    if (!y || !brandName) { Promise.resolve().then(byName); return }
+    resolveFipeVersion(modelSource, y).then((d) => {
+      if (modelAutoKey.current !== key) return   // carro/ano mudou no meio
+      if (d?.status === 'found' && d.fipe.modelId && fipeModels.some((m) => m.code === d.fipe.modelId)) {
+        applyFipeAlt({ modelId: d.fipe.modelId, modelName: d.fipe.modelName })
+      } else if (d?.status === 'choose') {
+        const opts = uniqueAlt(d.options, '')
+        if (opts.length === 1) applyFipeAlt(opts[0])
+        else if (opts.length > 1) setFipeAlt({ brandCode, modelCode: '', year: y, options: opts })
+        else byName()
+      } else byName()
+    })
+  }, [fipeModels, lookupData?.model, extractedData?.model, extractedData?.version, manualModel, lookupData?.modelYear, extractedData?.modelYear, modelCode, brandCode, brandName, yearModel, year])  // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Etapa 3 — FIPE / Preços ──────────────────────────────────────────────────
   const [fipeCode,       setFipeCode]       = useState('')
@@ -572,46 +613,30 @@ function AvaliacaoForm() {
     return () => { alive = false; clearTimeout(t) }
   }, [brandCode, modelCode, yearModel, year, tipoVeiculo, fuel])
 
-  // ── Modelo sem FIPE no ano → acha a versão certa do mesmo carro ─────────────
-  // O casamento por nome escolhe, p.ex., "ONIX HATCH LT 1.0 12V" (só 2020+)
-  // para um Onix LT 2019, cuja versão FIPE é "ONIX HATCH LT 1.0 8V FlexPower".
-  // O servidor percorre as versões do mesmo modelo que existem no ano: uma só →
-  // troca o modelo sozinho (e a FIPE sai); várias → o usuário escolhe.
-  // Opções guardadas com a chave da busca: só aparecem para o carro/ano atual.
-  const [fipeAlt, setFipeAlt] = useState<{ key: string; options: { modelId: string; modelName?: string; label: string }[] }>({ key: '', options: [] })
+  // ── Modelo escolhido sem FIPE no ano → acha a versão certa do mesmo carro ───
+  // Ex.: "ONIX HATCH LT 1.0 12V" só existe de 2020 em diante; o LT 2019 é
+  // "ONIX HATCH LT 1.0 8V FlexPower". Uma versão no ano → troca sozinho.
   const fipeAltTried = useRef('')
-  const fipeAltKey = `${brandName}|${modelName}|${Number(yearModel || year) || ''}`
-  const fipeAltOptions = fipeNoYear && fipeAlt.key === fipeAltKey ? fipeAlt.options : []
-  const applyFipeAlt = (o: { modelId: string; modelName?: string }) => {
-    setFipeAlt({ key: '', options: [] })
-    const m = fipeModels.find((x) => x.code === o.modelId)
-    setModelCode(o.modelId)
-    setModelName(m?.name ?? o.modelName ?? '')
-  }
   useEffect(() => {
     const y = Number(yearModel || year)
     if (!fipeNoYear || !brandName || !modelName || !y) return
-    const key = fipeAltKey
+    const key = `${brandCode}|${modelCode}|${y}`
     if (fipeAltTried.current === key) return
     fipeAltTried.current = key
-    let alive = true
-    fetch('/api/integrations/fipe/resolve', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ vehicleType: tipoVeiculo, brand: brandName, model: modelName, version, modelYear: y, fuel }),
+    const docModelText = [extractedData?.model, extractedData?.version].filter(Boolean).join(' ')
+    resolveFipeVersion(docModelText || modelName, y).then((d) => {
+      if (fipeAltTried.current !== key) return
+      if (d?.status === 'found' && d.fipe.modelId && d.fipe.modelId !== modelCode) applyFipeAlt({ modelId: d.fipe.modelId, modelName: d.fipe.modelName })
+      else if (d?.status === 'choose') {
+        const opts = uniqueAlt(d.options, modelCode)
+        if (opts.length === 1) applyFipeAlt(opts[0])
+        else setFipeAlt({ brandCode, modelCode, year: y, options: opts })
+      }
     })
-      .then((r) => r.json())
-      .then((d) => {
-        if (!alive || !d) return
-        if (d.status === 'found' && d.fipe?.modelId && d.fipe.modelId !== modelCode) applyFipeAlt({ modelId: d.fipe.modelId, modelName: d.fipe.modelName })
-        else if (d.status === 'choose' && Array.isArray(d.options)) {
-          // Opções de ano-combustível do mesmo modelo viram uma só (o seletor "Versão FIPE" resolve).
-          const seen = new Set<string>()
-          setFipeAlt({ key, options: d.options.filter((o: { modelId: string }) => o.modelId !== modelCode && !seen.has(o.modelId) && seen.add(o.modelId)) })
-        }
-      })
-      .catch(() => {})
-    return () => { alive = false }
-  }, [fipeNoYear, brandName, modelName, yearModel, year, tipoVeiculo, version, fuel, modelCode])  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fipeNoYear, brandCode, brandName, modelCode, modelName, yearModel, year])  // eslint-disable-line react-hooks/exhaustive-deps
+  const fipeAltYear = Number(yearModel || year) || 0
+  const fipeAltOptions = fipeAlt.brandCode === brandCode && fipeAlt.modelCode === modelCode && (!fipeAlt.year || fipeAlt.year === fipeAltYear || !modelCode)
+    ? fipeAlt.options : []
 
   useEffect(() => {
     if (!brandCode || !modelCode || !fipeYearCode) return
@@ -1509,11 +1534,11 @@ function AvaliacaoForm() {
                 </Field>
               )}
             </Grid>
-            {fipeNoYear && (
+            {(fipeNoYear || fipeAltOptions.length > 0) && (
               <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                 {fipeAltOptions.length > 0 ? (
                   <>
-                    <p>Este modelo não aparece na FIPE para {yearModel || year}. Versões desse carro que existem no ano — escolha a do veículo:</p>
+                    <p>{fipeNoYear ? `Este modelo não aparece na FIPE para ${yearModel || year}. ` : ''}Versões FIPE desse carro em {fipeAlt.year || yearModel || year} — escolha a do veículo (confira no documento):</p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {fipeAltOptions.map((o) => (
                         <button key={o.modelId} type="button" onClick={() => applyFipeAlt(o)}

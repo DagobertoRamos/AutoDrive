@@ -6,9 +6,9 @@
 // usuário escolher (status 'choose') em vez de chutar.
 // =============================================================================
 
-import { getBrands, getModels, getYears, getPrice } from '@/lib/fipe/parallelum'
+import { getBrands, getModels, getModelsByYear, getYears, getPrice, getYearsByCode, getPriceByCodeYear } from '@/lib/fipe/parallelum'
 import {
-  normalizeBrandName, normalizeModelName, tokenizeVehicleName, bestFipeMatch, topFipeMatches, rankFipeMatches, pickFipeYear, parseFipePrice,
+  normalizeBrandName, normalizeModelName, tokenizeVehicleName, bestFipeMatch, topFipeMatches, rankFipeMatches, pickFipeYear, parseFipePrice, fipeFuelCodes, FIPE_FUEL_CODES,
 } from './fipe-match'
 
 export interface FipeOptionChoice {
@@ -89,6 +89,12 @@ export async function resolveFipe(input: FipeResolveInput): Promise<FipeResolveR
     bestFipeMatch(brands.data, input.brand)
   if (!brand) return { status: 'not_found', reason: `Marca "${input.brand}" não encontrada na FIPE.` }
 
+  // 1º: lista da FIPE dos modelos da marca QUE EXISTEM no ano do carro —
+  // escolhe a versão mais parecida só entre elas.
+  const byYear = await resolveFromYearList(tipo, brand.code, input.model, [input.model, input.version].filter(Boolean).join(' '), year, input.fuel)
+  if (byYear) return byYear
+
+  // Reserva: navega modelo a modelo (catálogo sem a lista por ano).
   const models = await getModels(tipo, brand.code)
   if (!models.ok || !models.data?.length) return { status: 'not_found', reason: 'Modelos FIPE indisponíveis.' }
   // Camadas: nome exato (avaliação criada pelo seletor FIPE) → melhor casamento
@@ -135,4 +141,73 @@ export async function resolveFipe(input: FipeResolveInput): Promise<FipeResolveR
 
   const found = await fetchFipePrice(options[0])
   return found ? { status: 'found', fipe: found } : { status: 'not_found', reason: 'Preço FIPE indisponível.' }
+}
+
+/**
+ * FIPE oficial de um código no ano do carro — o servidor grava este valor em
+ * vez do que veio da tela quando quem avalia não pode precificar.
+ */
+export async function fipeByCode(input: {
+  vehicleType?: string | null
+  fipeCode:     string
+  modelYear:    number | null | undefined
+  fuel?:        string | null
+}): Promise<FipeFound | null> {
+  if (!input.fipeCode || !input.modelYear) return null
+  const tipo = tipoFromVehicleType(input.vehicleType)
+  const years = await getYearsByCode(tipo, input.fipeCode)
+  if (!years.ok || !years.data?.length) return null
+  const { pick, options } = pickFipeYear(years.data, input.modelYear, input.fuel)
+  const y = pick ?? (options.length === 1 ? options[0] : null)
+  if (!y) return null
+  const r = await getPriceByCodeYear(tipo, input.fipeCode, y.code)
+  if (!r.ok || !r.data) return null
+  const value = parseFipePrice(r.data.price)
+  if (!value) return null
+  return {
+    fipeCode: r.data.codeFipe || input.fipeCode,
+    fipeValue: value,
+    month: (r.data.referenceMonth ?? '').trim(),
+    label: `${r.data.model} · ${r.data.modelYear}`,
+    yearId: y.code,
+    modelName: r.data.model,
+  }
+}
+
+async function resolveFromYearList(
+  tipo: string, brandId: string, model: string, fullName: string, year: number, fuel: string | null | undefined,
+): Promise<FipeResolveResult | null> {
+  const base = tokenizeVehicleName(model)[0]
+  const sameBase = <T extends { name: string }>(l: T[]) => (base ? l.filter((m) => tokenizeVehicleName(m.name)[0] === base) : l)
+  const fetchCodes = async (codes: string[]) => {
+    const out: { code: string; name: string; yearId: string }[] = []
+    for (const c of codes) {
+      const r = await getModelsByYear(tipo, brandId, `${year}-${c}`)
+      if (r.ok && r.data) for (const m of r.data) out.push({ ...m, yearId: `${year}-${c}` })
+    }
+    return out
+  }
+  const primary = fipeFuelCodes(fuel)
+  let cands = await fetchCodes(primary)
+  // Combustível diferente do cadastro (ex.: flex que a FIPE lista como gasolina).
+  if (!sameBase(cands).length) cands = cands.concat(await fetchCodes(Object.keys(FIPE_FUEL_CODES).filter((c) => !primary.includes(c))))
+  const pool = sameBase(cands)
+  if (!pool.length) return null
+  const ranked = rankFipeMatches(pool, fullName, Number.MAX_SAFE_INTEGER)
+  if (!ranked.length) return null
+  const top = ranked[0].score
+  const seen = new Set<string>()
+  const options: FipeOptionChoice[] = []
+  for (const { item, score } of ranked) {
+    // Diferença de só meio ponto (um detalhe genérico como "Mec.") não basta
+    // para escolher sozinho: o usuário confere no documento.
+    if (score < top - 0.5 || seen.has(item.code)) continue
+    seen.add(item.code)
+    const fuelName = FIPE_FUEL_CODES[item.yearId.split('-')[1]] ?? ''
+    options.push({ tipo, brandId, modelId: item.code, yearId: item.yearId, label: `${item.name} · ${year} ${fuelName}`.trim(), modelName: item.name })
+    if (options.length >= MAX_OPTIONS) break
+  }
+  if (options.length > 1) return { status: 'choose', options }
+  const found = await fetchFipePrice(options[0])
+  return found ? { status: 'found', fipe: found } : null
 }

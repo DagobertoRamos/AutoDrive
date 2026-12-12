@@ -16,6 +16,8 @@ const BRAND_ALIAS: Record<string, string> = {
   'M BENZ':    'MERCEDESBENZ',
   'M.BENZ':    'MERCEDESBENZ',
   'MERCEDES':  'MERCEDESBENZ',
+  'CHEV':      'CHEVROLET',
+  'CHEVR':     'CHEVROLET',
   'CITROEN':   'CITROEN',
   'CITROËN':   'CITROEN',
   'PEUGEOT':   'PEUGEOT',
@@ -46,6 +48,28 @@ export function normalizeModelName(s: string | undefined | null): string {
 // "1.4" não pesava nada na escolha da versão.
 // Filtra stop-words e pedaços muito curtos pra evitar match falso.
 const STOP_WORDS = new Set(['DE', 'DA', 'DO', 'COM', 'P', 'V', 'A', 'O', 'E'])
+
+// Abreviações do CRLV/DENATRAN → como a FIPE escreve. Aplicado nos DOIS lados
+// (documento e catálogo), então basta as duas formas virarem o mesmo token.
+const TOKEN_ALIAS: Record<string, string> = {
+  MT: 'MEC', MANUAL: 'MEC', MECANICO: 'MEC',
+  AT: 'AUT', AUTOMATICO: 'AUT', AUTOM: 'AUT', AUTO: 'AUT', CVT: 'AUT',
+  HL: 'HIGHLINE', CL: 'COMFORTLINE', TL: 'TRENDLINE',
+  COMFOR: 'COMFORT', COMF: 'COMFORT', JOYE: 'JOY', EXP: 'EXPRESSION',
+  FLEXPOWER: 'FLEX', FPOWER: 'FLEX', TFLEX: 'FLEX', TOTALFLEX: 'FLEX', FLEXONE: 'FLEX', FLEXFUEL: 'FLEX',
+}
+
+/** "10MT" → 10 MT · "XEI20FLEX" → XEI 20 FLEX · "1.0L" → 10 (HB20, 16V, 5P ficam inteiros). */
+function splitGlued(t: string): string[] {
+  let m = t.match(/^([A-Z]{2,})(\d{2})([A-Z]{2,})$/)
+  if (m) return [m[1], m[2], m[3]]
+  m = t.match(/^(\d{2})([A-Z]{2,})$/)
+  if (m) return [m[1], m[2]]
+  m = t.match(/^(\d{2})[LM]$/)            // "1.0L", "1.0M" (litros / manual)
+  if (m) return [m[1]]
+  return [t]
+}
+
 export function tokenizeVehicleName(s: string | undefined | null): string[] {
   if (!s) return []
   return String(s)
@@ -54,21 +78,26 @@ export function tokenizeVehicleName(s: string | undefined | null): string[] {
     .replace(/(\d)[.,](\d)/g, '$1$2')
     .split(/[\s\-\/\.\,\(\)]+/)
     .map((t) => t.replace(/[^A-Z0-9]/g, ''))
+    .flatMap(splitGlued)
+    .map((t) => TOKEN_ALIAS[t] ?? t)
     .filter((t) => t.length >= 2 && !STOP_WORDS.has(t))
 }
 
 // Tokens que quase todo modelo tem (combustível, câmbio, portas, válvulas):
 // valem meio ponto, para que o acabamento ("LT", "JOY") e a cilindrada decidam.
 const GENERIC_TOKENS = new Set([
-  'FLEX', 'FLEXPOWER', 'FPOWER', 'TOTALFLEX', 'GASOLINA', 'ALCOOL', 'DIESEL', 'DIES', 'GAS',
+  'FLEX', 'GASOLINA', 'ALCOOL', 'DIESEL', 'DIES', 'GAS',
   'MEC', 'AUT', 'AUTOMATICO', 'MANUAL', 'CVT', 'TIPTRONIC',
   '2P', '3P', '4P', '5P', '8V', '12V', '16V', '20V', '24V', 'TB', 'TURBO', 'HATCH', 'SEDAN',
 ])
 function matchScore(target: Set<string>, candidateName: string): number {
   let score = 0
-  for (const t of new Set(tokenizeVehicleName(candidateName))) {
+  const cand = new Set(tokenizeVehicleName(candidateName))
+  for (const t of cand) {
     if (target.has(t)) score += GENERIC_TOKENS.has(t) ? 0.5 : 1
   }
+  // Câmbio dito no documento (AT/CVT × MT) e o oposto no candidato: versão errada.
+  if ((target.has('AUT') && cand.has('MEC') && !cand.has('AUT')) || (target.has('MEC') && cand.has('AUT') && !cand.has('MEC'))) score -= 1
   return score
 }
 
@@ -185,4 +214,17 @@ export function parseFipePrice(price: string | null | undefined): number | null 
   if (!price) return null
   const n = Number(String(price).replace(/[^\d,]/g, '').replace(',', '.'))
   return Number.isFinite(n) && n > 0 ? n : null
+}
+
+// Código de combustível no id do ano FIPE ("2019-5"): 1 Gasolina, 2 Álcool,
+// 3 Diesel, 5 Flex.
+export const FIPE_FUEL_CODES: Record<string, string> = { '1': 'Gasolina', '2': 'Álcool', '3': 'Diesel', '5': 'Flex' }
+/** Códigos a tentar primeiro para o combustível do carro (desconhecido → todos os comuns). */
+export function fipeFuelCodes(fuel: string | null | undefined): string[] {
+  const k = fuelKey(fuel)
+  if (k === 'FLEX') return ['5']
+  if (k === 'GASOLINA') return ['1']
+  if (k === 'ALCOOL') return ['2']
+  if (k === 'DIESEL') return ['3']
+  return ['5', '1', '3']
 }

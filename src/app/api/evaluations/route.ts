@@ -13,6 +13,7 @@ import { prisma }               from '@/lib/prisma'
 import { ITEMS, type SectionKey } from '@/lib/evaluation/catalog'
 import { assertModuleEnabled } from '@/lib/tenant-modules'
 import { canEditPricing, canViewPricing, PRICING_FIELDS } from '@/lib/evaluation/permissions'
+import { fipeByCode } from '@/lib/evaluation/fipe-resolve'
 
 export async function GET(req: NextRequest) {
   const session = await getServerAuthSession()
@@ -165,6 +166,11 @@ export async function POST(req: NextRequest) {
     // Precificação só por gerência+ (mesma regra do PATCH)
     const canPrice = canEditPricing({ id: session.user.id, role: session.user.role, tenantId: session.user.tenantId })
     const priceNum = (v: unknown): number | null => (canPrice ? safeNum(v) : null)
+    // FIPE é referência para todos que avaliam (o cliente pergunta). Quem não
+    // precifica não manda o valor: o servidor busca o oficial pelo código FIPE.
+    const fipeOficial = !canPrice && fipeCode
+      ? await fipeByCode({ vehicleType, fipeCode, modelYear: safeNum(modelYear) ?? safeNum(manufactureYear), fuel }).catch(() => null)
+      : null
     const ev = await prisma.vehicleEvaluation.create({
       data: {
         tenantId:        session.user.tenantId ?? null,
@@ -185,8 +191,8 @@ export async function POST(req: NextRequest) {
         vehicleType:     vehicleType   ?? null,
         conditionType:   conditionType ?? null,
         fipeCode:           fipeCode ?? null,
-        fipeReferenceMonth: fipeReferenceMonth ?? null,
-        fipeValue:          priceNum(fipeValue),
+        fipeReferenceMonth: fipeOficial?.month || (fipeReferenceMonth ?? null),
+        fipeValue:          canPrice ? safeNum(fipeValue) : (fipeOficial?.fipeValue ?? null),
         evaluatedValue:     priceNum(evaluatedValue),
         desiredValue:       priceNum(desiredValue),
         minimumValue:       priceNum(minimumValue),

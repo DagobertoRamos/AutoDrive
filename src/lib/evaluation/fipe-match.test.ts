@@ -63,3 +63,20 @@ describe('cilindrada e acabamento pesam na escolha da versão', () => {
     expect(r[0].score).toBeGreaterThan(r[1].score)
   })
 })
+
+describe('abreviações do CRLV', () => {
+  it('separa cilindrada colada e traduz câmbio/acabamento', () => {
+    expect(tokenizeVehicleName('ONIX 1.0MT LT')).toEqual(['ONIX', '10', 'MEC', 'LT'])
+    expect(tokenizeVehicleName('COROLLA XEI20FLEX')).toEqual(['COROLLA', 'XEI', '20', 'FLEX'])
+    expect(tokenizeVehicleName('NIVUS HL TSI')).toEqual(['NIVUS', 'HIGHLINE', 'TSI'])
+    expect(tokenizeVehicleName('GOL 1.0L')).toEqual(['GOL', '10'])
+    expect(tokenizeVehicleName('HB20 16V 5P')).toEqual(['HB20', '16V', '5P'])
+  })
+  it('câmbio oposto ao do documento perde', () => {
+    const list = [
+      { code: 'mec', name: 'Fit LX 1.5 Flexone 16V 5p Mec.' },
+      { code: 'aut', name: 'Fit LX 1.5 Flexone 16V 5p Aut.' },
+    ]
+    expect(rankFipeMatches(list, 'FIT LX CVT')[0].item.code).toBe('aut')
+  })
+})

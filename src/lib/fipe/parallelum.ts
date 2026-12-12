@@ -412,3 +412,50 @@ export async function getPriceByCode(
     () => http<FipePrice[]>(`/cars/${encodeURIComponent(code)}/years`),
   )
 }
+
+/** Anos-combustível de um código FIPE (qualquer tipo de veículo). */
+export async function getYearsByCode(
+  tipoBr: TipoVeiculoBR | string,
+  codeFipe: string,
+  refresh = false,
+): Promise<FipeResult<FipeYear[]>> {
+  const tipo = normalizeTipoVeiculo(tipoBr) ?? 'cars'
+  const code = String(codeFipe ?? '').trim()
+  if (!code) return { ok: false, source: 'parallelum', error: 'codeFipe é obrigatório.' }
+  return withCache(
+    { endpoint: 'yearsByCode', cacheKey: `fipe:yearsByCode:${tipo}:${code}`, codeFipe: code, vehicleType: tipo, ttlMs: TTL.code, refresh },
+    () => http<FipeYear[]>(`/${tipo}/${encodeURIComponent(code)}/years`),
+  )
+}
+
+/** Preço atual de um código FIPE num ano-combustível ("2019-5"). */
+export async function getPriceByCodeYear(
+  tipoBr: TipoVeiculoBR | string,
+  codeFipe: string,
+  yearId: string,
+  refresh = false,
+): Promise<FipeResult<FipePrice>> {
+  const tipo = normalizeTipoVeiculo(tipoBr) ?? 'cars'
+  const code = String(codeFipe ?? '').trim()
+  if (!code || !yearId) return { ok: false, source: 'parallelum', error: 'codeFipe e yearId são obrigatórios.' }
+  return withCache(
+    { endpoint: 'priceByCodeYear', cacheKey: `fipe:priceByCodeYear:${tipo}:${code}:${yearId}`, codeFipe: code, vehicleType: tipo, yearId, ttlMs: TTL.price, refresh },
+    () => http<FipePrice>(`/${tipo}/${encodeURIComponent(code)}/years/${encodeURIComponent(yearId)}`),
+  )
+}
+
+/** Modelos da marca que existem num ano-combustível ("2019-5"). */
+export async function getModelsByYear(
+  tipoBr: TipoVeiculoBR | string,
+  brandId: string,
+  yearId: string,
+  refresh = false,
+): Promise<FipeResult<FipeModel[]>> {
+  const tipo = normalizeTipoVeiculo(tipoBr)
+  if (!tipo) return { ok: false, source: 'parallelum', error: 'Tipo de veículo inválido.' }
+  if (!brandId || !yearId) return { ok: false, source: 'parallelum', error: 'brandId e yearId são obrigatórios.' }
+  return withCache(
+    { endpoint: 'modelsByYear', cacheKey: `fipe:modelsByYear:${tipo}:${brandId}:${yearId}`, vehicleType: tipo, brandId, yearId, ttlMs: TTL.code, refresh },
+    () => http<FipeModel[]>(`/${tipo}/brands/${encodeURIComponent(brandId)}/years/${encodeURIComponent(yearId)}/models`),
+  )
+}

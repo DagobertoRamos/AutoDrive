@@ -3,6 +3,7 @@
 // PATCH /api/evaluations/[id] — Atualiza campos da avaliação
 // =============================================================================
 
+import { fipeByCode } from '@/lib/evaluation/fipe-resolve'
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerAuthSession } from '@/lib/auth'
 import { handlePrismaError }    from '@/lib/prisma-errors'
@@ -104,7 +105,7 @@ export async function PATCH(
       'evaluatorFeedback', 'testDriveDone',
       // status fica de fora: transições só pelos endpoints próprios (finish/release/...)
     ]
-    const pricingSet = new Set<string>(PRICING_FIELDS as readonly string[])
+    const pricingSet = new Set<string>([...PRICING_FIELDS, 'fipeValue'])  // FIPE: todos veem, só gerência digita
     const canPrice = canEditPricing(user)
     const ownerFields = new Set<string>(OWNER_PENDING_FIELDS as readonly string[])
     for (const key of allowed) {
@@ -113,6 +114,15 @@ export async function PATCH(
       // Bloqueia VENDEDOR/etc de tocar em pricing pelo PATCH genérico
       if (pricingSet.has(key) && !canPrice) continue
       data[key] = body[key]
+    }
+
+    // Quem não precifica não grava valor FIPE, mas ao trocar o código FIPE o
+    // servidor busca o valor oficial (FIPE é referência para quem avalia).
+    if (!canPrice && typeof data.fipeCode === 'string' && data.fipeCode.trim()) {
+      const atual = await prisma.vehicleEvaluation.findUnique({ where: { id: params.id }, select: { vehicleType: true, modelYear: true, manufactureYear: true, fuel: true } })
+      const ano = Number(data.modelYear ?? atual?.modelYear ?? data.manufactureYear ?? atual?.manufactureYear) || null
+      const f = await fipeByCode({ vehicleType: data.vehicleType ?? atual?.vehicleType, fipeCode: data.fipeCode, modelYear: ano, fuel: data.fuel ?? atual?.fuel }).catch(() => null)
+      if (f) { data.fipeValue = f.fipeValue; if (f.month) data.fipeReferenceMonth = f.month }
     }
 
     // O vendedor atribuído fica guardado nas observações ([ASSIGNED_SELLER]);

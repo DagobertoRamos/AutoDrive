@@ -144,7 +144,9 @@ export function canViewPricing(
   return releasedStatuses.has(e.status)
 }
 
+// Valores que só a gerência vê antes da liberação. A FIPE NÃO entra: é
+// referência pública e quem avalia precisa dela (o cliente pergunta).
 export const PRICING_FIELDS = [
-  'fipeValue', 'evaluatedValue', 'desiredValue', 'minimumValue', 'suggestedSalePrice',
+  'evaluatedValue', 'desiredValue', 'minimumValue', 'suggestedSalePrice',
 ] as const
 export type PricingField = typeof PRICING_FIELDS[number]
