@@ -6,7 +6,8 @@
 //   /api/integrations/foto baixa por IPv4 no servidor, com tempo limite, e a
 //   CDN da Vercel guarda a resposta (as URLs dos parceiros são imutáveis).
 //   Só hosts desta lista passam — não é proxy aberto.
-//   Feed da Meta, OpenGraph e canais de publicação seguem com a URL original.
+//   Feed da Meta e OpenGraph usam partnerPhotoJpg: o CDN da Autocerto (Unidas)
+//   responde 403 aos robôs da Meta, e o catálogo não aceita WebP.
 // =============================================================================
 
 export const PARTNER_PHOTO_HOSTS: readonly RegExp[] = [
@@ -31,6 +32,11 @@ export function isPartnerPhotoUrl(url: string | null | undefined): boolean {
 export function snapPhotoWidth(w: number | null | undefined): number | null {
   if (!w || !Number.isFinite(w) || w <= 0) return null
   return PARTNER_PHOTO_WIDTHS.find((x) => x >= w) ?? null
+}
+
+/** Foto de parceiro para robôs externos (catálogo Meta, prévia de link): caminho do app, em JPEG. Outras URLs: null. */
+export function partnerPhotoJpg(url: string | null | undefined): string | null {
+  return url && isPartnerPhotoUrl(url) ? `/api/integrations/foto?u=${encodeURIComponent(url)}&w=1280&f=jpg` : null
 }
 
 /** src para <img>: foto de parceiro passa pela rota do app; o resto fica igual. */

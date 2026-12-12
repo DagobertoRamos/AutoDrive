@@ -1,4 +1,4 @@
-// GET /api/integrations/foto?u=<url>&w=<320|640|1280> — foto de parceiro servida
+// GET /api/integrations/foto?u=<url>&w=<320|640|1280>&f=jpg — foto de parceiro servida
 // pelo app (ver lib/partner-photo). Pública (site e painel), mas só para os hosts
 // de parceiro da lista; download com proteção SSRF e IPv4 primeiro. A resposta
 // fica na CDN da Vercel: as URLs dos parceiros não mudam de conteúdo.
@@ -22,6 +22,7 @@ export async function GET(req: Request) {
   const url = sp.get('u') ?? ''
   if (!isPartnerPhotoUrl(url)) return fail(400, 'Endereço não permitido.', 86400)
   const w = snapPhotoWidth(Number(sp.get('w')))
+  const jpg = sp.get('f') === 'jpg'
   let img
   try {
     img = await fetchImageSafely(url, { timeoutMs: 12_000, maxBytes: 20 * 1024 * 1024 })
@@ -38,8 +39,9 @@ export async function GET(req: Request) {
   if (w) {
     try {
       const sharp = (await import('sharp')).default
-      body = await sharp(img.bytes).rotate().resize({ width: w, withoutEnlargement: true }).webp({ quality: 78 }).toBuffer()
-      type = 'image/webp'
+      const resized = sharp(img.bytes).rotate().resize({ width: w, withoutEnlargement: true })
+      body = await (jpg ? resized.jpeg({ quality: 80 }) : resized.webp({ quality: 78 })).toBuffer()
+      type = jpg ? 'image/jpeg' : 'image/webp'
     } catch { /* formato que o sharp não lê: entrega o original */ }
   }
   return new NextResponse(new Uint8Array(body), { headers: { ...BASE, 'Content-Type': type, 'Content-Length': String(body.length), 'Cache-Control': CACHE_OK } })

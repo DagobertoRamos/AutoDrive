@@ -10,7 +10,10 @@ export async function generateMetaFeed(tenantId: string, config: SiteConfig, fal
   const feed = buildMetaFeed(vehicles, {
     // Fotos do painel ficam em /api/site/assets (na raiz do domínio, fora de /s/<slug>)
     // e saem em JPEG: o catálogo da Meta não aceita WebP.
-    abs: (p) => (/^\/api\/site\/assets\/[a-z0-9]+$/i.test(p) ? `${root.replace(/\/s\/[^/]+$/, '')}${p}?format=jpg` : `${root}${p}`),
+    abs: (p) => {
+      if (!p.startsWith('/api/')) return `${root}${p}`
+      return `${root.replace(/\/s\/[^/]+$/, '')}${p}${/^\/api\/site\/assets\/[a-z0-9]+$/i.test(p) ? '?format=jpg' : ''}`
+    },
     city: config.catalog.city || guess.city,
     state: config.catalog.state || guess.state,
   })

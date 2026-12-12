@@ -8,6 +8,7 @@
 import type { SiteVehicle } from './vehicles'
 import { fuelLabel, transmissionLabel } from './listing-core'
 import { bodyLabel } from './search-core'
+import { partnerPhotoJpg } from '@/lib/partner-photo'
 
 export const META_FEED_HEADERS = [
   'id', 'title', 'description', 'availability', 'condition', 'price', 'sale_price', 'link', 'image_link', 'additional_image_link',
@@ -58,7 +59,8 @@ export function buildMetaFeed(vehicles: SiteVehicle[], o: MetaFeedOptions): Meta
     if (v.state !== 'PUBLICADO' || !v.photos.length) { issue('SEM_FOTO', 'Sem fotos: entra no catálogo quando ganhar fotos no estoque.'); continue }
     if (v.price == null || v.price <= 0) { issue('SEM_PRECO', 'Sem preço de venda no estoque.'); continue }
     const link = o.abs(`/veiculos/${v.slug}`)
-    const images = v.photos.map((p) => (/^https?:\/\//i.test(p) ? p : o.abs(p)))
+    // Foto de parceiro sai pelo app: o CDN da Autocerto (Unidas) bloqueia o robô da Meta (403).
+    const images = v.photos.map((p) => partnerPhotoJpg(p) ?? p).map((p) => (/^https?:\/\//i.test(p) ? p : o.abs(p)))
     if (!isHttps(link) || !isHttps(images[0])) issue('LINK_SEM_HTTPS', 'Endereço sem https: a Meta só aceita depois que o site estiver no domínio publicado.')
     const promo = v.oldPrice != null && v.oldPrice > v.price
     items.push({

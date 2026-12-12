@@ -27,6 +27,13 @@ describe('feed Meta', () => {
     expect(r.issues.map((x) => x.code)).toEqual(['SEM_FOTO', 'SEM_PRECO'])
     expect(r.ignored).toBe(2)
   })
+  it('foto da Unidas sai pelo app em JPEG (o CDN dela bloqueia o robô da Meta)', () => {
+    const u = 'https://www.autocerto.com/fotos/1/2.jpg?u=3'
+    const i = buildMetaFeed([car({ photos: [u, u] })], opts).items[0]
+    const want = `https://www.loja.com.br/api/integrations/foto?u=${encodeURIComponent(u)}&w=1280&f=jpg`
+    expect(i.image_link).toBe(want)
+    expect(i.additional_image_link).toBe(want)
+  })
   it('avisa quando o site ainda não tem https', () => {
     const r = buildMetaFeed([car()], { ...opts, abs: (p) => `http://localhost:3000/s/loja${p}` })
     expect(r.exported).toBe(1)

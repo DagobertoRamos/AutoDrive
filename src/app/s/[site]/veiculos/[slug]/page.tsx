@@ -10,6 +10,7 @@ import { findSiteVehicle, listSiteVehicles } from '@/lib/site/vehicles'
 import { SiteTrackView } from '@/components/site/SiteTracking'
 import { fuelLabel, money, transmissionLabel } from '@/lib/site/listing-core'
 import { bodyLabel } from '@/lib/site/search-core'
+import { partnerPhotoJpg } from '@/lib/partner-photo'
 import { SiteVehicleGallery } from '@/components/site/SiteVehicleGallery'
 import { SiteVehicleCard } from '@/components/site/SiteVehicleCard'
 import { SiteVehicleLeadActions } from '@/components/site/SiteVehicleLeadActions'
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = v.seoTitle || v.title
   const description = v.seoDescription || `${auto}. Financiamento e atendimento pela ${ctx.config.identity.name}.`
   const url = ctx.href(`/veiculos/${v.slug}`)
-  return { title, description, alternates: { canonical: url }, openGraph: { title, description, url, images: v.cover ? [v.cover] : undefined } }
+  return { title, description, alternates: { canonical: url }, openGraph: { title, description, url, images: v.cover ? [partnerPhotoJpg(v.cover) ?? v.cover] : undefined } }
 }
 
 export default async function SiteVehiclePage({ params }: Props) {
