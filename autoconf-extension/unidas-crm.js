@@ -1148,6 +1148,134 @@
     return { ok: true }
   }
 
+  // ── Lead criado no AutoDrive → Ficha Única (Adicionar Leads → Cadastrar Lead) ──
+  // Digita o celular: se a Unidas avisar "Já existe um lead com esse celular",
+  // clica SIM e devolve o código do lead que já existe (o AutoDrive acrescenta as
+  // informações como comentário). Senão preenche o formulário e salva.
+  const codigoNaUrl = () => (location.pathname.match(/\/crm\/(?:editar-lead|lead)\/(\d+)/) || [])[1] || null
+  const painelCadastro = () => [...document.querySelectorAll('.cdk-overlay-pane')].find((p) => p.querySelector('input[formcontrolname="celular"]')) || null
+  const dialogoJaExiste = () => [...document.querySelectorAll('.cdk-overlay-pane')].find((p) => visivel(p) && /J[aá] existe um lead/i.test(p.innerText || '')) || null
+
+  async function abrirCadastro() {
+    if (painelCadastro()) return painelCadastro()
+    const btn = await esperarEl(() => botaoPorTexto(/^Cadastrar Lead$/i), 20_000)
+    if (!btn) return null
+    btn.click()
+    return esperarEl(() => painelCadastro(), 10_000)
+  }
+
+  /** Digita no campo e sai dele (a Unidas procura o lead ao sair do celular/CPF/e-mail). */
+  async function digitarCampo(el, v) {
+    el.focus()
+    setValor(el, v)
+    await espera(300)
+    el.blur()
+  }
+
+  /** Se a Unidas disser que o lead já existe: SIM e devolve o código (pela URL). */
+  async function seJaExiste(ms) {
+    const dlg = await esperarEl(() => dialogoJaExiste(), ms)
+    if (!dlg) return null
+    const sim = [...dlg.querySelectorAll('button')].find((b) => /^SIM$/i.test(b.innerText.trim()))
+    if (!sim) return { erro: 'a Unidas avisou que o lead já existe, mas não achei o botão SIM' }
+    sim.click()
+    const codigo = await esperarEl(() => codigoNaUrl(), 20_000)
+    return codigo ? { codigo } : { erro: 'cliquei SIM no lead que já existe, mas a ficha não abriu' }
+  }
+
+  async function escolherNoCadastro(painel, fc, alvo) {
+    const sel = painel.querySelector(`mat-select[formcontrolname="${fc}"]`)
+    if (!sel) return false
+    const quer = semAcento(alvo)
+    ;(sel.querySelector('.mat-mdc-select-trigger') || sel).click()
+    const op = await esperarEl(() => {
+      const ops = [...document.querySelectorAll('mat-option')].filter((o) => o.innerText.trim())
+      return ops.find((o) => semAcento(o.innerText) === quer) || ops.find((o) => semAcento(o.innerText).startsWith(quer)) || null
+    }, 6000)
+    if (!op) { document.querySelectorAll('.cdk-overlay-transparent-backdrop').forEach((b) => b.click()); await espera(400); return false }
+    op.click()
+    await espera(600)
+    return true
+  }
+
+  async function marcarCaixa(painel, fc, marcar) {
+    if (!marcar) return
+    const cb = painel.querySelector(`mat-checkbox[formcontrolname="${fc}"] input[type="checkbox"]`)
+    if (cb && !cb.checked) { cb.click(); await espera(200) }
+  }
+
+  /** Procura o lead pelo celular (sem criar): devolve o código se a Unidas disser que já existe. */
+  async function codigoPeloCelular(celular) {
+    const painel = await abrirCadastro()
+    if (!painel) return null
+    const cel = painel.querySelector('input[formcontrolname="celular"]')
+    await digitarCampo(cel, celular)
+    const r = await seJaExiste(10_000)
+    return r && r.codigo ? r.codigo : null
+  }
+
+  async function criarLeadNaFicha(d) {
+    if (/\/login/.test(location.pathname)) return { deslogado: true }
+    if (!/\/crm\/editar-lead\/?$/.test(location.pathname)) return { ok: false, erro: 'fora da tela Adicionar Leads' }
+    if (!d || !d.celular) return { ok: false, erro: 'lead sem celular' }
+    const painel = await abrirCadastro()
+    if (!painel) return { ok: false, erro: 'o formulário "Cadastrar Lead" não abriu' }
+    const campo = (fc) => painel.querySelector(`[formcontrolname="${fc}"]`)
+
+    // 1) celular → a Unidas procura o lead
+    await digitarCampo(campo('celular'), d.celular)
+    let ja = await seJaExiste(7000)
+    if (ja) return ja.codigo ? { ok: true, unidasId: ja.codigo, existia: true } : { ok: false, erro: ja.erro }
+
+    // 2) não existe: preenche
+    if (d.email && campo('email')) {
+      await digitarCampo(campo('email'), d.email)
+      ja = await seJaExiste(3000)
+      if (ja) return ja.codigo ? { ok: true, unidasId: ja.codigo, existia: true } : { ok: false, erro: ja.erro }
+    }
+    if (d.cpf && campo('cpfCnpj')) {
+      await digitarCampo(campo('cpfCnpj'), d.cpf)
+      ja = await seJaExiste(3000)
+      if (ja) return ja.codigo ? { ok: true, unidasId: ja.codigo, existia: true } : { ok: false, erro: ja.erro }
+    }
+    await digitarCampo(campo('nome'), d.nome)
+    if (!(await escolherNoCadastro(painel, 'midia', d.midia)) && !(await escolherNoCadastro(painel, 'midia', 'Loja Vendedor'))) return { ok: false, erro: `não achei a mídia "${d.midia}"` }
+    if (!(await escolherNoCadastro(painel, 'uf', d.uf || 'SP'))) return { ok: false, erro: `não consegui escolher o estado ${d.uf}` }
+    const mun = await esperarEl(() => { const m = painel.querySelector('#municipio'); return m && !m.disabled ? m : null }, 6000)
+    if (!mun) return { ok: false, erro: 'o campo Município não liberou' }
+    mun.focus()
+    setValor(mun, d.municipio || 'Osasco')
+    const opMun = await esperarEl(() => [...document.querySelectorAll('mat-option')].find((o) => semAcento(o.innerText) === semAcento(d.municipio || 'Osasco')) || null, 6000)
+    if (!opMun) return { ok: false, erro: `não achei o município "${d.municipio}"` }
+    opMun.click()
+    await espera(500)
+    if (!(await escolherNoCadastro(painel, 'tipoLeadId', d.tipoLead || 'Telefone'))) return { ok: false, erro: `não consegui escolher o tipo de lead "${d.tipoLead}"` }
+    if (d.formaPagamento) await escolherNoCadastro(painel, 'formaPagamento', d.formaPagamento)
+    if (d.observacao && campo('observacao')) setValor(campo('observacao'), d.observacao)
+    await marcarCaixa(painel, 'isFinanciamento', d.financiar)
+    await marcarCaixa(painel, 'isUsaVeiculoTroca', d.troca)
+    await espera(500)
+
+    // 3) salva
+    const salvar = botaoPorTexto(/^Salvar$/i, painel)
+    if (!salvar || salvar.disabled) {
+      const faltando = [...painel.querySelectorAll('.ng-invalid[formcontrolname], #municipio.ng-invalid')].map((e) => (e.closest('mat-form-field')?.querySelector('mat-label,label')?.innerText || e.getAttribute('formcontrolname') || '').replace('*', '').trim()).filter(Boolean)
+      return { ok: false, erro: `o botão Salvar não liberou${faltando.length ? ` (falta: ${[...new Set(faltando)].join(', ')})` : ''}` }
+    }
+    if (d.simular) return { ok: true, simulado: true, salvarLiberado: true } // teste: para antes de salvar
+    salvar.click()
+    await confirmarSim(4000)
+    const codigo = await esperarEl(() => codigoNaUrl(), 25_000)
+    if (codigo) return { ok: true, unidasId: codigo, existia: false }
+    // não mudou de tela: confere pelo celular se o lead foi criado
+    const erroTela = [...document.querySelectorAll('mat-error, mat-snack-bar-container, .mat-mdc-snack-bar-container')].filter(visivel).map((e) => e.innerText.trim()).filter(Boolean).join(' · ')
+    document.querySelectorAll('.cdk-overlay-pane button').forEach((b) => { if (b.innerText.trim() === 'clear' && visivel(b)) b.click() })
+    await espera(1500)
+    const conferido = await codigoPeloCelular(d.celular)
+    if (conferido) return { ok: true, unidasId: conferido, existia: false }
+    return { ok: false, erro: `cliquei em Salvar, mas o lead não apareceu na Ficha Única${erroTela ? ` (${erroTela.slice(0, 150)})` : ''}` }
+  }
+
   // Rodada automática (background → esta aba): filtra, lê todas as páginas e devolve os leads.
   async function rodadaAutomatica(atrasados = false) {
     if (/\/login/.test(location.pathname)) return { deslogado: true }
@@ -1311,6 +1439,10 @@
       }
       if (req.type === 'unidasFvLerFicha') {
         fvLerFicha().then(responder).catch((e) => responder({ ok: false, final: true, motivo: String(e && e.message || e) }))
+        return true
+      }
+      if (req.type === 'unidasCriarLead') {
+        criarLeadNaFicha(req.dados || {}).then((r) => responder({ ...r, final: true })).catch((e) => responder({ ok: false, final: true, erro: String(e && e.message || e) }))
         return true
       }
       if (req.type === 'unidasExecutarAcao') {

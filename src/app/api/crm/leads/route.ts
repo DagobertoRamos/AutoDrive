@@ -1,3 +1,5 @@
+import { pedirCriacaoNaFicha } from '@/lib/integrations/unidas-criar'
+import { enfileirarComentario } from '@/lib/integrations/unidas-fila'
 import { NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
@@ -379,6 +381,11 @@ export async function POST(req: Request) {
         },
       })
       await feedNewLead(tenantId, updated.id, user, { vehicleId, interestModel, interestBrand, interestYear, tradeIn, notes })
+      // Ficha Única: lead que já está lá ganha a informação nova como comentário; senão, entra lá
+      if (updated.source === 'UNIDAS' && (updated.metadata as Record<string, unknown> | null)?.unidasLeadId) {
+        const extra = [interestModel ? `Procura: ${[interestBrand, interestModel].filter(Boolean).join(' ')}.` : '', notes ?? ''].filter(Boolean).join(' ')
+        if (extra) await enfileirarComentario(tenantId, updated.id, `O cliente entrou em contato de novo. ${extra}`)
+      } else if (!externalLeadId) await pedirCriacaoNaFicha(tenantId, updated.id, user)
       await createSafeAuditLog({ userId: user.id, tenantId, action: 'CRM_LEAD_DEDUP', entity: 'MarketingLead', entityId: updated.id, userName: user.name, userRole: user.role })
       await flagMergeCandidates(tenantId, updated.id, identity.softMatches)
       return NextResponse.json({ success: true, data: { id: updated.id, deduplicated: true, customerReused: !!identity.customerId } })
@@ -403,6 +410,8 @@ export async function POST(req: Request) {
       },
     })
     await feedNewLead(tenantId, lead.id, user, { vehicleId, interestModel, interestBrand, interestYear, tradeIn, notes })
+    // lead cadastrado à mão pelo vendedor da Unidas → cria (ou acha) na Ficha Única
+    if (!externalLeadId && source !== 'UNIDAS') await pedirCriacaoNaFicha(tenantId, lead.id, user)
 
     await createSafeAuditLog({ userId: user.id, tenantId, action: 'CREATE', entity: 'MarketingLead', entityId: lead.id, userName: user.name, userRole: user.role })
     // Atribui número público ao lead (tolerante — não bloqueia a criação).

@@ -15,9 +15,12 @@ import {
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
 
 async function leadUnidas(tenantId: string, leadId: string) {
-  const l = await prisma.marketingLead.findFirst({ where: { id: leadId, tenantId, source: 'UNIDAS', deletedAt: null }, select: { id: true, name: true, metadata: true, assignedToUserId: true } })
+  const l = await prisma.marketingLead.findFirst({ where: { id: leadId, tenantId, deletedAt: null }, select: { id: true, name: true, source: true, metadata: true, assignedToUserId: true } })
   const meta = obj(l?.metadata)
-  return l && typeof meta.unidasLeadId === 'string' ? { ...l, meta } : null
+  // lead da Unidas, ou lead do AutoDrive esperando entrar na Ficha Única (a fila
+  // acumula e roda assim que o código da Unidas voltar)
+  const daUnidas = l?.source === 'UNIDAS' && typeof meta.unidasLeadId === 'string' && !!meta.unidasLeadId
+  return l && (daUnidas || meta.unidasTemCriar === true) ? { ...l, meta } : null
 }
 
 async function empurrar(tenantId: string, leadId: string, acao: UnidasAcao | null) {
@@ -45,6 +48,16 @@ export async function enfileirarTarefa(tenantId: string, leadId: string, t: { ty
 
 export async function enfileirarVisita(tenantId: string, leadId: string, v: { scheduledAt: Date; objective?: string | null; notes?: string | null; vehicleRef?: string | null }) {
   try { await empurrar(tenantId, leadId, acaoDeVisita(v, new Date())) } catch (e) { console.error('[unidas-fila] visita', e) }
+}
+
+/** Informação nova num lead que já está na Ficha Única (ex.: cadastrado de novo no AutoDrive). */
+export async function enfileirarComentario(tenantId: string, leadId: string, texto: string) {
+  const t = texto.replace(/\s+/g, ' ').trim().slice(0, 480)
+  if (!t) return
+  try {
+    const now = new Date()
+    await empurrar(tenantId, leadId, { id: `${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 7)}`, criadoEm: now.toISOString(), origem: 'INTERACAO', contato: null, agendar: null, comentario: t, tentativas: 0, ultimoErro: null })
+  } catch (e) { console.error('[unidas-fila] comentário', e) }
 }
 
 /** Lead perdido/desqualificado/reciclado no AutoDrive → finaliza na Ficha Única. */

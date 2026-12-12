@@ -132,3 +132,13 @@ Cada um escolhe o motivo da Ficha Única (dá para trocar) e escreve o resumo em
   - situação → status (Aprovada/Emissão NF/CRV/Transferência = Aprovada; CRV Entregue = Finalizada; Cancelada; Reprovada).
 - **Não** gera comissão (regras serão cadastradas depois) e **não** gera lançamento financeiro (o dinheiro é da Unidas).
 - **Lead:** liga ao lead UNIDAS do cliente (celular → e-mail → nome): lead vira Convertido, ganha o cliente e uma nota na linha do tempo; ficha cancelada não desfaz a conversão de outra ficha viva.
+
+## Lead criado no AutoDrive → Ficha Única (0.70.0)
+
+Quando **o vendedor da extensão** (e-mail salvo no popup) cadastra um lead no AutoDrive com **celular**, ele entra numa fila (`metadata.unidasCriar`). Na rodada seguinte (a cada 10 min, 7h–21h) a extensão abre **Adicionar Leads → Cadastrar Lead** e digita o celular:
+- a Unidas avisa **"Já existe um lead com esse celular"** → clica **SIM**, pega o código pela URL (`/crm/editar-lead/<código>`) e o AutoDrive acrescenta as informações como **comentário** nesse lead (não troca nada do que já existe);
+- não existe → preenche Nome, E-mail, CPF, **Mídia** (pela origem do lead; padrão "Loja Vendedor"), **Estado/Município** (do cadastro do cliente; padrão SP/Osasco), **Tipo Lead** (Telefone; Presencial para cliente na loja/feirão), Forma de pagamento, Observações (carro de interesse, troca, observação), "Quero financiar"/"troca" → **Salvar**. Se a tela não mostrar o código, confere pelo celular.
+
+Com o código, o lead vira lead **UNIDAS** no AutoDrive (a origem anterior fica em `metadata.origemAntesDaUnidas`) e tudo o que for feito depois segue pela fila de sempre (o que foi feito antes do vínculo espera e vai junto). Não recebe a cobrança de "lead novo". Depois de 5 falhas o vendedor é avisado para cadastrar à mão.
+
+API: `GET /api/integrations/unidas/criar` (pedidos) e `POST /api/integrations/unidas/criar` `{ leadId, ok, unidasId?, existia?, erro? }`.

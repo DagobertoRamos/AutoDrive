@@ -21,11 +21,13 @@ export async function cobrarLeadsDoTenant(tenantId: string, sellerEmail: string,
   const user = await prisma.user.findFirst({ where: { tenantId, email: { equals: sellerEmail, mode: 'insensitive' } }, select: { id: true } })
   if (!user) return { avisos: 0 }
   const desde = new Date(now.getTime() - (COBRANCA_MAX_MIN + 30) * 60_000)
-  const leads = await prisma.marketingLead.findMany({
+  const leadsBrutos = await prisma.marketingLead.findMany({
     where: { tenantId, source: 'UNIDAS', deletedAt: null, createdAt: { gte: desde }, status: { in: ['NEW', 'ASSIGNED'] }, lastContactAt: null },
     select: { id: true, name: true, status: true, lastContactAt: true, createdAt: true, metadata: true },
     orderBy: { createdAt: 'asc' }, take: 200,
   })
+  // lead que o próprio vendedor criou no AutoDrive e foi para a Ficha Única: não cobra "lead novo"
+  const leads = leadsBrutos.filter((l) => !asObj(l.metadata).unidasCriadoPeloAutoDrive)
   const row = await prisma.systemSetting.findFirst({ where: { key: KEY(tenantId) }, select: { value: true } }).catch(() => null)
   let prev: Record<string, number> = {}
   try { prev = parseCobranca(row?.value ? JSON.parse(row.value) : null) } catch { /* recomeça */ }

@@ -805,6 +805,37 @@ async function unidasRodadaAuto(manual = false) {
         }
       } catch (e) { /* tenta de novo na próxima rodada */ }
     }
+    // Lead criado no AutoDrive → Ficha Única: acha pelo celular ou cadastra (até 5 por rodada)
+    let criados = 0, vinculados = 0, falhasCriar = 0, erroCriar = ''
+    try {
+      const cr = await fetch(`${AUTODRIVE}/api/integrations/unidas/criar`, { headers: { 'x-autoconf-token': cfg.token } })
+      const pedidos = ((await cr.json().catch(() => ({}))).data || []).slice(0, 5)
+      for (const p of pedidos) {
+        await chrome.tabs.update(tab.id, { url: 'https://vendaseminovos.unidas.com.br/crm/editar-lead' })
+        const t5 = await esperarCarregar(tab.id)
+        if (deslogadoUrl(t5 && t5.url)) { await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' }); return }
+        let rc = null
+        for (let i = 0; i < 15; i++) {
+          rc = await sendToTab(tab.id, { type: 'unidasCriarLead', dados: p.dados })
+          if (rc && (rc.final || rc.deslogado)) break
+          await sleep(2000)
+        }
+        if (rc && rc.deslogado) { await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' }); return }
+        // a página pode ter recarregado no meio: o código do lead fica na URL
+        if (!rc || !rc.final) {
+          const tt = await chrome.tabs.get(tab.id).catch(() => null)
+          const m = ((tt && tt.url) || '').match(/\/crm\/(?:editar-lead|lead)\/(\d+)/)
+          if (m) rc = { ok: true, unidasId: m[1], existia: false }
+        }
+        const ok = !!(rc && rc.ok && rc.unidasId)
+        if (ok) { if (rc.existia) vinculados++; else criados++ }
+        else { falhasCriar++; erroCriar = `${p.cliente || 'lead'}: ${(rc && (rc.erro || rc.motivo)) || 'sem resposta da página'}` }
+        await unidasPostar('/api/integrations/unidas/criar', { leadId: p.leadId, ok, unidasId: ok ? rc.unidasId : null, existia: !!(rc && rc.existia), erro: ok ? null : erroCriar }, cfg).catch(() => {})
+      }
+    } catch (e) { falhasCriar++; erroCriar = String(e && e.message || e) }
+    const criarTxt = (criados ? ` · ${criados} lead${criados === 1 ? '' : 's'} do AutoDrive cadastrado${criados === 1 ? '' : 's'} na Ficha Única` : '')
+      + (vinculados ? ` · ${vinculados} já existia${vinculados === 1 ? '' : 'm'} na Ficha Única (vinculado${vinculados === 1 ? '' : 's'})` : '')
+      + (falhasCriar ? ` · ${falhasCriar} lead${falhasCriar === 1 ? '' : 's'} não entr${falhasCriar === 1 ? 'ou' : 'aram'} na Ficha Única (${erroCriar})` : '')
     // AutoDrive → Ficha Única: executa o que foi feito no AutoDrive (até 10 por rodada)
     let feitas = 0, falhas = 0, ultimoErro = ''
     try {
@@ -851,7 +882,7 @@ async function unidasRodadaAuto(manual = false) {
     } catch (e) { atrasadosTxt = ' · atrasados: ' + String(e && e.message || e).slice(0, 80) }
     // devolve a aba fixa para a lista padrão (sem o filtro "Atrasados")
     chrome.tabs.update(tab.id, { url: UNIDAS_LISTA }).catch(() => {})
-    await sinal(erroLista ? 'ERRO' : 'OK', { created, updated, mensagem: (erroLista ? `Lista: ${erroLista}` : `${r.leads.length} leads lidos`) + (fichas ? ` · ${fichas} fichas completas` : '') + ((precisamFicha.length - fichas) > 0 ? ` (faltam ${precisamFicha.length - fichas})` : '') + (feitas || falhas ? ` · ${feitas} atualizações salvas na Ficha Única${falhas ? `, ${falhas} com erro (${ultimoErro})` : ''}` : '') + atrasadosTxt })
+    await sinal(erroLista ? 'ERRO' : 'OK', { created, updated, mensagem: (erroLista ? `Lista: ${erroLista}` : `${r.leads.length} leads lidos`) + (fichas ? ` · ${fichas} fichas completas` : '') + ((precisamFicha.length - fichas) > 0 ? ` (faltam ${precisamFicha.length - fichas})` : '') + (feitas || falhas ? ` · ${feitas} atualizações salvas na Ficha Única${falhas ? `, ${falhas} com erro (${ultimoErro})` : ''}` : '') + criarTxt + atrasadosTxt })
   } catch (e) {
     await sinal('ERRO', { mensagem: String(e && e.message || e).slice(0, 200) })
   } finally {
