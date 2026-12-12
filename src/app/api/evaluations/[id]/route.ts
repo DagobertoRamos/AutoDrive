@@ -10,6 +10,7 @@ import { prisma }               from '@/lib/prisma'
 import { loadEvaluationContext, recalcTotals } from '@/lib/evaluation/service'
 import {
   canViewEvaluation, canEditEvaluation, canEditPricing, canViewPricing,
+  isOwnerWhilePending, OWNER_PENDING_FIELDS,
   PRICING_FIELDS,
 } from '@/lib/evaluation/permissions'
 
@@ -83,7 +84,10 @@ export async function PATCH(
     if (!ctx) return NextResponse.json({ error: 'Avaliação não encontrada' }, { status: 404 })
 
     const user = { id: session.user.id, role: session.user.role, tenantId: session.user.tenantId }
-    if (!canEditEvaluation(user, ctx))
+    const fullEdit = canEditEvaluation(user, ctx)
+    // Dono com a avaliação aguardando aprovação: só observações.
+    const ownerPending = !fullEdit && isOwnerWhilePending(user, ctx)
+    if (!fullEdit && !ownerPending)
       return NextResponse.json({ error: 'Sem permissão para editar nesta avaliação' }, { status: 403 })
 
     const body = await req.json()
@@ -102,12 +106,27 @@ export async function PATCH(
     ]
     const pricingSet = new Set<string>(PRICING_FIELDS as readonly string[])
     const canPrice = canEditPricing(user)
+    const ownerFields = new Set<string>(OWNER_PENDING_FIELDS as readonly string[])
     for (const key of allowed) {
       if (!(key in body)) continue
+      if (ownerPending && !ownerFields.has(key)) continue
       // Bloqueia VENDEDOR/etc de tocar em pricing pelo PATCH genérico
       if (pricingSet.has(key) && !canPrice) continue
       data[key] = body[key]
     }
+
+    // O vendedor atribuído fica guardado nas observações ([ASSIGNED_SELLER]);
+    // reescrever as observações não pode apagá-lo.
+    if (typeof data.evaluationNotes === 'string' || data.evaluationNotes === null) {
+      const atual = await prisma.vehicleEvaluation.findUnique({ where: { id: params.id }, select: { evaluationNotes: true } })
+      const marca = (atual?.evaluationNotes ?? '').match(/^\s*\[ASSIGNED_SELLER\]\s*\S+/m)?.[0]?.trim()
+      const novo = String(data.evaluationNotes ?? '')
+      if (marca && !/\[ASSIGNED_SELLER\]/.test(novo)) {
+        data.evaluationNotes = novo.trim() ? `${marca}\n${novo.trim()}` : marca
+      }
+    }
+    if (ownerPending && Object.keys(data).length === 0)
+      return NextResponse.json({ error: 'Aguardando aprovação: só dá para alterar as observações.' }, { status: 403 })
 
     // Coerções numéricas com guard anti-NaN
     const safeNumber = (v: unknown): number | null => {

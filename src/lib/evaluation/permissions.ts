@@ -104,8 +104,23 @@ export function canCancelEvaluation(user: SessionUser): boolean {
 const SUBMITTABLE_STATUS = new Set(['DRAFT', 'IN_PROGRESS', 'REOPENED', 'AGUARDANDO_APROVACAO', 'PENDING_REVIEW'])
 
 export function canSubmitForApproval(user: SessionUser, e: EvaluationContext): boolean {
-  return SUBMITTABLE_STATUS.has(String(e.status ?? '').toUpperCase()) && canEditEvaluation(user, e)
+  if (!SUBMITTABLE_STATUS.has(String(e.status ?? '').toUpperCase())) return false
+  return canEditEvaluation(user, e) || isOwnerWhilePending(user, e)
 }
+
+/**
+ * Avaliador dono da avaliação que já está aguardando aprovação: não precifica
+ * nem mexe nos itens, mas pode completar as observações finais e reenviar
+ * (ex.: vendedor líder que avaliou e voltou à tela de Resultado).
+ */
+export function isOwnerWhilePending(user: SessionUser, e: EvaluationContext): boolean {
+  if (!canViewEvaluation(user, e)) return false
+  return String(e.status ?? '').toUpperCase() === 'AGUARDANDO_APROVACAO'
+    && !!e.evaluatorId && e.evaluatorId === user.id
+}
+
+/** Campos que o dono pode alterar enquanto aguarda aprovação. */
+export const OWNER_PENDING_FIELDS = ['evaluationNotes', 'pendencyNotes'] as const
 
 /** Pode editar campos de precificação (FIPE/desejado/mínimo/avaliado/sugerido)? */
 export function canEditPricing(user: SessionUser): boolean {

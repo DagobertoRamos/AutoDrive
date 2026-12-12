@@ -156,7 +156,9 @@ export async function POST(
 
     // Notifica gerentes — in-app sempre; email/whatsapp delegados ao serviço
     // (hoje placeholders mas estrutura pronta).
-    if (ctx.tenantId) {
+    // Reenvio (já estava aguardando): não notifica a gerência de novo.
+    const jaAguardava = String(ctx.status ?? '').toUpperCase() === 'AGUARDANDO_APROVACAO'
+    if (ctx.tenantId && !jaAguardava) {
       const title = 'Nova avaliação para aprovar'
       const desc  = [ev?.plate, ev?.brand, ev?.model].filter(Boolean).join(' • ') || 'Avaliação'
       await notifyByRole({
