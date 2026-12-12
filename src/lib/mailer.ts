@@ -257,36 +257,76 @@ export async function sendMail(payload: MailPayload, opts?: SendMailOptions): Pr
     }
   }
 
-  const from = cfg.fromName
-    ? `"${cfg.fromName}" <${cfg.fromEmail}>`
-    : cfg.fromEmail
+  // Erro temporário do servidor (4xx, ex.: "451 queue file write error" da Locaweb,
+  // ou queda de conexão): tenta de novo e, persistindo, passa para os outros
+  // servidores globais ativos. Erro definitivo (5xx, senha errada) para na hora.
+  const first = await attemptSend(cfg, payload, 2)
+  if (first.ok || !first.transient) return finish(first, start)
 
-  const transporter = buildTransporter(cfg)
+  let last = first
+  for (const alt of await fallbackConfigs(opts, cfg.configId)) {
+    const r = await attemptSend(alt, payload, 1)
+    if (r.ok) return finish(r, start)
+    last = r
+  }
+  return finish(last, start)
+}
 
-  try {
-    const info = await transporter.sendMail({
-      from,
-      to:       Array.isArray(payload.to) ? payload.to.join(', ') : payload.to,
-      subject:  payload.subject,
-      html:     payload.html,
-      text:     payload.text,
-      replyTo:  payload.replyTo ?? cfg.replyTo ?? undefined,
-    })
+type Attempt =
+  | { ok: true; messageId: string }
+  | { ok: false; transient: boolean; errorCode: string; errorMessage: string; errorDetails?: string }
 
-    return {
-      success:    true,
-      messageId:  info.messageId,
-      responseMs: Date.now() - start,
+const TRANSIENT_CODES = new Set(['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'ECONNRESET', 'ECONNREFUSED', 'EDNS', 'EPROTOCOL'])
+
+async function attemptSend(cfg: ResolvedConfig, payload: MailPayload, tries: number): Promise<Attempt> {
+  const from = cfg.fromName ? `"${cfg.fromName}" <${cfg.fromEmail}>` : cfg.fromEmail
+  let last: Attempt = { ok: false, transient: false, errorCode: 'SEND_ERROR', errorMessage: 'Erro desconhecido ao enviar e-mail.' }
+  for (let i = 0; i < tries; i++) {
+    if (i > 0) await new Promise(r => setTimeout(r, 2_000))
+    try {
+      const info = await buildTransporter(cfg).sendMail({
+        from,
+        to:      Array.isArray(payload.to) ? payload.to.join(', ') : payload.to,
+        subject: payload.subject,
+        html:    payload.html,
+        text:    payload.text,
+        replyTo: payload.replyTo ?? cfg.replyTo ?? undefined,
+      })
+      return { ok: true, messageId: info.messageId }
+    } catch (err: unknown) {
+      const e = err as { message?: string; code?: string; responseCode?: number; response?: string }
+      const transient = (e.responseCode != null && e.responseCode >= 400 && e.responseCode < 500) || TRANSIENT_CODES.has(e.code ?? '')
+      last = {
+        ok: false, transient,
+        errorCode:    e.code ?? (e.responseCode ? String(e.responseCode) : 'SEND_ERROR'),
+        errorMessage: e.message ?? 'Erro desconhecido ao enviar e-mail.',
+        errorDetails: e.response ?? (err instanceof Error ? err.stack : String(err)),
+      }
+      if (!transient) return last
     }
-  } catch (err: unknown) {
-    const e = err as { message?: string; code?: string; responseCode?: number; response?: string }
-    return {
-      success:      false,
-      errorCode:    e.code ?? (e.responseCode ? String(e.responseCode) : 'SEND_ERROR'),
-      errorMessage: e.message ?? 'Erro desconhecido ao enviar e-mail.',
-      errorDetails: e.response ?? (err instanceof Error ? err.stack : String(err)),
-      responseMs:   Date.now() - start,
-    }
+  }
+  return last
+}
+
+/** Outros servidores globais ativos (mesmo propósito e SYSTEM), sem repetir o que já falhou. */
+async function fallbackConfigs(opts: SendMailOptions | undefined, skipId?: string): Promise<ResolvedConfig[]> {
+  const purpose = opts?.purpose ?? ('SYSTEM' as EmailPurpose)
+  const rows = await prisma.emailConfig.findMany({
+    where:   { tenantId: null, active: true, purpose: { in: purpose === 'SYSTEM' ? ['SYSTEM'] : [purpose, 'SYSTEM'] }, ...(skipId ? { id: { not: skipId } } : {}) },
+    orderBy: [{ isDefault: 'desc' }, { updatedAt: 'desc' }],
+    take:    4,
+  }).catch(() => [])
+  return rows.map(emailConfigToResolved).filter(c => !!c.fromEmail)
+}
+
+function finish(a: Attempt, start: number): MailResult {
+  const responseMs = Date.now() - start
+  if (a.ok) return { success: true, messageId: a.messageId, responseMs }
+  return {
+    success: false, errorCode: a.errorCode, responseMs, errorDetails: a.errorDetails,
+    errorMessage: a.transient
+      ? `O servidor de e-mail recusou temporariamente (${a.errorMessage}). Tentamos de novo e em outro servidor; tente reenviar em alguns minutos.`
+      : a.errorMessage,
   }
 }
 
