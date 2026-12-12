@@ -377,6 +377,14 @@ describe('parseFichaVenda', () => {
     expect(p[0].addOns).toEqual({ taxaRetorno: 'R3', seguroPrestamista: 1599 })
   })
 
+  it('financiamento sem prestamista ("Não possui seguro Prestamista") mantém valor e retorno', () => {
+    const g = parseFichaVenda({ codigo: '464580', texto: TEXTO_VAUT.replace('Valor Seguro Prestamista: R$  1.599,00', 'Valor Seguro Prestamista: Não possui seguro Prestamista'), toggles: TOGGLES })
+    const fin = g.parcelas.find((p) => p.tipo === 'FINANCIAMENTO')!
+    expect(fin.valor).toBe(29900)
+    expect(fin.taxaRetorno).toBe('R3')
+    expect(fin.prestamista).toBeNull()
+  })
+
   it('assinatura muda quando a situação muda', () => {
     const g = parseFichaVenda({ codigo: '464580', texto: TEXTO_VAUT.replace(/Aguardando Liberação Doc\./g, 'Pendente Emissão CRV'), toggles: TOGGLES })
     expect(assinatura(g)).not.toBe(assinatura(f))

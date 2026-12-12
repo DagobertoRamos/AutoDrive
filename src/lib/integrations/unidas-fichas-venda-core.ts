@@ -153,7 +153,9 @@ function parseParcelas(ls: string[], ini: number, fim: number): { parcelas: Parc
       const l = bloco[j]
       if (/^R\$\s*[\d.]+,\d{2}$/.test(l)) {
         const anterior = bloco.slice(0, j).filter(Boolean).pop() ?? ''
-        if (/Prestamista:?$/i.test(anterior)) continue // rótulo sozinho na linha de cima
+        // rótulo sozinho na linha de cima → o valor é do prestamista, não da parcela.
+        // "Valor Seguro Prestamista: Não possui seguro Prestamista" NÃO é rótulo sozinho.
+        if (/Prestamista:\s*$/i.test(anterior)) continue
         paraDespachante = anterior === 'Despachante'
         valor = brl(l); break
       }
