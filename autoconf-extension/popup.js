@@ -1084,6 +1084,7 @@ if (btnChecklist) {
     const c = r[KEY] || {}
     for (const [k, id] of Object.entries(ids)) if (c[k]) $(id).value = c[k]
     $('unidasAuto').checked = c.auto !== false
+    if ($('unidasEmDiaAuto')) $('unidasEmDiaAuto').checked = c.emDiaAuto !== false
     mostrarUltima(r.unidasAutoLastRun)
   })
   $('unidasAgora').addEventListener('click', () => {
@@ -1095,6 +1096,7 @@ if (btnChecklist) {
     const c = {}
     for (const [k, id] of Object.entries(ids)) c[k] = $(id).value.trim()
     c.auto = $('unidasAuto').checked
+    if ($('unidasEmDiaAuto')) c.emDiaAuto = $('unidasEmDiaAuto').checked
     chrome.storage.local.set({ [KEY]: c }, () => {
       const st = $('unidasStatus')
       st.textContent = 'Salvo. Abra (ou recarregue) uma ficha de lead na Unidas.'
@@ -1215,6 +1217,26 @@ if (btnChecklist) {
   $('fandiLoginSalvar').addEventListener('click', () => {
     if (!$('fandiUsuario').value.trim()) { $('fandiLoginStatus').textContent = 'Informe o login.'; return }
     chrome.runtime.sendMessage({ type: 'fandiLoginSalvar', usuario: $('fandiUsuario').value, senha: $('fandiSenha').value, auto: $('fandiAutoLogin').checked }, () => { $('fandiSenha').value = ''; ler() })
+  })
+  ler()
+})()
+
+// Login da Ficha Única (conta Microsoft; fica só neste PC): a extensão entra sozinha quando deslogar.
+;(() => {
+  if (!$('unidasMsEmail')) return
+  const EVENTO = { MFA: 'pediu as duas etapas — código enviado ao AutoDrive', CODIGO_MANUAL: 'pediu código por SMS/app — entre manualmente', MFA_EXPIROU: 'as duas etapas expiraram sem aprovação', RECUSADO: 'a Microsoft recusou o login', OK: 'entrou sozinha' }
+  const ler = () => chrome.runtime.sendMessage({ type: 'unidasLoginEstado' }, (r) => {
+    if (!r || !r.ok) return
+    if (document.activeElement !== $('unidasMsEmail')) $('unidasMsEmail').value = r.email
+    $('unidasMsAuto').checked = r.auto
+    $('unidasMsSenha').placeholder = r.temSenha ? 'Senha salva (em branco = manter)' : 'Senha da conta Microsoft'
+    let t = r.erro ? '✗ ' + r.erro + ' — confira e salve de novo. Fica parado até lá.' : (r.email && r.temSenha ? (r.auto ? '✓ Login salvo; entra sozinho quando deslogar.' : 'Login salvo, mas o login automático está desligado.') : 'Sem login salvo.')
+    if (r.ultimo && r.ultimo.at) t += ' Última: ' + new Date(r.ultimo.at).toLocaleString('pt-BR') + ' — ' + (EVENTO[r.ultimo.evento] || r.ultimo.evento) + (r.ultimo.codigo ? ' (' + r.ultimo.codigo + ')' : '') + '.'
+    $('unidasMsStatus').textContent = t
+  })
+  $('unidasMsSalvar').addEventListener('click', () => {
+    if (!$('unidasMsEmail').value.trim()) { $('unidasMsStatus').textContent = 'Informe o e-mail.'; return }
+    chrome.runtime.sendMessage({ type: 'unidasLoginSalvar', email: $('unidasMsEmail').value, senha: $('unidasMsSenha').value, auto: $('unidasMsAuto').checked }, () => { $('unidasMsSenha').value = ''; ler() })
   })
   ler()
 })()

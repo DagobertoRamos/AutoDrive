@@ -51,6 +51,35 @@ async function avisar(tenantId: string, aviso: Aviso) {
   }).catch((e) => console.error('[unidas-sync] aviso falhou', e))
 }
 
+/** Login automático da extensão: duas etapas (código), código manual, expirou ou senha recusada. */
+export async function avisarLogin(tenantId: string, ev: { evento: string; codigo?: string; mensagem?: string }, sellerEmail?: string | null) {
+  await lembrarVendedor(tenantId, sellerEmail)
+  const row = await prisma.systemSetting.findFirst({ where: { key: SELLER_KEY(tenantId) }, select: { value: true } })
+  const email = row?.value?.trim().toLowerCase()
+  if (!email) return { avisado: false }
+  const user = await prisma.user.findFirst({ where: { tenantId, email: { equals: email, mode: 'insensitive' } }, select: { id: true } })
+  if (!user) return { avisado: false }
+  const codigo = (ev.codigo ?? '').replace(/\D/g, '').slice(0, 4)
+  const t = ev.evento === 'MFA'
+    ? codigo
+      ? { type: 'SISTEMA', title: `Ficha Única: confirme o login com o código ${codigo}`, message: `A Ficha Única pediu as duas etapas. Abra o Microsoft Authenticator no celular e confirme o login com o código ${codigo}.` }
+      : { type: 'SISTEMA', title: 'Ficha Única: aprove o login', message: 'A Ficha Única pediu as duas etapas. Abra o Microsoft Authenticator no celular e aprove o login.' }
+    : ev.evento === 'MFA_EXPIROU'
+      ? { type: 'ERRO_INTEGRACAO', title: 'Ficha Única: login não aprovado', message: 'O pedido das duas etapas expirou sem aprovação. A extensão tenta de novo na próxima rodada (10 min).' }
+      : ev.evento === 'CODIGO_MANUAL'
+        ? { type: 'ERRO_INTEGRACAO', title: 'Ficha Única pediu código', message: 'A Microsoft pediu um código digitado (SMS/app). Entre na Ficha Única pelo PC para liberar.' }
+        : ev.evento === 'RECUSADO'
+          ? { type: 'ERRO_INTEGRACAO', title: 'Ficha Única: senha recusada', message: `A Microsoft recusou o login salvo na extensão${ev.mensagem ? ` (${ev.mensagem.slice(0, 120)})` : ''}. Salve a senha certa no popup da extensão → Leads Unidas.` }
+          : null
+  if (!t) return { avisado: false }
+  await notify({
+    userId: user.id, tenantId, type: t.type, title: t.title, message: t.message,
+    actionUrl: '/crm/leads?source=UNIDAS', metadata: { origem: 'unidas_login', evento: ev.evento, codigo },
+    channels: ['APP_WEB', 'APP_MOBILE', 'PUSH', 'WHATSAPP'],
+  })
+  return { avisado: true }
+}
+
 export async function registrarSinal(tenantId: string, sinal: SinalExtensao, sellerEmail?: string | null, now = new Date()) {
   await lembrarVendedor(tenantId, sellerEmail)
   const prev = await lerEstado(tenantId)

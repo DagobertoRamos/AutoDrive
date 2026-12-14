@@ -128,9 +128,19 @@
     <div class="row" style="margin-top:6px"><input id="unidasVendedor" placeholder="Seu nome nas mensagens (ex.: Dagoberto)" /></div>
     <div class="row" style="margin-top:6px"><input id="unidasLoja" placeholder="Loja nas mensagens (ex.: Unidas Seminovos – Av. dos Autonomistas, Osasco)" /></div>
     <label class="mini" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input id="unidasAuto" type="checkbox" checked style="width:auto" /> Importar os leads automaticamente a cada 10 min, das 7h às 21h, e avisar no AutoDrive cada lead que ficar atrasado (deixe o Chrome aberto neste PC)</label>
+    <label class="mini" style="display:flex;gap:6px;align-items:center;margin-top:4px"><input id="unidasEmDiaAuto" type="checkbox" checked style="width:auto" /> Colocar os atrasados em dia sozinho todo dia a partir das 20:30 (👎 Insucesso + Ligação amanhã às 20:00)</label>
     <div class="row" style="margin-top:6px"><button id="unidasSalvar" class="ghost">Salvar</button> <button id="unidasAgora" class="ghost">Importar agora</button></div>
     <p class="mini" id="unidasUltima" style="margin-top:6px"></p>
     <p class="mini" id="unidasStatus" style="margin-top:6px"></p>
+    <div style="margin-top:10px;border-top:1px solid #e5e7eb;padding-top:8px">
+      <b style="font-size:13px">Login da Ficha Única (conta Microsoft)</b>
+      <p class="mini">Quando a Ficha Única deslogar, a extensão entra sozinha. Se a Microsoft pedir as duas etapas, chega um aviso no AutoDrive (app, push e WhatsApp) com o código: abra o Authenticator no celular e confirme. Fica salvo só neste PC.</p>
+      <div class="row" style="margin-top:4px"><input id="unidasMsEmail" type="email" placeholder="E-mail da conta Microsoft da Unidas" autocomplete="off" /></div>
+      <div class="row" style="margin-top:6px"><input id="unidasMsSenha" type="password" placeholder="Senha da conta Microsoft" autocomplete="new-password" /></div>
+      <label class="mini" style="display:flex;gap:6px;align-items:center;margin-top:6px"><input id="unidasMsAuto" type="checkbox" checked style="width:auto" /> Entrar sozinho quando a Ficha Única pedir login</label>
+      <div class="row" style="margin-top:6px"><button id="unidasMsSalvar" class="ghost">Salvar login</button></div>
+      <p class="mini" id="unidasMsStatus" style="margin-top:6px"></p>
+    </div>
     <div style="margin-top:10px;border-top:1px solid #e5e7eb;padding-top:8px">
       <b style="font-size:13px">Fichas de Venda (VAUT e VAUF)</b>
       <p class="mini">Viram negociações no AutoDrive (vendedor, serviços, pagamentos, NF) e se ligam ao lead. Atualiza sozinho 1x ao dia depois das 8h (Chrome aberto neste PC).</p>

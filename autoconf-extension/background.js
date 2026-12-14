@@ -764,9 +764,14 @@ async function unidasRodadaAuto(manual = false) {
     try { await unidasPostar('/api/integrations/unidas/status', { estado, sellerEmail: cfg.sellerEmail || null, ...extra }, cfg) } catch (e) { /* sem internet: o watchdog do AutoDrive percebe */ }
   }
   try {
-    const tab = await unidasAbaAuto()
+    let tab = await unidasAbaAuto()
     if (!tab) return await sinal('ERRO', { mensagem: 'A aba da Ficha Única não abriu.' })
-    if (deslogadoUrl(tab.url)) return await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' })
+    if (deslogadoUrl(tab.url)) {
+      // entra sozinha com o login salvo (duas etapas: o código vai para o AutoDrive)
+      if (!(await unidasEntrarSozinho(tab.id))) return await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' })
+      tab = await unidasAbaAuto()
+      if (!tab || deslogadoUrl(tab.url)) return await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' })
+    }
     // o script da página demora a subir; tenta por até ~40 s
     let r = null
     for (let i = 0; i < 20; i++) {
@@ -775,7 +780,11 @@ async function unidasRodadaAuto(manual = false) {
       await sleep(2000)
     }
     const atual = await chrome.tabs.get(tab.id).catch(() => null)
-    if ((r && r.deslogado) || deslogadoUrl(atual && atual.url)) return await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' })
+    if ((r && r.deslogado) || deslogadoUrl(atual && atual.url)) {
+      // a página caiu no login depois de abrir: entra sozinha; a importação fica para a próxima rodada
+      if (await unidasEntrarSozinho(tab.id)) return await sinal('OK', { mensagem: 'Entrou de novo sozinha na Ficha Única.' })
+      return await sinal('DESLOGADO', { mensagem: 'A Ficha Única pediu login.' })
+    }
     // falha na lista não impede de salvar na Ficha Única o que veio do AutoDrive
     const erroLista = (!r || !r.ok) ? ((r && (r.motivo || r.error)) || 'Não consegui ler a lista de leads.') : null
     if (erroLista) r = { ok: false, leads: [] }
@@ -890,7 +899,7 @@ async function unidasRodadaAuto(manual = false) {
   }
 }
 
-chrome.alarms.onAlarm.addListener((a) => { if (a.name === UNIDAS_ALARM) unidasRodadaAuto() })
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === UNIDAS_ALARM) unidasRodadaAuto().finally(() => unidasEmDiaAutoTalvez().catch(() => {})) })
 chrome.runtime.onStartup.addListener(() => unidasConfigurarAlarme().catch(() => {}))
 chrome.runtime.onInstalled.addListener(() => unidasConfigurarAlarme().catch(() => {}))
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch[UNIDAS_CFG_KEY]) unidasConfigurarAlarme().catch(() => {}) })
@@ -1206,6 +1215,34 @@ async function unidasEmDiaRodar(cfg) {
     // devolve a aba fixa para a lista
     unidasAbaAuto().catch(() => {})
   }
+}
+
+// Em dia AUTOMÁTICO (0.71.0): uma vez por dia, a partir das 20:30 do PC, faz
+// sozinho o mesmo que o botão "Colocar leads atrasados em dia". Durante o dia
+// os atrasados continuam só sendo avisados (para você ligar); o que sobrar às
+// 20:30 é colocado em dia. Se a Ficha Única estiver deslogada ou der erro,
+// tenta de novo a cada 10 min até as 23h. Desliga no popup → Leads Unidas.
+const UNIDAS_EMDIA_AUTO_KEY = 'unidasEmDiaAutoDia'
+const UNIDAS_EMDIA_AUTO_INICIO = 20 * 60 + 30 // 20:30
+const UNIDAS_EMDIA_AUTO_FIM = 23 * 60 // 23:00
+async function unidasEmDiaAutoTalvez() {
+  const cfg = await unidasCfg()
+  if (!cfg.token || cfg.auto === false || cfg.emDiaAuto === false) return
+  const agora = new Date()
+  const min = agora.getHours() * 60 + agora.getMinutes()
+  if (min < UNIDAS_EMDIA_AUTO_INICIO || min >= UNIDAS_EMDIA_AUTO_FIM) return
+  const z = (n) => String(n).padStart(2, '0')
+  const hoje = `${agora.getFullYear()}-${z(agora.getMonth() + 1)}-${z(agora.getDate())}`
+  const st = await getLocal([UNIDAS_EMDIA_AUTO_KEY, UNIDAS_EMDIA_KEY])
+  if (st[UNIDAS_EMDIA_AUTO_KEY] === hoje) return
+  const p = st[UNIDAS_EMDIA_KEY]
+  if (p && p.rodando && Date.now() - (p.at || 0) < 10 * 60_000) return
+  await emDiaProgresso({ rodando: true, automatico: true, fase: 'Em dia automático das 20:30: esperando a importação terminar...', total: 0, feitos: 0, falhas: 0, erros: [], inicio: Date.now(), fim: null })
+  await unidasEmDiaRodar(cfg).catch(async (e) => { await emDiaProgresso({ rodando: false, fase: 'Erro: ' + String(e && e.message || e).slice(0, 200), fim: Date.now() }) })
+  const fim = (await getLocal(UNIDAS_EMDIA_KEY))[UNIDAS_EMDIA_KEY] || {}
+  const travou = /login|Não consegui|não terminou|Erro:/i.test(fim.fase || '')
+  if (!travou) await setLocal({ [UNIDAS_EMDIA_AUTO_KEY]: hoje })
+  await emDiaProgresso({ fase: '[automático] ' + (fim.fase || '') + (travou ? ' Tento de novo em 10 min.' : '') })
 }
 
 async function unidasEmDiaEstado() {
@@ -1687,3 +1724,122 @@ chrome.runtime.onMessage.addListener((req) => {
 // ---- Cockpit OLX: métricas da conta + rodízio de CEP a cada 48 h ----
 try { importScripts('olx-ceps.js', 'olx-core.js', 'olx-rodizio.js') }
 catch (e) { console.warn('[olx] cockpit não carregou:', e) }
+
+// =============================================================================
+// Login automático da Ficha Única (conta Microsoft) — unidas-login.js executa.
+// Login/senha ficam só neste PC. Abas autorizadas: as do vendaseminovos e as da
+// Microsoft que vieram dele (redirect_uri da Ficha Única), por 15 min.
+// Duas etapas: o número que a Microsoft mostra vai para o AutoDrive, que avisa
+// o vendedor (sino, app, push e WhatsApp): "confirme o login com o código XX".
+// =============================================================================
+const UNIDAS_LOGIN_KEY = 'unidasLogin'          // { email, senha, auto }
+const UNIDAS_LOGIN_ERRO = 'unidasLoginErro'     // texto: senha recusada → para até salvar de novo
+const UNIDAS_LOGIN_TENT = 'unidasLoginTent'     // timestamps dos cliques em "Login conta Microsoft"
+const UNIDAS_LOGIN_ULTIMO = 'unidasLoginUltimo' // { at, evento, codigo?, mensagem? } para o popup
+const UNIDAS_LOGIN_ABAS = 'unidasLoginAbas'     // (session) { [tabId]: ts }
+const UNIDAS_LOGIN_MAX = 3, UNIDAS_LOGIN_JANELA = 20 * 60_000
+
+const ehMicrosoftDaUnidas = (u) => /^https:\/\/login\.microsoftonline\.com\//.test(u || '') && /redirect_uri=https%3A%2F%2Fvendaseminovos\.unidas\.com\.br/i.test(u || '')
+async function marcarAbaLogin(tabId) {
+  const st = await chrome.storage.session.get(UNIDAS_LOGIN_ABAS)
+  const abas = st[UNIDAS_LOGIN_ABAS] || {}
+  abas[tabId] = Date.now()
+  await chrome.storage.session.set({ [UNIDAS_LOGIN_ABAS]: abas })
+}
+async function abaDeLogin(tabId) {
+  const st = await chrome.storage.session.get(UNIDAS_LOGIN_ABAS)
+  const ts = (st[UNIDAS_LOGIN_ABAS] || {})[tabId]
+  return !!ts && Date.now() - ts < 15 * 60_000
+}
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  const u = info.url || ''
+  if (ehMicrosoftDaUnidas(u)) marcarAbaLogin(tabId).catch(() => {})
+})
+
+async function unidasLoginCred() {
+  const st = await getLocal([UNIDAS_LOGIN_KEY, UNIDAS_LOGIN_ERRO])
+  const c = st[UNIDAS_LOGIN_KEY] || {}
+  const pronto = !!(c.email && c.senha && c.auto !== false && !st[UNIDAS_LOGIN_ERRO])
+  return { ...c, pronto, erro: st[UNIDAS_LOGIN_ERRO] || null }
+}
+
+async function unidasLoginEvento(req) {
+  const evento = String(req.evento || '')
+  const codigo = String(req.codigo || '').replace(/\D/g, '').slice(0, 4)
+  const mensagem = String(req.mensagem || '').slice(0, 200)
+  await setLocal({ [UNIDAS_LOGIN_ULTIMO]: { at: Date.now(), evento, codigo, mensagem } })
+  if (evento === 'RECUSADO') await setLocal({ [UNIDAS_LOGIN_ERRO]: mensagem || 'A Microsoft recusou o login salvo.' })
+  const cfg = await unidasCfg()
+  if (!cfg.token) return
+  try { await unidasPostar('/api/integrations/unidas/status', { estado: 'LOGIN', evento, codigo, mensagem, sellerEmail: cfg.sellerEmail || null }, cfg) }
+  catch (e) { /* sem internet: o aviso de DESLOGADO cobre */ }
+}
+
+/** Aba da rodada caiu no login: deixa o unidas-login.js entrar e espera até 4 min (tempo de aprovar no celular). */
+async function unidasEntrarSozinho(tabId) {
+  const cred = await unidasLoginCred()
+  if (!cred.pronto) return false
+  await marcarAbaLogin(tabId)
+  const t0 = await chrome.tabs.get(tabId).catch(() => null)
+  if (t0 && !deslogadoUrl(t0.url)) return true
+  if (t0 && !/vendaseminovos\.unidas\.com\.br\/login/.test(t0.url || '') && !/login\.microsoftonline\.com/.test(t0.url || '')) {
+    await chrome.tabs.update(tabId, { url: 'https://vendaseminovos.unidas.com.br/login' })
+  }
+  const fim = Date.now() + 4 * 60_000
+  while (Date.now() < fim) {
+    await sleep(3000)
+    const t = await chrome.tabs.get(tabId).catch(() => null)
+    if (!t) return false
+    if (t.status === 'complete' && /^https:\/\/vendaseminovos\.unidas\.com\.br\//.test(t.url || '') && !deslogadoUrl(t.url)) {
+      await setLocal({ [UNIDAS_LOGIN_ULTIMO]: { at: Date.now(), evento: 'OK' } })
+      return true
+    }
+    if ((await getLocal(UNIDAS_LOGIN_ERRO))[UNIDAS_LOGIN_ERRO]) return false
+  }
+  return false
+}
+
+chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
+  if (req?.type === 'unidasLoginCtx') {
+    (async () => {
+      const cred = await unidasLoginCred()
+      const tab = sender && sender.tab
+      if (!cred.pronto || !tab) return sendResponse({ ok: false })
+      const url = tab.url || sender.url || ''
+      if (/^https:\/\/vendaseminovos\.unidas\.com\.br\//.test(url)) {
+        if (!req.clicar) return sendResponse({ ok: true })
+        const st = await getLocal(UNIDAS_LOGIN_TENT)
+        const tent = (st[UNIDAS_LOGIN_TENT] || []).filter((t) => Date.now() - t < UNIDAS_LOGIN_JANELA)
+        if (tent.length >= UNIDAS_LOGIN_MAX) return sendResponse({ ok: false, motivo: 'limite' })
+        tent.push(Date.now())
+        await setLocal({ [UNIDAS_LOGIN_TENT]: tent })
+        await marcarAbaLogin(tab.id)
+        return sendResponse({ ok: true })
+      }
+      if (/^https:\/\/login\.microsoftonline\.com\//.test(url) && (ehMicrosoftDaUnidas(url) || await abaDeLogin(tab.id))) {
+        return sendResponse({ ok: true, email: cred.email, senha: cred.senha })
+      }
+      sendResponse({ ok: false })
+    })().catch(() => sendResponse({ ok: false }))
+    return true
+  }
+  if (req?.type === 'unidasLoginEvento') {
+    unidasLoginEvento(req).then(() => sendResponse({ ok: true }), () => sendResponse({ ok: false }))
+    return true
+  }
+  if (req?.type === 'unidasLoginSalvar') {
+    getLocal(UNIDAS_LOGIN_KEY).then((st) => {
+      const antes = st[UNIDAS_LOGIN_KEY] || {}
+      const dados = { email: String(req.email || '').trim().slice(0, 160), senha: String(req.senha || '') || antes.senha || '', auto: req.auto !== false }
+      return setLocal({ [UNIDAS_LOGIN_KEY]: dados, [UNIDAS_LOGIN_ERRO]: null, [UNIDAS_LOGIN_TENT]: [] })
+    }).then(() => sendResponse({ ok: true }), (e) => sendResponse({ ok: false, error: String(e) }))
+    return true
+  }
+  if (req?.type === 'unidasLoginEstado') {
+    getLocal([UNIDAS_LOGIN_KEY, UNIDAS_LOGIN_ERRO, UNIDAS_LOGIN_ULTIMO]).then((st) => {
+      const c = st[UNIDAS_LOGIN_KEY] || {}
+      sendResponse({ ok: true, email: c.email || '', temSenha: !!c.senha, auto: c.auto !== false, erro: st[UNIDAS_LOGIN_ERRO] || null, ultimo: st[UNIDAS_LOGIN_ULTIMO] || null })
+    })
+    return true
+  }
+})
