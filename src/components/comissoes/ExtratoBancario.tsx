@@ -8,7 +8,7 @@
 // =============================================================================
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { ChevronRight, Hourglass } from 'lucide-react'
+import { ChevronRight, Hourglass, Pencil } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 type Tipo = 'COMISSAO' | 'AGREGADOS' | 'ESTORNO' | 'PAGAMENTO'
@@ -19,12 +19,15 @@ interface Abertura {
   agregados: { rotulo: string; qtd: number; unitario: number; valor: number; manual: boolean }[]
   promocoes: string[]; trimestralEm: string | null
 }
-interface Prov { abertura?: Abertura;  dealId: string; codigo: string | null; em: string | null; situacao: string | null; descricao: string; detalhe: string | null; comissao: number; agregados: number; total: number }
+interface Prov { abertura?: Abertura; marcadas?: string[]; dealId: string; codigo: string | null; em: string | null; situacao: string | null; descricao: string; detalhe: string | null; comissao: number; agregados: number; total: number }
 interface Dados {
   lancamentos: Lanc[]
   totais: { comissoes: number; agregados: number; estornos: number; pagamentos: number; saldo: number }
   provisao: { itens: Prov[]; total: number; comissao: number; agregados: number }
+  promocoesMarcaveis?: Promo[]
+  podeMarcar?: boolean
 }
+interface Promo { id: string; nome: string; ativo: boolean }
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
@@ -43,10 +46,54 @@ const TIPO: Record<Tipo, { rotulo: string; cor: string }> = {
   PAGAMENTO: { rotulo: 'Pagamento', cor: 'bg-gray-200 text-gray-700' },
 }
 
+/** Marcar a ficha numa promoção (ex.: Super TP) quando o cupom não entrou automático. */
+function EditarPromocoes({ i, promos, earner, onSalvo }: { i: Prov; promos: Promo[]; earner?: string; onSalvo: () => void }) {
+  const [editando, setEditando] = useState(false)
+  const [sel, setSel] = useState<string[]>(i.marcadas ?? [])
+  const [salvando, setSalvando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  if (promos.length === 0) return null
+  const salvar = async () => {
+    setSalvando(true); setErro(null)
+    try {
+      const r = await fetch('/api/commissions/trimestral', { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ earner: earner ?? null, dealId: i.dealId, promos: sel }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok || j.success === false) { setErro(j.error ?? 'Não foi possível salvar.'); return }
+      setEditando(false); onSalvo()
+    } catch { setErro('Não foi possível salvar.') } finally { setSalvando(false) }
+  }
+  if (!editando) {
+    return (
+      <button type="button" onClick={() => { setSel(i.marcadas ?? []); setEditando(true) }} className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:text-brand-700">
+        <Pencil size={12} /> Editar promoções{(i.marcadas ?? []).length > 0 && <span className="text-gray-500">({(i.marcadas ?? []).map((id) => promos.find((p) => p.id === id)?.nome ?? id).join(', ')} marcada à mão)</span>}
+      </button>
+    )
+  }
+  return (
+    <div className="rounded-lg border border-gray-200 bg-white p-3">
+      <p className="text-xs font-semibold text-gray-600">Promoções desta ficha</p>
+      <p className="text-[11px] text-gray-500">Marque quando a venda é da promoção mas o cupom não entrou automático.</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {promos.map((p) => (
+          <label key={p.id} className="flex items-center gap-1.5 rounded border border-gray-200 px-2 py-1.5 text-sm" title={p.ativo ? '' : 'Promoção desligada em Comissões → Configurar'}>
+            <input type="checkbox" checked={sel.includes(p.id)} onChange={(e) => setSel(e.target.checked ? [...sel, p.id] : sel.filter((x) => x !== p.id))} />
+            {p.nome}{!p.ativo && <span className="text-[10px] text-gray-400">(desligada)</span>}
+          </label>
+        ))}
+      </div>
+      {erro && <p className="mt-2 text-xs text-red-600">{erro}</p>}
+      <div className="mt-2 flex gap-2">
+        <button type="button" onClick={() => setEditando(false)} disabled={salvando} className="btn-secondary text-xs">Cancelar</button>
+        <button type="button" onClick={salvar} disabled={salvando} className="btn-primary text-xs">{salvando ? 'Salvando...' : 'Salvar'}</button>
+      </div>
+    </div>
+  )
+}
+
 /** Conta da ficha provisionada, linha a linha. */
-function ProvisaoAberta({ i }: { i: Prov }) {
+function ProvisaoAberta({ i, editar }: { i: Prov; editar?: React.ReactNode }) {
   const a = i.abertura
-  if (!a) return null
+  if (!a) return editar ? <>{editar}</> : null
   const dados = [['Cliente', a.cliente], ['Veículo', [a.modelo, a.placa].filter(Boolean).join(' · ') || null], ['Cupom', a.cupom], ['Promoção', a.promocoes.join(', ') || null]] as const
   const linha = (k: string, nome: string, conta: string, valor: number) => (
     <div key={k} className="flex items-baseline justify-between gap-3 py-1.5">
@@ -75,6 +122,7 @@ function ProvisaoAberta({ i }: { i: Prov }) {
           </div>
         </div>
       </div>
+      {editar}
       <p className="border-t border-amber-200 pt-2 text-right text-gray-700">{fmt(i.comissao)} + {fmt(i.agregados)} = <b className="tabular-nums text-amber-800">{fmt(i.total)}</b> <span className="text-xs text-gray-500">(antes de DSR e impostos)</span></p>
     </div>
   )
@@ -86,6 +134,7 @@ export default function ExtratoBancario({ earner }: { earner?: string }) {
   const [mes, setMes] = useState('')
   const [tipo, setTipo] = useState<'' | Tipo>('')
   const [aberta, setAberta] = useState<string | null>(null)
+  const [versao, setVersao] = useState(0)
 
   useEffect(() => {
     let vivo = true
@@ -94,7 +143,7 @@ export default function ExtratoBancario({ earner }: { earner?: string }) {
       .then((j) => { if (vivo) { if (j.success) setDados(j.data); else setErro(j.error ?? 'Não foi possível montar o extrato.') } })
       .catch(() => { if (vivo) setErro('Não foi possível montar o extrato.') })
     return () => { vivo = false }
-  }, [earner])
+  }, [earner, versao])
 
   const meses = useMemo(() => [...new Set((dados?.lancamentos ?? []).map((l) => mesDe(l.em)))], [dados])
   const visiveis = (dados?.lancamentos ?? []).filter((l) => (!mes || mesDe(l.em) === mes) && (!tipo || l.tipo === tipo))
@@ -146,7 +195,7 @@ export default function ExtratoBancario({ earner }: { earner?: string }) {
                   <td className="hidden whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-gray-700 sm:table-cell">{fmt(i.agregados)}</td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold tabular-nums text-amber-700">{fmt(i.total)}</td>
                 </tr>
-                {aberta === i.dealId && <tr><td colSpan={5} className="bg-amber-50/30 px-4 py-3"><ProvisaoAberta i={i} /></td></tr>}
+                {aberta === i.dealId && <tr><td colSpan={5} className="bg-amber-50/30 px-4 py-3"><ProvisaoAberta i={i} editar={dados?.podeMarcar ? <EditarPromocoes key={(i.marcadas ?? []).join(',')} i={i} promos={dados.promocoesMarcaveis ?? []} earner={earner} onSalvo={() => setVersao((v) => v + 1)} /> : undefined} /></td></tr>}
                 </Fragment>
               ))}
             </tbody>
