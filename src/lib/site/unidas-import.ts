@@ -14,7 +14,7 @@ import { planFeedSync } from './feed-import-core'
 import { SITE_VISIBLE_STOCK } from './listing-core'
 import { isFeedPartnerBlocked } from './feed-import'
 import {
-  dedupeUnidas, parseUnidasConfig, serializeUnidasConfig, UNIDAS_PARTNER_NAME, UNIDAS_REF, UNIDAS_STORE_PREFIX, unidasItem, unidasSearchUrl, unidasStateKey, unidasStoreName,
+  dedupeUnidas, onePerPlate, parseUnidasConfig, serializeUnidasConfig, UNIDAS_PARTNER_NAME, UNIDAS_REF, UNIDAS_STORE_PREFIX, unidasItem, unidasSearchUrl, unidasStateKey, unidasStoreName,
   type UnidasApiCar, type UnidasConfig, type UnidasItem, type UnidasMarkupTier, type UnidasStore,
 } from './unidas-core'
 
@@ -163,9 +163,12 @@ export async function runUnidasImport(tenantId: string, opts: { deadlineMs?: num
     for (const [ext, id] of Object.entries(state.map)) if (!byId.has(id)) { delete state.map[ext]; delete state.sig[ext] }
     const activeIds = new Set(alive.filter((v) => v.active).map((v) => v.id))
 
-    const plan = planFeedSync(items, state.map, activeIds)
+    // Mesma placa em várias lojas da Unidas → um anúncio só (o mais barato).
+    const one = onePerPlate(items, state.map, activeIds)
+    state.map = one.map
+    const plan = planFeedSync(one.items, state.map, activeIds)
     if (plan.aborted) { result = { ...base, feed: items.length, aborted: plan.aborted }; return result }
-    const stores = await ensureStores(tenantId, [...new Map(items.map((i) => [i.store.code, i.store])).values()])
+    const stores = await ensureStores(tenantId, [...new Map(one.items.map((i) => [i.store.code, i.store])).values()])
     const unit = await prisma.unit.findFirst({ where: { tenantId }, orderBy: { createdAt: 'asc' }, select: { id: true } })
     let created = 0, updated = 0
 
@@ -211,7 +214,7 @@ export async function runUnidasImport(tenantId: string, opts: { deadlineMs?: num
 
     const removed = Date.now() < deadline ? await deactivate(tenantId, plan.remove) : 0
     const pending = Math.max(0, plan.create.length - created)
-    result = { ...base, ok: true, feed: items.length, created, updated, removed, pending, aborted: pending ? 'Continua na próxima execução (prazo).' : null }
+    result = { ...base, ok: true, feed: one.items.length, created, updated, removed, pending, aborted: pending ? 'Continua na próxima execução (prazo).' : null }
     return result
   } catch (e) {
     result = { ...base, error: e instanceof Error ? e.message : String(e) }

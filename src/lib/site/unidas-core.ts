@@ -101,6 +101,38 @@ export function dedupeUnidas<T extends { extId: string }>(items: T[]): T[] {
   return items.filter((i) => (seen.has(i.extId) ? false : (seen.add(i.extId), true)))
 }
 
+/**
+ * A Unidas anuncia a mesma placa em várias lojas, cada uma com um preço. No
+ * site fica UM anúncio por placa: o de menor preço (empate → o que já está no
+ * ar, depois o menor id). Se o vencedor ainda não foi importado mas outro
+ * anúncio da mesma placa já foi, reaproveita aquela ficha (mesmo link no site,
+ * só troca loja/preço). Itens sem placa passam como estão.
+ */
+export function onePerPlate<T extends { extId: string; plate: string | null; unidasPrice: number }>(
+  items: T[], map: Record<string, string>, activeIds: Set<string> = new Set(),
+): { items: T[]; map: Record<string, string> } {
+  const out = { ...map }
+  const groups = new Map<string, T[]>()
+  const keep: T[] = []
+  for (const it of items) {
+    if (!it.plate) { keep.push(it); continue }
+    const g = groups.get(it.plate)
+    if (g) g.push(it); else groups.set(it.plate, [it])
+  }
+  const rank = (it: T) => (out[it.extId] ? (activeIds.has(out[it.extId]) ? 0 : 1) : 2)
+  const num = (it: T) => Number(it.extId.replace(/\D/g, '')) || 0
+  for (const g of groups.values()) {
+    const [win, ...rest] = [...g].sort((a, b) => a.unidasPrice - b.unidasPrice || rank(a) - rank(b) || num(a) - num(b))
+    if (!out[win.extId]) {
+      const reuse = rest.filter((r) => out[r.extId]).sort((a, b) => rank(a) - rank(b))[0]
+      if (reuse) out[win.extId] = out[reuse.extId]
+    }
+    keep.push(win)
+  }
+  const order = new Map(items.map((it, i) => [it.extId, i]))
+  return { items: keep.sort((a, b) => order.get(a.extId)! - order.get(b.extId)!), map: out }
+}
+
 /** Item como a API devolve (só o que usamos). */
 export interface UnidasApiCar {
   id: number

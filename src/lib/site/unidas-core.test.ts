@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_UNIDAS_MARKUP, UNIDAS_MARKUP_FAIXAS, dedupeUnidas, parseUnidasConfig, splitUnidasTitle, transmissionFromTitle, unidasItem, unidasMarkup, unidasPhotos, unidasSearchUrl, unidasSitePrice, type UnidasApiCar } from './unidas-core'
+import { DEFAULT_UNIDAS_MARKUP, UNIDAS_MARKUP_FAIXAS, dedupeUnidas, onePerPlate, parseUnidasConfig, splitUnidasTitle, transmissionFromTitle, unidasItem, unidasMarkup, unidasPhotos, unidasSearchUrl, unidasSitePrice, type UnidasApiCar } from './unidas-core'
 
 const car: UnidasApiCar = {
   id: 343426, placa: 'GTN-6E46', veiculo: 'CHEVROLET ONIX 1.0 FLEX MANUAL', valor: 60990, ativo: true,
@@ -102,5 +102,22 @@ describe('câmbio da Unidas', () => {
     expect(transmissionFromTitle('TOYOTA COROLLA 2.0 XEI CVT')).toBe('CVT')
     expect(transmissionFromTitle('VW POLO 1.0 TSI HIGHLINE AUT')).toBe('AUTOMATICO')
     expect(transmissionFromTitle('JEEP COMPASS 1.3 T270 LONGITUDE')).toBeNull()
+  })
+})
+
+describe('uma por placa', () => {
+  const it3 = (id: number, plate: string | null, unidasPrice: number) => ({ extId: `unidas:${id}`, plate, unidasPrice })
+  it('fica só o mais barato de cada placa; sem placa passa', () => {
+    const r = onePerPlate([it3(1, 'ABC1D23', 90_000), it3(2, 'ABC1D23', 85_000), it3(3, null, 50_000), it3(4, 'XYZ9A88', 70_000)], {})
+    expect(r.items.map((x) => x.extId)).toEqual(['unidas:2', 'unidas:3', 'unidas:4'])
+  })
+  it('empate de preço → o que já está no ar', () => {
+    const r = onePerPlate([it3(1, 'ABC1D23', 80_000), it3(2, 'ABC1D23', 80_000)], { 'unidas:2': 'v2' }, new Set(['v2']))
+    expect(r.items.map((x) => x.extId)).toEqual(['unidas:2'])
+  })
+  it('vencedor novo reaproveita a ficha de outra loja da mesma placa', () => {
+    const r = onePerPlate([it3(1, 'ABC1D23', 90_000), it3(2, 'ABC1D23', 85_000)], { 'unidas:1': 'v1' }, new Set(['v1']))
+    expect(r.items.map((x) => x.extId)).toEqual(['unidas:2'])
+    expect(r.map['unidas:2']).toBe('v1')
   })
 })
