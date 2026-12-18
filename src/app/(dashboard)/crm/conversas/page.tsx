@@ -17,6 +17,7 @@ import { channelInfo, waDigits } from '@/lib/inbox/inbox-core'
 import { crmSourceLabel, crmStageLabel } from '@/lib/crm/shared'
 import { touchLabel, type Attribution } from '@/lib/crm/attribution-core'
 import { FatalQuestion, ReplyLibrary } from '@/components/crm/QuickReplies'
+import { vehicleLabel } from '@/lib/crm/reply-library'
 
 type Filter = 'todos' | 'meus' | 'nao_respondidos' | 'pendentes'
 const FILTERS: { key: Filter; label: string }[] = [
@@ -35,9 +36,10 @@ interface Msg { id: string; direction: 'IN' | 'OUT'; type: string; body: string 
 interface Detail {
   conversation: { id: string; channel: string; contactName: string | null; contactPhone: string | null; status: string; reply: { ok: true } | { ok: false; reason: string; message: string } }
   messages: Msg[]
-  lead: { id: string; number: number | null; status: string; source: string; convertedDealId: string | null; attribution: Attribution | null; vehicleSold: { title: string } | null; similarVehicles: { id: string; title: string; price: number | null }[] | null } | null
+  lead: { id: string; number: number | null; status: string; source: string; convertedDealId: string | null; attribution: Attribution | null; vehicleSold: { title: string } | null; similarVehicles: { id: string; title: string; price: number | null }[] | null; searchedVehicle?: string | null } | null
   vehicle: { id: string; brand: string | null; model: string | null; version: string | null; modelYear: number | null; plate: string | null; salePrice: number | null; stockStatus: string | null } | null
   assignee: { id: string; name: string | null } | null
+  storeName?: string | null
 }
 
 const money = (n: number | null) => (n == null ? '' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }))
@@ -229,7 +231,7 @@ function Thread({ id, onBack, onChanged }: { id: string; onBack: () => void; onC
 
         <footer className="border-t border-gray-200 p-2.5 dark:border-white/10">
           {showReplies && (() => {
-            const ctx = { nome: c.contactName, vendedor: session?.user?.name || d.assignee?.name, carro: d.vehicle ? [d.vehicle.brand, d.vehicle.model].filter(Boolean).join(' ') : null }
+            const ctx = { nome: c.contactName, vendedor: session?.user?.name || d.assignee?.name, loja: d.storeName, carro: vehicleLabel(d.vehicle) || d.lead?.searchedVehicle || null }
             const pick = c.reply.ok ? (t: string) => { setText(t); setShowReplies(false) } : undefined
             return (
               <div className="mb-2 max-h-72 overflow-y-auto rounded-lg border border-gray-200 p-2.5 dark:border-white/10">

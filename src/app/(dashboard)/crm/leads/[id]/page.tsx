@@ -32,7 +32,7 @@ import { opsHint, opsText } from '@/lib/glossary-ops'
 import { FatalQuestion, ReplyLibrary } from '@/components/crm/QuickReplies'
 import {
   COMMERCIAL_SUMMARY_TEMPLATES, CONTACT_RESULT_GROUPS, QUICK_SUMMARIES, RESULT_SUMMARIES,
-  contactResultLabel, fillReply, isNoResponseResult, type ReplyContext,
+  contactResultLabel, fillReply, isNoResponseResult, vehicleLabel, type ReplyContext,
 } from '@/lib/crm/reply-library'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -51,6 +51,7 @@ interface LeadDetail {
   source: string | null; status: string; notes: string | null; lostReason: string | null
   assignedToUserId: string | null; assignedToUserName: string | null; unitId: string | null; unitName: string | null
   customerId: string | null; vehicleId: string | null; convertedDealId: string | null
+  searchedVehicle?: string | null; storeName?: string | null
   lastContactAt: string | null; createdAt: string; updatedAt: string; temperature: string | null
   pipelineId: string | null; stageId: string | null; leadType: string | null
   financing?: { proposalId: string; code: string | null; label: string | null; milestone: string | null } | null
@@ -88,8 +89,9 @@ const TRANSFER_REASONS = [['CLIENT_REQUEST','Solicitação do cliente'],['SELLER
 function replyContextOf(lead: LeadDetail, workspace?: Workspace | null, sender?: string | null): ReplyContext {
   const live = (workspace?.vehicleInterests ?? []).filter(v => !v.removedAt)
   const v = live.find(x => x.isPrimary) ?? live[0]
-  const carro = v ? [v.brand, v.model].filter(Boolean).join(' ') : ''
-  return { nome: lead.name, vendedor: sender || lead.assignedToUserName, carro }
+  // O carro que o cliente pesquisou: interesse principal (com versão e ano) ou, sem ele, o texto do anúncio.
+  const carro = vehicleLabel(v) || lead.searchedVehicle || ''
+  return { nome: lead.name, vendedor: sender || lead.assignedToUserName, carro, loja: lead.storeName }
 }
 const interactionTitle = (i: Interaction) => [INT_LABELS[i.type] ?? i.type, contactResultLabel(i.result)].filter(Boolean).join(' · ')
 

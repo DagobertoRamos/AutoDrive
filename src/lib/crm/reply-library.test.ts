@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   COMMERCIAL_SUMMARY_TEMPLATES, CONTACT_RESULT_GROUPS, CONTACT_RESULT_LABELS, FATAL_QUESTIONS, QUICK_SUMMARIES,
-  REPLY_CATEGORIES, RESULT_SUMMARIES, contactResultLabel, fillReply, isNoResponseResult,
+  REPLY_CATEGORIES, RESULT_SUMMARIES, contactResultLabel, fillReply, isNoResponseResult, searchedVehicleFromMeta, vehicleLabel,
 } from '@/lib/crm/reply-library'
 
 describe('fillReply', () => {
@@ -23,7 +23,7 @@ describe('fillReply', () => {
     ]
     for (const t of all) {
       expect(fillReply(t)).not.toMatch(/[{}]/)
-      expect(fillReply(t, { nome: 'Ana', vendedor: 'Beto', carro: 'HB20' })).not.toMatch(/[{}]/)
+      expect(fillReply(t, { nome: 'Ana', vendedor: 'Beto', carro: 'HB20', loja: 'AutoDrive' })).not.toMatch(/[{}]/)
     }
   })
 })
@@ -56,5 +56,39 @@ describe('biblioteca', () => {
     expect(contactResultLabel('VOICEMAIL')).toBe('Caixa postal')
     expect(contactResultLabel('XYZ')).toBe('XYZ')
     expect(contactResultLabel(null)).toBe(null)
+  })
+})
+
+describe('padrão das respostas prontas', () => {
+  const all = [...REPLY_CATEGORIES.flatMap((c) => c.templates), ...FATAL_QUESTIONS]
+  it('toda mensagem cita o carro que o cliente pesquisou', () => {
+    for (const t of all) expect(t.text, t.id).toContain('{carro}')
+  })
+  it('toda mensagem termina com uma pergunta', () => {
+    for (const t of all) {
+      // Com opções numeradas, a pergunta é a linha que antecede a lista.
+      const lines = t.text.split('\n')
+      const q = lines.length > 1 && /^\d\)/.test(lines[1]) ? lines[0] : t.text
+      expect(q.trimEnd(), t.id).toMatch(/\?$/)
+    }
+  })
+  it('loja entra no texto e some com elegância sem dado', () => {
+    expect(fillReply('Aqui é {vendedor}, da {loja}.', { vendedor: 'Beto', loja: 'AutoDrive' })).toBe('Aqui é Beto, da AutoDrive.')
+    expect(fillReply('Aqui na {loja}.')).toBe('Aqui na loja.')
+  })
+})
+
+describe('carro do cliente', () => {
+  it('marca, modelo, versão curta e ano', () => {
+    expect(vehicleLabel({ brand: 'CHEVROLET', model: 'Onix', version: 'Premier 1.0 Turbo Flex Automático', modelYear: 2022 })).toBe('Chevrolet Onix Premier 1.0 Turbo 2022')
+    expect(vehicleLabel({ brand: 'VW', model: 'Polo', year: 2021 })).toBe('VW Polo 2021')
+    expect(vehicleLabel({ brand: 'Fiat', model: 'Fiat Argo' })).toBe('Fiat Argo')
+    expect(vehicleLabel(null)).toBe('')
+  })
+  it('pega o carro pesquisado gravado na entrada do lead', () => {
+    expect(searchedVehicleFromMeta({ vehicleInterest: 'Jeep Compass 2021' })).toBe('Jeep Compass 2021')
+    expect(searchedVehicleFromMeta({ vehicleInterest: 'Onix', lastReturnVehicle: 'HB20 2020' })).toBe('HB20 2020')
+    expect(searchedVehicleFromMeta({ details: { desiredVehicle: 'Corolla' } })).toBe('Corolla')
+    expect(searchedVehicleFromMeta(null)).toBe('')
   })
 })

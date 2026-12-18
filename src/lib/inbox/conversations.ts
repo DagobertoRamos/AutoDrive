@@ -4,6 +4,7 @@
 // ainda sem unidade); quem vê tudo, todas.
 // =============================================================================
 
+import { searchedVehicleFromMeta } from '@/lib/crm/reply-library'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import type { CrmScope } from '@/lib/crm/shared'
@@ -67,11 +68,12 @@ export async function loadConversation(tenantId: string, id: string, scope: CrmS
 }
 
 export async function conversationDetail(tenantId: string, conv: NonNullable<Awaited<ReturnType<typeof loadConversation>>>) {
-  const [messages, lead, vehicle, assignee] = await Promise.all([
+  const [messages, lead, vehicle, assignee, tenantRow] = await Promise.all([
     prisma.conversationMessage.findMany({ where: { conversationId: conv.id }, orderBy: { sentAt: 'asc' }, take: 300, select: { id: true, direction: true, type: true, body: true, status: true, error: true, authorName: true, sentAt: true } }),
     conv.leadId ? prisma.marketingLead.findFirst({ where: { id: conv.leadId, tenantId }, select: { id: true, leadNumber: true, status: true, source: true, name: true, metadata: true, convertedDealId: true } }) : null,
     conv.vehicleId ? prisma.vehicle.findFirst({ where: { id: conv.vehicleId, tenantId }, select: { id: true, brand: true, model: true, version: true, modelYear: true, plate: true, salePrice: true, stockStatus: true } }) : null,
     conv.assignedToUserId ? prisma.user.findUnique({ where: { id: conv.assignedToUserId }, select: { id: true, name: true } }) : null,
+    prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } }).catch(() => null),
   ])
   const meta = (lead?.metadata && typeof lead.metadata === 'object' ? lead.metadata : {}) as Record<string, unknown>
   return {
@@ -83,9 +85,11 @@ export async function conversationDetail(tenantId: string, conv: NonNullable<Awa
     lead: lead ? {
       id: lead.id, number: lead.leadNumber, status: lead.status, source: lead.source, convertedDealId: lead.convertedDealId,
       attribution: meta.attribution ?? null, vehicleSold: meta.vehicleSold ?? null, similarVehicles: meta.similarVehicles ?? null,
+      searchedVehicle: searchedVehicleFromMeta(meta) || null,
     } : null,
     vehicle: vehicle ? { ...vehicle, salePrice: vehicle.salePrice ? Number(vehicle.salePrice) : null } : null,
     assignee,
+    storeName: tenantRow?.name ?? null,
   }
 }
 

@@ -1,4 +1,5 @@
 import { enfileirarEncerramento } from '@/lib/integrations/unidas-fila'
+import { searchedVehicleFromMeta } from '@/lib/crm/reply-library'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { ensureLeadOriginVehicle } from '@/lib/crm/lead-vehicles'
@@ -97,7 +98,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       ...lead.tasks.map((item) => item.assignedToUserId),
     ].filter(Boolean) as string[])]
 
-    const [users, unit, customer, vehicle, deal, attendance] = await Promise.all([
+    const [users, unit, customer, vehicle, deal, attendance, tenantRow] = await Promise.all([
       userIds.length
         ? prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } })
         : Promise.resolve([]),
@@ -110,6 +111,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         orderBy: { createdAt: 'desc' },
         select: { id: true, sellerId: true, status: true, result: true, calledAt: true, finishedAt: true, dealId: true },
       }),
+      // Nome da loja para as respostas prontas ({loja}).
+      prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } }).catch(() => null),
     ])
 
     const userNames = new Map(users.map((item) => [item.id, item.name]))
@@ -288,6 +291,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
           updatedAt: lead.updatedAt,
           temperature: readTemperature(lead.metadata),
           leadType: readLeadType(lead.metadata),
+          // Carro que o cliente pesquisou (texto do anúncio/canal) — reserva quando não virou veículo de interesse.
+          searchedVehicle: searchedVehicleFromMeta(lead.metadata) || null,
+          storeName: tenantRow?.name ?? null,
           // F&I: último marco do financiamento ("Crédito pré-aprovado", "Cliente precisa enviar documento"…).
           financing: (() => { const fi = (lead.metadata as { fi?: { proposalId?: string; code?: string; label?: string; milestone?: string } } | null)?.fi; return fi?.proposalId ? { proposalId: fi.proposalId, code: fi.code ?? null, label: fi.label ?? null, milestone: fi.milestone ?? null } : null })(),
           leadNumber: (lead as { leadNumber?: number | null }).leadNumber ?? null,
