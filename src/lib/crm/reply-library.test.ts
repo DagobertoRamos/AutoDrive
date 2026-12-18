@@ -8,6 +8,8 @@ describe('fillReply', () => {
   it('preenche nome, vendedor e carro', () => {
     expect(fillReply('Oi {nome}, aqui é {vendedor}. O {carro} está aqui.', { nome: 'MARIA souza', vendedor: 'joão', carro: 'Onix 2020' }))
       .toBe('Oi Maria, aqui é João. O Onix 2020 está aqui.')
+    expect(fillReply('Aqui é {vendedor}.', { vendedor: 'DAGOBERTO RAMOS' })).toBe('Aqui é Dagoberto Ramos.')
+    expect(fillReply('Aqui é {vendedor}.', { vendedor: 'ana de souza' })).toBe('Aqui é Ana de Souza.')
   })
   it('sem nome o texto continua natural', () => {
     expect(fillReply('Oi {nome}, tudo bem?')).toBe('Oi, tudo bem?')
@@ -71,6 +73,9 @@ describe('padrão das respostas prontas', () => {
       const q = lines.length > 1 && /^\d\)/.test(lines[1]) ? lines[0] : t.text
       expect(q.trimEnd(), t.id).toMatch(/\?$/)
     }
+  })
+  it('apresentação só pelo nome do vendedor, sem citar a loja', () => {
+    for (const x of all) expect(x.text, x.id).not.toContain('{loja}')
   })
   it('loja entra no texto e some com elegância sem dado', () => {
     expect(fillReply('Aqui é {vendedor}, da {loja}.', { vendedor: 'Beto', loja: 'AutoDrive' })).toBe('Aqui é Beto, da AutoDrive.')

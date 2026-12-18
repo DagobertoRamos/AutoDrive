@@ -5,7 +5,8 @@
 // livre no banco (CrmLeadInteraction.result), então nada aqui pede migration.
 //
 // Variáveis aceitas nos textos: {nome} (1º nome do cliente), {vendedor}
-// (1º nome do vendedor), {loja} (nome da loja) e {carro} (o veículo que o
+// (nome completo do vendedor, ex.: "Dagoberto Ramos" — a apresentação é só
+// pelo nome, sem citar a loja), {loja} (nome da loja, opcional) e {carro} (o veículo que o
 // cliente pesquisou — marca, modelo, versão curta e ano).
 //
 // Padrão das respostas prontas: tom profissional e consultivo, sempre citando
@@ -22,6 +23,12 @@ const firstName = (s?: string | null) => {
   const w = String(s ?? '').trim().split(/\s+/)[0] ?? ''
   return w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : ''
 }
+
+/** Nome completo como no cadastro, com maiúsculas certas: "DAGOBERTO RAMOS" → "Dagoberto Ramos" ("da", "de"… minúsculos). */
+const fullName = (s?: string | null) =>
+  String(s ?? '').trim().split(/\s+/).filter(Boolean)
+    .map((w, i) => (i > 0 && /^(da|de|do|das|dos|e)$/i.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()))
+    .join(' ')
 
 /** "CHEVROLET" → "Chevrolet"; siglas curtas (BMW, VW, GWM) ficam como estão. */
 const brandCase = (s: string) => (s.length > 3 && s === s.toUpperCase() ? s.charAt(0) + s.slice(1).toLowerCase() : s)
@@ -58,7 +65,7 @@ export function searchedVehicleFromMeta(meta: unknown): string {
 /** Troca as variáveis; sem dado, o texto continua natural ("Olá, tudo bem?", "o carro"). */
 export function fillReply(text: string, ctx: ReplyContext = {}): string {
   const nome = firstName(ctx.nome)
-  const vendedor = firstName(ctx.vendedor)
+  const vendedor = fullName(ctx.vendedor)
   const carro = String(ctx.carro ?? '').trim()
   const loja = String(ctx.loja ?? '').trim()
   let out = text
@@ -78,13 +85,13 @@ export function fillReply(text: string, ctx: ReplyContext = {}): string {
 // ── Respostas prontas ─────────────────────────────────────────────────────────
 export const REPLY_CATEGORIES: ReplyCategory[] = [
   { id: 'primeiro', label: 'Primeiro contato', templates: [
-    { id: 'p1', title: 'Apresentação', text: 'Olá, {nome}! Aqui é {vendedor}, da equipe {loja}. Recebi seu interesse no {carro} e já estou com todas as informações dele em mãos. É um carro muito procurado e eu quero garantir que você tenha prioridade nele. Prefere que eu envie fotos e vídeo detalhados por aqui ou que eu te ligue agora para conversarmos?' },
-    { id: 'p2', title: 'Direto ao ponto', text: '{nome}, boa notícia: o {carro} que você pesquisou continua disponível aqui na {loja}. Para eu montar a melhor condição para você ainda hoje, me conta: a ideia é pagar à vista, financiar ou usar seu carro atual na troca?' },
-    { id: 'p3', title: 'Qualificação consultiva', text: 'Olá, {nome}! Obrigado pelo contato com a {loja}. Quero te ajudar a fazer a melhor escolha com o {carro}, e não só te passar um preço. Ele vai ser para o seu dia a dia ou para a família, e você tem uma data em mente para estar com o carro novo?' },
-    { id: 'p4', title: 'Lead fora do horário', text: 'Bom dia, {nome}! Aqui é {vendedor}, da {loja}. Vi sua mensagem sobre o {carro} e já deixei ele reservado na minha agenda para te atender primeiro hoje. Posso gravar um vídeo agora mostrando os detalhes dele por dentro e por fora?' },
+    { id: 'p1', title: 'Apresentação', text: 'Olá, {nome}! Aqui é {vendedor}. Recebi seu interesse no {carro} e já estou com todas as informações dele em mãos. É um carro muito procurado e eu quero garantir que você tenha prioridade nele. Prefere que eu envie fotos e vídeo detalhados por aqui ou que eu te ligue agora para conversarmos?' },
+    { id: 'p2', title: 'Direto ao ponto', text: '{nome}, boa notícia: o {carro} que você pesquisou continua disponível aqui na loja. Para eu montar a melhor condição para você ainda hoje, me conta: a ideia é pagar à vista, financiar ou usar seu carro atual na troca?' },
+    { id: 'p3', title: 'Qualificação consultiva', text: 'Olá, {nome}! Obrigado pelo contato. Quero te ajudar a fazer a melhor escolha com o {carro}, e não só te passar um preço. Ele vai ser para o seu dia a dia ou para a família, e você tem uma data em mente para estar com o carro novo?' },
+    { id: 'p4', title: 'Lead fora do horário', text: 'Bom dia, {nome}! Aqui é {vendedor}. Vi sua mensagem sobre o {carro} e já deixei ele reservado na minha agenda para te atender primeiro hoje. Posso gravar um vídeo agora mostrando os detalhes dele por dentro e por fora?' },
   ]},
   { id: 'followup', label: 'Follow-up', templates: [
-    { id: 'f1', title: 'Retomando', text: '{nome}, tudo bem? Aqui é {vendedor}, da {loja}. Estou acompanhando seu atendimento do {carro} e quero garantir que nenhuma dúvida fique sem resposta. Posso te ajudar com valores, financiamento ou avaliação do seu carro na troca: qual desses pontos é mais importante para você hoje?' },
+    { id: 'f1', title: 'Retomando', text: '{nome}, tudo bem? Aqui é {vendedor}. Estou acompanhando seu atendimento do {carro} e quero garantir que nenhuma dúvida fique sem resposta. Posso te ajudar com valores, financiamento ou avaliação do seu carro na troca: qual desses pontos é mais importante para você hoje?' },
     { id: 'f2', title: 'Condição nova', text: '{nome}, consegui hoje uma condição especial para o {carro}, mas ela tem prazo curto e não consigo segurar por muito tempo. Posso te passar os detalhes agora?' },
     { id: 'f3', title: 'Opinião sobre o carro', text: '{nome}, conseguiu ver as fotos e o vídeo do {carro} que te enviei? Quero muito saber sua opinião: ele está dentro do que você procura?' },
     { id: 'f4', title: 'Opções parecidas', text: '{nome}, além do {carro}, separei mais duas opções no mesmo perfil para você comparar com tranquilidade e decidir com segurança. Posso te enviar por aqui?' },
@@ -103,8 +110,8 @@ export const REPLY_CATEGORIES: ReplyCategory[] = [
   { id: 'visita', label: 'Visita / test-drive', templates: [
     { id: 'v1', title: 'Convidar', text: '{nome}, foto nenhuma substitui a experiência de dirigir o {carro}. Vou deixar ele separado e pronto para o seu test-drive. Tenho horário hoje à tarde ou amanhã pela manhã: qual fica melhor para você?' },
     { id: 'v2', title: 'Confirmar visita', text: 'Olá, {nome}! Confirmando sua visita para conhecer o {carro}. Ele já está separado e pronto para o test-drive, e vou te receber pessoalmente. Posso confirmar o horário combinado?' },
-    { id: 'v3', title: 'Lembrete no dia', text: 'Bom dia, {nome}! Hoje é o dia de conhecer o {carro}. Ele já está separado e te esperando aqui na {loja}. Está tudo certo para o nosso horário?' },
-    { id: 'v4', title: 'Não compareceu', text: '{nome}, senti sua falta hoje aqui na {loja}! O {carro} continua separado para você, mas tenho outros clientes perguntando por ele. Aconteceu algum imprevisto? Qual o melhor horário para remarcarmos?' },
+    { id: 'v3', title: 'Lembrete no dia', text: 'Bom dia, {nome}! Hoje é o dia de conhecer o {carro}. Ele já está separado e te esperando aqui na loja. Está tudo certo para o nosso horário?' },
+    { id: 'v4', title: 'Não compareceu', text: '{nome}, senti sua falta hoje aqui na loja! O {carro} continua separado para você, mas tenho outros clientes perguntando por ele. Aconteceu algum imprevisto? Qual o melhor horário para remarcarmos?' },
   ]},
   { id: 'posvisita', label: 'Pós-visita', templates: [
     { id: 'pv1', title: 'Agradecer', text: '{nome}, obrigado pela visita hoje! Foi um prazer te apresentar o {carro}. Como foi a sensação de dirigir ele no test-drive, e ficou alguma dúvida que eu possa esclarecer?' },
@@ -112,8 +119,8 @@ export const REPLY_CATEGORIES: ReplyCategory[] = [
     { id: 'pv3', title: 'O que falta', text: '{nome}, foi um prazer te atender! Quero muito que o {carro} seja seu e vou buscar a melhor solução para isso. Me fala com sinceridade: o que falta para fecharmos negócio?' },
   ]},
   { id: 'frio', label: 'Lead frio', templates: [
-    { id: 'lf1', title: 'Retomada', text: 'Olá, {nome}, tudo bem? Aqui é {vendedor}, da {loja}. Conversamos um tempo atrás sobre o {carro} e lembrei de você. Ainda está procurando um carro nesse perfil?' },
-    { id: 'lf2', title: 'Chegou parecido', text: '{nome}, lembrei de você! Chegou aqui na {loja} um carro no mesmo perfil do {carro} que você procurava, em ótimo estado. Posso te enviar fotos antes de anunciarmos?' },
+    { id: 'lf1', title: 'Retomada', text: 'Olá, {nome}, tudo bem? Aqui é {vendedor}. Conversamos um tempo atrás sobre o {carro} e lembrei de você. Ainda está procurando um carro nesse perfil?' },
+    { id: 'lf2', title: 'Chegou parecido', text: '{nome}, lembrei de você! Chegou aqui na loja um carro no mesmo perfil do {carro} que você procurava, em ótimo estado. Posso te enviar fotos antes de anunciarmos?' },
     { id: 'lf3', title: 'Mudou o momento?', text: '{nome}, da última vez o momento para o {carro} não era o ideal. As condições de financiamento mudaram e posso fazer uma simulação nova, sem compromisso. Faz sentido conversarmos de novo?' },
   ]},
   { id: 'preco', label: 'Preço / negociação', templates: [
