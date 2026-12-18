@@ -394,6 +394,10 @@ chrome.runtime.onMessage.addListener((req, _sender, sendResponse) => {
     unidasEmDiaConcluir(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
     return true
   }
+  if (req?.type === 'autodriveAbrirWhatsapp') {
+    autodriveAbrirWhatsapp(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
+    return true
+  }
   if (req?.type === 'unidasAbrirWhatsapp') {
     unidasAbrirWhatsapp(req).then(sendResponse).catch((e) => sendResponse({ ok: false, error: String(e && e.message || e) }))
     return true
@@ -664,9 +668,21 @@ async function unidasApi(req) {
   return { ok: true, ...body, config: { vendedor: cfg.vendedor || '', loja: cfg.loja || '' } }
 }
 
+// Telefone clicado no AutoDrive (lead, lista, respostas prontas): abre na aba do
+// WhatsApp Web que já está aberta — uma aba nova derrubaria a sessão da outra.
+// Sem WhatsApp Web aberto, segue o link original (como era antes da extensão).
+async function autodriveAbrirWhatsapp(req) {
+  const [tab] = await chrome.tabs.query({ url: 'https://web.whatsapp.com/*' })
+  if (!tab) {
+    if (req.href) await chrome.tabs.create({ url: req.href, active: true })
+    return { ok: true, abaNova: true }
+  }
+  return unidasAbrirWhatsapp(req)
+}
+
 async function unidasAbrirWhatsapp(req) {
   const tel = String(req.telefone || '').replace(/\D/g, '')
-  if (tel.length < 10) return { ok: false, error: 'Celular inválido na ficha.' }
+  if (tel.length < 10) return { ok: false, error: 'Celular inválido.' }
   let [tab] = await chrome.tabs.query({ url: 'https://web.whatsapp.com/*' })
   const nova = !tab
   if (!tab) tab = await chrome.tabs.create({ url: 'https://web.whatsapp.com/', active: true })
