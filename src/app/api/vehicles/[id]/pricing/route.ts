@@ -21,7 +21,7 @@ import {
 } from '@/lib/auth-guards'
 import { handlePrismaError } from '@/lib/prisma-errors'
 import { canAccessModule } from '@/lib/permissions'
-import { assertModuleEnabled } from '@/lib/tenant-modules'
+import { assertModuleEnabled, canAccessModuleForUser } from '@/lib/tenant-modules'
 import { refreshSiteVehicles } from '@/lib/site/vehicles'
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -125,7 +125,7 @@ export async function PATCH(
   /* ASYNC_PARAMS_FIXED */ const params = await Promise.resolve(ctxArg.params)
   const user = await getSessionUser()
   if (!user) return unauthorizedResponse()
-  if (!canAccessModule(user.role, 'stock.manage')) {
+  if (!(await canAccessModuleForUser(user, 'stock.manage'))) {
     return forbiddenResponse('Apenas gerência pode alterar a precificação de venda.')
   }
   { const gate = await assertModuleEnabled(user, 'stock.view'); if (gate) return gate }
@@ -150,7 +150,7 @@ export async function PATCH(
     const promoStartsAt      = body.promoStartsAt      !== undefined ? toDate(body.promoStartsAt)     : undefined
     const promoEndsAt        = body.promoEndsAt        !== undefined ? toDate(body.promoEndsAt)       : undefined
     const isAvailableForSale = body.isAvailableForSale !== undefined ? Boolean(body.isAvailableForSale) : undefined
-    const pricingNotes       = body.pricingNotes       !== undefined ? (String(body.pricingNotes).trim() || null) : undefined
+    const pricingNotes       = body.pricingNotes       !== undefined ? (body.pricingNotes == null ? null : (String(body.pricingNotes).trim() || null)) : undefined
     const reason             = typeof body.reason === 'string' ? body.reason.trim() : null
 
     // Validações monetárias

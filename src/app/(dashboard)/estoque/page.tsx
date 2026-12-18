@@ -15,6 +15,7 @@ import { StockComplianceStrip } from '@/components/operations/StockComplianceStr
 import { VehicleCard } from '@/components/estoque/VehicleCard'
 import { VehicleListTable } from '@/components/estoque/VehicleListTable'
 import { canAccessModule } from '@/lib/permissions'
+import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { HelpHint } from '@/components/ui/help-hint'
 import { opsHint, type OpsTerm } from '@/lib/glossary-ops'
 
@@ -168,7 +169,7 @@ export default function EstoquePage() {
   const { data: session } = useSession()
   const role = (session?.user as { role?: string })?.role ?? ''
 
-  const canManage  = canAccessModule(role, 'stock.manage')
+  const canManage  = useModuleAccess('stock.manage')
   const canEvaluate = canAccessModule(role, 'stock.evaluate')
 
   // ── Estado ──────────────────────────────────────────────────────────────────

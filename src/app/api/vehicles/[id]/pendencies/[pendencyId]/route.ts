@@ -13,7 +13,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser, assertTenantId, tenantWhere, unauthorizedResponse, forbiddenResponse, createSafeAuditLog } from '@/lib/auth-guards'
 import { handlePrismaError } from '@/lib/prisma-errors'
 import { canAccessModule } from '@/lib/permissions'
-import { assertModuleEnabled } from '@/lib/tenant-modules'
+import { assertModuleEnabled, canAccessModuleForUser } from '@/lib/tenant-modules'
 import { GATE_INSPECTION, GATE_NEGOTIATION, GATE_RECEIVE, sameLabel, STAGE_SERVICES } from '@/lib/stock/intake-core'
 import { syncIntake } from '@/lib/stock/intake'
 
@@ -24,7 +24,7 @@ const CAUTELAR = new Set(['APROVADA', 'REPROVADA', 'PENDENTE', 'COM_APONTAMENTO'
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string; pendencyId: string }> }) {
   const user = await getSessionUser()
   if (!user) return unauthorizedResponse()
-  if (!canAccessModule(user.role, 'stock.manage')) return forbiddenResponse('Sem permissão para editar o estoque.')
+  if (!(await canAccessModuleForUser(user, 'stock.manage'))) return forbiddenResponse('Sem permissão para editar o estoque.')
   { const gate = await assertModuleEnabled(user, 'stock.view'); if (gate) return gate }
 
   try {

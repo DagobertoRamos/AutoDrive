@@ -15,7 +15,7 @@ import {
 } from '@/lib/auth-guards'
 import { handlePrismaError } from '@/lib/prisma-errors'
 import { canAccessModule } from '@/lib/permissions'
-import { assertModuleEnabled } from '@/lib/tenant-modules'
+import { assertModuleEnabled, canAccessModuleForUser } from '@/lib/tenant-modules'
 import { feedOrigins } from '@/lib/site/feed-import'
 import type { FeedOrigin } from '@/lib/site/feed-import-core'
 import { mergeOrigin } from '@/lib/stock/origin-core'
@@ -319,7 +319,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const user = await getSessionUser()
   if (!user) return unauthorizedResponse()
-  if (!canAccessModule(user.role, 'stock.manage')) {
+  if (!(await canAccessModuleForUser(user, 'stock.manage'))) {
     return forbiddenResponse('Apenas gerentes e administradores podem cadastrar veículos.')
   }
   { const gate = await assertModuleEnabled(user, 'stock.view'); if (gate) return gate }

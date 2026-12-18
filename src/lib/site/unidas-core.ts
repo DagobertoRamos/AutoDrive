@@ -256,3 +256,15 @@ export function unidasItem(c: UnidasApiCar, tiers: UnidasMarkupTier[] = DEFAULT_
 
 /** Nome da loja parceira de uma loja Unidas. */
 export const unidasStoreName = (s: UnidasStore) => `Unidas - ${s.name}`
+
+/** Preço manual (Estoque › Precificação) segue valendo enquanto não ficar abaixo do custo na Unidas. */
+export function keepManualPrice(
+  cur: { pricedAt?: Date | null; salePrice?: unknown; promoPrice?: unknown; isPromo?: boolean | null },
+  unidasPrice: number,
+): boolean {
+  if (!cur.pricedAt) return false
+  const sale = Number(cur.salePrice ?? 0)
+  const promo = Number(cur.promoPrice ?? 0)
+  const final = cur.isPromo && promo > 0 ? promo : sale
+  return final > 0 && (!(unidasPrice > 0) || final >= unidasPrice)
+}

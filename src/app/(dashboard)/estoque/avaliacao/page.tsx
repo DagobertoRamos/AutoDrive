@@ -15,6 +15,7 @@ import {
   FileCheck, AlertTriangle, XCircle,
 } from 'lucide-react'
 import { canAccessModule } from '@/lib/permissions'
+import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { PlateInput } from '@/components/estoque/PlateInput'
 import { type VehicleComboSelection } from '@/components/estoque/VehicleComboBox'
 import { type FipeResult } from '@/components/estoque/FipeWizard'
@@ -312,7 +313,7 @@ function AvaliacaoForm() {
   const role = (session?.user as { role?: string })?.role ?? ''
 
   const canAccess  = canAccessModule(role, 'stock.evaluate')
-  const canApprove = canAccessModule(role, 'stock.manage')
+  const canApprove = useModuleAccess('stock.manage')
 
   const [step,       setStep]       = useState<Step>(0)
   const [customer,   setCustomer]   = useState<CustomerLite | null>(null)

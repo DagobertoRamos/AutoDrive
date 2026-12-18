@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_UNIDAS_MARKUP, UNIDAS_MARKUP_FAIXAS, dedupeUnidas, onePerPlate, parseUnidasConfig, splitUnidasTitle, transmissionFromTitle, unidasItem, unidasMarkup, unidasPhotos, unidasSearchUrl, unidasSitePrice, type UnidasApiCar } from './unidas-core'
+import { DEFAULT_UNIDAS_MARKUP, UNIDAS_MARKUP_FAIXAS, dedupeUnidas, onePerPlate, parseUnidasConfig, splitUnidasTitle, transmissionFromTitle, unidasItem, unidasMarkup, unidasPhotos, unidasSearchUrl, unidasSitePrice, keepManualPrice, type UnidasApiCar } from './unidas-core'
 
 const car: UnidasApiCar = {
   id: 343426, placa: 'GTN-6E46', veiculo: 'CHEVROLET ONIX 1.0 FLEX MANUAL', valor: 60990, ativo: true,
@@ -119,5 +119,21 @@ describe('uma por placa', () => {
     const r = onePerPlate([it3(1, 'ABC1D23', 90_000), it3(2, 'ABC1D23', 85_000)], { 'unidas:1': 'v1' }, new Set(['v1']))
     expect(r.items.map((x) => x.extId)).toEqual(['unidas:2'])
     expect(r.map['unidas:2']).toBe('v1')
+  })
+})
+
+describe('keepManualPrice', () => {
+  const at = new Date('2026-12-18T14:40:00Z')
+  it('sem precificação manual, a importação manda', () => {
+    expect(keepManualPrice({ pricedAt: null, salePrice: 99900 }, 85975)).toBe(false)
+  })
+  it('preço manual acima do custo Unidas é mantido', () => {
+    expect(keepManualPrice({ pricedAt: at, salePrice: 99900, promoPrice: 91900, isPromo: true }, 85975)).toBe(true)
+  })
+  it('promoção abaixo do custo Unidas volta ao preço da importação', () => {
+    expect(keepManualPrice({ pricedAt: at, salePrice: 99900, promoPrice: 84000, isPromo: true }, 85975)).toBe(false)
+  })
+  it('promoção desligada usa o preço de venda', () => {
+    expect(keepManualPrice({ pricedAt: at, salePrice: 90000, promoPrice: 1000, isPromo: false }, 85975)).toBe(true)
   })
 })

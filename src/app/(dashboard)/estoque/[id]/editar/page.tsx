@@ -11,7 +11,7 @@ import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Loader2, Save } from 'lucide-react'
-import { canAccessModule } from '@/lib/permissions'
+import { useModuleAccess } from '@/hooks/useModuleAccess'
 import { RequiredMark } from '@/components/ui/field'
 import { isValidPlate } from '@/lib/vehicles/plate'
 
@@ -30,6 +30,7 @@ export default function EditarVeiculoPage({ params }: { params: Promise<{ id: st
   const router = useRouter()
   const { data: session } = useSession()
   const role = (session?.user as { role?: string })?.role ?? ''
+  const canManage = useModuleAccess('stock.manage')
   const [form, setForm] = useState<Form | null>(null)
   const [initial, setInitial] = useState<Form | null>(null)
   const [error, setError] = useState('')
@@ -77,7 +78,7 @@ export default function EditarVeiculoPage({ params }: { params: Promise<{ id: st
     }
   }
 
-  if (role && !canAccessModule(role, 'stock.manage')) {
+  if (role && !canManage) {
     return <p className="p-6 text-sm text-gray-600">Sem permissão para editar veículos.</p>
   }
 

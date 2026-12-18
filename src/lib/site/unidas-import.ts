@@ -15,7 +15,7 @@ import { SITE_VISIBLE_STOCK } from './listing-core'
 import { isFeedPartnerBlocked } from './feed-import'
 import {
   dedupeUnidas, onePerPlate, parseUnidasConfig, serializeUnidasConfig, UNIDAS_PARTNER_NAME, UNIDAS_REF, UNIDAS_STORE_PREFIX, unidasItem, unidasSearchUrl, unidasStateKey, unidasStoreName,
-  type UnidasApiCar, type UnidasConfig, type UnidasItem, type UnidasMarkupTier, type UnidasStore,
+  type UnidasApiCar, type UnidasConfig, type UnidasItem, type UnidasMarkupTier, keepManualPrice, type UnidasStore,
 } from './unidas-core'
 
 // Status definidos no SaaS que a importação nunca mexe.
@@ -158,7 +158,7 @@ export async function runUnidasImport(tenantId: string, opts: { deadlineMs?: num
     }
     // Mapa só com veículos que ainda existem.
     const known = Object.values(state.map)
-    const alive = known.length ? await prisma.vehicle.findMany({ where: { tenantId, id: { in: known } }, select: { id: true, active: true, stockStatus: true } }) : []
+    const alive = known.length ? await prisma.vehicle.findMany({ where: { tenantId, id: { in: known } }, select: { id: true, active: true, stockStatus: true, pricedAt: true, salePrice: true, promoPrice: true, isPromo: true } }) : []
     const byId = new Map(alive.map((v) => [v.id, v]))
     for (const [ext, id] of Object.entries(state.map)) if (!byId.has(id)) { delete state.map[ext]; delete state.sig[ext] }
     const activeIds = new Set(alive.filter((v) => v.active).map((v) => v.id))
@@ -200,9 +200,15 @@ export async function runUnidasImport(tenantId: string, opts: { deadlineMs?: num
       const cur = byId.get(vehicleId)
       const revive = cur && !cur.active && !KEEP_STOCK.includes(String(cur.stockStatus ?? ''))
       if (state.sig[item.extId] === item.sig && !revive) continue
+      const fields: Record<string, unknown> = vehicleFields(item, stores.get(item.store.code))
+      // Preço/promoção definidos à mão no Estoque (pricedAt) valem sobre o da
+      // Unidas — só voltam ao preço da importação se o manual ficar abaixo do
+      // custo na Unidas (venderia no prejuízo).
+      if (cur && keepManualPrice(cur, item.unidasPrice)) { delete fields.salePrice; delete fields.promoPrice; delete fields.isPromo }
+      else if (cur?.pricedAt) fields.pricedAt = null
       await prisma.vehicle.update({
         where: { id: vehicleId },
-        data: { ...vehicleFields(item, stores.get(item.store.code)), ...(revive ? { active: true, exitDate: null, stockStatus: 'DISPONIVEL' } : {}) } as never,
+        data: { ...fields, ...(revive ? { active: true, exitDate: null, stockStatus: 'DISPONIVEL' } : {}) } as never,
       })
       await prisma.$transaction([
         prisma.vehiclePhoto.deleteMany({ where: { vehicleId } }),

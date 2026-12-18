@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser, assertTenantId, tenantWhere, unauthorizedResponse, forbiddenResponse, createSafeAuditLog } from '@/lib/auth-guards'
 import { handlePrismaError } from '@/lib/prisma-errors'
 import { canAccessModule } from '@/lib/permissions'
+import { canAccessModuleForUser } from '@/lib/tenant-modules'
 import { syncIntake } from '@/lib/stock/intake'
 import { deleteVehicleFile } from '@/lib/stock/vehicle-files'
 
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic'
 export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: string; fileId: string }> }) {
   const user = await getSessionUser()
   if (!user) return unauthorizedResponse()
-  if (!canAccessModule(user.role, 'stock.manage') && !canAccessModule(user.role, 'finance')) return forbiddenResponse()
+  if (!(await canAccessModuleForUser(user, 'stock.manage')) && !canAccessModule(user.role, 'finance')) return forbiddenResponse()
   try {
     const tenantId = assertTenantId(user.tenantId, user.role)
     const { id, fileId } = await ctx.params

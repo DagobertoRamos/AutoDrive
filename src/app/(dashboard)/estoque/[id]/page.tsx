@@ -16,6 +16,7 @@ import {
   DollarSign, History, CheckCircle2, XCircle, Clock,
 } from 'lucide-react'
 import { canAccessModule } from '@/lib/permissions'
+import { useModuleAccess } from '@/hooks/useModuleAccess'
 import {
   VehicleStatusBadge,
   CautelarBadge,
@@ -157,7 +158,7 @@ export default function EstoqueDetailPage({ params }: { params: Promise<{ id: st
   const router = useRouter()
   const role = (session?.user as { role?: string })?.role ?? ''
 
-  const canManage = canAccessModule(role, 'stock.manage')
+  const canManage = useModuleAccess('stock.manage')
   const canFinance = canAccessModule(role as never, 'finance') || ['MASTER', 'ADM', 'GERENTE_GERAL', 'GERENTE'].includes(role)
 
   const [vehicle, setVehicle]   = useState<VehicleDetail | null>(null)

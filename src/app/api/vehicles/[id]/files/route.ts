@@ -10,6 +10,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser, assertTenantId, tenantWhere, unauthorizedResponse, forbiddenResponse, createSafeAuditLog } from '@/lib/auth-guards'
 import { handlePrismaError } from '@/lib/prisma-errors'
 import { canAccessModule } from '@/lib/permissions'
+import { canAccessModuleForUser } from '@/lib/tenant-modules'
 import { listVehicleFiles, saveVehicleFile, validateVehicleFile, VEHICLE_FILE_KINDS, type VehicleFileKind } from '@/lib/stock/vehicle-files'
 import { syncIntake } from '@/lib/stock/intake'
 
@@ -21,7 +22,7 @@ async function load(ctx: Ctx, write: boolean) {
   const user = await getSessionUser()
   if (!user) return { error: unauthorizedResponse() } as const
   const allowed = write
-    ? canAccessModule(user.role, 'stock.manage') || canAccessModule(user.role, 'finance')
+    ? (await canAccessModuleForUser(user, 'stock.manage')) || canAccessModule(user.role, 'finance')
     : canAccessModule(user.role, 'stock') || canAccessModule(user.role, 'finance')
   if (!allowed) return { error: forbiddenResponse() } as const
   const tenantId = assertTenantId(user.tenantId, user.role)

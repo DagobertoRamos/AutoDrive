@@ -12,7 +12,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser, assertTenantId, tenantWhere, unauthorizedResponse, forbiddenResponse, createSafeAuditLog } from '@/lib/auth-guards'
 import { handlePrismaError } from '@/lib/prisma-errors'
 import { canAccessModule } from '@/lib/permissions'
-import { assertModuleEnabled } from '@/lib/tenant-modules'
+import { assertModuleEnabled, canAccessModuleForUser } from '@/lib/tenant-modules'
 import { assetIdFromUrl, ImageRejected, storeTenantImage } from '@/lib/site/assets'
 import { refreshSiteVehicles } from '@/lib/site/vehicles'
 
@@ -26,7 +26,7 @@ type Ctx = { params: Promise<{ id: string }> }
 async function guard(ctx: Ctx) {
   const user = await getSessionUser()
   if (!user) return { error: unauthorizedResponse() } as const
-  if (!canAccessModule(user.role, 'stock.manage')) return { error: forbiddenResponse('Sem permissão para editar o estoque.') } as const
+  if (!(await canAccessModuleForUser(user, 'stock.manage'))) return { error: forbiddenResponse('Sem permissão para editar o estoque.') } as const
   { const gate = await assertModuleEnabled(user, 'stock.view'); if (gate) return { error: gate } as const }
   const tenantId = assertTenantId(user.tenantId, user.role)
   const { id } = await ctx.params
