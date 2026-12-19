@@ -13,6 +13,9 @@
 // o carro do cliente, com um argumento de valor (exclusividade, procedência,
 // condição) e SEMPRE terminando com uma pergunta — mensagem sem pergunta não
 // pede resposta. O teste garante as duas regras.
+//
+// Primeiro contato: curto e direto, com o nome do cliente, o carro e a
+// qualificação de pagamento (financia? entrada? carro na troca?).
 // =============================================================================
 
 export interface ReplyContext { nome?: string | null; vendedor?: string | null; carro?: string | null; loja?: string | null }
@@ -85,10 +88,11 @@ export function fillReply(text: string, ctx: ReplyContext = {}): string {
 // ── Respostas prontas ─────────────────────────────────────────────────────────
 export const REPLY_CATEGORIES: ReplyCategory[] = [
   { id: 'primeiro', label: 'Primeiro contato', templates: [
-    { id: 'p1', title: 'Apresentação', text: 'Olá, {nome}! Aqui é {vendedor}. Recebi seu interesse no {carro} e já estou com todas as informações dele em mãos. É um carro muito procurado e eu quero garantir que você tenha prioridade nele. Prefere que eu envie fotos e vídeo detalhados por aqui ou que eu te ligue agora para conversarmos?' },
-    { id: 'p2', title: 'Direto ao ponto', text: '{nome}, boa notícia: o {carro} que você pesquisou continua disponível aqui na loja. Para eu montar a melhor condição para você ainda hoje, me conta: a ideia é pagar à vista, financiar ou usar seu carro atual na troca?' },
-    { id: 'p3', title: 'Qualificação consultiva', text: 'Olá, {nome}! Obrigado pelo contato. Quero te ajudar a fazer a melhor escolha com o {carro}, e não só te passar um preço. Ele vai ser para o seu dia a dia ou para a família, e você tem uma data em mente para estar com o carro novo?' },
-    { id: 'p4', title: 'Lead fora do horário', text: 'Bom dia, {nome}! Aqui é {vendedor}. Vi sua mensagem sobre o {carro} e já deixei ele reservado na minha agenda para te atender primeiro hoje. Posso gravar um vídeo agora mostrando os detalhes dele por dentro e por fora?' },
+    { id: 'p1', title: 'Apresentação', text: 'Olá, {nome}! Aqui é {vendedor}. O {carro} que você pesquisou está disponível e já separei ele para você. Para te passar a melhor condição agora: vai ser à vista ou financiado? Se for financiar, tem valor de entrada e carro para dar na troca?' },
+    { id: 'p2', title: 'Direto ao ponto', text: '{nome}, o {carro} continua disponível e consigo fechar sua proposta ainda hoje. Me responde rapidinho: vai financiar? Se sim, quanto pretende dar de entrada e tem carro na troca?' },
+    { id: 'p3', title: 'Atendimento exclusivo', text: 'Olá, {nome}! Sou {vendedor} e vou cuidar pessoalmente do seu atendimento no {carro}. Ele tem muita procura, então quero te passar os valores ainda hoje. A compra será financiada? Se for, qual valor de entrada e tem carro para avaliar na troca?' },
+    { id: 'p4', title: 'Lead fora do horário', text: 'Bom dia, {nome}! Aqui é {vendedor}. Vi seu interesse no {carro} e seu atendimento é o primeiro da minha agenda hoje. Já deixo a simulação pronta: pretende financiar? Tem entrada e algum carro para colocar na troca?' },
+    { id: 'p5', title: 'Escolha rápida', text: '{nome}, aqui é {vendedor}. Para eu te mandar agora a proposta do {carro}, como você prefere pagar?\n1) À vista\n2) Financiado com entrada\n3) Financiado com entrada + carro na troca\n4) Financiado sem entrada' },
   ]},
   { id: 'followup', label: 'Follow-up', templates: [
     { id: 'f1', title: 'Retomando', text: '{nome}, tudo bem? Aqui é {vendedor}. Estou acompanhando seu atendimento do {carro} e quero garantir que nenhuma dúvida fique sem resposta. Posso te ajudar com valores, financiamento ou avaliação do seu carro na troca: qual desses pontos é mais importante para você hoje?' },

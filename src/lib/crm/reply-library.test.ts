@@ -74,6 +74,16 @@ describe('padrão das respostas prontas', () => {
       expect(q.trimEnd(), t.id).toMatch(/\?$/)
     }
   })
+  it('primeiro contato: nome, carro e qualificação do pagamento, sem textão', () => {
+    const first = REPLY_CATEGORIES.find((c) => c.id === 'primeiro')!.templates
+    for (const t of first) {
+      expect(t.text, t.id).toContain('{nome}')
+      expect(t.text, t.id).toMatch(/financ/i)
+      expect(t.text, t.id).toMatch(/entrada/i)
+      expect(t.text, t.id).toMatch(/troca/i)
+      expect(t.text.length, t.id).toBeLessThanOrEqual(260)
+    }
+  })
   it('apresentação só pelo nome do vendedor, sem citar a loja', () => {
     for (const x of all) expect(x.text, x.id).not.toContain('{loja}')
   })
