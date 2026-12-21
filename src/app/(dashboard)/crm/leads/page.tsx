@@ -112,6 +112,12 @@ export default function CrmLeadsPage() {
     debTimer.current = setTimeout(() => setDebSearch(v), 350)
   }
 
+  // Busca vinda do kanban ("buscar em todos os leads").
+  useEffect(() => {
+    const b = new URLSearchParams(window.location.search).get('busca')
+    if (b) { setSearch(b); setDebSearch(b) }
+  }, [])
+
   // Carrega contexto (scope + listas de filtros) uma vez
   useEffect(() => {
     fetch('/api/crm/context', { credentials: 'include' })
@@ -119,7 +125,10 @@ export default function CrmLeadsPage() {
       .finally(() => setCtxLoading(false))
   }, [])
 
+  // Resposta antiga (mais lenta) não pode cobrir a da busca atual.
+  const loadSeq = useRef(0)
   const load = useCallback(async (p = 1) => {
+    const seq = ++loadSeq.current
     setLoading(true)
     try {
       const params = new URLSearchParams({ page: String(p), perPage: '25' })
@@ -133,9 +142,10 @@ export default function CrmLeadsPage() {
       if (fUnit)      params.set('unitId', fUnit)
       const res  = await fetch(`/api/crm/leads?${params}`, { credentials: 'include' })
       const json = await res.json().catch(() => null) as { data?: LeadRow[]; meta?: Meta } | null
+      if (seq !== loadSeq.current) return
       setRows(json?.data ?? [])
       setMeta(json?.meta ?? null)
-    } finally { setLoading(false) }
+    } finally { if (seq === loadSeq.current) setLoading(false) }
   }, [debSearch, fStatus, fSource, fPriority, fTemp, fType, fSeller, fUnit])
 
   useEffect(() => { setPage(1); void load(1) }, [load])
@@ -214,14 +224,14 @@ export default function CrmLeadsPage() {
               <Loader2 size={13} className="absolute right-3.5 top-1/2 -translate-y-1/2 animate-spin text-gray-400" />
             )}
             {search && !loading && (
-              <button onClick={() => { setSearch(''); setDebSearch('') }}
+              <button onClick={() => { if (debTimer.current) clearTimeout(debTimer.current); setSearch(''); setDebSearch('') }}
                 className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                 <X size={14} />
               </button>
             )}
             <input
               value={search} onChange={e => handleSearch(e.target.value)}
-              placeholder="Nome, telefone, e-mail, placa ou veículo"
+              placeholder="Nome, CPF, telefone, e-mail, carro, placa ou nº do lead"
               className="h-10 w-full rounded-xl border border-gray-200 bg-white pl-10 pr-10 text-sm text-gray-900 placeholder-gray-400 shadow-sm transition focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100 dark:border-white/15 dark:bg-slate-800 dark:text-white dark:placeholder-gray-500 dark:focus:ring-brand-900"
             />
           </div>

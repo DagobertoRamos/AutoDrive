@@ -9,6 +9,7 @@ import { handlePrismaError } from '@/lib/prisma-errors'
 import { assertModuleEnabled, canAccessModuleForUser } from '@/lib/tenant-modules'
 import { applyCrmScope, normalizePhone, resolveCrmScope } from '@/lib/crm/shared'
 import { unseenReturn } from '@/lib/crm/lead-return'
+import { searchLeadIds } from '@/lib/crm/lead-search'
 import { compareLeads, leadUpToDate } from '@/lib/crm/lead-up-to-date-core'
 import { readTemperature } from '@/lib/crm/config'
 import { fieldLabels, loadCrmSettings, missingLeadFields, readLeadType } from '@/lib/crm/settings'
@@ -136,20 +137,9 @@ export async function GET(req: Request) {
       // Temperatura vive em metadata.temperature (JSON field — busca aproximada).
       // Filtramos em memória abaixo (não há índice no campo JSON no Neon).
     }
-    if (search) {
-      const digits = search.replace(/\D/g, '')
-      // MarketingLead não tem relação Prisma formal com Vehicle/Customer (FKs soft).
-      // Buscamos nos campos diretos do lead. Busca por veículo é feita em memória
-      // (enrich com Vehicle após o select).
-      where.OR = [
-        { name:   { contains: search, mode: 'insensitive' } },
-        { phone:  { contains: search } },
-        ...(digits.length >= 6 ? [{ phone: { contains: digits } }] : []),
-        { email:  { contains: search, mode: 'insensitive' } },
-        { notes:  { contains: search, mode: 'insensitive' } },
-        { source: { contains: search, mode: 'insensitive' } },
-      ]
-    }
+    // Busca (nome, CPF, telefone, e-mail, nº, carro, placa...): AND com escopo e filtros.
+    const found = await searchLeadIds(tenantId, search)
+    if (found) where.id = { in: found.ids }
     // CRM Pipelines — filtro por funil (leads sem placement pertencem ao padrão).
     const pipelines = await loadPipelines(tenantId)
     const materialized = isMaterialized(pipelines)
@@ -215,7 +205,8 @@ export async function GET(req: Request) {
     const priorityOrder = { URGENT: 0, HIGH: 1, NORMAL: 2, LOW: 3 }
     const sortedRows = filteredRows
       .map((row) => ({ row, status: row.status, createdAt: row.createdAt, priority: priorityOrder[leadPriorityOf(row)], verdict: verdicts.get(row.id)! }))
-      .sort(compareLeads)
+      // Nº do lead digitado certinho vem primeiro; o resto segue a fila normal.
+      .sort((a, b) => Number(found?.exact.has(b.row.id) ?? false) - Number(found?.exact.has(a.row.id) ?? false) || compareLeads(a, b))
       .map((x) => x.row)
     const total = inMemoryFilter ? sortedRows.length : Math.max(dbTotal, sortedRows.length)
     const rows = sortedRows.slice((page - 1) * perPage, page * perPage)

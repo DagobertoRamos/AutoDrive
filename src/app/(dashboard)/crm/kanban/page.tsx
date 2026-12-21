@@ -355,8 +355,11 @@ export default function CrmKanbanPage() {
   }, [])
   useEffect(() => { void loadPipelines() }, [loadPipelines])
 
+  // Resposta antiga (quadro inteiro, mais lenta) não pode cobrir a da busca.
+  const loadSeq = useRef(0)
   const load = useCallback(async () => {
     if (!pipelineId) return
+    const seq = ++loadSeq.current
     setLoading(true)
     try {
       const params = new URLSearchParams({ perPage: '1000', pipelineId })
@@ -364,8 +367,8 @@ export default function CrmKanbanPage() {
       if (fSeller)   params.set('assignedToUserId', fSeller)
       if (fUnit)     params.set('unitId', fUnit)
       const leadsRes = await fetch(`/api/crm/leads?${params}`, { credentials: 'include' }).then(r => r.json()).catch(() => null)
-      setRows(leadsRes?.data ?? [])
-    } finally { setLoading(false) }
+      if (seq === loadSeq.current) setRows(leadsRes?.data ?? [])
+    } finally { if (seq === loadSeq.current) setLoading(false) }
   }, [pipelineId, debSearch, fSeller, fUnit])
 
   useEffect(() => { void load() }, [load])
@@ -475,7 +478,12 @@ export default function CrmKanbanPage() {
               <h1 className="text-[15px] font-semibold text-gray-900 dark:text-white">{pipeline?.name ?? 'Pipeline CRM'}</h1>
             )}
             <p className="flex items-center gap-1 text-[10px] tabular-nums text-gray-400 dark:text-gray-500">
-              {loading ? 'Carregando…' : `${boardRows.length} leads · ${stages.length} etapas · arraste os cards para mover`}
+              {loading ? 'Carregando…'
+                : debSearch.trim() ? <>
+                    {boardRows.length ? `${boardRows.length} encontrado${boardRows.length > 1 ? 's' : ''} neste funil` : 'Nada encontrado neste funil'}
+                    {' · '}<Link href={`/crm/leads?busca=${encodeURIComponent(debSearch.trim())}`} className="font-medium text-brand-600 hover:underline dark:text-brand-400">buscar em todos os leads</Link>
+                  </>
+                : `${boardRows.length} leads · ${stages.length} etapas · arraste os cards para mover`}
               <HelpHint size={11} title="Funil / pipeline" text={`${opsText('FUNIL')}\nSelos "1º contato atrasado" e "Parado há +Xh" mostram leads fora do SLA configurado no CRM.\nBorda verde e selo "Lead em dia": lead atualizado dentro do prazo. Ele desce na coluna e volta para cima quando o prazo vence, a tarefa atrasa ou o cliente pede de novo.`} />
             </p>
           </div>
@@ -504,11 +512,12 @@ export default function CrmKanbanPage() {
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           {loading && debSearch && <Loader2 size={12} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-gray-400" />}
           {search && !loading && (
-            <button onClick={() => { setSearch(''); setDebSearch('') }} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"><X size={13} /></button>
+            <button onClick={() => { if (debTimer.current) clearTimeout(debTimer.current); setSearch(''); setDebSearch('') }} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"><X size={13} /></button>
           )}
           <input
             value={search} onChange={e => handleSearch(e.target.value)}
-            placeholder="Buscar leads…"
+            placeholder="Nome, CPF, telefone, carro, nº…"
+            title="Busca por nome, CPF, telefone, e-mail, carro, placa ou número do lead"
             className="h-8 w-full rounded-lg border border-gray-200 bg-white pl-9 pr-8 text-xs text-gray-900 placeholder-gray-400 focus:border-brand-400 focus:outline-none dark:border-white/10 dark:bg-slate-800 dark:text-white dark:placeholder-gray-500"
           />
         </div>
