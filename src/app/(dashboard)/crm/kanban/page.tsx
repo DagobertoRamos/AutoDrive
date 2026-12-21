@@ -131,7 +131,7 @@ function CardMenu({ lead, canDelete, onDelete, moveTargets, onMove }: {
           className="fixed z-50 min-w-[180px] rounded-xl border border-gray-200 bg-white py-1 shadow-xl dark:border-white/10 dark:bg-slate-800"
         >
           <Link
-            href={`/crm/leads/${lead.id}`}
+            href={`/crm/leads/${lead.id}?de=kanban`}
             role="menuitem"
             onClick={() => setOpen(false)}
             className="flex w-full items-center gap-2 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-slate-700"
@@ -276,7 +276,7 @@ function LeadCard({ row, settings, canDelete, onRefresh, moving, moveTargets, on
 
       {/* Ações */}
       <div className="mt-2.5 flex flex-wrap gap-1.5">
-        <Link href={`/crm/leads/${row.id}`}
+        <Link href={`/crm/leads/${row.id}?de=kanban`}
           className="flex-1 rounded-lg border border-sky-200 bg-sky-50 py-1.5 text-center text-[10px] font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-300">
           Ver detalhes
         </Link>

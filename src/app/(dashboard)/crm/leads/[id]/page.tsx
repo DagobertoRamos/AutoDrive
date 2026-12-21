@@ -12,6 +12,7 @@ import { LeadVehicleInterests } from '@/components/crm/LeadVehicleInterests'
 import { WhatsAppPhone } from '@/components/crm/WhatsAppPhone'
 import { UnidasEmDiaCard } from '@/components/crm/UnidasEmDiaCard'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { use, useCallback, useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import {
@@ -1074,6 +1075,10 @@ const SDR_ROLES = new Set(['MASTER','ADM','GERENTE_GERAL','GERENTE_ADMINISTRATIV
 
 export default function LeadWorkspacePage({ params }: { params: Promise<{ id: string }> }) {
   const { id: leadId } = use(params)
+  // Voltar respeita a origem: quem abriu pelo kanban (?de=kanban) volta ao kanban.
+  const fromKanban = useSearchParams().get('de') === 'kanban'
+  const backHref = fromKanban ? '/crm/kanban' : '/crm/leads'
+  const backLabel = fromKanban ? 'Voltar ao kanban' : 'Voltar para leads'
   const { data: session } = useSession()
   const userRole = (session?.user as { role?: string })?.role ?? ''
   const canChangeStage = STAGE_CHANGE_ROLES.has(userRole)
@@ -1168,7 +1173,7 @@ export default function LeadWorkspacePage({ params }: { params: Promise<{ id: st
     <div className="rounded-xl border border-sky-200 bg-sky-50 p-8 text-center"><p className="font-semibold text-sky-800">Lead enviado para resgate na Mesa SDR</p><p className="mt-1 text-sm text-sky-700">O motivo da perda ficou registrado no histórico.</p><Link href="/crm/kanban" className="mt-4 inline-block text-sm text-brand-600 hover:underline">← Voltar ao funil</Link></div>
   )
   if (!payload) return (
-    <div className="rounded-xl border border-red-200 bg-red-50 p-8 text-center"><p className="text-red-700">Lead não encontrado ou sem acesso.</p><Link href="/crm/leads" className="mt-4 inline-block text-sm text-brand-600 hover:underline">← Voltar para leads</Link></div>
+    <div className="rounded-xl border border-red-200 bg-red-50 p-8 text-center"><p className="text-red-700">Lead não encontrado ou sem acesso.</p><Link href={backHref} className="mt-4 inline-block text-sm text-brand-600 hover:underline">← {backLabel}</Link></div>
   )
 
   const { lead, tags, availableTags, workspace, tasks, timeline, relations } = payload
@@ -1200,7 +1205,7 @@ export default function LeadWorkspacePage({ params }: { params: Promise<{ id: st
         {/* Barra de identidade */}
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-white/5">
           <div className="flex items-center gap-3 min-w-0">
-            <Link href="/crm/leads" className="shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"><ArrowLeft size={18} /></Link>
+            <Link href={backHref} aria-label={backLabel} title={backLabel} className="shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"><ArrowLeft size={18} /></Link>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 {lead.leadNumber && <span className="font-mono text-xs text-gray-400 dark:text-gray-500">#{lead.leadNumber}</span>}
