@@ -9,6 +9,7 @@ import { handlePrismaError } from '@/lib/prisma-errors'
 import { assertModuleEnabled, canAccessModuleForUser } from '@/lib/tenant-modules'
 import { applyCrmScope, normalizePhone, resolveCrmScope } from '@/lib/crm/shared'
 import { unseenReturn } from '@/lib/crm/lead-return'
+import { compareLeads, leadUpToDate } from '@/lib/crm/lead-up-to-date-core'
 import { readTemperature } from '@/lib/crm/config'
 import { fieldLabels, loadCrmSettings, missingLeadFields, readLeadType } from '@/lib/crm/settings'
 import { distributeLeadById } from '@/lib/marketing/distribution'
@@ -111,8 +112,8 @@ export async function GET(req: Request) {
     if (!scope) return forbiddenResponse('Sem acesso aos leads do CRM.')
     const sp = new URL(req.url).searchParams
     const page = Math.max(1, Number(sp.get('page') ?? 1))
-    // Kanban pede o quadro inteiro (até o take de 300 abaixo).
-    const perPage = Math.min(300, Math.max(1, Number(sp.get('perPage') ?? 25)))
+    // Kanban pede o quadro inteiro (encerrados ficam no fim da ordem).
+    const perPage = Math.min(1000, Math.max(1, Number(sp.get('perPage') ?? 25)))
     const search = sp.get('search')?.trim()
     const status = sp.get('status')?.trim() || undefined
     const onlyDelayed = sp.get('delayed') === 'true'
@@ -193,14 +194,28 @@ export async function GET(req: Request) {
     if (leadTypeFilter) {
       filteredRows = filteredRows.filter((row) => readLeadType(row.metadata) === leadTypeFilter)
     }
+    // Lead em dia desce na lista; pendente fica em cima (regras em lead-up-to-date-core).
+    const allIds = filteredRows.map((r) => r.id)
+    const nowDate = new Date()
+    const [crmSettings, external, dueTasks] = await Promise.all([
+      loadCrmSettings(tenantId),
+      allIds.length ? prisma.crmLeadInteraction.groupBy({
+        by: ['leadId'], _max: { occurredAt: true },
+        where: { tenantId, leadId: { in: allIds }, channel: 'UNIDAS', occurredAt: { lte: nowDate }, OR: [{ type: { not: 'NOTE' } }, { result: 'CONTACT_MADE' }] },
+      }).catch(() => []) : Promise.resolve([]),
+      allIds.length ? prisma.marketingLeadTask.groupBy({
+        by: ['leadId'], _min: { dueAt: true }, where: { leadId: { in: allIds }, status: 'PENDING', dueAt: { not: null } },
+      }).catch(() => []) : Promise.resolve([]),
+    ])
+    const externalAt = new Map(external.map((e) => [e.leadId, e._max.occurredAt]))
+    const firstDue = new Map(dueTasks.map((t) => [t.leadId, t._min.dueAt]))
+    const verdicts = new Map(filteredRows.map((r) => [r.id, leadUpToDate(
+      { ...r, externalContactAt: externalAt.get(r.id) ?? null, nextTaskDueAt: firstDue.get(r.id) ?? null }, crmSettings.sla.noContactHours, nowDate,
+    )]))
     const priorityOrder = { URGENT: 0, HIGH: 1, NORMAL: 2, LOW: 3 }
     const sortedRows = filteredRows
-      .map((row) => ({ row, pr: leadPriorityOf(row) }))
-      .sort((a, b) => {
-        const byPriority = priorityOrder[a.pr as keyof typeof priorityOrder] - priorityOrder[b.pr as keyof typeof priorityOrder]
-        if (byPriority !== 0) return byPriority
-        return new Date(b.row.updatedAt).getTime() - new Date(a.row.updatedAt).getTime()
-      })
+      .map((row) => ({ row, status: row.status, createdAt: row.createdAt, priority: priorityOrder[leadPriorityOf(row)], verdict: verdicts.get(row.id)! }))
+      .sort(compareLeads)
       .map((x) => x.row)
     const total = inMemoryFilter ? sortedRows.length : Math.max(dbTotal, sortedRows.length)
     const rows = sortedRows.slice((page - 1) * perPage, page * perPage)
@@ -273,6 +288,7 @@ export async function GET(req: Request) {
       temperature: readTemperature(metadata),
       leadType: readLeadType(metadata),
       returned: unseenReturn(metadata),
+      upToDate: verdicts.get(rest.id)?.upToDate ?? false,
     }))
 
     return NextResponse.json({

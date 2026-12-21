@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowRightLeft, BellRing, Calendar, Car, ChevronLeft, ChevronRight, Loader2, MoreVertical, RefreshCw, Search, Trash2, User, X } from 'lucide-react'
+import { ArrowRightLeft, BellRing, Calendar, Car, CheckCircle2, ChevronLeft, ChevronRight, Loader2, MoreVertical, RefreshCw, Search, Trash2, User, X } from 'lucide-react'
 import { useCrmSettings } from '@/hooks/useCrmSettings'
 import { evaluateLeadSla, sourceLabelOf, temperatureOf, type CloseOutcome, type CrmSettings } from '@/lib/crm/settings-core'
 import CloseReasonModal from '@/components/crm/CloseReasonModal'
@@ -25,6 +25,7 @@ interface LeadRow {
   temperature: string | null; tags: LeadTag[]; vehicle: LeadVehicle | null; vehicleLabel: string | null
   deal: LeadDeal | null; nextTask: LeadNextTask | null; createdAt: string
   pipelineId: string | null; stageId: string | null; lastContactAt: string | null
+  upToDate?: boolean
   returned?: { at: string; count: number; from: string | null; vehicle: string | null } | null
 }
 interface CrmCtx {
@@ -186,14 +187,15 @@ function LeadCard({ row, settings, canDelete, onRefresh, moving, moveTargets, on
   const sla = settings.sla.enabled
     ? evaluateLeadSla({ status: row.status, createdAt: new Date(row.createdAt), lastContactAt: row.lastContactAt ? new Date(row.lastContactAt) : null, marks: {} }, settings.sla, new Date())
     : null
-  const slaLabel = sla?.firstContactLate ? '1º contato atrasado' : sla?.noContactLate ? `Parado há +${settings.sla.noContactHours}h` : null
+  const slaLabel = row.upToDate ? null : sla?.firstContactLate ? '1º contato atrasado' : sla?.noContactLate ? `Parado há +${settings.sla.noContactHours}h` : null
   const hasTask = !!row.nextTask
 
   return (
     <div
       draggable={!moving}
       onDragStart={(e) => { e.dataTransfer.setData('text/lead-id', row.id); e.dataTransfer.effectAllowed = 'move' }}
-      className={cn('lead-card group relative cursor-grab rounded-xl border border-gray-100 bg-white p-3 active:cursor-grabbing dark:border-white/8 dark:bg-slate-800', moving && 'pointer-events-none opacity-50')}
+      className={cn('lead-card group relative cursor-grab rounded-xl bg-white p-3 active:cursor-grabbing dark:bg-slate-800',
+        row.upToDate ? 'border-2 border-emerald-500' : 'border border-gray-100 dark:border-white/8', moving && 'pointer-events-none opacity-50')}
     >
       {deleting && <DeleteLeadModal lead={row} onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); onRefresh() }} />}
 
@@ -210,6 +212,9 @@ function LeadCard({ row, settings, canDelete, onRefresh, moving, moveTargets, on
         </div>
       </div>
 
+      {row.upToDate && (
+        <span className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"><CheckCircle2 size={10} />Lead em dia</span>
+      )}
       {slaLabel && (
         <span className="mt-1.5 inline-flex items-center rounded-md bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-400">{slaLabel}</span>
       )}
@@ -354,7 +359,7 @@ export default function CrmKanbanPage() {
     if (!pipelineId) return
     setLoading(true)
     try {
-      const params = new URLSearchParams({ perPage: '300', pipelineId })
+      const params = new URLSearchParams({ perPage: '1000', pipelineId })
       if (debSearch) params.set('search', debSearch)
       if (fSeller)   params.set('assignedToUserId', fSeller)
       if (fUnit)     params.set('unitId', fUnit)
@@ -471,7 +476,7 @@ export default function CrmKanbanPage() {
             )}
             <p className="flex items-center gap-1 text-[10px] tabular-nums text-gray-400 dark:text-gray-500">
               {loading ? 'Carregando…' : `${boardRows.length} leads · ${stages.length} etapas · arraste os cards para mover`}
-              <HelpHint size={11} title="Funil / pipeline" text={`${opsText('FUNIL')}\nSelos "1º contato atrasado" e "Parado há +Xh" mostram leads fora do SLA configurado no CRM.`} />
+              <HelpHint size={11} title="Funil / pipeline" text={`${opsText('FUNIL')}\nSelos "1º contato atrasado" e "Parado há +Xh" mostram leads fora do SLA configurado no CRM.\nBorda verde e selo "Lead em dia": lead atualizado dentro do prazo. Ele desce na coluna e volta para cima quando o prazo vence, a tarefa atrasa ou o cliente pede de novo.`} />
             </p>
           </div>
 

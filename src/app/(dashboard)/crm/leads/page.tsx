@@ -34,6 +34,7 @@ interface LeadRow {
   lastContactAt: string | null; priority: 'URGENT' | 'HIGH' | 'NORMAL' | 'LOW'
   temperature: string | null; leadType: string | null; tags: LeadTag[]; vehicleLabel: string | null
   createdAt: string
+  upToDate?: boolean
   returned: { at: string; count: number; from: string | null; vehicle: string | null } | null
 }
 interface Meta { total: number; page: number; perPage: number; totalPages: number; scope: string }
@@ -420,11 +421,14 @@ export default function CrmLeadsPage() {
                   return (
                     <tr key={row.id} className="group hover:bg-gray-50/80 dark:hover:bg-slate-800/40">
                       {/* Cliente */}
-                      <td className="px-4 py-3">
+                      <td className={cn('px-4 py-3', row.upToDate && 'border-l-4 border-l-emerald-500')}>
                         <Link href={`/crm/leads/${row.id}`}
                           className="block font-medium text-gray-900 hover:text-brand-600 dark:text-white dark:hover:text-brand-400">
                           {row.name ?? row.phone ?? row.email ?? '—'}
                         </Link>
+                        {row.upToDate && (
+                          <span className="mr-1 mt-0.5 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"><CheckCircle2 size={10} />Lead em dia</span>
+                        )}
                         {row.returned && (
                           <span title={`Cliente em atendimento abriu novo pedido${row.returned.from ? ` pelo ${row.returned.from}` : ''}${row.returned.vehicle ? `: ${row.returned.vehicle}` : ''}`}
                             className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">

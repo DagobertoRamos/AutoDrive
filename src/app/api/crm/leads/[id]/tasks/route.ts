@@ -1,6 +1,7 @@
 import { enfileirarTarefa } from '@/lib/integrations/unidas-fila'
 import { parseLocalDateTime } from '@/lib/crm/local-datetime'
 import { NextResponse } from 'next/server'
+import { markLeadUpdated } from '@/lib/crm/lead-touch'
 import { prisma } from '@/lib/prisma'
 import { createSafeAuditLog, forbiddenResponse, getSessionUser, unauthorizedResponse } from '@/lib/auth-guards'
 import { resolveActingTenant, actingTenantError } from '@/lib/acting-tenant'
@@ -89,6 +90,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     })
 
     await createSafeAuditLog({ userId: user.id, tenantId, action: 'CREATE_TASK', entity: 'MarketingLeadTask', entityId: task.id, userName: user.name, userRole: user.role })
+    await markLeadUpdated(tenantId, id)
     await enfileirarTarefa(tenantId, id, { type: task.type, title: task.title, notes: task.notes, dueAt: task.dueAt })
     await claimLeadIfUnassigned({ tenantId, leadId: id, user, via: 'INTERACAO' }).catch(() => {})
     return NextResponse.json({ success: true, data: task }, { status: 201 })

@@ -1,6 +1,7 @@
 import { enfileirarEncerramento } from '@/lib/integrations/unidas-fila'
 import { searchedVehicleFromMeta } from '@/lib/crm/reply-library'
 import { NextResponse } from 'next/server'
+import { markLeadUpdated } from '@/lib/crm/lead-touch'
 import { prisma } from '@/lib/prisma'
 import { ensureLeadOriginVehicle } from '@/lib/crm/lead-vehicles'
 import { createSafeAuditLog, forbiddenResponse, getSessionUser, unauthorizedResponse } from '@/lib/auth-guards'
@@ -474,6 +475,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (move?.changesStage && pipelinesMaterialized) {
       await savePlacement({ tenantId, leadId: id, pipelineId: move.toPipeline.id, stageId: move.toStage.id, stageChanged: true })
     }
+    if (move?.changesStage || statusChanges) await markLeadUpdated(tenantId, id)
+    // Passou para outra pessoa: o novo responsável ainda precisa atender.
+    if (updated.assignedToUserId && updated.assignedToUserId !== lead.assignedToUserId && updated.assignedToUserId !== user.id) await markLeadUpdated(tenantId, id, 'handoffAt')
     if (move?.changesStage || statusChanges) await fireAutomations(tenantId, 'STAGE_ENTERED', id)
     if (body.assignedToUserId !== undefined || statusChanges) {
       await prisma.marketingLeadAssignment.create({
