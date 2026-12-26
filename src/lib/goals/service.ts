@@ -9,6 +9,7 @@
 import type { Goal, GoalLevel, UserRole, GoalType, GoalPeriod } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { MANAGEMENT_ROLES, type SessionUser } from '@/lib/auth-guards'
+import { canAccessModuleForUser } from '@/lib/tenant-modules'
 import {
   aggregateAchieved,
   type AggregationScope,
@@ -25,15 +26,21 @@ export function canManageGoals(role: UserRole): boolean {
   return MANAGEMENT_ROLES.includes(role)
 }
 
+/** Permissão efetiva: papel de gestão OU colaborador com "Gerenciar metas" liberado (e bloqueado se removido). */
+export async function canManageGoalsFor(user: SessionUser): Promise<boolean> {
+  if (user.role === 'MASTER') return true
+  return canAccessModuleForUser(user, 'goals.manage')
+}
+
 /**
  * Filtro Prisma das metas que um usuário PODE LER.
  * - MASTER: tudo.
  * - Gestão (ADM/GERENTE_GERAL/GERENTE): todas do seu tenant.
  * - Demais (vendedor/usuário): suas metas USER + metas de cargo ROLE + metas da sua unidade + do tenant.
  */
-export function goalReadWhere(user: SessionUser): Record<string, unknown> {
+export function goalReadWhere(user: SessionUser, manages = canManageGoals(user.role)): Record<string, unknown> {
   if (user.role === 'MASTER') return {}
-  if (canManageGoals(user.role)) return { tenantId: user.tenantId }
+  if (manages) return { tenantId: user.tenantId }
 
   return {
     tenantId: user.tenantId,
@@ -47,10 +54,10 @@ export function goalReadWhere(user: SessionUser): Record<string, unknown> {
 }
 
 /** Verifica se o usuário pode ler uma meta específica. */
-export function canReadGoal(user: SessionUser, goal: Goal): boolean {
+export function canReadGoal(user: SessionUser, goal: Goal, manages = canManageGoals(user.role)): boolean {
   if (user.role === 'MASTER') return true
   if (goal.tenantId && goal.tenantId !== user.tenantId) return false
-  if (canManageGoals(user.role)) return true
+  if (manages) return true
   if (goal.scope === 'TENANT') return true
   if (goal.scope === 'UNIT') return goal.unitId === user.unitId
   if (goal.scope === 'ROLE') return goal.targetRole === user.role

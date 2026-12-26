@@ -17,7 +17,9 @@ import { num } from '@/lib/finance/finance-service'
 import { tenantRefError } from '@/lib/finance/tenant-refs'
 import { nextFiCode } from '@/lib/finance/fi/orchestrator'
 import { addTimeline, reflectOnCrm } from '@/lib/finance/fi/events'
-import { PROPOSAL_STATUS, PROPOSAL_STATUS_META, FUNDING_META, FORMALIZATION_META, type ProposalStatus } from '@/lib/finance/fi/status-core'
+import { PROPOSAL_STATUS, FUNDING_META, FORMALIZATION_META, type ProposalStatus } from '@/lib/finance/fi/status-core'
+import { displayStatus } from '@/lib/finance/fi/finalized-core'
+import { finalizedWhere } from '@/lib/finance/fi/finalized'
 import { maskDoc } from '@/lib/finance/fi/read-model'
 import { fiAuth, fiErrorResponse, proposalScope } from '@/lib/finance/fi/route'
 
@@ -28,7 +30,6 @@ const STAGES: Record<string, Prisma.FinanceProposalWhereInput> = {
   formalizacao: { selectedSubmissionId: { not: null }, status: 'APROVADA', fundingStatus: { notIn: ['PAGO'] } },
   pagamento: { fundingStatus: { in: ['AGUARDANDO', 'ENVIADO_PAGAMENTO', 'COM_PENDENCIA', 'BLOQUEADO', 'PAGO_PARCIAL'] }, formalizationStatus: { in: ['ASSINADA', 'CONCLUIDA'] } },
   pendencias: { status: { not: 'CANCELADA' }, OR: [{ submissions: { some: { active: true, status: { in: ['PENDENTE', 'VERIFICANDO'] } } } }, { documents: { some: { status: 'ENVIADO' } } }, { formalizationStatus: 'COM_PENDENCIA' }, { lienStatus: 'COM_PENDENCIA' }, { fundingStatus: { in: ['COM_PENDENCIA', 'BLOQUEADO'] } }] },
-  concluidas: { fundingStatus: 'PAGO' },
 }
 
 export async function GET(req: Request) {
@@ -42,6 +43,9 @@ export async function GET(req: Request) {
     const status = sp.get('status')
     if (status && (PROPOSAL_STATUS as readonly string[]).includes(status)) and.push({ status: status as ProposalStatus })
     const stage = sp.get('etapa')
+    // Finalizada (banco pagou ou equipe marcou) tem lugar próprio e sai dos outros filtros.
+    if (stage === 'concluidas' || stage === 'finalizadas' || status === 'FINALIZADA') and.push((await finalizedWhere({ tenantId: auth.tenantId })).is)
+    else if ((stage && STAGES[stage]) || status) and.push((await finalizedWhere({ tenantId: auth.tenantId })).not)
     if (stage && STAGES[stage]) and.push(STAGES[stage])
     for (const k of ['bankId', 'proponentId', 'dealId', 'leadId'] as const) { const v = sp.get(k); if (v) and.push({ [k]: v }) }
     const q = sp.get('q')?.trim()
@@ -84,8 +88,7 @@ export async function GET(req: Request) {
       }),
     ])
     const data = rows.map((p) => ({
-      id: p.id, code: p.code, status: p.status, statusLabel: PROPOSAL_STATUS_META[p.status as ProposalStatus]?.label ?? p.status,
-      statusTone: PROPOSAL_STATUS_META[p.status as ProposalStatus]?.tone ?? 'neutral',
+      id: p.id, code: p.code, status: p.status, displayStatus: displayStatus(p).status, statusLabel: displayStatus(p).meta.label, statusTone: displayStatus(p).meta.tone,
       vehicle: p.vehicle, installments: p.installments, amountRequested: num(p.amountRequested), downPayment: num(p.downPayment),
       approvedValue: num(p.approvedValue), monthlyPayment: num(p.monthlyPayment), createdAt: p.createdAt, updatedAt: p.updatedAt,
       proponentId: p.proponentId, bankId: p.bankId, dealId: p.dealId,

@@ -14,7 +14,7 @@ import {
   createSafeAuditLog,
 } from '@/lib/auth-guards'
 import { handlePrismaError } from '@/lib/prisma-errors'
-import { canManageGoals, goalReadWhere } from '@/lib/goals/service'
+import { canManageGoalsFor, goalReadWhere } from '@/lib/goals/service'
 import { createGoalSchema } from '@/lib/validators/goal'
 import { assertModuleEnabled } from '@/lib/tenant-modules'
 
@@ -49,7 +49,7 @@ export async function GET(req: Request) {
     if (targetRole) filters.targetRole = targetRole
 
     const goals = await prisma.goal.findMany({
-      where: { ...goalReadWhere(user), ...filters },
+      where: { ...goalReadWhere(user, await canManageGoalsFor(user)), ...filters },
       include: { levels: { orderBy: { level: 'asc' } } },
       orderBy: [{ status: 'asc' }, { endDate: 'asc' }],
     })
@@ -67,7 +67,7 @@ export async function POST(req: Request) {
   if (!user) return unauthorizedResponse()
   { const gate = await assertModuleEnabled(user, 'goals'); if (gate) return gate }
 
-  if (!canManageGoals(user.role)) {
+  if (!(await canManageGoalsFor(user))) {
     return forbiddenResponse('Apenas gestores podem cadastrar metas.')
   }
 

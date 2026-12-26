@@ -2,6 +2,7 @@ import { enfileirarEncerramento } from '@/lib/integrations/unidas-fila'
 import { searchedVehicleFromMeta } from '@/lib/crm/reply-library'
 import { NextResponse } from 'next/server'
 import { markLeadUpdated } from '@/lib/crm/lead-touch'
+import { isFinalized } from '@/lib/finance/fi/finalized-core'
 import { prisma } from '@/lib/prisma'
 import { ensureLeadOriginVehicle } from '@/lib/crm/lead-vehicles'
 import { createSafeAuditLog, forbiddenResponse, getSessionUser, unauthorizedResponse } from '@/lib/auth-guards'
@@ -268,6 +269,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const leadStage = leadPipeline ? resolveLeadStage(leadPipeline, lead.status, placement?.stageId) : null
     const nextVisit = nextVisitArr[0] ?? null
 
+    // Ficha finalizada (banco pagou ou equipe marcou): vale por cima do último marco gravado.
+    const fiProposalId = (lead.metadata as { fi?: { proposalId?: string } } | null)?.fi?.proposalId
+    const fiRow = fiProposalId ? await prisma.financeProposal.findFirst({ where: { id: fiProposalId, tenantId: lead.tenantId }, select: { status: true, formalizationStatus: true, fundingStatus: true, originMeta: true } }) : null
+    const fiFinalized = !!fiRow && isFinalized(fiRow)
+
     return NextResponse.json({
       success: true,
       data: {
@@ -296,7 +302,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
           searchedVehicle: searchedVehicleFromMeta(lead.metadata) || null,
           storeName: tenantRow?.name ?? null,
           // F&I: último marco do financiamento ("Crédito pré-aprovado", "Cliente precisa enviar documento"…).
-          financing: (() => { const fi = (lead.metadata as { fi?: { proposalId?: string; code?: string; label?: string; milestone?: string } } | null)?.fi; return fi?.proposalId ? { proposalId: fi.proposalId, code: fi.code ?? null, label: fi.label ?? null, milestone: fi.milestone ?? null } : null })(),
+          financing: (() => { const fi = (lead.metadata as { fi?: { proposalId?: string; code?: string; label?: string; milestone?: string } } | null)?.fi; return fi?.proposalId ? { proposalId: fi.proposalId, code: fi.code ?? null, label: fiFinalized ? 'Financiamento finalizado' : fi.label ?? null, milestone: fiFinalized ? 'FINALIZADA' : fi.milestone ?? null } : null })(),
           leadNumber: (lead as { leadNumber?: number | null }).leadNumber ?? null,
           pipelineId: leadPipeline?.id ?? null,
           pipelineName: leadPipeline?.name ?? null,

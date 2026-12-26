@@ -11,7 +11,7 @@ import {
   forbiddenResponse,
 } from '@/lib/auth-guards'
 import { handlePrismaError } from '@/lib/prisma-errors'
-import { canReadGoal, canManageGoals, computeGoalProgress, persistGoalProgress } from '@/lib/goals/service'
+import { canReadGoal, canManageGoalsFor, computeGoalProgress, persistGoalProgress } from '@/lib/goals/service'
 import { assertModuleEnabled } from '@/lib/tenant-modules'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -34,7 +34,7 @@ export async function GET(_req: Request, { params }: Ctx) {
       include: { levels: { orderBy: { level: 'asc' } } },
     })
     if (!goal) return notFound()
-    if (!canReadGoal(user, goal)) return forbiddenResponse('Sem acesso a esta meta.')
+    if (!canReadGoal(user, goal, await canManageGoalsFor(user))) return forbiddenResponse('Sem acesso a esta meta.')
 
     const progress = await computeGoalProgress(goal, new Date())
     return NextResponse.json({ success: true, data: progress })
@@ -49,7 +49,7 @@ export async function POST(_req: Request, { params }: Ctx) {
   const user = await getSessionUser()
   if (!user) return unauthorizedResponse()
   { const gate = await assertModuleEnabled(user, 'goals'); if (gate) return gate }
-  if (!canManageGoals(user.role)) return forbiddenResponse('Apenas gestores podem recalcular metas.')
+  if (!(await canManageGoalsFor(user))) return forbiddenResponse('Apenas gestores podem recalcular metas.')
   const { id } = await params
 
   try {

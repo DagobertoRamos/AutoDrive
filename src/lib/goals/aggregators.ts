@@ -11,6 +11,8 @@
 import type { GoalType } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { commissionEligibleDealWindowWhere } from '@/lib/commission/status'
+import { loadSalesFacts } from '@/lib/sales/facts'
+import { sumFacts, type SalesMetric } from '@/lib/sales/metrics-core'
 
 /** Escopo de agregação já resolvido (sellerId derivado do userId no service). */
 export interface AggregationScope {
@@ -78,32 +80,10 @@ async function aggService(scope: AggregationScope, w: AggregationWindow): Promis
   return { value }
 }
 
-async function aggDocumentation(scope: AggregationScope, w: AggregationWindow): Promise<AggregatorResult> {
-  // Documentos/despachante concluídos = assinados ou arquivados na janela.
-  const value = await prisma.dealDocument.count({
-    where: {
-      deal:   dealScopeWhere(scope),
-      status: { in: ['ASSINADO', 'ARQUIVADO'] },
-      OR: [
-        { signedAt: { gte: w.start, lte: w.end } },
-        { signedAt: null, createdAt: { gte: w.start, lte: w.end } },
-      ],
-    },
-  })
-  return { value }
-}
-
-async function aggExtendedWarranty(scope: AggregationScope, w: AggregationWindow): Promise<AggregatorResult> {
-  // Garantias estendidas vendidas = WarrantySale ATIVA em negociações elegíveis
-  // no período (modelo dedicado, criado no módulo de Retorno/Garantia).
-  const value = await prisma.warrantySale.count({
-    where: {
-      status: 'ATIVA',
-      deal: { ...dealScopeWhere(scope), ...dealEligibleInWindow(w) },
-    },
-  })
-  return { value }
-}
+/** Produtos do dashboard de vendas: mesma contagem dos cards (src/lib/sales). */
+const aggSold = (metric: SalesMetric) => async (scope: AggregationScope, w: AggregationWindow): Promise<AggregatorResult> => ({
+  value: sumFacts(await loadSalesFacts(scope.tenantId, w), w, scope)[metric],
+})
 
 async function aggReturn(scope: AggregationScope, w: AggregationWindow): Promise<AggregatorResult> {
   // Retornos elegíveis = negociações elegíveis no período (no escopo) que
@@ -127,9 +107,13 @@ const AGGREGATORS: Record<
   SALES_EXCHANGE:    aggSalesExchange,
   PURCHASE:          aggPurchase,
   SERVICE:           aggService,
-  DOCUMENTATION:     aggDocumentation,
-  EXTENDED_WARRANTY: aggExtendedWarranty,
+  DOCUMENTATION:     aggSold('docs'),
+  EXTENDED_WARRANTY: aggSold('garantias'),
   RETURN:            aggReturn,
+  TRADE_IN:          aggSold('trocas'),
+  CONSIGNMENT:       aggSold('consignacao'),
+  PAYMENT_INSURANCE: aggSold('spf'),
+  CAR_INSURANCE:     aggSold('seguroAuto'),
 }
 
 /** Calcula o valor realizado de uma meta no escopo/janela informados. */

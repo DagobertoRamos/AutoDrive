@@ -21,6 +21,7 @@ import { resolveBank } from './gateway/resolve'
 import { CONNECTION_META } from './gateway/registry'
 import { formalizationLinkOf } from './bank-actions'
 import { trackerViewOf } from './tracker'
+import { displayStatus } from './finalized-core'
 import { redoLinkOf } from './redo'
 import { resolveSignature, SIGNATURE_CONNECTION_LABEL } from './signature/resolve'
 import { readSignatureState } from './signature/state-core'
@@ -189,7 +190,7 @@ export async function buildProposalView(proposalId: string, perms: Perms) {
   const person = p.proponent
   return {
     id: p.id, code: p.code, revision: p.revision, origin: p.origin, createdAt: iso(p.createdAt),
-    status: p.status, statusMeta: PROPOSAL_STATUS_META[p.status as keyof typeof PROPOSAL_STATUS_META] ?? metaOf('proposal', p.status),
+    status: p.status, statusMeta: displayStatus(p).meta,
     nextAction: na,
     customer: {
       proponentId: person.id, personType: type, name: person.personType === 'PJ' ? (person.razaoSocial ?? person.nomeCompleto) : person.nomeCompleto,

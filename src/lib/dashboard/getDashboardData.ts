@@ -5,6 +5,7 @@ import type {
   Prisma,
 } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { finalizedWhere } from '@/lib/finance/fi/finalized'
 import type { SessionUser } from '@/lib/auth-guards'
 import { aggregateAchieved } from '@/lib/goals/aggregators'
 import { computeRanking } from '@/lib/ranking/service'
@@ -737,6 +738,7 @@ async function loadLeads(ctx: DashboardContext, start: Date, end: Date, todaySta
 
 async function loadFinancing(ctx: DashboardContext, start: Date, end: Date) {
   const monthWhere = scopedFinanceProposalWhere(ctx, { createdAt: { gte: start, lte: end } })
+  const fin = await finalizedWhere(ctx.user.role === 'MASTER' ? {} : { tenantId: ctx.tenantId })
   const [
     total,
     simulacoes,
@@ -753,9 +755,9 @@ async function loadFinancing(ctx: DashboardContext, start: Date, end: Date) {
     prisma.financeProposal.count({ where: monthWhere }),
     prisma.financeProposal.count({ where: scopedFinanceProposalWhere(ctx, { status: 'SIMULACAO', createdAt: { gte: start, lte: end } }) }),
     prisma.financeProposal.count({ where: scopedFinanceProposalWhere(ctx, { status: 'ENVIADA', createdAt: { gte: start, lte: end } }) }),
-    prisma.financeProposal.count({ where: scopedFinanceProposalWhere(ctx, { status: 'APROVADA', updatedAt: { gte: start, lte: end } }) }),
+    prisma.financeProposal.count({ where: scopedFinanceProposalWhere(ctx, { AND: [{ OR: [{ status: 'APROVADA' }, fin.is] }], updatedAt: { gte: start, lte: end } }) }),
     prisma.financeProposal.count({ where: scopedFinanceProposalWhere(ctx, { status: 'RECUSADA', updatedAt: { gte: start, lte: end } }) }),
-    prisma.financeProposal.count({ where: scopedFinanceProposalWhere(ctx, { status: { in: PENDING_FINANCE } }) }),
+    prisma.financeProposal.count({ where: scopedFinanceProposalWhere(ctx, { AND: [fin.not], status: { in: PENDING_FINANCE } }) }),
     prisma.financeProposalDocument.groupBy({
       by: ['proposalId'],
       where: {

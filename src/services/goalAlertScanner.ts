@@ -20,6 +20,7 @@ const PACE_MARGIN = 0.8
 const TYPE_LABEL: Record<string, string> = {
   SALES_EXCHANGE: 'Vendas e Trocas', PURCHASE: 'Compras', RETURN: 'Retornos',
   DOCUMENTATION: 'Documentação', EXTENDED_WARRANTY: 'Garantia Estendida', SERVICE: 'Serviços',
+  TRADE_IN: 'Trocas', CONSIGNMENT: 'Consignação', PAYMENT_INSURANCE: 'Seguros SPF', CAR_INSURANCE: 'Seguros do carro',
 }
 const SCOPE_LABEL: Record<string, string> = {
   USER: 'individual', UNIT: 'da unidade', TENANT: 'da loja', GLOBAL: 'global',

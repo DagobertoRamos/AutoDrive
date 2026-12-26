@@ -8,6 +8,8 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { PROPOSAL_STATUS_META, type ProposalStatus } from './status-core'
+import { displayStatus, FINALIZED_META, FINALIZED_STATUS } from './finalized-core'
+import { finalizedWhere } from './finalized'
 
 export type InsightPeriod = 'mes' | '30d' | '90d' | 'ano'
 
@@ -27,13 +29,16 @@ export async function buildInsights(tenantId: string, scope: Prisma.FinancePropo
   const scoped: Prisma.FinanceProposalWhereInput = { AND: [{ tenantId }, scope] }
   const inPeriod: Prisma.FinanceProposalWhereInput = { AND: [scoped, { createdAt: { gte: from } }] }
 
-  const [byStatus, byOrigin, latest, subs, products, sellersRaw, totals, funded] = await Promise.all([
-    prisma.financeProposal.groupBy({ by: ['status'], where: inPeriod, _count: { _all: true } }),
+  const fin = await finalizedWhere({ tenantId })
+
+  const [byStatus, finalized, byOrigin, latest, subs, products, sellersRaw, totals, funded] = await Promise.all([
+    prisma.financeProposal.groupBy({ by: ['status'], where: { AND: [inPeriod, fin.not] }, _count: { _all: true } }),
+    prisma.financeProposal.count({ where: { AND: [inPeriod, fin.is] } }),
     prisma.financeProposal.groupBy({ by: ['origin'], where: inPeriod, _count: { _all: true } }),
     prisma.financeProposal.findMany({
       where: scoped, orderBy: { updatedAt: 'desc' }, take: 10,
       select: {
-        id: true, code: true, status: true, vehicle: true, vehicleValue: true, amountRequested: true, approvedValue: true, updatedAt: true, createdAt: true, origin: true,
+        id: true, code: true, status: true, formalizationStatus: true, fundingStatus: true, originMeta: true, vehicle: true, vehicleValue: true, amountRequested: true, approvedValue: true, updatedAt: true, createdAt: true, origin: true,
         bank: { select: { name: true } }, proponent: { select: { nomeCompleto: true, razaoSocial: true, personType: true } },
         _count: { select: { submissions: true } },
       },
@@ -94,7 +99,7 @@ export async function buildInsights(tenantId: string, scope: Prisma.FinancePropo
   const sellerIds = sellersRaw.map((s) => s.sellerId).filter(Boolean) as string[]
   const [sellers, sellerApproved] = await Promise.all([
     sellerIds.length ? prisma.seller.findMany({ where: { id: { in: sellerIds } }, select: { id: true, fullName: true, shortName: true } }) : [],
-    sellerIds.length ? prisma.financeProposal.groupBy({ by: ['sellerId'], where: { AND: [inPeriod, { status: { in: ['APROVADA', 'PRE_APROVADA'] } }] }, _count: { _all: true } }) : [],
+    sellerIds.length ? prisma.financeProposal.groupBy({ by: ['sellerId'], where: { AND: [inPeriod, { OR: [{ status: { in: ['APROVADA', 'PRE_APROVADA'] } }, fin.is] }] }, _count: { _all: true } }) : [],
   ])
   const sName = new Map(sellers.map((s) => [s.id, s.shortName || s.fullName]))
   const sOk = new Map(sellerApproved.map((s) => [s.sellerId, s._count._all]))
@@ -104,7 +109,7 @@ export async function buildInsights(tenantId: string, scope: Prisma.FinancePropo
     .sort((a, b) => b.approved - a.approved || b.fichas - a.fichas)
 
   const totalFichas = totals._count._all
-  const approvedFichas = byStatus.filter((s) => s.status === 'APROVADA' || s.status === 'PRE_APROVADA').reduce((a, s) => a + s._count._all, 0)
+  const approvedFichas = byStatus.filter((s) => s.status === 'APROVADA' || s.status === 'PRE_APROVADA').reduce((a, s) => a + s._count._all, finalized)
   const refusedFichas = byStatus.find((s) => s.status === 'RECUSADA')?._count._all ?? 0
 
   return {
@@ -118,14 +123,14 @@ export async function buildInsights(tenantId: string, scope: Prisma.FinancePropo
       funded: { count: funded._count._all, amount: n(funded._sum.fundedAmount) },
       ...(opts.seeReturn ? { returnTotal: round(bankRanking.reduce((a, b) => a + (b.returnValue ?? 0), 0), 2) } : {}),
     },
-    byStatus: byStatus
-      .map((s) => ({ status: s.status, label: PROPOSAL_STATUS_META[s.status as ProposalStatus]?.label ?? s.status, tone: PROPOSAL_STATUS_META[s.status as ProposalStatus]?.tone ?? 'neutral', count: s._count._all }))
-      .sort((a, b) => b.count - a.count),
+    byStatus: [
+      ...(finalized ? [{ status: FINALIZED_STATUS as string, label: FINALIZED_META.label, tone: FINALIZED_META.tone, count: finalized }] : []),
+      ...byStatus.map((s) => ({ status: s.status as string, label: PROPOSAL_STATUS_META[s.status as ProposalStatus]?.label ?? s.status, tone: PROPOSAL_STATUS_META[s.status as ProposalStatus]?.tone ?? 'neutral', count: s._count._all })),
+    ].sort((a, b) => b.count - a.count),
     byOrigin: byOrigin.map((o) => ({ origin: o.origin ?? 'INTERNO', label: ORIGIN_LABEL[o.origin ?? 'INTERNO'] ?? o.origin ?? 'Outro', count: o._count._all })).sort((a, b) => b.count - a.count),
     latest: latest.map((p) => ({
       id: p.id, code: p.code, status: p.status,
-      statusLabel: PROPOSAL_STATUS_META[p.status as ProposalStatus]?.label ?? p.status,
-      statusTone: PROPOSAL_STATUS_META[p.status as ProposalStatus]?.tone ?? 'neutral',
+      statusLabel: displayStatus(p).meta.label, statusTone: displayStatus(p).meta.tone,
       customer: p.proponent.personType === 'PJ' ? (p.proponent.razaoSocial ?? p.proponent.nomeCompleto) : p.proponent.nomeCompleto,
       vehicle: p.vehicle, value: p.approvedValue != null ? n(p.approvedValue) : p.amountRequested != null ? n(p.amountRequested) : null,
       bankName: p.bank?.name ?? null, attempts: p._count.submissions, origin: p.origin, updatedAt: p.updatedAt.toISOString(),

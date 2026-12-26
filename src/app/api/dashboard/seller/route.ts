@@ -1,10 +1,8 @@
 import { NextResponse } from 'next/server'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse } from '@/lib/auth-guards'
 import { prisma } from '@/lib/prisma'
-import { getGoalPeriod, resolveGoalForUser, computeGoalProgress, goalWindow } from '@/lib/goals/service'
-import { computeRanking } from '@/lib/ranking/service'
+import { getGoalPeriod } from '@/lib/goals/service'
 import { queueDate } from '@/lib/seller-queue/queue'
-import { aggregateAchieved } from '@/lib/goals/aggregators'
 
 import { PendencyStatus } from '@prisma/client'
 
@@ -28,24 +26,6 @@ function getTodayRangeTz(now: Date) {
   const start = new Date(Date.UTC(year, month - 1, day, 3, 0, 0, 0))
   const end = new Date(Date.UTC(year, month - 1, day, 26, 59, 59, 999))
   return { start, end }
-}
-
-function getGoalStatus(percent: number, start: Date, end: Date, now: Date): 'no ritmo' | 'atenção' | 'atrasado' | 'batida' | 'superada' {
-  if (percent >= 100) {
-    return percent > 100 ? 'superada' : 'batida'
-  }
-  const tStart = start.getTime()
-  const tEnd = end.getTime()
-  const tNow = now.getTime()
-  const elapsed = tEnd > tStart ? (tNow - tStart) / (tEnd - tStart) : 1
-  const expectedPct = Math.min(elapsed * 100, 100)
-  if (percent >= expectedPct) {
-    return 'no ritmo'
-  }
-  if (percent < expectedPct * 0.8) {
-    return 'atrasado'
-  }
-  return 'atenção'
 }
 
 export async function GET(req: Request) {
@@ -99,78 +79,6 @@ export async function GET(req: Request) {
         })
       }
     }
-
-    // 2. CARREGAR METAS (Resolução por prioridade)
-    const goalType = 'SALES_EXCHANGE' as any
-    const goalPeriod = 'MONTHLY' as any
-
-    const applicableGoal = await resolveGoalForUser({
-      userId: user.id,
-      role: user.role as any,
-      unitId,
-      tenantId,
-      type: goalType,
-      period: goalPeriod,
-      referenceDate: now,
-    })
-
-    const applicableProgress = applicableGoal
-      ? await computeGoalProgress(applicableGoal as any, now, user.id)
-      : null
-
-    const unitGoal = unitId
-      ? await prisma.goal.findFirst({
-          where: {
-            tenantId,
-            unitId,
-            scope: 'UNIT',
-            type: goalType,
-            period: goalPeriod,
-            status: 'ATIVA',
-            active: true,
-          },
-          include: { levels: { orderBy: { level: 'asc' } } },
-        })
-      : null
-    const unitProgress = unitGoal ? await computeGoalProgress(unitGoal as any, now, user.id) : null
-    const unitContribution = (unitGoal && sellerIdForDeals)
-      ? (await aggregateAchieved(goalType, { tenantId, sellerId: sellerIdForDeals }, goalWindow(unitGoal as any, now))).value
-      : 0
-
-    const roleGoal = await prisma.goal.findFirst({
-      where: {
-        tenantId,
-        targetRole: user.role as any,
-        scope: 'ROLE',
-        type: goalType,
-        period: goalPeriod,
-        status: 'ATIVA',
-        active: true,
-      },
-      include: { levels: { orderBy: { level: 'asc' } } },
-    })
-    const roleProgress = roleGoal ? await computeGoalProgress(roleGoal as any, now, user.id) : null
-    const roleContribution = (roleGoal && sellerIdForDeals)
-      ? (await aggregateAchieved(goalType, { tenantId, sellerId: sellerIdForDeals }, goalWindow(roleGoal as any, now))).value
-      : 0
-
-    const tenantGoal = !roleGoal
-      ? await prisma.goal.findFirst({
-          where: {
-            tenantId,
-            scope: 'TENANT',
-            type: goalType,
-            period: goalPeriod,
-            status: 'ATIVA',
-            active: true,
-          },
-          include: { levels: { orderBy: { level: 'asc' } } },
-        })
-      : null
-    const tenantProgress = tenantGoal ? await computeGoalProgress(tenantGoal as any, now, user.id) : null
-    const tenantContribution = (tenantGoal && sellerIdForDeals)
-      ? (await aggregateAchieved(goalType, { tenantId, sellerId: sellerIdForDeals }, goalWindow(tenantGoal as any, now))).value
-      : 0
 
     // 3. CARREGAR PENDÊNCIAS
     const pendencyBaseFilter = {
@@ -302,36 +210,6 @@ export async function GET(req: Request) {
         : (a.rejectedAt ? Math.round((a.rejectedAt.getTime() - a.calledAt.getTime()) / 1000) : null),
     }))
 
-    // 6. CARREGAR RANKING E QUALIDADE
-    const tenantRanking = await computeRanking({
-      tenantId,
-      period: 'MONTHLY',
-      now,
-    }).catch(() => null)
-
-    const unitRanking = unitId
-      ? await computeRanking({
-          tenantId,
-          unitId,
-          period: 'MONTHLY',
-          now,
-        }).catch(() => null)
-      : null
-
-    const tenantEntry = tenantRanking?.entries.find(e => e.userId === user.id)
-    const unitEntry = unitRanking?.entries.find(e => e.userId === user.id)
-
-    const overallPosition = tenantEntry?.rank ?? null
-    const unitPosition = unitEntry?.rank ?? null
-
-    const topRanking = (unitRanking?.entries ?? tenantRanking?.entries ?? []).slice(0, 10).map(e => ({
-      rank: e.rank,
-      name: e.name,
-      totalPoints: e.totalPoints,
-      sales: e.metrics.sales,
-      isMe: e.userId === user.id,
-    }))
-
     // Composição transparente do score de qualidade operacional (0 a 100)
     let qualityScore = 0
     qualityScore += acceptanceRate * 0.3 // 30% Fila - taxa de aceite
@@ -364,44 +242,6 @@ export async function GET(req: Request) {
         position: activeEntry?.position ?? null,
         totalWaiting,
       },
-      goals: {
-        applicable: applicableGoal && applicableProgress ? {
-          title: applicableGoal.title ?? 'Minha Meta de Vendas',
-          type: applicableGoal.type,
-          scope: applicableGoal.scope,
-          scopeLabel: applicableGoal.scope === 'USER' ? 'Direta do vendedor' : (applicableGoal.scope === 'ROLE' ? 'Cargo' : (applicableGoal.scope === 'UNIT' ? 'Unidade' : 'Geral')),
-          period: applicableGoal.period,
-          startDate: applicableGoal.startDate,
-          endDate: applicableGoal.endDate,
-          target: applicableProgress.target,
-          achieved: applicableProgress.achievedValue,
-          percent: applicableProgress.percent,
-          remaining: Math.max(applicableProgress.target - applicableProgress.achievedValue, 0),
-          status: getGoalStatus(applicableProgress.percent, goalWindow(applicableGoal as any, now).start, goalWindow(applicableGoal as any, now).end, now),
-        } : null,
-        unit: unitGoal && unitProgress ? {
-          title: unitGoal.title ?? `Meta da ${seller?.unit?.name ?? 'Unidade'}`,
-          target: unitProgress.target,
-          achieved: unitProgress.achievedValue,
-          percent: unitProgress.percent,
-          contribution: unitContribution,
-        } : null,
-        roleOrGeneral: (roleGoal && roleProgress) ? {
-          title: roleGoal.title ?? 'Meta do Cargo',
-          scopeLabel: 'Cargo',
-          target: roleProgress.target,
-          achieved: roleProgress.achievedValue,
-          percent: roleProgress.percent,
-          contribution: roleContribution,
-        } : (tenantGoal && tenantProgress ? {
-          title: tenantGoal.title ?? 'Meta Geral',
-          scopeLabel: 'Geral',
-          target: tenantProgress.target,
-          achieved: tenantProgress.achievedValue,
-          percent: tenantProgress.percent,
-          contribution: tenantContribution,
-        } : null),
-      },
       pendingIssues: {
         criticalCount,
         overdueCount,
@@ -426,12 +266,7 @@ export async function GET(req: Request) {
         passadas,
         items: lastAttendances,
       },
-      ranking: {
-        overallPosition,
-        unitPosition,
-        qualityScore,
-        top: topRanking,
-      },
+      qualityScore,
     }
 
     return NextResponse.json({ success: true, data })

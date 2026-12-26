@@ -45,6 +45,10 @@ const TYPE_META: Record<string, { label: string; icon: LucideIcon }> = {
   DOCUMENTATION:     { label: 'Documentação',       icon: FileText },
   EXTENDED_WARRANTY: { label: 'Garantia Estendida', icon: ShieldCheck },
   SERVICE:           { label: 'Serviços',           icon: Wrench },
+  TRADE_IN:          { label: 'Trocas',             icon: ArrowLeftRight },
+  CONSIGNMENT:       { label: 'Consignação',        icon: Handshake },
+  PAYMENT_INSURANCE: { label: 'Seguros SPF',        icon: ShieldCheck },
+  CAR_INSURANCE:     { label: 'Seguros do carro',   icon: ShieldCheck },
 }
 
 const SCOPE_LABEL: Record<string, string> = {

@@ -24,7 +24,6 @@ import {
   LogOut,
   ExternalLink,
   ChevronRight,
-  Info,
   Flame,
   ShieldAlert,
   UserCheck,
@@ -38,6 +37,7 @@ import { RankingPositionCard } from '@/components/ranking/RankingPositionCard'
 import { MasterDashboard } from './MasterDashboard'
 import { ManagerDashboard } from './ManagerDashboard'
 import { AttentionPanel } from './AttentionPanel'
+import { SalesOverview } from './sales/SalesOverview'
 import type {
   DashboardIcon,
   DashboardMetric,
@@ -186,9 +186,12 @@ function RoleDashboardView({
   onRefresh,
 }: DashboardRouterProps) {
   const showGoalsPanel = summary.services.metas
-  const showRankingPanel = summary.profile.canSeeRanking && summary.services.ranking
+  // Gestão comercial vê o dashboard de vendas, que já traz o ranking.
+  const showSales = summary.profile.kind === 'GERENTE_GERAL' || summary.profile.kind === 'ADMIN'
+  const showRankingPanel = !showSales && summary.profile.canSeeRanking && summary.services.ranking
   const showCommonSection = summary.commonSection.items.length > 0
   const hasContent =
+    showSales ||
     summary.highlights.length > 0 ||
     summary.sections.length > 0 ||
     showGoalsPanel ||
@@ -224,6 +227,8 @@ function RoleDashboardView({
           ))}
         </div>
       )}
+
+      {showSales && <SalesOverview />}
 
       {summary.profile.kind !== 'MASTER' && <AttentionPanel />}
 
@@ -377,7 +382,7 @@ function VendedorDashboard(props: DashboardRouterProps) {
     )
   }
 
-  const { seller, goals, pendingIssues, leads, queueAttendances, ranking } = data
+  const { seller, pendingIssues, leads, queueAttendances, qualityScore } = data
 
   const queueStatusConfig: Record<string, { label: string; bg: string; text: string; border: string }> = {
     WAITING: { label: 'Disponível', bg: 'bg-emerald-50 text-emerald-700 border-emerald-200', text: 'text-emerald-700', border: 'border-emerald-200' },
@@ -410,7 +415,6 @@ function VendedorDashboard(props: DashboardRouterProps) {
           <div className="space-y-1">
             <p className="text-xs font-semibold uppercase tracking-wider text-brand-600">{seller.unitName}</p>
             <h1 className="text-2xl font-bold text-gray-900">{props.greeting}, {props.firstName}!</h1>
-            <p className="text-sm text-gray-500">Dashboard Operacional do Vendedor</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-4 rounded-xl border border-gray-100 bg-gray-50/50 p-4">
@@ -474,130 +478,11 @@ function VendedorDashboard(props: DashboardRouterProps) {
         </div>
       </div>
 
+      {/* VENDAS: meta, cards, comparativo e ranking */}
+      <SalesOverview />
+
       {/* PRECISA DA SUA ATENÇÃO — leads, retornos, correções, entregas */}
       <AttentionPanel />
-
-      {/* 2. PRIMEIRO BLOCO: CARDS DE METAS */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Minha Meta</span>
-            <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[10px] font-semibold text-brand-700">
-              {goals.applicable?.scopeLabel ?? 'Individual'}
-            </span>
-          </div>
-
-          {goals.applicable ? (
-            <div className="space-y-3">
-              <div>
-                <h3 className="font-bold text-gray-950 truncate">{goals.applicable.title}</h3>
-                <p className="text-xs text-gray-400 capitalize">{goals.applicable.period.toLowerCase()} — Vendas/Trocas</p>
-              </div>
-
-              <div className="flex items-baseline justify-between">
-                <span className="text-2xl font-extrabold text-gray-900 tabular-nums">
-                  {goals.applicable.achieved} <span className="text-sm font-medium text-gray-400">/ {goals.applicable.target}</span>
-                </span>
-                <span className="text-sm font-bold text-brand-700 tabular-nums">{goals.applicable.percent}%</span>
-              </div>
-
-              <div className="h-2 w-full rounded-full bg-gray-100 overflow-hidden">
-                <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(goals.applicable.percent, 100)}%` }} />
-              </div>
-
-              <div className="flex items-center justify-between text-xs text-gray-500">
-                <span>Faltam {goals.applicable.remaining} vendas</span>
-                <span className={cn(
-                  "rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide",
-                  goals.applicable.status === 'no ritmo' ? "bg-emerald-50 text-emerald-700" :
-                  goals.applicable.status === 'batida' || goals.applicable.status === 'superada' ? "bg-blue-50 text-blue-700" :
-                  goals.applicable.status === 'atrasado' ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"
-                )}>
-                  {goals.applicable.status}
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="py-6 text-center text-xs text-gray-400">
-              Nenhuma meta ativa para este ciclo.
-            </div>
-          )}
-        </div>
-
-        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Meta da Unidade</span>
-            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">Loja</span>
-          </div>
-
-          {goals.unit ? (
-            <div className="space-y-3">
-              <div>
-                <h3 className="font-bold text-gray-950 truncate">{goals.unit.title}</h3>
-                <p className="text-xs text-gray-400">Acumulado da Loja</p>
-              </div>
-
-              <div className="flex items-baseline justify-between">
-                <span className="text-2xl font-extrabold text-gray-900 tabular-nums">
-                  {goals.unit.achieved} <span className="text-sm font-medium text-gray-400">/ {goals.unit.target}</span>
-                </span>
-                <span className="text-sm font-bold text-emerald-700 tabular-nums">{goals.unit.percent}%</span>
-              </div>
-
-              <div className="h-2 w-full rounded-full bg-gray-100 overflow-hidden">
-                <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(goals.unit.percent, 100)}%` }} />
-              </div>
-
-              <div className="flex items-center justify-between text-xs text-gray-500">
-                <span>Sua contribuição: <strong>{goals.unit.contribution}</strong></span>
-              </div>
-            </div>
-          ) : (
-            <div className="py-6 text-center text-xs text-gray-400">
-              Nenhuma meta de unidade ativa para este ciclo.
-            </div>
-          )}
-        </div>
-
-        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">
-              {goals.roleOrGeneral?.scopeLabel === 'Cargo' ? 'Meta do Cargo' : 'Meta Geral'}
-            </span>
-            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-semibold text-blue-700">
-              {goals.roleOrGeneral?.scopeLabel ?? 'Geral'}
-            </span>
-          </div>
-
-          {goals.roleOrGeneral ? (
-            <div className="space-y-3">
-              <div>
-                <h3 className="font-bold text-gray-950 truncate">{goals.roleOrGeneral.title}</h3>
-                <p className="text-xs text-gray-400">Regra Comercial Recorrente</p>
-              </div>
-
-              <div className="flex items-baseline justify-between">
-                <span className="text-2xl font-extrabold text-gray-900 tabular-nums">
-                  {goals.roleOrGeneral.achieved} <span className="text-sm font-medium text-gray-400">/ {goals.roleOrGeneral.target}</span>
-                </span>
-                <span className="text-sm font-bold text-blue-700 tabular-nums">{goals.roleOrGeneral.percent}%</span>
-              </div>
-
-              <div className="h-2 w-full rounded-full bg-gray-100 overflow-hidden">
-                <div className="h-full rounded-full bg-blue-500" style={{ width: `${Math.min(goals.roleOrGeneral.percent, 100)}%` }} />
-              </div>
-
-              <div className="flex items-center justify-between text-xs text-gray-500">
-                <span>Sua contribuição: <strong>{goals.roleOrGeneral.contribution}</strong></span>
-              </div>
-            </div>
-          ) : (
-            <div className="py-6 text-center text-xs text-gray-400">
-              Nenhuma meta do cargo ou geral configurada.
-            </div>
-          )}
-        </div>
-      </div>
 
       {/* 3. SEGUNDO BLOCO: PENDÊNCIAS E LEADS */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -741,8 +626,8 @@ function VendedorDashboard(props: DashboardRouterProps) {
         </div>
       </div>
 
-      {/* 4. TERCEIRO BLOCO: FILA E RANKING */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {/* 4. TERCEIRO BLOCO: FILA E QUALIDADE */}
+      <div>
         <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -754,7 +639,7 @@ function VendedorDashboard(props: DashboardRouterProps) {
             </Link>
           </div>
 
-          <div className="grid grid-cols-4 gap-2 text-center text-xs border-b border-gray-100 pb-4">
+          <div className="grid grid-cols-3 gap-2 text-center text-xs sm:grid-cols-5 border-b border-gray-100 pb-4">
             <div>
               <p className="text-lg font-black text-gray-900 tabular-nums">{queueAttendances.todayCount}</p>
               <p className="text-[10px] text-gray-400">Hoje</p>
@@ -765,11 +650,15 @@ function VendedorDashboard(props: DashboardRouterProps) {
             </div>
             <div>
               <p className="text-lg font-black text-gray-900 tabular-nums">{queueAttendances.averageResponseSeconds ? `${queueAttendances.averageResponseSeconds}s` : '—'}</p>
-              <p className="flex items-center gap-1 text-[10px] text-gray-400">Tempo Aceite <HelpHint text="Tempo médio entre ser chamado pela fila e aceitar o cliente." size={11} /></p>
+              <p className="flex items-center justify-center gap-1 text-[10px] text-gray-400">Tempo Aceite <HelpHint text="Tempo médio entre ser chamado pela fila e aceitar o cliente." size={11} /></p>
             </div>
             <div>
               <p className="text-lg font-black text-gray-900 tabular-nums">{queueAttendances.acceptanceRate}%</p>
               <p className="text-[10px] text-gray-400">Aceites</p>
+            </div>
+            <div>
+              <p className="text-lg font-black text-brand-700 tabular-nums">{qualityScore}/100</p>
+              <p className="flex items-center justify-center gap-1 text-[10px] text-gray-400">Qualidade <HelpHint text="30% aceite na fila, 20% resposta rápida, 20% sem pendências críticas, 20% leads em dia e 10% atendimentos finalizados." size={11} /></p>
             </div>
           </div>
 
@@ -809,73 +698,6 @@ function VendedorDashboard(props: DashboardRouterProps) {
               </div>
             ) : (
               <p className="text-xs text-gray-400 py-3 text-center">Nenhum atendimento de fila registrado hoje.</p>
-            )}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Trophy className="h-5 w-5 text-amber-500" />
-              <h2 className="text-base font-bold text-gray-900">Ranking Geral</h2>
-            </div>
-            <Link href="/ranking/geral" className="text-xs font-semibold text-brand-700 hover:underline flex items-center gap-1">
-              Ver completo <ChevronRight className="h-3 w-3" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 text-center border-b border-gray-100 pb-4">
-            <div className="rounded-xl bg-gray-50 p-2.5 border border-gray-100">
-              <p className="text-lg font-black text-gray-900 tabular-nums">{ranking.overallPosition ? `${ranking.overallPosition}º` : '—'}</p>
-              <p className="text-[9px] text-gray-400 uppercase font-bold tracking-wider">No Geral</p>
-            </div>
-            <div className="rounded-xl bg-gray-50 p-2.5 border border-gray-100">
-              <p className="text-lg font-black text-gray-900 tabular-nums">{ranking.unitPosition ? `${ranking.unitPosition}º` : '—'}</p>
-              <p className="text-[9px] text-gray-400 uppercase font-bold tracking-wider">Na Unidade</p>
-            </div>
-            <div className="rounded-xl bg-brand-50 p-2.5 border border-brand-100 relative group">
-              <p className="text-lg font-black text-brand-700 tabular-nums">{ranking.qualityScore}/100</p>
-              <p className="text-[9px] text-brand-600 uppercase font-bold tracking-wider flex items-center justify-center gap-0.5">
-                Qualidade <Info className="h-2.5 w-2.5" />
-              </p>
-              <div className="absolute bottom-full left-1/2 z-10 w-48 -translate-x-1/2 mb-2 hidden group-hover:block rounded-lg bg-gray-900 p-2.5 text-[10px] text-white leading-normal shadow-xl border border-gray-800 text-left">
-                <p className="font-bold border-b border-gray-800 pb-1 mb-1">Cálculo de Qualidade:</p>
-                <ul className="space-y-0.5 list-disc pl-3">
-                  <li>30% Taxa de aceite na fila</li>
-                  <li>20% Resposta rápida (tempo)</li>
-                  <li>20% Sem pendências críticas</li>
-                  <li>20% Leads tratados em dia</li>
-                  <li>10% Atendimentos finalizados</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-400 block">Top 10 do Período</span>
-            {ranking.top && ranking.top.length > 0 ? (
-              <div className="divide-y divide-gray-100">
-                {ranking.top.map((item: any) => (
-                  <div key={item.name} className={cn("py-2 flex items-center justify-between text-xs", item.isMe && "bg-brand-50/40 rounded-lg px-2 -mx-2 font-bold")}>
-                    <div className="flex items-center gap-2">
-                      <span className={cn(
-                        "w-5 h-5 flex items-center justify-center rounded-full text-[10px] font-bold",
-                        item.rank === 1 ? "bg-amber-100 text-amber-800" :
-                        item.rank === 2 ? "bg-slate-200 text-slate-800" :
-                        item.rank === 3 ? "bg-amber-50 text-amber-900 border border-amber-200" : "bg-gray-100 text-gray-600"
-                      )}>
-                        {item.rank}
-                      </span>
-                      <span className="text-gray-800 truncate max-w-[120px]">{item.name}</span>
-                    </div>
-                    <div className="text-gray-500 font-medium">
-                      {item.sales} vendas <span className="text-[10px] text-gray-400">({item.totalPoints} pts)</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-gray-400 py-3 text-center">Nenhum vendedor ranqueado neste período.</p>
             )}
           </div>
         </div>

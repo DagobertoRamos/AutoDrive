@@ -12,7 +12,7 @@ import {
   createSafeAuditLog,
 } from '@/lib/auth-guards'
 import { handlePrismaError } from '@/lib/prisma-errors'
-import { canManageGoals, canReadGoal } from '@/lib/goals/service'
+import { canManageGoalsFor, canReadGoal } from '@/lib/goals/service'
 import { replaceLevelsSchema } from '@/lib/validators/goal'
 import { assertModuleEnabled } from '@/lib/tenant-modules'
 
@@ -36,7 +36,7 @@ export async function GET(_req: Request, { params }: Ctx) {
       include: { levels: { orderBy: { level: 'asc' } } },
     })
     if (!goal) return notFound()
-    if (!canReadGoal(user, goal)) return forbiddenResponse('Sem acesso a esta meta.')
+    if (!canReadGoal(user, goal, await canManageGoalsFor(user))) return forbiddenResponse('Sem acesso a esta meta.')
 
     return NextResponse.json({ success: true, data: goal.levels })
   } catch (err) {
@@ -50,7 +50,7 @@ export async function PUT(req: Request, { params }: Ctx) {
   const user = await getSessionUser()
   if (!user) return unauthorizedResponse()
   { const gate = await assertModuleEnabled(user, 'goals'); if (gate) return gate }
-  if (!canManageGoals(user.role)) return forbiddenResponse('Apenas gestores podem configurar níveis.')
+  if (!(await canManageGoalsFor(user))) return forbiddenResponse('Apenas gestores podem configurar níveis.')
   const { id } = await params
 
   try {

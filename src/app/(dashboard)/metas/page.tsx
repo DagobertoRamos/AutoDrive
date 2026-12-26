@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { HelpHint } from '@/components/ui/help-hint'
 import { DEAL_HINTS } from '@/lib/glossary-deals'
 import { RequiredMark } from '@/components/ui/field'
+import { MonthlyGoalsGrid } from '@/components/goals/MonthlyGoalsGrid'
 
 // ── Tipos ─────────────────────────────────────────────────────────────────────
 
@@ -41,6 +42,10 @@ const TYPES: Option[] = [
   { value: 'DOCUMENTATION', label: 'Documentação' },
   { value: 'EXTENDED_WARRANTY', label: 'Garantia Estendida' },
   { value: 'SERVICE', label: 'Serviços' },
+  { value: 'TRADE_IN', label: 'Trocas' },
+  { value: 'CONSIGNMENT', label: 'Consignação' },
+  { value: 'PAYMENT_INSURANCE', label: 'Seguros SPF' },
+  { value: 'CAR_INSURANCE', label: 'Seguros do carro' },
 ]
 const SCOPES: Option[] = [
   { value: 'USER', label: 'Vendedor' },
@@ -454,6 +459,9 @@ export default function MetasPage() {
         </div>
       )}
 
+      <MonthlyGoalsGrid onSaved={fetchGoals} />
+
+      <h2 className="text-base font-semibold text-gray-900">Todas as metas</h2>
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">

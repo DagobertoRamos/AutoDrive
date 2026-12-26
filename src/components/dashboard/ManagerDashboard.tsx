@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { AttentionPanel } from './AttentionPanel'
+import { SalesOverview } from './sales/SalesOverview'
 import Link from 'next/link'
 import { RequiredMark } from '@/components/ui/field'
 import { HelpHint } from '@/components/ui/help-hint'
@@ -403,67 +404,14 @@ export function ManagerDashboard({ firstName, greeting }: ManagerDashboardProps)
         </Link>
       </div>
 
+      {/* ── VENDAS DA UNIDADE: meta, cards, comparativo e ranking ── */}
+      <SalesOverview />
+
       {/* ── PRECISA DA SUA ATENÇÃO (aprovações, leads, prazos) ── */}
       <AttentionPanel />
 
       {/* ── LINHA 1: CARDS DE VISÃO GERAL (KPIs) ── */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Produção */}
-        <div className="bg-white border border-gray-150 p-5 rounded-2xl shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">Produção da Loja</h3>
-            <TrendingUp size={16} className="text-emerald-600" />
-          </div>
-          <div className="space-y-1.5">
-            <div className="flex justify-between text-sm">
-              <span className="text-gray-500">Vendas (Mês):</span>
-              <strong className="text-gray-900 font-bold">{data.unitOverview.salesMonth}</strong>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-gray-500">Compras / Trocas:</span>
-              <strong className="text-gray-900 font-bold">{data.unitOverview.purchasesMonth} / {data.unitOverview.tradesMonth}</strong>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="inline-flex items-center gap-1 text-gray-500">Ativas no Funil: <HelpHint text="Negociações em andamento: ainda não foram fechadas nem perdidas." /></span>
-              <strong className="text-gray-900 font-bold">{data.unitOverview.activeDeals}</strong>
-            </div>
-          </div>
-        </div>
-
-        {/* Meta da Unidade */}
-        <div className="bg-white border border-gray-150 p-5 rounded-2xl shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">Meta da Unidade</h3>
-            <Flag size={16} className="text-indigo-600" />
-          </div>
-          {data.goals.unit ? (
-            <div className="space-y-2">
-              <div className="flex justify-between items-baseline">
-                <span className="text-2xl font-black text-gray-950">
-                  {data.goals.unit.achieved} <span className="text-sm font-semibold text-gray-400">/ {data.goals.unit.target}</span>
-                </span>
-                <span className="text-xs font-bold text-gray-800">{data.goals.unit.percent}%</span>
-              </div>
-              <div className="w-full bg-slate-100 rounded-full h-2">
-                <div
-                  className="bg-indigo-600 h-2 rounded-full transition-all"
-                  style={{ width: `${Math.min(data.goals.unit.percent, 100)}%` }}
-                />
-              </div>
-              <div className="flex justify-between items-center text-[10px]">
-                <span className="text-gray-500">Faltam: {data.goals.unit.remaining}</span>
-                <span className={`px-1.5 py-0.5 rounded border text-[9px] font-bold ${getGoalStatusColor(data.goals.unit.status)}`}>
-                  {data.goals.unit.status.toUpperCase()}
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="flex h-16 items-center justify-center border border-dashed border-gray-200 rounded-xl">
-              <p className="text-xs text-gray-400 font-medium">Nenhuma meta ativa</p>
-            </div>
-          )}
-        </div>
-
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {/* Leads */}
         <div className="bg-white border border-gray-150 p-5 rounded-2xl shadow-sm space-y-3">
           <div className="flex items-center justify-between">

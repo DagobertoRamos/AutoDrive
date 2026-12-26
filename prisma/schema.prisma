@@ -3947,6 +3947,10 @@ enum GoalType {
   DOCUMENTATION // despachante / documentação concluída
   EXTENDED_WARRANTY // garantia estendida vendida
   SERVICE // serviços vendidos/vinculados
+  TRADE_IN // carros recebidos na troca
+  CONSIGNMENT // consignações
+  PAYMENT_INSURANCE // SPF (seguro prestamista) vendido
+  CAR_INSURANCE // seguro do carro vendido
 }
 
 /// Escopo da meta — define o nível de agregação e os filtros obrigatórios

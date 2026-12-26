@@ -16,6 +16,7 @@ import PeriodFilter from '@/components/reports/PeriodFilter'
 import SummarizeReportButton from '@/components/ai/SummarizeReportButton'
 import { BankPerformance } from '@/components/fi/BankPerformance'
 import { FichasPorCliente } from '@/components/fi/FichasPorCliente'
+import { DISPLAY_STATUS_LABEL } from '@/lib/finance/fi/finalized-core'
 import type { RelatorioClientes } from '@/lib/finance/fi/report-clientes-core'
 
 interface Summary { total: number; simulacoes: number; enviadas: number; aprovadas: number; recusadas: number; canceladas: number; taxaAprovacao: number; valorAprovado: number }
@@ -27,7 +28,7 @@ interface SubBankRow { banco: string; enviados: number; aprovados: number }
 interface Margin { retornoEstimado: number; valorAprovado: number }
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-const STATUS_LABEL: Record<string, string> = { SIMULACAO: 'Rascunho', PREENCHENDO: 'Preenchendo', ENVIADA: 'Enviada', EM_ANALISE: 'Em análise', PRE_APROVADA: 'Pré-aprovada', APROVADA: 'Aprovada', RECUSADA: 'Recusada', EXPIRADA: 'Expirada', CANCELADA: 'Cancelada' }
+const STATUS_LABEL = DISPLAY_STATUS_LABEL
 const FUNNEL_STAGES: { key: keyof Funnel; label: string; cls: string }[] = [
   { key: 'simulacoes', label: 'Simulações', cls: 'bg-indigo-500' },
   { key: 'fichas', label: 'Fichas', cls: 'bg-blue-500' },

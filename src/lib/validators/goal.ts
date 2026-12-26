@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { UserRole } from '@prisma/client'
 
 export const goalTypeEnum = z.enum(
-  ['SALES_EXCHANGE', 'PURCHASE', 'RETURN', 'DOCUMENTATION', 'EXTENDED_WARRANTY', 'SERVICE'],
+  ['SALES_EXCHANGE', 'PURCHASE', 'RETURN', 'DOCUMENTATION', 'EXTENDED_WARRANTY', 'SERVICE', 'TRADE_IN', 'CONSIGNMENT', 'PAYMENT_INSURANCE', 'CAR_INSURANCE'],
   { errorMap: () => ({ message: 'Tipo de meta inválido.' }) },
 )
 

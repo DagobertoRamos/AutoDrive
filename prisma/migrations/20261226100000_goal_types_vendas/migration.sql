@@ -1,0 +1,5 @@
+-- Metas por produto do dashboard de vendas (só acrescenta valores ao enum).
+ALTER TYPE "GoalType" ADD VALUE IF NOT EXISTS 'TRADE_IN';
+ALTER TYPE "GoalType" ADD VALUE IF NOT EXISTS 'CONSIGNMENT';
+ALTER TYPE "GoalType" ADD VALUE IF NOT EXISTS 'PAYMENT_INSURANCE';
+ALTER TYPE "GoalType" ADD VALUE IF NOT EXISTS 'CAR_INSURANCE';

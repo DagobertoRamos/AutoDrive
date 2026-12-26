@@ -16,7 +16,8 @@ import { num } from '@/lib/finance/finance-service'
 import { buildNegotiationAccessWhere } from '@/lib/negotiation-access'
 import { FiError, linkFinancingToDeal, nextFiCode, selectOffer } from '@/lib/finance/fi/orchestrator'
 import { addTimeline } from '@/lib/finance/fi/events'
-import { FUNDING_META, PROPOSAL_STATUS_META, type ProposalStatus } from '@/lib/finance/fi/status-core'
+import { FUNDING_META } from '@/lib/finance/fi/status-core'
+import { displayStatus } from '@/lib/finance/fi/finalized-core'
 import { fiAuth, fiErrorResponse } from '@/lib/finance/fi/route'
 import { isFiAllowed } from '@/lib/finance/fi-permissions'
 
@@ -48,8 +49,7 @@ export async function GET(req: Request, { params }: Ctx) {
         prefill: { financedAmount: num(deal.financedAmount), signalAmount: num(deal.signalAmount), paymentBank: deal.paymentBank ?? null },
         locked: LOCKED.includes(deal.status),
         proposals: proposals.map((p) => ({
-          id: p.id, code: p.code, status: p.status, statusLabel: PROPOSAL_STATUS_META[p.status as ProposalStatus]?.label ?? p.status,
-          statusTone: PROPOSAL_STATUS_META[p.status as ProposalStatus]?.tone ?? 'neutral',
+          id: p.id, code: p.code, status: p.status, statusLabel: displayStatus(p).meta.label, statusTone: displayStatus(p).meta.tone,
           proponentNome: p.proponent.personType === 'PJ' ? (p.proponent.razaoSocial ?? p.proponent.nomeCompleto) : p.proponent.nomeCompleto,
           bankNome: p.bank?.name ?? null, amountRequested: num(p.amountRequested), approvedValue: num(p.approvedValue), monthlyPayment: num(p.monthlyPayment),
           installments: p.installments, createdAt: p.createdAt, selected: !!p.selectedSubmissionId, appliedToDeal: !!p.dealPaymentId,

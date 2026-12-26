@@ -11,9 +11,10 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, ChevronRight, Copy, Info, UserRound, CalendarRange } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { DISPLAY_STATUS_LABEL } from '@/lib/finance/fi/finalized-core'
 import type { RelatorioClientes } from '@/lib/finance/fi/report-clientes-core'
 
-const STATUS_LABEL: Record<string, string> = { SIMULACAO: 'Rascunho', PREENCHENDO: 'Preenchendo', ENVIADA: 'Enviada', EM_ANALISE: 'Em análise', PRE_APROVADA: 'Pré-aprovada', APROVADA: 'Aprovada', RECUSADA: 'Recusada', EXPIRADA: 'Expirada', CANCELADA: 'Cancelada' }
+const STATUS_LABEL = DISPLAY_STATUS_LABEL
 const GRAN_LABEL = { dia: 'por dia', semana: 'por semana (segunda a domingo)', mes: 'por mês' } as const
 
 const pl = (n: number, um: string, varios: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`

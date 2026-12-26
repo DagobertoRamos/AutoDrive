@@ -12,6 +12,8 @@ import { handlePrismaError } from '@/lib/prisma-errors'
 import { num } from '@/lib/finance/finance-service'
 import { assertModuleEnabled } from '@/lib/tenant-modules'
 import { spDayStart, spDayEnd } from '@/lib/dashboard/tz'
+import { displayStatus, FINALIZED_STATUS } from '@/lib/finance/fi/finalized-core'
+import { finalizedWhere } from '@/lib/finance/fi/finalized'
 import { montarRelatorioClientes } from '@/lib/finance/fi/report-clientes-core'
 
 export async function GET(req: Request) {
@@ -29,18 +31,24 @@ export async function GET(req: Request) {
     if (from || to) extra.createdAt = { ...(from ? { gte: spDayStart(from) } : {}), ...(to ? { lte: spDayEnd(to) } : {}) }
     const where = tenantWhere(user.role, tenantId, extra)
 
-    const [byStatusRaw, byBankRaw, banks] = await Promise.all([
-      prisma.financeProposal.groupBy({ by: ['status'], where: where as never, _count: { _all: true }, _sum: { amountRequested: true, approvedValue: true } }),
+    // Finalizadas saem da situação de crédito e viram uma linha própria.
+    const fin = await finalizedWhere(tenantWhere(user.role, tenantId, {}) as never)
+    const [byStatusRaw, finAgg, finBySeller, byBankRaw, banks] = await Promise.all([
+      prisma.financeProposal.groupBy({ by: ['status'], where: { AND: [where as never, fin.not] }, _count: { _all: true }, _sum: { amountRequested: true, approvedValue: true } }),
+      prisma.financeProposal.aggregate({ where: { AND: [where as never, fin.is] }, _count: { _all: true }, _sum: { amountRequested: true, approvedValue: true } }),
+      prisma.financeProposal.groupBy({ by: ['sellerId'], where: { AND: [where as never, fin.is] }, _count: { _all: true }, _sum: { approvedValue: true } }),
       prisma.financeProposal.groupBy({ by: ['bankId'], where: where as never, _count: { _all: true }, _sum: { approvedValue: true } }),
       prisma.financeBank.findMany({ where: tenantWhere(user.role, tenantId, {}) as never, select: { id: true, name: true } }),
     ])
 
     const bankMap = Object.fromEntries(banks.map((b) => [b.id, b.name]))
-    const byStatus = byStatusRaw.map((g) => ({ status: g.status, count: g._count._all, solicitado: num(g._sum.amountRequested), aprovado: num(g._sum.approvedValue) }))
+    const byStatus = byStatusRaw.map((g) => ({ status: g.status as string, count: g._count._all, solicitado: num(g._sum.amountRequested), aprovado: num(g._sum.approvedValue) }))
+    if (finAgg._count._all) byStatus.unshift({ status: FINALIZED_STATUS, count: finAgg._count._all, solicitado: num(finAgg._sum.amountRequested), aprovado: num(finAgg._sum.approvedValue) })
     const get = (s: string) => byStatus.find((x) => x.status === s)?.count ?? 0
-    const aprovadas = get('APROVADA'), recusadas = get('RECUSADA')
+    // Toda finalizada foi aprovada: continua na taxa de aprovação.
+    const aprovadas = get('APROVADA') + get(FINALIZED_STATUS), recusadas = get('RECUSADA')
     const total = byStatus.reduce((s, x) => s + x.count, 0)
-    const valorAprovado = byStatus.find((x) => x.status === 'APROVADA')?.aprovado ?? 0
+    const valorAprovado = byStatus.filter((x) => x.status === 'APROVADA' || x.status === FINALIZED_STATUS).reduce((t, x) => t + x.aprovado, 0)
 
     const byBank = byBankRaw
       .map((g) => ({ banco: g.bankId ? (bankMap[g.bankId] ?? '—') : 'Sem banco', count: g._count._all, aprovado: num(g._sum.approvedValue) }))
@@ -54,7 +62,7 @@ export async function GET(req: Request) {
 
     const [simCount, bySellerRaw, bySubRaw, pendingDocsRaw, marginAgg] = await Promise.all([
       prisma.financeSimulation.count({ where: simWhere as never }),
-      prisma.financeProposal.groupBy({ by: ['sellerId', 'status'], where: where as never, _count: { _all: true }, _sum: { approvedValue: true } }),
+      prisma.financeProposal.groupBy({ by: ['sellerId', 'status'], where: { AND: [where as never, fin.not] }, _count: { _all: true }, _sum: { approvedValue: true } }),
       prisma.financeProposalSubmission.groupBy({ by: ['bankId', 'status'], where: subWhere as never, _count: { _all: true } }),
       prisma.financeProposalDocument.groupBy({ by: ['proposalId'], where: tenantWhere(user.role, tenantId, { required: true, status: { not: 'APROVADO' } }) as never, _count: { _all: true } }),
       canSeeReturn ? prisma.financeSimulationOption.aggregate({ where: { simulation: { is: simWhere as never } }, _sum: { estimatedReturn: true } }) : Promise.resolve(null),
@@ -75,6 +83,12 @@ export async function GET(req: Request) {
       const cur = sellerAgg.get(key) ?? { total: 0, aprovadas: 0, valorAprovado: 0 }
       cur.total += g._count._all
       if (g.status === 'APROVADA') { cur.aprovadas += g._count._all; cur.valorAprovado += num(g._sum.approvedValue) }
+      sellerAgg.set(key, cur)
+    }
+    for (const g of finBySeller) {
+      const key = g.sellerId ?? '—'
+      const cur = sellerAgg.get(key) ?? { total: 0, aprovadas: 0, valorAprovado: 0 }
+      cur.total += g._count._all; cur.aprovadas += g._count._all; cur.valorAprovado += num(g._sum.approvedValue)
       sellerAgg.set(key, cur)
     }
     const sellerIds = [...sellerAgg.keys()].filter((k) => k !== '—')
@@ -102,12 +116,12 @@ export async function GET(req: Request) {
     // Fichas × clientes (mesmo CPF/CNPJ) — explica quantas fichas são repetidas.
     const fichasRows = await prisma.financeProposal.findMany({
       where: where as never,
-      select: { id: true, code: true, createdAt: true, status: true, originMeta: true, proponentId: true, proponent: { select: { nomeCompleto: true, cpf: true, cnpj: true, personType: true } } },
+      select: { id: true, code: true, createdAt: true, status: true, formalizationStatus: true, fundingStatus: true, originMeta: true, proponentId: true, proponent: { select: { nomeCompleto: true, cpf: true, cnpj: true, personType: true } } },
       orderBy: { createdAt: 'asc' },
       take: 20000,
     })
     const porCliente = montarRelatorioClientes(
-      fichasRows.map((f) => ({ id: f.id, code: f.code, createdAt: f.createdAt, status: f.status, originMeta: f.originMeta, proponentId: f.proponentId, nome: f.proponent?.nomeCompleto ?? null, cpf: f.proponent?.cpf ?? null, cnpj: f.proponent?.cnpj ?? null, personType: f.proponent?.personType ?? null })),
+      fichasRows.map((f) => ({ id: f.id, code: f.code, createdAt: f.createdAt, status: displayStatus(f).status, originMeta: f.originMeta, proponentId: f.proponentId, nome: f.proponent?.nomeCompleto ?? null, cpf: f.proponent?.cpf ?? null, cnpj: f.proponent?.cnpj ?? null, personType: f.proponent?.personType ?? null })),
       { from, to },
     )
     const margin = canSeeReturn ? { retornoEstimado: num(marginAgg?._sum.estimatedReturn), valorAprovado } : null

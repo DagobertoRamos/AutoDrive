@@ -6,6 +6,8 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { finalizedWhere } from './finalized'
+import { isFinalized } from './finalized-core'
 
 const SIGNED = ['ASSINADA', 'CONCLUIDA']
 const OPEN_STATUS = ['SIMULACAO', 'PREENCHENDO', 'ENVIADA', 'EM_ANALISE', 'PRE_APROVADA', 'APROVADA'] as const
@@ -21,23 +23,26 @@ export async function buildDashboard(tenantId: string, scope: Prisma.FinanceProp
   const w = (extra: Prisma.FinanceProposalWhereInput): Prisma.FinanceProposalWhereInput => ({ AND: [base, extra] })
   const today = startOfDay()
   const month = startOfMonth()
+  const fin = await finalizedWhere({ tenantId })
+  // Em aberto: ficha finalizada não conta mais como aprovada, em análise ou pendente.
+  const o = (extra: Prisma.FinanceProposalWhereInput) => w({ AND: [fin.not, extra] })
 
   const [sentToday, approved, inAnalysis, pendingAttempts, approvedSum, waiting, docsPending, awaitingSignature, slowPayment, verifying, manualToRegister, expiringSoon, stale, docsToReview, bankAsked] = await Promise.all([
     prisma.financeProposal.count({ where: w({ submissions: { some: { submittedAt: { gte: today } } } }) }),
-    prisma.financeProposal.count({ where: w({ status: 'APROVADA', fundingStatus: { not: 'PAGO' } }) }),
-    prisma.financeProposal.count({ where: w({ status: { in: ['ENVIADA', 'EM_ANALISE', 'PRE_APROVADA'] } }) }),
-    prisma.financeProposal.count({ where: w({ OR: [{ submissions: { some: { active: true, status: { in: ['PENDENTE', 'VERIFICANDO'] } } } }, { formalizationStatus: 'COM_PENDENCIA' }, { lienStatus: 'COM_PENDENCIA' }, { fundingStatus: { in: ['COM_PENDENCIA', 'BLOQUEADO'] } }] }) }),
+    prisma.financeProposal.count({ where: o({ status: 'APROVADA', fundingStatus: { not: 'PAGO' } }) }),
+    prisma.financeProposal.count({ where: o({ status: { in: ['ENVIADA', 'EM_ANALISE', 'PRE_APROVADA'] } }) }),
+    prisma.financeProposal.count({ where: o({ OR: [{ submissions: { some: { active: true, status: { in: ['PENDENTE', 'VERIFICANDO'] } } } }, { formalizationStatus: 'COM_PENDENCIA' }, { lienStatus: 'COM_PENDENCIA' }, { fundingStatus: { in: ['COM_PENDENCIA', 'BLOQUEADO'] } }] }) }),
     prisma.financeProposal.aggregate({ where: w({ status: 'APROVADA', selectedSubmissionId: { not: null }, updatedAt: { gte: month } }), _sum: { approvedValue: true } }),
     prisma.financeProposal.aggregate({ where: w({ fundingStatus: { in: ['AGUARDANDO', 'ENVIADO_PAGAMENTO', 'PAGO_PARCIAL'] }, formalizationStatus: { in: SIGNED } }), _sum: { approvedValue: true }, _count: true }),
-    prisma.financeProposal.count({ where: w({ status: { in: [...OPEN_STATUS] }, documents: { some: { status: 'PENDENTE', required: true } } }) }),
-    prisma.financeProposal.count({ where: w({ formalizationStatus: 'AGUARDANDO_ASSINATURA', status: 'APROVADA' }) }),
+    prisma.financeProposal.count({ where: o({ status: { in: [...OPEN_STATUS] }, documents: { some: { status: 'PENDENTE', required: true } } }) }),
+    prisma.financeProposal.count({ where: o({ formalizationStatus: 'AGUARDANDO_ASSINATURA', status: 'APROVADA' }) }),
     prisma.financeProposal.count({ where: w({ fundingStatus: { in: ['AGUARDANDO', 'ENVIADO_PAGAMENTO'] }, formalizationStatus: { in: SIGNED }, contractSignedAt: { lt: daysAgo(3) } }) }),
-    prisma.financeProposal.count({ where: w({ submissions: { some: { active: true, status: 'VERIFICANDO' } } }) }),
-    prisma.financeProposal.count({ where: w({ status: { not: 'CANCELADA' }, submissions: { some: { active: true, mode: 'MANUAL', status: 'ENVIADA', submittedAt: { lt: new Date(Date.now() - 2 * 3_600_000) } } } }) }),
-    prisma.financeProposal.count({ where: w({ selectedSubmissionId: null, submissions: { some: { active: true, status: { in: ['APROVADA', 'PRE_APROVADA'] }, expiresAt: { gte: new Date(), lte: new Date(Date.now() + 3 * 86_400_000) } } } }) }),
-    prisma.financeProposal.count({ where: w({ status: { in: ['ENVIADA', 'EM_ANALISE', 'PRE_APROVADA', 'APROVADA'] }, fundingStatus: { not: 'PAGO' }, updatedAt: { lt: daysAgo(5) } }) }),
-    prisma.financeProposal.count({ where: w({ status: { not: 'CANCELADA' }, documents: { some: { status: 'ENVIADO' } } }) }),
-    prisma.financeProposal.count({ where: w({ selectedSubmissionId: null, status: { not: 'CANCELADA' }, submissions: { some: { active: true, status: 'PENDENTE' } } }) }),
+    prisma.financeProposal.count({ where: o({ submissions: { some: { active: true, status: 'VERIFICANDO' } } }) }),
+    prisma.financeProposal.count({ where: o({ status: { not: 'CANCELADA' }, submissions: { some: { active: true, mode: 'MANUAL', status: 'ENVIADA', submittedAt: { lt: new Date(Date.now() - 2 * 3_600_000) } } } }) }),
+    prisma.financeProposal.count({ where: o({ selectedSubmissionId: null, submissions: { some: { active: true, status: { in: ['APROVADA', 'PRE_APROVADA'] }, expiresAt: { gte: new Date(), lte: new Date(Date.now() + 3 * 86_400_000) } } } }) }),
+    prisma.financeProposal.count({ where: o({ status: { in: ['ENVIADA', 'EM_ANALISE', 'PRE_APROVADA', 'APROVADA'] }, fundingStatus: { not: 'PAGO' }, updatedAt: { lt: daysAgo(5) } }) }),
+    prisma.financeProposal.count({ where: o({ status: { not: 'CANCELADA' }, documents: { some: { status: 'ENVIADO' } } }) }),
+    prisma.financeProposal.count({ where: o({ selectedSubmissionId: null, status: { not: 'CANCELADA' }, submissions: { some: { active: true, status: 'PENDENTE' } } }) }),
   ])
 
   const attention: AttentionItem[] = []
@@ -69,7 +74,7 @@ export async function listAwaitingPayment(tenantId: string, scope: Prisma.Financ
     where: { AND: [{ tenantId }, scope, { fundingStatus: { in: ['AGUARDANDO', 'ENVIADO_PAGAMENTO', 'COM_PENDENCIA', 'BLOQUEADO', 'PAGO_PARCIAL'] }, status: 'APROVADA', selectedSubmissionId: { not: null } }] },
     orderBy: [{ contractSignedAt: 'asc' }, { updatedAt: 'asc' }], take: 200,
     select: {
-      id: true, code: true, approvedValue: true, fundedAmount: true, fundingStatus: true, formalizationStatus: true, contractSignedAt: true, fundingExpectedAt: true, updatedAt: true, dealId: true,
+      id: true, code: true, approvedValue: true, fundedAmount: true, status: true, originMeta: true, fundingStatus: true, formalizationStatus: true, contractSignedAt: true, fundingExpectedAt: true, updatedAt: true, dealId: true,
       bank: { select: { name: true } }, proponent: { select: { nomeCompleto: true, razaoSocial: true, personType: true } },
     },
   })
@@ -77,7 +82,7 @@ export async function listAwaitingPayment(tenantId: string, scope: Prisma.Financ
     const since = r.contractSignedAt ?? r.updatedAt
     return {
       id: r.id, code: r.code, bankName: r.bank?.name ?? 'Banco', customer: r.proponent.personType === 'PJ' ? (r.proponent.razaoSocial ?? r.proponent.nomeCompleto) : r.proponent.nomeCompleto,
-      amount: Number(r.approvedValue ?? 0), paid: r.fundedAmount ? Number(r.fundedAmount) : null, fundingStatus: r.fundingStatus,
+      amount: Number(r.approvedValue ?? 0), paid: r.fundedAmount ? Number(r.fundedAmount) : null, fundingStatus: r.fundingStatus, finalized: isFinalized(r),
       signed: SIGNED.includes(r.formalizationStatus), waitingDays: Math.max(0, Math.floor((Date.now() - since.getTime()) / 86_400_000)),
       expectedAt: r.fundingExpectedAt?.toISOString() ?? null, dealId: r.dealId,
     }

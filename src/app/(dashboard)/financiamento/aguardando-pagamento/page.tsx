@@ -8,7 +8,9 @@ import Link from 'next/link'
 import { Wallet } from 'lucide-react'
 import { Alert, api, brl, dateBR, EmptyState, PageHeader, StatusBadge } from '@/components/fi/ui'
 
-interface Row { id: string; code: string | null; bankName: string; customer: string; amount: number; paid: number | null; fundingStatus: string; signed: boolean; waitingDays: number; expectedAt: string | null; dealId: string | null }
+import { FINALIZED_META } from '@/lib/finance/fi/finalized-core'
+
+interface Row { id: string; code: string | null; bankName: string; customer: string; amount: number; paid: number | null; fundingStatus: string; finalized: boolean; signed: boolean; waitingDays: number; expectedAt: string | null; dealId: string | null }
 
 const META: Record<string, { label: string; tone: string; icon: string }> = {
   AGUARDANDO: { label: 'Aguardando', tone: 'info', icon: 'clock' }, ENVIADO_PAGAMENTO: { label: 'Enviado para pagamento', tone: 'progress', icon: 'send' },
@@ -36,7 +38,7 @@ export default function AguardandoPagamentoPage() {
                   <td className="px-4 py-2.5">{r.customer}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{brl(r.amount)}{r.paid ? <p className="text-xs text-gray-500">pago {brl(r.paid)}</p> : null}</td>
                   <td className={`px-4 py-2.5 ${r.waitingDays > 3 ? 'font-semibold text-red-700' : 'text-gray-700'}`}>{r.signed ? `há ${r.waitingDays} dia${r.waitingDays === 1 ? '' : 's'}` : 'contrato não assinado'}{r.expectedAt && <p className="text-xs font-normal text-gray-500">previsto {dateBR(r.expectedAt)}</p>}</td>
-                  <td className="px-4 py-2.5"><StatusBadge meta={META[r.fundingStatus] ?? { label: r.fundingStatus, tone: 'neutral' }} /></td>
+                  <td className="px-4 py-2.5"><div className="flex flex-wrap gap-1">{r.finalized && <StatusBadge meta={FINALIZED_META} />}<StatusBadge meta={META[r.fundingStatus] ?? { label: r.fundingStatus, tone: 'neutral' }} /></div></td>
                   <td className="px-4 py-2.5"><Link href={`/financiamento/fichas/${r.id}`} className="text-brand-700 hover:underline">{r.code ?? 'Abrir'}</Link></td>
                 </tr>
               ))}
