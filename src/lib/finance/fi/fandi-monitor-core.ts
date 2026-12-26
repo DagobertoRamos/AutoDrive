@@ -53,6 +53,8 @@ export const ehRascunho = (op: FandiOp) => /RASCUNHO|CONDICOES|QUEST\.|MENU\.?SE
 
 export function grupoDe(op: FandiOp): FandiGrupo | null {
   if (ehOriginal(op) || ehRascunho(op)) return null
+  // O FANDI põe "APROV. NÃO PAGO" no grupo das faturadas: aprovada, mas o banco não pagou.
+  if (/NAO (PAGO|FATURAD)/.test(norm(op.situacao))) return 'AP'
   const g = norm(op.grupo) as FandiGrupo
   if (GRUPOS.includes(g)) return g
   const s = norm(op.situacao)

@@ -355,6 +355,15 @@ export function dataDaVenda(f: Pick<FichaVenda, 'notas' | 'etapas' | 'liberacaoF
   return faturamentoDaFicha(f).em ?? (aprovada ? quandoEtapa(aprovada.em) : null) ?? dia(f.liberacaoFinanceira) ?? dia(f.emissao)
 }
 
+/**
+ * Status da negociação no AutoDrive: ficha FATURADA está finalizada, mesmo com o
+ * CRV ainda em andamento na Unidas (a extensão continua lendo até o CRV: situacaoFinal).
+ */
+export function statusDaFicha(f: Pick<FichaVenda, 'situacao' | 'notas' | 'etapas' | 'liberacaoFinanceira' | 'emissao'>): DealStatusUnidas {
+  const s = statusDaSituacao(f.situacao)
+  return s !== 'CANCELADA' && s !== 'DESAPROVADA' && faturamentoDaFicha(f).faturada ? 'FINALIZADA' : s
+}
+
 /** Situações em que a ficha não muda mais (a extensão não precisa reler todo dia). */
 export function situacaoFinal(situacao: string | null | undefined): boolean {
   return ['CANCELADA', 'DESAPROVADA', 'FINALIZADA'].includes(statusDaSituacao(situacao))

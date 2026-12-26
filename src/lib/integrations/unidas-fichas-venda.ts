@@ -23,7 +23,7 @@ import { isCommissionEligibleStatus } from '@/lib/commission/status'
 import {
   type FichaVenda, type FichaVendaIn, type NotaFicha, UNIDAS_DEAL_SOURCE,
   assinatura, dataDaVenda, dealExternalId, faturamentoDaFicha, dealNumberOf, mesmoVendedor, nomeChave, notasDaFicha, pagamentosDaFicha, parseFichaVenda,
-  resumoValores, servicosDaFicha, situacaoFinal, statusDaSituacao, telChave,
+  resumoValores, servicosDaFicha, situacaoFinal, statusDaFicha, statusDaSituacao, telChave,
 } from './unidas-fichas-venda-core'
 
 // sem usuário ligado ao vendedor: o lançamento sai, só a linha de auditoria falha (é tolerada)
@@ -286,6 +286,15 @@ export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, se
     if (existente.approvedAt && venda && existente.approvedAt.getTime() !== venda.getTime()) {
       await prisma.deal.update({ where: { id: existente.id }, data: { approvedAt: venda } })
     }
+    // faturada e ainda aberta (negociação, ficha F&I ou financeiro): finaliza
+    if (faturamentoDaFicha(f).faturada && existente.status !== 'FINALIZADA') {
+      try {
+        const { finalizeInvoicedDealStatus } = await import('@/lib/finance/fi/invoiced')
+        await finalizeInvoicedDealStatus(existente.id)
+        const { afterDealChanged } = await import('@/lib/finance/fi/deal-link')
+        await afterDealChanged(existente.id)
+      } catch (e) { console.error('[unidas-fichas-venda] finalizar', f.codigo, e) }
+    }
     // nada mudou; só tenta ligar ao lead se ainda não ligou (o lead pode ter chegado depois)
     let leadId = typeof antes.leadId === 'string' ? antes.leadId : null
     if (!leadId) {
@@ -296,7 +305,7 @@ export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, se
   }
 
   const customerId = existente?.customerId ?? await acharOuCriarCliente(tenantId, f)
-  const status = statusDaSituacao(f.situacao)
+  const status = statusDaFicha(f)
   const v = resumoValores(f)
   const emissao = dia(f.emissao)
   const aprovadaEm = ['APROVADA', 'FINALIZADA'].includes(status) ? dataDaVenda(f) : null
@@ -335,7 +344,7 @@ export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, se
     warrantyPaidBy: v.warrantyPaidBy,
     servicesAmount: servicosDaFicha(f).reduce((s, x) => s + x.value, 0) || null,
     approvedAt: aprovadaEm,
-    finalizedAt: status === 'FINALIZADA' ? dia(f.liberacaoCrv) ?? (ultimaEtapa ? quando(ultimaEtapa.em) : null) ?? new Date() : null,
+    finalizedAt: status === 'FINALIZADA' ? faturamentoDaFicha(f).em ?? dia(f.liberacaoCrv) ?? (ultimaEtapa ? quando(ultimaEtapa.em) : null) ?? new Date() : null,
     cancelledAt: status === 'CANCELADA' ? (existente?.status === 'CANCELADA' ? undefined : new Date()) : null,
     cancelledReason: status === 'CANCELADA' ? 'Cancelada na Ficha Única (Unidas).' : null,
     notes: notasDaFicha(f),

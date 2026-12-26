@@ -30,7 +30,7 @@ export function stuckAction(requestPayload: unknown, now: Date): 'VERIFICAR' | '
 }
 
 export async function runFiJobs(now = new Date()) {
-  const out = { stuck: 0, requeued: 0, verified: 0, verifyErrors: 0, polled: 0, expired: 0, purged: 0, siteRetried: 0, siteStalledAlerts: 0, trackerEmails: 0, dealLinked: 0 }
+  const out = { stuck: 0, requeued: 0, verified: 0, verifyErrors: 0, polled: 0, expired: 0, purged: 0, siteRetried: 0, siteStalledAlerts: 0, trackerEmails: 0, dealLinked: 0, invoicedDeals: 0, invoicedProposals: 0 }
 
   const stuck = await prisma.financeProposalSubmission.findMany({ where: { status: 'ENVIANDO', submittedAt: { lt: new Date(now.getTime() - 2 * 60_000) } }, select: { id: true, requestPayload: true }, take: 100 })
   for (const s of stuck) {
@@ -109,6 +109,13 @@ export async function runFiJobs(now = new Date()) {
     })
     for (const f of loose) if (await autoLinkProposal(f.id)) out.dealLinked++
   } catch (e) { console.error('[fi/jobs] vínculo automático', e instanceof Error ? e.message : e) }
+
+  // Venda faturada com negociação ou ficha ainda aberta (o FANDI pode confirmar o pagamento depois da NF).
+  try {
+    const { finalizeInvoicedSales } = await import('./invoiced')
+    const r = await finalizeInvoicedSales()
+    out.invoicedDeals = r.deals; out.invoicedProposals = r.proposals
+  } catch (e) { console.error('[fi/jobs] vendas faturadas', e instanceof Error ? e.message : e) }
 
   return out
 }

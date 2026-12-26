@@ -11,7 +11,7 @@ import { EXTERNAL_DEAL_SOURCES } from '@/lib/finance/external-deals'
 import { addTimeline, reflectOnCrm } from './events'
 import { FiError, linkFinancingToDeal, lockProposal, type Actor } from './orchestrator'
 import {
-  docVariants, isPaidFunding, normPlate, plateInText, rankDealCandidates, repasseAmount,
+  DEAD_DEAL_STATUSES, docVariants, isPaidFunding, normPlate, plateInText, rankDealCandidates, repasseAmount,
   REPASSE_IN_PREFIX, REPASSE_OUT_PREFIX, unidasCompanyOf, type DealCandidate, type RankedCandidate,
 } from './deal-link-core'
 
@@ -210,6 +210,9 @@ export async function afterDealChanged(dealId: string): Promise<void> {
       })
       for (const f of loose) await autoLinkProposal(f.id)
     }
+    // Venda faturada: a ficha que a financiou é finalizada (e ligada, se ainda estava solta).
+    const { finalizeInvoicedProposal } = await import('./invoiced')
+    await finalizeInvoicedProposal(dealId)
     const linked = await prisma.financeProposal.findMany({ where: { dealId }, select: { id: true } })
     for (const f of linked) await syncThirdPartyFunding(f.id)
   } catch (e) {
@@ -262,11 +265,17 @@ export async function syncThirdPartyFunding(proposalId: string): Promise<void> {
         id: true, tenantId: true, code: true, status: true, dealId: true, selectedSubmissionId: true, fundingStatus: true,
         fundedAt: true, fundedAmount: true, approvedValue: true, bankId: true,
         bank: { select: { name: true } },
-        deal: { select: { id: true, dealNumber: true, source: true, unitId: true, sellerId: true, sourceSectionHashes: true, payments: { where: { type: 'FINANCIAMENTO' }, select: { status: true, value: true, paidAt: true, bank: true } } } },
+        deal: { select: { id: true, dealNumber: true, status: true, source: true, unitId: true, sellerId: true, sourceSectionHashes: true, payments: { where: { type: 'FINANCIAMENTO' }, select: { status: true, value: true, paidAt: true, bank: true } } } },
       },
     })
     if (!p?.tenantId) return
     if (!p.deal || !isExternal(p.deal.source)) { await cancelRepasse(proposalId, 'Ficha não está mais ligada a uma venda da Unidas.'); return }
+
+    // Venda cancelada depois de faturada: a finalização automática é desfeita.
+    if (DEAD_DEAL_STATUSES.includes(String(p.deal.status))) {
+      const { revertInvoicedProposal } = await import('./invoiced')
+      if (await revertInvoicedProposal(proposalId)) { await cancelRepasse(proposalId, 'Venda cancelada na Unidas.'); return }
+    }
 
     // 1) Pagamento confirmado na Ficha Única → ficha paga.
     let fundingStatus = p.fundingStatus

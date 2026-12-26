@@ -11,6 +11,7 @@
 import type { UserRole } from '@/lib/permissions'
 import { tenantWhere } from '@/lib/auth-guards'
 import { prisma } from '@/lib/prisma'
+import { EXTERNAL_DEAL_SOURCES } from './external-deals'
 import { PAYMENT_SOURCE_PREFIX, TRADE_SOURCE_PREFIX, syncDealsFinance } from './deal-finance-sync'
 
 const COMMISSION_SOURCE: Record<string, string> = { RETORNO: 'RETORNO', GARANTIA: 'GARANTIA' }
@@ -44,7 +45,8 @@ async function runSync(dealWhere: Record<string, unknown>, commWhere: Record<str
 
   // ── Vendas finalizadas → RECEITA ──────────────────────────────────────
   const deals = await prisma.deal.findMany({
-    where: { ...dealWhere, type: 'VENDA', status: 'FINALIZADA', saleAmount: { gt: 0 } } as never,
+    // Venda de terceiro (Unidas): o dinheiro não é da loja; só o repasse do financiamento (fi/deal-link).
+    where: { AND: [dealWhere, { type: 'VENDA', status: 'FINALIZADA', saleAmount: { gt: 0 } }, { OR: [{ source: null }, { source: { notIn: EXTERNAL_DEAL_SOURCES } }] }] } as never,
     select: { id: true, tenantId: true, unitId: true, sellerId: true, dealNumber: true, saleAmount: true, finalizedAt: true, saleDate: true, createdAt: true },
   })
   const dealIds = deals.map((d) => d.id)

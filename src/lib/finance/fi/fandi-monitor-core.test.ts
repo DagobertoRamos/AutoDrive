@@ -6,6 +6,7 @@ const original: FandiOp = { id: 4590129, banco: 'Empresa', situacao: 'ORIGINAL',
 const recusa = (id: number, banco: string, situacao = 'RECUSADA'): FandiOp => ({ id, banco, situacao, grupo: 'R', alteradoEm: '2026-12-05 15:57:00' })
 
 describe('grupo da situação do FANDI', () => {
+  it('APROV. NÃO PAGO não é faturada', () => expect(grupoDe({ id: 1, situacao: 'APROV. NÃO PAGO', grupo: 'FT' })).toBe('AP'))
   it('usa o grupo mandado pelo robô', () => expect(grupoDe({ id: 1, situacao: 'DIRECIONADO', grupo: 'A' })).toBe('A'))
   it('sem grupo, deduz pelo nome', () => {
     expect(grupoDe({ id: 1, situacao: 'PRÉ-RECUSA' })).toBe('R')

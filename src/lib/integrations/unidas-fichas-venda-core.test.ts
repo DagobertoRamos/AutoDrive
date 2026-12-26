@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   mesmoVendedor, faturamentoDaFicha, dataDaVenda,
-  assinatura, pagamentosDaFicha, parseFichaVenda, resumoValores, servicosDaFicha, situacaoFinal, statusDaSituacao, telChave,
+  assinatura, pagamentosDaFicha, parseFichaVenda, resumoValores, servicosDaFicha, situacaoFinal, statusDaFicha, statusDaSituacao, telChave,
 } from './unidas-fichas-venda-core'
 
 // Estrutura real da tela (ficha 464580, VAUT), com dados do cliente trocados.
@@ -461,5 +461,17 @@ describe('dataDaVenda', () => {
   })
   it('sem etapas usa a liberação financeira', () => {
     expect(dataDaVenda({ ...base, etapas: [], notas: [] })!.toISOString()).toBe('2026-12-01T15:00:00.000Z')
+  })
+})
+
+describe('statusDaFicha (faturada = finalizada)', () => {
+  const nf = (status: string | null) => ({ situacao: 'Pendente Emissão CRV', emissao: null, liberacaoFinanceira: null, etapas: [], notas: [{ referencia: 'VEICULO', numero: '123', serie: '1', status }] })
+  it('NF autorizada finaliza mesmo antes do CRV; a leitura continua até o CRV', () => {
+    expect(statusDaFicha(nf('100'))).toBe('FINALIZADA')
+    expect(situacaoFinal('Pendente Emissão CRV')).toBe(false)
+  })
+  it('sem NF autorizada segue a situação; cancelada continua cancelada', () => {
+    expect(statusDaFicha(nf(null))).toBe('APROVADA')
+    expect(statusDaFicha({ ...nf('100'), situacao: 'Cancelada' })).toBe('CANCELADA')
   })
 })
