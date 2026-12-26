@@ -138,7 +138,7 @@ export function Kpi({ label, value, hint, tone = 'default', ...help }: { label: 
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-card print:shadow-none">
       <p className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-gray-500">{label}<Hint {...help} /></p>
-      <p className={cn('mt-1 text-xl font-bold tabular-nums', toneCls)}>{value}</p>
+      <p className={cn('mt-1 text-base font-bold tabular-nums sm:text-xl', toneCls)}>{value}</p>
       {hint && <p className="mt-0.5 text-xs text-gray-500">{hint}</p>}
     </div>
   )

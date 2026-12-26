@@ -185,6 +185,40 @@ export function dropInternalTransfers<T>(items: T[], groupOf: (t: T) => string |
 }
 
 // ── Extrato com saldo corrente ───────────────────────────────────────────────
+export interface CashItem<E> extends FlowItem { entry: E; overdue: boolean }
+
+/**
+ * Movimentos do fluxo de caixa: realizados na data do pagamento e previstos no
+ * vencimento (vencido e não baixado vai para hoje). No consolidado, as
+ * transferências entre contas do escopo se anulam e saem. Fonte única do Fluxo
+ * de caixa e das Vendas do mês, para os dois totais serem sempre iguais.
+ */
+export function cashItems<E extends LedgerEntry>(realized: E[], pending: E[], scope: LedgerScope, o: { today: string; includeOverdue: boolean; consolidated: boolean }) {
+  let done: CashItem<E>[] = realized.filter((e) => countsInBalance(e, scope))
+    .map((entry) => ({ entry, ymd: realizedYmd(entry) ?? o.today, amount: signedAmount(entry), realized: true, overdue: false }))
+  const overdue = { count: 0, in: 0, out: 0 }
+  let open: CashItem<E>[] = []
+  for (const entry of pending) {
+    if (!inScope(entry, scope)) continue
+    const due = spYmd(entry.dueDate)
+    if (!due) continue
+    const amount = signedAmount(entry)
+    const late = due < o.today
+    if (late) {
+      overdue.count++
+      if (amount >= 0) overdue.in += amount
+      else overdue.out -= amount
+      if (!o.includeOverdue) continue
+    }
+    open.push({ entry, ymd: late ? o.today : due, amount, realized: false, overdue: late })
+  }
+  if (o.consolidated) {
+    done = dropInternalTransfers(done, (x) => x.entry.transferGroupId, (x) => x.amount)
+    open = dropInternalTransfers(open, (x) => x.entry.transferGroupId, (x) => x.amount)
+  }
+  return { realized: done, pending: open, overdue: { count: overdue.count, in: r2(overdue.in), out: r2(overdue.out) } }
+}
+
 export interface RunningResult<T> {
   lines: (T & { balance: number })[]
   opening: number

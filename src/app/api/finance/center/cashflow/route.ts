@@ -14,8 +14,8 @@ import { financeGuard } from '@/lib/finance/access'
 import { ensureFinanceSetup } from '@/lib/finance/setup'
 import { loadAccounts, loadPending, loadRealized, type CenterEntry } from '@/lib/finance/ledger-server'
 import {
-  addDays, addMonths, balanceAsOf, buildCashflow, countsInBalance, diffDays, dropInternalTransfers, inScope, isYmd,
-  makeScope, monthEnd, monthStart, r2, realizedYmd, signedAmount, spYmd, type FlowItem, type Granularity,
+  addDays, addMonths, balanceAsOf, buildCashflow, cashItems, diffDays, isYmd,
+  makeScope, monthEnd, monthStart, r2, spYmd, type Granularity,
 } from '@/lib/finance/ledger'
 
 export const dynamic = 'force-dynamic'
@@ -59,30 +59,8 @@ export async function GET(req: Request) {
     const consolidated = accountId === 'all'
     const ccOk = (e: CenterEntry) => !costCenterId || e.costCenterId === costCenterId
 
-    type Item = FlowItem & { g: string | null }
-    let realizedItems: Item[] = realized
-      .filter((e) => countsInBalance(e, scope) && ccOk(e))
-      .map((e) => ({ ymd: realizedYmd(e) ?? today, amount: signedAmount(e), realized: true, g: e.transferGroupId ?? null }))
-
-    const overdue = { count: 0, in: 0, out: 0 }
-    let pendingItems: Item[] = []
-    for (const e of pending) {
-      if (!inScope(e, scope) || !ccOk(e)) continue
-      let ymd = spYmd(e.dueDate)!
-      const amount = signedAmount(e)
-      if (ymd < today) {
-        overdue.count++
-        if (amount >= 0) overdue.in += amount
-        else overdue.out -= amount
-        if (!includeOverdue) continue
-        ymd = today
-      }
-      pendingItems.push({ ymd, amount, realized: false, g: e.transferGroupId ?? null })
-    }
-    if (consolidated) {
-      realizedItems = dropInternalTransfers(realizedItems, (x) => x.g, (x) => x.amount)
-      pendingItems = dropInternalTransfers(pendingItems, (x) => x.g, (x) => x.amount)
-    }
+    const { realized: realizedItems, pending: pendingItems, overdue } = cashItems(
+      realized.filter(ccOk), pending.filter(ccOk), scope, { today, includeOverdue, consolidated })
 
     const anchored = !costCenterId
     const currentBalance = anchored ? balanceAsOf(realized, scope, today) : null
@@ -109,7 +87,7 @@ export async function GET(req: Request) {
       data: {
         from, to, today, granularity, accountId, costCenterId: costCenterId || null, includeOverdue,
         anchored, startBalance, currentBalance,
-        overdue: { count: overdue.count, in: r2(overdue.in), out: r2(overdue.out) },
+        overdue,
         totals, buckets,
         filters: {
           accounts: accounts.filter((a) => a.active).map((a) => ({ id: a.id, name: a.name })),

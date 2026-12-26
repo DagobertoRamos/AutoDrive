@@ -71,11 +71,16 @@ export function fallbackDreGroup(type: 'RECEITA' | 'DESPESA'): string {
   return type === 'RECEITA' ? 'REC_OUTRAS' : 'DESP_ADMIN'
 }
 
+/** Repasse do financiamento de venda de terceiro (Unidas): entra e sai pelo mesmo valor. */
+export const isThirdPartyFunding = (source: string | null | undefined) => !!baseSource(source)?.startsWith('FI_REPASSE_')
+
 /** Grupo efetivo: categoria (ou pai) → origem → genérico do tipo. */
 export function resolveDreGroup(
   e: { type: 'RECEITA' | 'DESPESA'; source?: string | null; categoryId?: string | null },
   categoryGroup: (categoryId: string) => string | null,
 ): string {
+  // Dinheiro que só passa pela loja (banco → loja → dono do carro): nem receita nem custo.
+  if (isThirdPartyFunding(e.source)) return 'NAO_OPERACIONAL'
   const byCat = e.categoryId ? categoryGroup(e.categoryId) : null
   if (byCat && DRE_GROUP_BY_KEY[byCat]) return byCat
   return sourceDreGroup(e.source, e.type) ?? fallbackDreGroup(e.type)

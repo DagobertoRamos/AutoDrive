@@ -193,6 +193,7 @@ export const NAV_GROUPS: NavItem[] = [
     module: 'finance',
     children: [
       { label: 'Painel',             href: '/financeiro',                  icon: LayoutDashboard, module: 'finance' },
+      { label: 'Vendas do mês',      href: '/financeiro/vendas',           icon: Car,             module: 'finance' },
       { label: 'Contas a pagar',     href: '/financeiro/pagar',            icon: ArrowUpCircle,   module: 'finance' },
       { label: 'Contas a receber',   href: '/financeiro/receber',          icon: ArrowDownCircle, module: 'finance' },
       { label: 'Recebimentos de vendas', href: '/financeiro/recebimentos', icon: HandCoins,       module: 'finance' },

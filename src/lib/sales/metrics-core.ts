@@ -44,7 +44,7 @@ export interface DealForFact {
 }
 
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-const isCourtesy = (notes: string | null | undefined) => /cortesia|gratuit/.test(fold(notes ?? ''))
+export const isCourtesy = (notes: string | null | undefined) => /cortesia|gratuit/.test(fold(notes ?? ''))
 
 /** SPF = seguro da dívida (prestamista / proteção financeira); o resto de seguro é do carro. Cotação não é venda. */
 export function insuranceKind(name: string, kind?: string | null): 'spf' | 'seguroAuto' | null {
