@@ -759,6 +759,20 @@ async function unidasAbaAuto() {
 
 const deslogadoUrl = (u) => /login\.microsoftonline\.com|login\.live\.com/.test(u || '') || /vendaseminovos\.unidas\.com\.br\/login/.test(u || '')
 
+/** Aba fixa já logada: se caiu no login, entra sozinha e reabre a lista. Null = não entrou. */
+async function unidasAbaLogada() {
+  let tab = await unidasAbaAuto()
+  if (tab && !deslogadoUrl(tab.url)) {
+    // sem sessão a Ficha Única troca para /login logo depois de carregar
+    await sleep(2500)
+    tab = await chrome.tabs.get(tab.id).catch(() => null)
+  }
+  if (!tab || !deslogadoUrl(tab.url)) return tab
+  if (!(await unidasEntrarSozinho(tab.id))) return null
+  tab = await unidasAbaAuto()
+  return tab && !deslogadoUrl(tab.url) ? tab : null
+}
+
 async function unidasPostar(caminho, corpo, cfg) {
   const res = await fetch(`${AUTODRIVE}${caminho}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-autoconf-token': cfg.token }, body: JSON.stringify(corpo),
@@ -1045,8 +1059,8 @@ async function unidasFichasVendaRodada(manual = false) {
     return { ok: estado === 'OK', ...info }
   }
   try {
-    const tab = await unidasAbaAuto()
-    if (!tab) return await fim('ERRO', 'A aba da Ficha Única não abriu.')
+    const tab = await unidasAbaLogada()
+    if (!tab) return await fim('DESLOGADO', 'A Ficha Única pediu login e não consegui entrar sozinha.')
     // 1) o que o AutoDrive já tem
     const kr = await fetch(`${AUTODRIVE}/api/integrations/unidas/fichas-venda`, { headers: { 'x-autoconf-token': cfg.token } })
     const kb = await kr.json().catch(() => ({}))
@@ -1165,8 +1179,8 @@ async function unidasEmDiaRodar(cfg) {
   unidasRodando = true
   try {
     await emDiaProgresso({ fase: 'Procurando os leads atrasados na Ficha Única...' })
-    const tab = await unidasAbaAuto()
-    if (!tab || deslogadoUrl(tab.url)) return emDiaProgresso({ rodando: false, fase: 'A Ficha Única pediu login. Entre de novo e clique outra vez.', fim: Date.now() })
+    const tab = await unidasAbaLogada()
+    if (!tab) return emDiaProgresso({ rodando: false, fase: 'A Ficha Única pediu login. Entre de novo e clique outra vez.', fim: Date.now() })
     const listar = async () => {
       let r = null
       for (let i = 0; i < 20; i++) {
@@ -1205,7 +1219,10 @@ async function unidasEmDiaRodar(cfg) {
         try {
           await chrome.tabs.update(tab.id, { url: `https://vendaseminovos.unidas.com.br/crm/lead/${lead.unidasId}` })
           const t2 = await esperarCarregar(tab.id)
-          if (deslogadoUrl(t2 && t2.url)) { await emDiaProgresso({ rodando: false, feitos, falhas, erros, fase: `A Ficha Única pediu login no meio do caminho (${feitos} feitos). Entre de novo e clique outra vez.`, fim: Date.now() }); return }
+          if (deslogadoUrl(t2 && t2.url)) {
+            // caiu no meio: entra sozinha e este lead volta na próxima passada
+            if (await unidasEntrarSozinho(tab.id)) { tentados.delete(lead.unidasId); total--; continue }
+            await emDiaProgresso({ rodando: false, feitos, falhas, erros, fase: `A Ficha Única pediu login no meio do caminho (${feitos} feitos). Entre de novo e clique outra vez.`, fim: Date.now() }); return }
           for (let k = 0; k < 15; k++) {
             rr = await sendToTab(tab.id, { type: 'unidasExecutarAcao', acao })
             if (rr && (rr.final || rr.deslogado)) break
@@ -1273,7 +1290,7 @@ async function unidasEmDiaEstado() {
       else erroLista = b.error || `HTTP ${res.status}`
     } catch (e) { erroLista = 'Sem conexão com o AutoDrive.' }
   } else erroLista = 'Falta o token do AutoDrive.'
-  return { ok: true, progresso: st[UNIDAS_EMDIA_KEY] || null, lista, erroLista }
+  return { ok: true, progresso: st[UNIDAS_EMDIA_KEY] || null, lista, erroLista, config: { vendedor: cfg.vendedor || '', loja: cfg.loja || '' } }
 }
 
 async function unidasEmDiaConcluir(req) {

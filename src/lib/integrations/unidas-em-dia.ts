@@ -6,8 +6,8 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import type { UnidasLeadSnapshot } from '@/lib/integrations/unidas-crm-core'
-import { UNIDAS_SOURCE, findUnidasLead, upsertUnidasLead } from '@/lib/integrations/unidas-crm'
+import { formatBrl, type UnidasLeadSnapshot } from '@/lib/integrations/unidas-crm-core'
+import { UNIDAS_SOURCE, etapaDoLead, findUnidasLead, getTemplates, mensagensEnviadas, upsertUnidasLead } from '@/lib/integrations/unidas-crm'
 import { marcarEmDia, parseEmDia, resolverEmDia } from '@/lib/integrations/unidas-em-dia-core'
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
@@ -51,8 +51,10 @@ export async function listarEmDia(tenantId: string, podeVer?: (l: { assignedToUs
     take: 300,
   })
   const leads = podeVer ? todos.filter(podeVer) : todos
+  const [enviadas, templates] = await Promise.all([mensagensEnviadas(tenantId, leads), getTemplates(tenantId)])
   return leads.map((l) => {
     const meta = obj(l.metadata)
+    const mensagem = etapaDoLead(meta, enviadas.get(l.id) ?? [])
     const e = parseEmDia(meta.unidasEmDia)!
     return {
       leadId: l.id,
@@ -66,6 +68,9 @@ export async function listarEmDia(tenantId: string, podeVer?: (l: { assignedToUs
       desde: e.desde,
       agendadoPara: e.agendadoPara,
       vezes: e.vezes,
+      valorAnunciado: typeof meta.valorAnunciado === 'number' ? `R$ ${formatBrl(meta.valorAnunciado)}` : null,
+      // mensagem da vez (a etapa não muda por ter sido colocado em dia)
+      mensagem: { ...mensagem, corpo: templates.find((t) => t.id === mensagem.templateId)?.body ?? null },
     }
   }).filter((x) => x.desde).sort((a, b) => a.desde.localeCompare(b.desde))
 }

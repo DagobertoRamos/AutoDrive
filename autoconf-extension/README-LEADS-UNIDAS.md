@@ -142,3 +142,18 @@ Quando **o vendedor da extensão** (e-mail salvo no popup) cadastra um lead no A
 Com o código, o lead vira lead **UNIDAS** no AutoDrive (a origem anterior fica em `metadata.origemAntesDaUnidas`) e tudo o que for feito depois segue pela fila de sempre (o que foi feito antes do vínculo espera e vai junto). Não recebe a cobrança de "lead novo". Depois de 5 falhas o vendedor é avisado para cadastrar à mão.
 
 API: `GET /api/integrations/unidas/criar` (pedidos) e `POST /api/integrations/unidas/criar` `{ leadId, ok, unidasId?, existia?, erro? }`.
+
+
+## Em dia automático (0.71.0)
+
+Todo dia, a partir das **20:30** do PC, a extensão faz sozinha o mesmo que o botão "Colocar leads atrasados em dia": 👎 "Insucesso" na ação vencida, Ligação para amanhã às 20:00 e o lead entra na lista "Acompanhar". Durante o dia os atrasados só são avisados, para você ligar. Se a Ficha Única estiver deslogada ou der erro, tenta de novo a cada 10 min até as 23h. Precisa do Chrome aberto no PC. Liga/desliga no popup → Leads Unidas.
+
+## Mensagens por etapa e login em segundo plano (0.74.0)
+
+- **Sequência:** 1ª mensagem (primeiro contato) → 2ª … 6ª → última (7ª) → encerrar. A etapa só avança quando a mensagem é registrada: o botão **Enviar Nª mensagem** (ficha e lista "Acompanhar") abre o WhatsApp com o texto da etapa **e registra**. Ligação sem resposta, "colocar em dia" e releitura da ficha não avançam. Clique repetido na mesma mensagem em menos de 12 h não conta.
+- **Depois da 7ª:** o cliente tem 2 dias para responder; aí a etapa vira **Encerrar**, com "Nunca respondeu" já escolhido.
+- **Cliente conversou / pediu depois / visita / proposta:** o texto segue o momento da conversa. Se ele parar de responder, volta da próxima mensagem ainda não enviada.
+- **Carro vendido:** avisa → opções parecidas → última → encerrar.
+- **Leads antigos:** a etapa sai do histórico (só mensagens registradas contam).
+- Regras em `src/lib/integrations/unidas-etapas-core.ts`; estado em `metadata.whatsappEnviadas`.
+- **Login:** a extensão não clica mais em "Login conta Microsoft" enquanto a Ficha Única conclui a entrada, e destrava a troca de tela da Microsoft em aba de segundo plano. "Colocar em dia" e "Fichas de venda" também entram sozinhos.

@@ -20,6 +20,10 @@ import {
 import {
   type ContactResult, type MessageTemplate, type NextStep, type UnidasLeadSnapshot,
   buildCrmRecord, mapUnidasStage, nextStep, renderTemplate, sanitizeTemplates, CONTACT_RESULTS, RESULTADOS_QUE_ENCERRAM, RESULTADOS_SEM_RESPOSTA, veiculoValido } from '@/lib/integrations/unidas-crm-core'
+import {
+  type MensagemEnviada, ehLigacao, ehRepetida, etapaAtual, inferirEnviadas, modeloEnviado, parseEnviadas, passoDepoisDaLigacao, passoDepoisDaMensagem, TOTAL_ETAPAS,
+} from '@/lib/integrations/unidas-etapas-core'
+import { resolverEmDia } from '@/lib/integrations/unidas-em-dia-core'
 import { resumoFinalizacao, situacaoPorId } from '@/lib/integrations/unidas-finalizacao-core'
 
 export const UNIDAS_SOURCE = 'UNIDAS'
@@ -261,6 +265,34 @@ export async function upsertUnidasLeadsBulk(tenantId: string, leads: UnidasLeadS
   return { created, updated, failed, assignedTo: owner?.name ?? null, precisamFicha }
 }
 
+/**
+ * Mensagens da sequência já enviadas, por lead. Lead atendido antes deste
+ * controle (sem metadata.whatsappEnviadas): descobre pelo histórico.
+ */
+export async function mensagensEnviadas(tenantId: string, leads: { id: string; metadata: unknown }[]): Promise<Map<string, MensagemEnviada[]>> {
+  const out = new Map<string, MensagemEnviada[]>()
+  const semControle: string[] = []
+  for (const l of leads) {
+    const e = parseEnviadas(asObj(l.metadata).whatsappEnviadas)
+    if (e) out.set(l.id, e)
+    else semControle.push(l.id)
+  }
+  if (semControle.length) {
+    const hist = await prisma.crmLeadInteraction.findMany({
+      where: { tenantId, leadId: { in: semControle }, OR: [{ result: 'WHATSAPP_ENVIADO' }, { summary: { contains: 'Mandei mensagem no WhatsApp' } }] },
+      select: { leadId: true, result: true, summary: true, occurredAt: true },
+    })
+    for (const id of semControle) out.set(id, inferirEnviadas(hist.filter((h) => h.leadId === id)))
+  }
+  return out
+}
+
+/** Etapa atual do lead (próxima mensagem) a partir do que já foi enviado. */
+export function etapaDoLead(metadata: unknown, enviadas: MensagemEnviada[]) {
+  const meta = asObj(metadata)
+  return etapaAtual({ enviadas, vendido: meta.veiculoVendido === true, ultimoResultado: typeof meta.ultimoResultado === 'string' ? meta.ultimoResultado : null })
+}
+
 export async function leadState(tenantId: string, leadId: string) {
   const [lead, tasks, interactions] = await Promise.all([
     prisma.marketingLead.findUnique({ where: { id: leadId }, select: { id: true, leadNumber: true, status: true, lastContactAt: true, metadata: true } }),
@@ -268,7 +300,9 @@ export async function leadState(tenantId: string, leadId: string) {
     prisma.crmLeadInteraction.findMany({ where: { tenantId, leadId }, orderBy: { occurredAt: 'desc' }, take: 5, select: { type: true, result: true, summary: true, occurredAt: true } }),
   ])
   const meta = asObj(lead?.metadata)
+  const enviadas = lead ? (await mensagensEnviadas(tenantId, [lead])).get(lead.id) ?? [] : []
   return {
+    etapa: etapaDoLead(meta, enviadas),
     leadId,
     leadNumber: lead?.leadNumber ?? null,
     status: lead?.status ?? null,
@@ -302,11 +336,31 @@ export async function recordUnidasContact(tenantId: string, i: ContactInput, now
   if (!lead) return null
   const meta = asObj(lead.metadata)
   const semResposta = RESULTADOS_SEM_RESPOSTA.includes(i.result)
-  const marcada = i.tentativa && i.tentativa >= 1 && i.tentativa <= 7 ? Math.round(i.tentativa) : null
-  const tentativas = marcada ? marcada - 1 : Number(meta.tentativasSemResposta ?? 0) || 0
-  const next: NextStep | null = nextStep(i.result, semResposta ? tentativas : 0, now, i.visitaEm ?? null)
+  const marcada = i.tentativa && i.tentativa >= 1 && i.tentativa <= TOTAL_ETAPAS ? Math.round(i.tentativa) : null
+  const tentativas = Number(meta.tentativasSemResposta ?? 0) || 0 // contatos sem retorno (mensagens + ligações)
+  // Etapa: só mensagem enviada avança. Ligação e "colocar em dia" não mudam a mensagem da vez.
+  const vendido = meta.veiculoVendido === true
+  const antes = (await mensagensEnviadas(tenantId, [lead])).get(lead.id) ?? []
+  const mensagem = i.result === 'WHATSAPP_ENVIADO'
+  const modelo = mensagem ? modeloEnviado(i.templateId, marcada) : null
+  if (modelo && ehRepetida(antes, modelo, now)) {
+    // clicou de novo na mesma mensagem: não duplica o registro nem pula etapa
+    const t = await prisma.marketingLeadTask.findFirst({ where: { tenantId, leadId: lead.id, status: 'PENDING' }, orderBy: { dueAt: 'asc' }, select: { title: true, dueAt: true } })
+    return { repetida: true, record: '', next: t?.dueAt ? { title: t.title, dueAt: t.dueAt } : null, resultLabel: CONTACT_RESULTS[i.result], etapa: etapaDoLead(meta, antes) }
+  }
+  const enviadas = modelo ? [...antes, { templateId: modelo, em: now.toISOString() }] : antes
+  let next: NextStep | null
+  if (mensagem || ehLigacao(i.result)) {
+    const pend = await prisma.marketingLeadTask.findFirst({ where: { tenantId, leadId: lead.id, status: 'PENDING', dueAt: { gt: now } }, orderBy: { dueAt: 'asc' }, select: { dueAt: true } })
+    next = mensagem ? passoDepoisDaMensagem(enviadas, vendido, now, pend?.dueAt ?? null) : passoDepoisDaLigacao(etapaDoLead(meta, antes), pend?.dueAt ?? null, now)
+  } else next = nextStep(i.result, 0, now, i.visitaEm ?? null)
+  const metaDepois = { ...meta, whatsappEnviadas: enviadas.slice(-30), ultimoResultado: ehLigacao(i.result) && typeof meta.ultimoResultado === 'string' ? meta.ultimoResultado : i.result }
+  const etapa = etapaDoLead(metaDepois, enviadas)
+  // nº da mensagem que acabou de sair (só as da sequência têm número)
+  const numeroMensagem = mensagem ? (modelo && /^(primeiro-contato|tentativa-\d|ultima-tentativa)$/.test(modelo) ? (marcada ?? etapa.enviadas) : null) : null
   const templates = await getTemplates(tenantId)
-  const tpl = i.templateId ? templates.find((t) => t.id === i.templateId) ?? null : null
+  const tplId = modelo ?? i.templateId
+  const tpl = tplId ? templates.find((t) => t.id === tplId) ?? null : null
   const snapshot = {
     veiculo: typeof meta.veiculo === 'string' ? meta.veiculo : null,
     valorAnunciado: typeof meta.valorAnunciado === 'number' ? meta.valorAnunciado : null,
@@ -315,7 +369,7 @@ export async function recordUnidasContact(tenantId: string, i: ContactInput, now
   const encerra = RESULTADOS_QUE_ENCERRAM.includes(i.result)
   const sit = encerra ? situacaoPorId(i.situacao) : null
   const abertura = sit ? resumoFinalizacao(sit, { veiculo: snapshot.veiculo, tentativas: Number(meta.tentativasSemResposta ?? 0) || 0 }) : null
-  const record = buildCrmRecord({ now, result: i.result, templateTitle: tpl?.title ?? null, snapshot, observacao: i.observacao, next, tentativa: semResposta ? tentativas + 1 : null, abertura })
+  const record = buildCrmRecord({ now, result: i.result, templateTitle: tpl?.title ?? null, snapshot, observacao: i.observacao, next, tentativa: numeroMensagem, abertura })
 
   const status = i.result === 'TELEFONE_ERRADO' ? 'DISCARDED'
     : encerra ? 'LOST'
@@ -357,13 +411,18 @@ export async function recordUnidasContact(tenantId: string, i: ContactInput, now
         lastContactAt: now,
         ...(status ? { status } : {}),
         ...(encerra ? { lostReason: `${sit?.label ?? CONTACT_RESULTS[i.result]} (CRM Unidas)` } : {}),
-        metadata: { ...meta, tentativasSemResposta: semResposta ? tentativas + 1 : 0, ultimoResultado: i.result } as Prisma.InputJsonValue,
+        metadata: {
+          ...metaDepois,
+          tentativasSemResposta: semResposta ? tentativas + 1 : 0,
+          // falou/mandou mensagem: sai da lista "Acompanhar" (tirados do atraso pelo sistema)
+          ...(ehLigacao(i.result) ? {} : { unidasEmDia: resolverEmDia(meta.unidasEmDia, i.vendedor ?? null, null, now) ?? meta.unidasEmDia }),
+        } as unknown as Prisma.InputJsonValue,
       },
     })
   })
   if (!ligacaoSemContato) await closeOpenLeadSlas(prisma, lead.id).catch(() => {})
 
-  return { record, next, resultLabel: CONTACT_RESULTS[i.result] }
+  return { repetida: false, record, next, resultLabel: CONTACT_RESULTS[i.result], etapa }
 }
 
 /** Agenda do vendedor: tarefas pendentes dos leads da Unidas, atrasadas primeiro. */

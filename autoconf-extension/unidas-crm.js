@@ -6,8 +6,9 @@
 //   1. lê a ficha (cliente, celular, veículo, valor, etapa, "Vendido") e
 //      sincroniza com o AutoDrive (lead source UNIDAS no tenant do token);
 //   2. sugere o modelo de mensagem certo e deixa o texto editável;
-//   3. "Abrir no WhatsApp" abre a conversa no WhatsApp Web com o texto já no
-//      campo — quem aperta Enter é você;
+//   3. "Enviar Nª mensagem no WhatsApp" abre a conversa no WhatsApp Web com o
+//      texto já no campo (quem aperta Enter é você) e REGISTRA a mensagem: só
+//      esse registro passa o lead para a próxima etapa (1ª … 7ª → encerrar);
 //   4. "Registrar contato" grava no AutoDrive, agenda o próximo passo da
 //      cadência e devolve o resumo, que o botão "Colar no CRM" põe na caixa
 //      de observação aberta;
@@ -202,6 +203,8 @@
   function sugerirModelo(f, estado) {
     const ids = (estado.templates || []).map((t) => t.id)
     const pref = (id) => (ids.includes(id) ? id : ids[0])
+    // etapa calculada pelo AutoDrive: só muda quando uma mensagem é registrada
+    if (estado.etapa) return pref(estado.etapa.templateId || 'ultima-tentativa')
     if (f.veiculoVendido) return pref('carro-vendido')
     const t = (estado.tasks || [])[0]
     const sug = t && /Modelo sugerido: ([\w-]+)/.exec(t.notes || '')
@@ -380,7 +383,7 @@
       ? h('span', { class: 'pill ' + (atrasada(task.dueAt) ? 'late' : 'ok') }, (atrasada(task.dueAt) ? 'Atrasado ' : 'Próx. ') + fmt(task.dueAt))
       : h('span', { class: 'pill' }, e.leadNumber ? '#' + e.leadNumber : 'novo')
 
-    const sel = h('select', { onchange: () => { modeloId = sel.value; atualizarTexto(); casarResultadoComModelo() } },
+    const sel = h('select', { onchange: () => { modeloId = sel.value; atualizarTexto(); casarResultadoComModelo(); mostrarEtapa() } },
       tpls.map((t) => h('option', { value: t.id, selected: t.id === modeloId }, t.title)))
     const quando = h('div', { class: 'mut' })
     const visita = h('input', { placeholder: 'ex.: amanhã, 26/11, às 15h', oninput: () => atualizarTexto() })
@@ -397,14 +400,37 @@
       texto.value = render(t.body, f, { vendedor: cfg.vendedor || f._usuario, loja: cfg.loja, visita: visita.value.trim() })
     }
 
+    // Etapa da sequência: 1ª mensagem → … → 7ª → encerrar.
+    const etapaBox = h('div', { class: 'rec' })
+    const proximaEm = () => { const t = (e.tasks || [])[0]; return t && t.dueAt && new Date(t.dueAt).getTime() > Date.now() ? t.dueAt : null }
+    let confirmouAntes = false
+    function mostrarEtapa() {
+      const et = e.etapa
+      const n = tentativaDoModelo(modeloId)
+      btnWa.textContent = n ? `Enviar ${n >= 7 ? 'última' : n + 'ª'} mensagem no WhatsApp` : 'Enviar no WhatsApp'
+      etapaBox.style.display = et ? '' : 'none'
+      if (!et) return
+      const quandoTxt = proximaEm() ? ` · marcada para ${fmt(proximaEm())}` : ''
+      etapaBox.textContent = et.encerrar
+        ? `Etapa: encerrar. As ${et.total} mensagens foram enviadas sem retorno. Se o cliente não respondeu, registre o encerramento abaixo${quandoTxt}.`
+        : `Etapa: ${et.titulo}${et.numero ? ` · ${et.enviadas} enviada${et.enviadas === 1 ? '' : 's'}` : ''}${quandoTxt}`
+    }
     const btnWa = h('button', { class: 'pri', onclick: async () => {
       if (!f.telefone) return dizer('Esta ficha não tem celular.', '#b0003a')
+      // a próxima mensagem ainda não venceu: evita mandar a 2ª logo depois da 1ª por engano
+      if (proximaEm() && !confirmouAntes) {
+        confirmouAntes = true
+        return dizer(`A próxima mensagem está marcada para ${fmt(proximaEm())}. Clique de novo se quiser enviar agora.`, '#8a4b00')
+      }
+      confirmouAntes = false
       btnWa.disabled = true; dizer('Abrindo o WhatsApp Web...')
       const r = await bg({ type: 'unidasAbrirWhatsapp', telefone: f.telefone, nome: f.nome, texto: texto.value })
       btnWa.disabled = false
-      if (r.ok) { dizer('Conversa aberta com o texto no campo. Confira e aperte Enter lá. Depois registre o contato abaixo.', '#047857'); casarResultadoComModelo(true) }
-      else dizer(r.error || 'Não consegui abrir o WhatsApp Web.', '#b0003a')
-    } }, 'Abrir no WhatsApp')
+      if (!r.ok) return dizer(r.error || 'Não consegui abrir o WhatsApp Web.', '#b0003a')
+      // o clique vale como mensagem enviada: registra e passa para a próxima etapa
+      casarResultadoComModelo(true)
+      await registrar({ result: 'WHATSAPP_ENVIADO', tentativa: tentativaDoModelo(modeloId), situacao: null })
+    } }, 'Enviar no WhatsApp')
     const btnCopiar = h('button', { onclick: () => copiar(texto.value, dizer, 'Mensagem copiada.') }, 'Copiar')
 
     // registro do contato
@@ -462,44 +488,65 @@
     const rec = h('div', { class: 'rec', style: 'display:none' })
     const btnColar = h('button', { class: 'ok', style: 'display:none', title: 'Preenche o agendamento da Unidas: Ligação, amanhã, 23:00 e o resumo. Não salva.', onclick: () => colarNoCrm(rec.textContent, dizer) }, 'Colar no CRM')
     const btnCopRec = h('button', { style: 'display:none', onclick: () => copiar(rec.textContent, dizer, 'Registro copiado.') }, 'Copiar registro')
-    const btnReg = h('button', { onclick: async () => {
-      if (resultado.value === 'VISITA_AGENDADA' && !visitaEm.value) return dizer('Informe a data e hora da visita.', '#b0003a')
-      btnReg.disabled = true; dizer('Registrando no AutoDrive...')
-      const { result, tentativa, situacao: sitId } = lerResultado(resultado.value)
+    async function registrar(doClique) {
+      if (!doClique && resultado.value === 'VISITA_AGENDADA' && !visitaEm.value) return dizer('Informe a data e hora da visita.', '#b0003a')
+      btnReg.disabled = true; btnWa.disabled = true; dizer('Registrando no AutoDrive...')
+      const { result, tentativa, situacao: sitId } = doClique || lerResultado(resultado.value)
       const r = await bg({ type: 'unidasContato', payload: {
         unidasId: f.unidasId, result, tentativa, situacao: sitId, templateId: modeloId,
         message: SEM_MENSAGEM.includes(result) ? null : texto.value,
         observacao: obs.value, visitaEm: visitaEm.value ? new Date(visitaEm.value).toISOString() : null,
         vendedor: cfg.vendedor || f._usuario,
       } })
-      btnReg.disabled = false
-      if (!r.ok) return dizer(r.error || 'Falha ao registrar.', '#b0003a')
+      btnReg.disabled = false; btnWa.disabled = false
+      if (!r.ok) return dizer((doClique ? 'A conversa abriu, mas não registrei a mensagem (a etapa não avançou): ' : '') + (r.error || 'Falha ao registrar.') + (doClique ? ' Clique em "Registrar" abaixo.' : ''), '#b0003a')
+      if (r.repetida) return dizer('Essa mensagem já estava registrada hoje. A etapa continua a mesma.', '#8a4b00')
+      const enviada = r.etapa && result === 'WHATSAPP_ENVIADO' ? (tentativa || r.etapa.enviadas) : null
       rec.textContent = r.record
       ;[rec, btnColar, btnCopRec].forEach((n) => { n.style.display = '' })
-      dizer(r.next ? `Registrado. Próximo contato: ${fmt(r.next.dueAt)} — marque o mesmo horário no agendamento da Unidas.` : 'Registrado. Cadência encerrada.', '#047857')
+      dizer(r.next ? `${doClique ? 'Conversa aberta: aperte Enter no WhatsApp. ' : ''}Registrado. Próximo contato: ${fmt(r.next.dueAt)} — marque o mesmo horário no agendamento da Unidas.` : 'Registrado. Cadência encerrada.', '#047857')
       // Atualiza o estado sem redesenhar: o resumo e o "Colar no CRM" ficam na tela.
       pill.className = 'pill ' + (r.next ? 'ok' : '')
       pill.textContent = r.next ? 'Próx. ' + fmt(r.next.dueAt) : 'encerrado'
+      if (!r.next) { btnWa.disabled = true; etapaBox.textContent = 'Atendimento encerrado.' }
+      else if (r.etapa) {
+        // já deixa pronta a mensagem da próxima etapa
+        e.etapa = r.etapa
+        e.tasks = r.next ? [r.next] : []
+        modeloId = sugerirModelo(f, e); sel.value = modeloId; confirmouAntes = false
+        atualizarTexto(); mostrarEtapa()
+      }
       if (LANCA_NA_UNIDAS.includes(result) && lancar.checked) {
-        const acao = acaoDoResultado(result, r, { motivo: motivoFim.value, resumo: resumoFim.value.trim(), obs: obs.value.trim(), tentativas: tentativa || (e.tentativasSemResposta || 0) + 1, veiculo: veiculoOk(f.veiculo), situacoes })
-        btnReg.disabled = true
+        const acao = acaoDoResultado(result, r, { motivo: motivoFim.value, resumo: resumoFim.value.trim(), obs: obs.value.trim(), tentativas: enviada || (e.tentativasSemResposta || 0) + 1, veiculo: veiculoOk(f.veiculo), situacoes })
+        btnReg.disabled = true; btnWa.disabled = true
         dizer(acao.finalizar ? `Registrado no AutoDrive. Finalizando na Unidas (${acao.finalizar.motivo})...` : 'Registrado no AutoDrive. Lançando na Unidas (👎 + agendamento)...')
         const u = await executarAcao(acao).catch((x) => ({ ok: false, erro: String((x && x.message) || x) }))
-        btnReg.disabled = false
+        btnReg.disabled = false; btnWa.disabled = !r.next
         if (u.deslogado) dizer('A Unidas pediu login. Entre de novo e clique em "Colar no CRM".', '#b0003a')
         else if (!u.ok) dizer(`Registrado no AutoDrive, mas na Unidas: ${u.erro || 'falhou'}. Faça esse passo à mão (ou use "Colar no CRM").`, '#b0003a')
         else dizer(acao.finalizar
           ? `Pronto: 👎 "ok" no agendamento pendente e lead finalizado na Unidas (${acao.finalizar.motivo}, enviado à fila de Resgate).`
           : `Pronto: 👎 "ok" no agendamento pendente e nova Ligação agendada na Unidas para ${fmt(acao.agendar.quando)}.`, '#047857')
       }
-    } }, 'Registrar contato')
+      if (r.etapa && r.next) resultadoPadrao()
+    }
+    const btnReg = h('button', { onclick: () => registrar() }, 'Registrar contato')
+    // depois de registrar (ou ao abrir), o resultado acompanha a etapa
+    function resultadoPadrao() {
+      const n = tentativaDoModelo(modeloId)
+      if (e.etapa && e.etapa.encerrar && situacoes.some((x) => x.id === 'nunca-respondeu')) resultado.value = 'FIM:nunca-respondeu'
+      else if (n) resultado.value = 'TENT:' + n
+      else return
+      resultado.dispatchEvent(new Event('change'))
+    }
 
     const corpo = [
       h('div', {}, h('b', {}, f.nome || 'Cliente'), ' ', h('span', { class: 'mut' }, `Unidas ${f.unidasId}${e.leadNumber ? ' · AutoDrive #' + e.leadNumber : ''}`)),
       h('div', { class: 'mut' }, [f.telefone, veiculoOk(f.veiculo), f.valorAnunciado].filter(Boolean).join(' · ') || 'Sem dados de contato'),
       f.veiculoVendido ? h('div', { class: 'warn' }, 'O carro de interesse já está VENDIDO. Ofereça similares.') : null,
       task ? h('div', { class: atrasada(task.dueAt) ? 'late' : 'mut' }, `${atrasada(task.dueAt) ? 'Atrasado' : 'Próximo'}: ${task.title} — ${fmt(task.dueAt)}`) : null,
-      e.tentativasSemResposta ? h('div', { class: 'mut' }, `Tentativas sem resposta: ${e.tentativasSemResposta} de 7`) : null,
+      e.tentativasSemResposta ? h('div', { class: 'mut' }, `Contatos sem resposta (mensagens e ligações): ${e.tentativasSemResposta}`) : null,
+      etapaBox,
       h('hr'),
       h('label', {}, 'Modelo'), sel, quando, visitaBox, texto,
       h('div', { class: 'row' }, btnWa, btnCopiar),
@@ -509,6 +556,8 @@
     ]
     moldura('AutoDrive', pill, corpo)
     atualizarTexto()
+    mostrarEtapa()
+    if (e.etapa && e.etapa.encerrar) resultadoPadrao()
     ajustarUnidas()
   }
 
@@ -641,14 +690,27 @@
             dizer(`${it.cliente}: feito, saiu do acompanhamento.`, '#047857')
             atualizar()
           } }, 'Feito')
-          const bWa = it.telefone ? h('button', { onclick: async () => {
-            const rr = await bg({ type: 'unidasAbrirWhatsapp', telefone: it.telefone, nome: it.cliente, texto: '' })
-            if (!rr.ok) dizer(rr.error || 'Não consegui abrir o WhatsApp.', '#b0003a')
-          } }, 'WhatsApp') : null
+          // mensagem da etapa em que o lead está; o clique registra e só então a etapa avança
+          const et = it.mensagem || null
+          const vendedor = (r.config && r.config.vendedor) || fvUsuario() || ''
+          const texto = et && et.corpo ? render(et.corpo, { nome: it.cliente, veiculo: it.veiculo, valorAnunciado: it.valorAnunciado }, { vendedor, loja: r.config && r.config.loja }) : ''
+          const nMsg = et ? tentativaDoModelo(et.templateId) : null
+          const bWa = it.telefone && !(et && et.encerrar) ? h('button', { class: 'pri', title: texto, onclick: async () => {
+            bWa.disabled = true
+            const rr = await bg({ type: 'unidasAbrirWhatsapp', telefone: it.telefone, nome: it.cliente, texto })
+            if (!rr.ok) { bWa.disabled = false; return dizer(rr.error || 'Não consegui abrir o WhatsApp.', '#b0003a') }
+            if (!texto || !it.unidasId) { bWa.disabled = false; return }
+            const reg = await bg({ type: 'unidasContato', payload: { unidasId: it.unidasId, result: 'WHATSAPP_ENVIADO', tentativa: nMsg, templateId: et.templateId, message: texto, vendedor } })
+            if (!reg.ok) { bWa.disabled = false; return dizer(`${it.cliente}: a conversa abriu, mas não registrei a mensagem (${reg.error || 'falha'}). A etapa não avançou.`, '#b0003a') }
+            dizer(`${it.cliente}: aperte Enter no WhatsApp. Mensagem registrada` + (reg.next ? `; próxima em ${fmt(reg.next.dueAt)}.` : '.'), '#047857')
+            atualizar()
+          } }, nMsg ? `Enviar ${nMsg >= 7 ? 'última' : nMsg + 'ª'} mensagem` : 'WhatsApp') : null
+          const bFim = et && et.encerrar ? h('button', { onclick: () => { location.href = it.url || (BASE + '/crm/lead/' + it.unidasId) } }, 'Abrir para encerrar') : null
           return h('li', {},
             h('div', {}, h('a', { href: it.url || (BASE + '/crm/lead/' + it.unidasId) }, it.cliente || ('Lead ' + it.unidasId)), ' ', h('span', { class: 'mut' }, [it.telefone, it.vezes > 1 ? `${it.vezes}ª vez` : null].filter(Boolean).join(' · '))),
             h('div', { class: 'mut' }, `Ligação na Ficha Única: ${it.agendadoPara ? fmt(it.agendadoPara) : '—'} · tirado do atraso em ${fmt(it.desde)}`),
-            h('div', { class: 'row', style: 'margin-top:4px' }, bWa, bFeito))
+            et ? h('div', { class: et.encerrar ? 'late' : 'mut' }, `Etapa: ${et.titulo}`) : null,
+            h('div', { class: 'row', style: 'margin-top:4px' }, bWa, bFim, bFeito))
         })) : (r.lista ? h('div', { class: 'mut' }, 'Nenhum lead para acompanhar.') : null)].filter(Boolean))
       if (rodando && caixa.isConnected) emDiaTimer = setTimeout(atualizar, 3000)
     }
@@ -1300,7 +1362,7 @@
       if ((sw.getAttribute('aria-checked') ?? String(sw.checked)) !== 'true') { sw.click(); await espera(600) }
       if ((sw.getAttribute('aria-checked') ?? String(sw.checked)) !== 'true') return { ok: false, final: true, motivo: 'não consegui ligar o filtro "Atrasados"' }
     }
-    const total = () => { const m = /total de resultados:\s*(\d+)/i.exec(document.body.innerText); return m ? Number(m[1]) : (lerTabela().length ? lerTabela().length : null) }
+    const total = () => { const m = /total de resultados:\s*(\d+)/i.exec(document.body.innerText); if (m) return Number(m[1]); if (lerTabela().length) return lerTabela().length; return /nenhum registro encontrado/i.test(document.body.innerText) ? 0 : null } // lista vazia (0 atrasados) também conta como carregada
     let n = null
     for (let tentativa = 1; tentativa <= 3; tentativa++) {
       const b = [...document.querySelectorAll('button')].find((x) => x.innerText.trim() === 'Filtrar' && !x.disabled) || filtrar

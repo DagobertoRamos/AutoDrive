@@ -13,6 +13,14 @@
 //   Pedido expirou        → pede outro (até 2 vezes) e avisa o número novo
 //   Continuar conectado?  → marca "não mostrar de novo" e clica Sim
 // Login e senha ficam só neste PC (chrome.storage.local).
+//
+// 0.74.0 — duas travas corrigidas:
+//   • na volta da Microsoft a Ficha Única apaga o "?code=" do endereço e ainda
+//     leva alguns segundos para entrar; clicar no botão nessa hora recomeçava o
+//     login e gastava as 3 tentativas. Agora espera a entrada terminar;
+//   • a Microsoft só troca de tela (e-mail → senha) quando a animação termina, e
+//     em aba de segundo plano o Chrome não roda animação. Agora o fim da
+//     animação é avisado pela extensão quando a aba está escondida.
 // =============================================================================
 (() => {
   'use strict'
@@ -23,9 +31,17 @@
   const send = (msg) => new Promise((resolve) => {
     try { chrome.runtime.sendMessage(msg, (r) => { void chrome.runtime.lastError; resolve(r || null) }) } catch (e) { resolve(null) }
   })
-  const visivel = (el) => !!el && el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden'
-  const q = (sel) => { const el = document.querySelector(sel); return visivel(el) ? el : null }
-  const texto = (sel) => (q(sel)?.textContent || '').trim()
+  // o campo de senha "fantasma" (moveOffScreen/aria-hidden) da tela de e-mail não conta
+  const visivel = (el) => !!el && el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden' && !el.classList.contains('moveOffScreen')
+
+  /**
+   * Aba escondida: a Microsoft fica presa esperando a animação de troca de tela.
+   * Avisa que ela terminou (com a tela parada o aviso não tem efeito).
+   */
+  function destravarAnimacao() {
+    if (!document.hidden) return
+    document.querySelector('#lightbox')?.dispatchEvent(new Event('animationend', { bubbles: true }))
+  }
 
   function digitar(input, valor) {
     input.focus()
@@ -118,8 +134,15 @@
     }
   }
 
+  // Voltou da Microsoft nesta carga da página? (o endereço original guarda o ?code=
+  // mesmo depois que o site o apaga da barra)
+  const voltouDaMicrosoft = () => { try { return /[?&]code=/.test(performance.getEntriesByType('navigation')[0].name) } catch (e) { return false } }
+  const ESPERA_ENTRADA = 45_000
+
   async function passoFichaUnica() {
     if (Date.now() - ultimaAcao < 15000) return
+    // ainda concluindo a entrada: clicar agora recomeçaria o login do zero
+    if (voltouDaMicrosoft() && performance.now() < ESPERA_ENTRADA) return
     const btn = [...document.querySelectorAll('button')].find((b) => /conta microsoft/i.test(b.textContent || '') && visivel(b))
     if (!btn) return
     ultimaAcao = Date.now()
@@ -142,7 +165,7 @@
     const fim = Date.now() + 6 * 60_000
     const tick = async () => {
       if (Date.now() > fim || parado) return
-      try { await passoMicrosoft(ctx) } catch (e) { /* tela mudou no meio: tenta no próximo ciclo */ }
+      try { destravarAnimacao(); await passoMicrosoft(ctx) } catch (e) { /* tela mudou no meio: tenta no próximo ciclo */ }
       setTimeout(tick, 1000)
     }
     setTimeout(tick, 1500)
