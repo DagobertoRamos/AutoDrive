@@ -22,7 +22,7 @@ import { notasSemDanfe } from './unidas-danfe-core'
 import { isCommissionEligibleStatus } from '@/lib/commission/status'
 import {
   type FichaVenda, type FichaVendaIn, type NotaFicha, UNIDAS_DEAL_SOURCE,
-  assinatura, dealExternalId, faturamentoDaFicha, dealNumberOf, mesmoVendedor, nomeChave, notasDaFicha, pagamentosDaFicha, parseFichaVenda,
+  assinatura, dataDaVenda, dealExternalId, faturamentoDaFicha, dealNumberOf, mesmoVendedor, nomeChave, notasDaFicha, pagamentosDaFicha, parseFichaVenda,
   resumoValores, servicosDaFicha, situacaoFinal, statusDaSituacao, telChave,
 } from './unidas-fichas-venda-core'
 
@@ -265,7 +265,7 @@ export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, se
   if (!f.veiculo.placa && f.valor == null) return { codigo: f.codigo, acao: 'erro', erro: 'A ficha não carregou (sem placa e sem valor).' }
   const sig = assinatura(f)
   const externalId = dealExternalId(f.codigo)
-  const existente = await prisma.deal.findFirst({ where: { tenantId, source: UNIDAS_DEAL_SOURCE, externalId }, select: { id: true, status: true, sourceSectionHashes: true, customerId: true, sellerId: true } })
+  const existente = await prisma.deal.findFirst({ where: { tenantId, source: UNIDAS_DEAL_SOURCE, externalId }, select: { id: true, status: true, sourceSectionHashes: true, customerId: true, sellerId: true, approvedAt: true } })
   const antes = asObj(asObj(existente?.sourceSectionHashes).unidas)
   const vendedor = await acharVendedor(tenantId, f, sellerEmail)
 
@@ -281,6 +281,11 @@ export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, se
   }
 
   if (existente && antes.assinatura === sig) {
+    // ficha gravada com a regra antiga de data: acerta sem regravar o resto
+    const venda = dataDaVenda(f)
+    if (existente.approvedAt && venda && existente.approvedAt.getTime() !== venda.getTime()) {
+      await prisma.deal.update({ where: { id: existente.id }, data: { approvedAt: venda } })
+    }
     // nada mudou; só tenta ligar ao lead se ainda não ligou (o lead pode ter chegado depois)
     let leadId = typeof antes.leadId === 'string' ? antes.leadId : null
     if (!leadId) {
@@ -294,7 +299,7 @@ export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, se
   const status = statusDaSituacao(f.situacao)
   const v = resumoValores(f)
   const emissao = dia(f.emissao)
-  const aprovadaEm = ['APROVADA', 'FINALIZADA'].includes(status) ? dia(f.liberacaoFinanceira) ?? emissao : null
+  const aprovadaEm = ['APROVADA', 'FINALIZADA'].includes(status) ? dataDaVenda(f) : null
   const ultimaEtapa = f.etapas.length ? f.etapas[f.etapas.length - 1] : null
   const quando = (s: string) => { const m = s.match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})/); return m ? new Date(`${m[3]}-${m[2]}-${m[1]}T${m[4]}:${m[5]}:00-03:00`) : null }
 

@@ -344,6 +344,17 @@ export function faturamentoDaFicha(f: Pick<FichaVenda, 'notas' | 'etapas' | 'lib
   return { faturada: true, nf: nf!.numero, em }
 }
 
+/**
+ * Quando a venda conta: faturamento (mesmo mês da comissão) → etapa "Aprovada" →
+ * liberação financeira → emissão. A "data de liberação financeira" da tela vem
+ * com um dia a mais quando a aprovação é à noite, e jogava a venda para o mês seguinte.
+ */
+export function dataDaVenda(f: Pick<FichaVenda, 'notas' | 'etapas' | 'liberacaoFinanceira' | 'emissao'>): Date | null {
+  const aprovada = (f.etapas ?? []).find((e) => fold(e.etapa) === 'aprovada')
+  const dia = (iso: string | null | undefined) => (iso ? new Date(`${iso}T12:00:00-03:00`) : null)
+  return faturamentoDaFicha(f).em ?? (aprovada ? quandoEtapa(aprovada.em) : null) ?? dia(f.liberacaoFinanceira) ?? dia(f.emissao)
+}
+
 /** Situações em que a ficha não muda mais (a extensão não precisa reler todo dia). */
 export function situacaoFinal(situacao: string | null | undefined): boolean {
   return ['CANCELADA', 'DESAPROVADA', 'FINALIZADA'].includes(statusDaSituacao(situacao))

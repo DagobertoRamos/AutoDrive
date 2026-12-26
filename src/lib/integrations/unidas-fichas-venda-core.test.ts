@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  mesmoVendedor, faturamentoDaFicha,
+  mesmoVendedor, faturamentoDaFicha, dataDaVenda,
   assinatura, pagamentosDaFicha, parseFichaVenda, resumoValores, servicosDaFicha, situacaoFinal, statusDaSituacao, telChave,
 } from './unidas-fichas-venda-core'
 
@@ -446,5 +446,20 @@ describe('faturamentoDaFicha', () => {
     const r = faturamentoDaFicha({ ...base, etapas: etapas.slice(0, 2), notas: [{ referencia: 'VEICULO', numero: '9', serie: '1', status: '100' }] })
     expect(r.faturada).toBe(true)
     expect(r.em?.toISOString()).toBe('2026-11-20T15:00:00.000Z')
+  })
+})
+
+describe('dataDaVenda', () => {
+  const etapas = [
+    { etapa: 'Aprovada', em: '30/11/2026 19:15' }, { etapa: 'Pendente Emissão NF', em: '30/11/2026 19:15' }, { etapa: 'Pendente Emissão CRV', em: '30/11/2026 19:18' },
+  ] as Parameters<typeof dataDaVenda>[0]['etapas']
+  const base = { liberacaoFinanceira: '2026-12-01', emissao: '2026-11-25' }
+  it('aprovada à noite no fim do mês fica no mês certo (liberação vem com o dia seguinte)', () => {
+    const nf = [{ referencia: 'VEICULO', numero: '000033928', serie: '1', status: '100' }] as Parameters<typeof dataDaVenda>[0]['notas']
+    expect(dataDaVenda({ ...base, etapas, notas: nf })!.toISOString()).toBe('2026-11-30T22:18:00.000Z')
+    expect(dataDaVenda({ ...base, etapas: etapas.slice(0, 2), notas: [] })!.toISOString()).toBe('2026-11-30T22:15:00.000Z')
+  })
+  it('sem etapas usa a liberação financeira', () => {
+    expect(dataDaVenda({ ...base, etapas: [], notas: [] })!.toISOString()).toBe('2026-12-01T15:00:00.000Z')
   })
 })
