@@ -215,9 +215,22 @@ function parseEtapas(ls: string[]): EtapaFicha[] {
   return out
 }
 
+/**
+ * Onde começa o bloco do cliente. O título já mudou uma vez ("Cliente Pagador" →
+ * "Comprador", dez/2026) e a ficha passou a vir sem nome e CPF; se mudar de novo,
+ * acha pelo "edit" (lápis) logo acima do CPF/CNPJ.
+ */
+function inicioCliente(ls: string[]): number {
+  const titulo = indice(ls, /^(Cliente Pagador|Comprador)$/i)
+  if (titulo >= 0) return titulo
+  const cpf = indice(ls, /^CPF\/CNPJ$/i)
+  for (let j = cpf - 1; j >= Math.max(0, cpf - 10); j--) if (ls[j] === 'edit') return j
+  return -1
+}
+
 export function parseFichaVenda(input: FichaVendaIn): FichaVenda {
   const ls = linhas(input.texto)
-  const iCliente = indice(ls, /^Cliente Pagador$/)
+  const iCliente = inicioCliente(ls)
   const iProdutos = indice(ls, /^Produtos Agregados$/)
   const iPagamento = indice(ls, /^Pagamento$/, Math.max(0, iProdutos))
   const iNota = indice(ls, /^Nota Fiscal$/, Math.max(0, iPagamento))

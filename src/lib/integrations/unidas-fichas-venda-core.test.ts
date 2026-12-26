@@ -320,6 +320,14 @@ describe('parseFichaVenda', () => {
     expect(f.cliente).toMatchObject({ nome: 'FULANO DE TAL', documento: '12345678909', celular: '(11) 91234-5678', email: 'fulano@example.com', nascimento: '1980-02-01' })
   })
 
+  it('cliente com o título novo ("Comprador") ou com um título desconhecido', () => {
+    const esperado = parseFichaVenda({ codigo: '464580', texto: TEXTO_VAUT }).cliente
+    expect(esperado.nome).toBeTruthy()
+    for (const titulo of ['Comprador', 'Outro Título']) {
+      const texto = TEXTO_VAUT.replace('Cliente Pagador', titulo).replace('Cliente é o comprador', 'O pagador é o comprador')
+      expect(parseFichaVenda({ codigo: '464580', texto }).cliente).toEqual(esperado)
+    }
+  })
   it('produtos agregados', () => {
     expect(f.produtos).toEqual([
       { nome: 'Despachante', incluso: true, gratuito: false },

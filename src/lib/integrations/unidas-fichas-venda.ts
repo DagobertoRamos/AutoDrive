@@ -65,7 +65,8 @@ export async function fichasConhecidas(tenantId: string): Promise<FichaConhecida
     const danfes = anexadas.get(d.id) ?? []
     const notas = (asObj(u.ficha).notas ?? null) as NotaFicha[] | null
     return {
-      codigo: String(d.externalId).slice('UNIDAS:'.length), situacao, final: situacaoFinal(situacao), dealId: d.id,
+      // ficha gravada sem o nome do cliente: sem a situação, a extensão a relê mesmo fechada
+      codigo: String(d.externalId).slice('UNIDAS:'.length), situacao: asObj(asObj(u.ficha).cliente).nome ? situacao : null, final: situacaoFinal(situacao), dealId: d.id,
       leadId: typeof u.leadId === 'string' ? u.leadId : null, lidaEm: typeof u.lidaEm === 'string' ? u.lidaEm : null,
       // a extensão relê a ficha (mesmo fechada) até baixar o PDF de toda nota autorizada
       danfes, faltaDanfe: Array.isArray(notas) && notasSemDanfe(notas, danfes).length > 0,
@@ -263,10 +264,13 @@ export async function gravarFichaVenda(tenantId: string, input: FichaVendaIn, se
   const f = parseFichaVenda(input)
   if (!/^\d{3,}$/.test(f.codigo)) return { codigo: f.codigo, acao: 'erro', erro: 'Código da ficha inválido.' }
   if (!f.veiculo.placa && f.valor == null) return { codigo: f.codigo, acao: 'erro', erro: 'A ficha não carregou (sem placa e sem valor).' }
-  const sig = assinatura(f)
   const externalId = dealExternalId(f.codigo)
   const existente = await prisma.deal.findFirst({ where: { tenantId, source: UNIDAS_DEAL_SOURCE, externalId }, select: { id: true, status: true, sourceSectionHashes: true, customerId: true, sellerId: true, approvedAt: true } })
   const antes = asObj(asObj(existente?.sourceSectionHashes).unidas)
+  // a tela veio sem o bloco do cliente: fica o que já tinha sido lido, não apaga
+  const clienteAntes = asObj(asObj(antes.ficha).cliente)
+  if (!f.cliente.nome && clienteAntes.nome) f.cliente = clienteAntes as unknown as FichaVenda['cliente']
+  const sig = assinatura(f)
   const vendedor = await acharVendedor(tenantId, f, sellerEmail)
 
   // só as fichas do PRÓPRIO vendedor: a lista da unidade traz as dos colegas também
