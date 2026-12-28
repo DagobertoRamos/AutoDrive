@@ -8,6 +8,7 @@
 // dois usuários nunca assumem o mesmo lead. Registra quem assumiu / perdeu.
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse, createSafeAuditLog } from '@/lib/auth-guards'
@@ -56,6 +57,7 @@ export async function POST(req: Request, { params }: Ctx) {
     if (!won) {
       return NextResponse.json({ success: false, claimed: false, error: 'Este lead já foi assumido por outro usuário.' }, { status: 409 })
     }
+    await leadUpdated({ tenantId: tid, leadId: id, userId: user.id })
     await createSafeAuditLog({ userId: user.id, tenantId: tid, action: 'CLAIM', entity: 'MarketingLead', entityId: id, userName: user.name, userRole: user.role })
     return NextResponse.json({ success: true, claimed: true })
   } catch (err) {

@@ -3,6 +3,7 @@
 // GET: lista todas. POST: agenda nova. Tolerante a migration pendente.
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { enfileirarVisita } from '@/lib/integrations/unidas-fila'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
@@ -58,6 +59,7 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
     }})
     await enfileirarVisita(tenantId, id, { scheduledAt: visit.scheduledAt, objective: visit.objective, notes: visit.notes, vehicleRef: visit.vehicleRef })
     await claimLeadIfUnassigned({ tenantId, leadId: id, user, via: 'INTERACAO' }).catch(() => {})
+    await leadUpdated({ tenantId, leadId: id, userId: user.id })
     return NextResponse.json({ success: true, data: visit }, { status: 201 })
   } catch (err) { return handlePrismaError(err) }
 }

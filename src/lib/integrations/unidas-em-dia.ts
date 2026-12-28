@@ -4,6 +4,7 @@
 // PENDENTE. Ver as regras em unidas-em-dia-core.ts.
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { formatBrl, type UnidasLeadSnapshot } from '@/lib/integrations/unidas-crm-core'
@@ -93,5 +94,6 @@ export async function concluirEmDia(tenantId: string, ref: { leadId?: string | n
     summary: `Contato feito com o cliente: saiu do acompanhamento de leads tirados do atraso.${novo.observacao ? ` ${novo.observacao}` : ''}`,
     authorId: autor.id, authorName: autor.name ?? 'Vendedor', occurredAt: now,
   } }).catch((e) => console.error('[unidas/em-dia] nota', e))
+  await leadUpdated({ tenantId, leadId: lead.id, userId: autor.id, now })
   return { ok: true as const, jaEstava: false }
 }

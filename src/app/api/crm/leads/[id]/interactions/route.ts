@@ -3,6 +3,7 @@
 // WhatsApp, notas, propostas, visitas, etc.). Paginado. Gate: crm.
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { enfileirarInteracao } from '@/lib/integrations/unidas-fila'
 import { parseLocalDateTime } from '@/lib/crm/local-datetime'
 import { NextResponse } from 'next/server'
@@ -12,7 +13,6 @@ import { resolveActingTenant, actingTenantError } from '@/lib/acting-tenant'
 import { handlePrismaError } from '@/lib/prisma-errors'
 import { canAccessModuleForUser } from '@/lib/tenant-modules'
 import { canAccessLeadByScope, resolveCrmScope } from '@/lib/crm/shared'
-import { closeOpenLeadSlas } from '@/lib/marketing/distribution'
 import { claimLeadIfUnassigned } from '@/lib/crm/lead-claim'
 
 export const dynamic = 'force-dynamic'
@@ -66,10 +66,16 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
     }})
     // Atualiza lastContactAt do lead se a interação for relevante.
     await prisma.marketingLead.update({ where: { id }, data: { lastContactAt: occurredAt } }).catch(() => {})
-    // Houve contato: cumpre o SLA aberto do lead (não estoura/recicla depois).
-    if (type !== 'NO_CONTACT') await closeOpenLeadSlas(prisma, id).catch(() => {})
+    // Data da próxima ação vira retorno na agenda (antes ficava só no texto da interação).
+    if (nextActionAt && nextActionAt.getTime() > Date.now()) {
+      await prisma.marketingLeadTask.create({ data: {
+        tenantId, leadId: id, assignedToUserId: lead.assignedToUserId ?? user.id, type: 'FOLLOW_UP', status: 'PENDING',
+        title: interaction.nextAction ?? 'Retornar contato com o cliente', dueAt: nextActionAt, createdById: user.id,
+      } }).catch((e) => console.error('[crm] retorno da interação', e))
+    }
     await enfileirarInteracao(tenantId, id, { type, summary, nextAction: interaction.nextAction, nextActionAt })
     await claimLeadIfUnassigned({ tenantId, leadId: id, user, via: 'INTERACAO' }).catch(() => {})
+    await leadUpdated({ tenantId, leadId: id, userId: user.id })
     return NextResponse.json({ success: true, data: interaction }, { status: 201 })
   } catch (err) { return handlePrismaError(err) }
 }

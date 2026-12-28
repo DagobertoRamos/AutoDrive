@@ -3,6 +3,7 @@
 // Body: { outcome: 'LOST'|'DISCARDED'|'RECYCLED', reason, note?, recycleAt?, competitor? }
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse, createSafeAuditLog } from '@/lib/auth-guards'
@@ -51,6 +52,7 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
     // lead da Unidas: finaliza também na Ficha Única (a extensão executa)
     if (lead.status !== outcome) await enfileirarEncerramento(tenantId, id, { outcome, reason, note: [competitor ? `Concorrente: ${competitor}` : '', note ?? ''].filter(Boolean).join(' · ') || null })
     await createSafeAuditLog({ userId: user.id, tenantId, action: outcome, entity: 'MarketingLead', entityId: id, userName: user.name, userRole: user.role, afterData: { reason, competitor, recycleAt } })
+    await leadUpdated({ tenantId, leadId: id, userId: user.id })
     // Perdido + loja com Mesa SDR → volta para o resgate do SDR.
     const rescuedToSdr = outcome === 'LOST' && lead.status !== 'LOST'
       ? await rescueLostLeadToSdr({ tenantId, leadId: id, reason, actor: { id: user.id, name: user.name } })

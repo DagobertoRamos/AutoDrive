@@ -1,5 +1,6 @@
 // POST /api/crm/leads/[id]/assume — o vendedor assume um lead SEM responsável.
 // Lead que já tem responsável: use "Transferir" (gestão ou o próprio dono).
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse, createSafeAuditLog } from '@/lib/auth-guards'
@@ -27,6 +28,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const r = await claimLeadIfUnassigned({ tenantId, leadId: id, user, via: 'ASSUMIR' })
     if (!r.claimed) return NextResponse.json({ success: false, error: 'Outro vendedor assumiu este lead agora há pouco.' }, { status: 409 })
     await closeOpenLeadSlas(prisma, id).catch(() => {})
+    await leadUpdated({ tenantId, leadId: id, userId: user.id })
     await createSafeAuditLog({ userId: user.id, tenantId, action: 'ASSUME', entity: 'MarketingLead', entityId: id, userName: user.name, userRole: user.role })
     return NextResponse.json({ success: true, data: { claimed: true } })
   } catch (err) { return handlePrismaError(err) }

@@ -3,6 +3,7 @@
 // remove. Gate: crm + escopo do lead (own/unit/all). Tenant-scoped.
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse } from '@/lib/auth-guards'
@@ -40,6 +41,7 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
       create: { tenantId: g.tenantId, leadId: id, tagId, createdByUserId: g.user.id },
       update: {},
     })
+    await leadUpdated({ tenantId: g.tenantId, leadId: id, userId: g.user.id })
     return NextResponse.json({ success: true })
   } catch (err) {
     return handlePrismaError(err)
@@ -53,6 +55,7 @@ export async function DELETE(req: Request, ctxArg: { params: { id: string } | Pr
     const tagId = new URL(req.url).searchParams.get('tagId') ?? ''
     if (!tagId) return NextResponse.json({ success: false, error: 'Informe a etiqueta (tagId).' }, { status: 400 })
     await prisma.crmLeadTag.deleteMany({ where: { leadId: id, tagId } })
+    await leadUpdated({ tenantId: g.tenantId, leadId: id, userId: g.user.id })
     return NextResponse.json({ success: true })
   } catch (err) {
     return handlePrismaError(err)

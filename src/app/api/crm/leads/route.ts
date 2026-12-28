@@ -1,3 +1,4 @@
+import { CLOSED_LEAD_STATUSES } from '@/lib/crm/lead-follow-up-core'
 import { pedirCriacaoNaFicha } from '@/lib/integrations/unidas-criar'
 import { enfileirarComentario } from '@/lib/integrations/unidas-fila'
 import { NextResponse } from 'next/server'
@@ -267,6 +268,8 @@ export async function GET(req: Request) {
           if (!t?.dueAt) return null
           const due = t.dueAt.getTime()
           const diff = due - now2
+          // Lead encerrado não tem retorno atrasado.
+          if (diff < 0 && (CLOSED_LEAD_STATUSES as readonly string[]).includes(row.status)) return null
           return { id: t.id, type: t.type, dueAt: t.dueAt, isToday: diff >= 0 && diff < ONE_DAY, isOverdue: diff < 0 }
         })(),
         // Etiquetas (já enriquecidas em lote)

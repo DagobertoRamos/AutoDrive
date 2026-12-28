@@ -3,6 +3,7 @@
 // (versionado: cada POST cria nova versão, nunca sobrescreve). Gate: crm.
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse } from '@/lib/auth-guards'
@@ -65,6 +66,7 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
       narrative: b?.narrative ? String(b.narrative).trim() : null,
       authorId: user.id, authorName: user.name,
     }})
+    await leadUpdated({ tenantId, leadId: id, userId: user.id })
     return NextResponse.json({ success: true, data: summary }, { status: 201 })
   } catch (err) { return handlePrismaError(err) }
 }

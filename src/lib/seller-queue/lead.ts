@@ -7,6 +7,7 @@
 // Credita o vendedor (assignedToUserId). Best-effort: nunca quebra o finish.
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { prisma } from '@/lib/prisma'
 import { generateDealNumber } from '@/lib/negotiation-service'
 import { Prisma, type LeadStatus } from '@prisma/client'
@@ -148,6 +149,7 @@ export async function ensureAttendanceLead(opts: AttendanceLeadInput): Promise<A
 
   if (leadId) {
     await prisma.marketingLead.updateMany({ where: { id: leadId, tenantId: opts.tenantId }, data: common }).catch(() => null)
+    await leadUpdated({ tenantId: opts.tenantId, leadId, userId: opts.sellerId })
     if (common.status === 'LOST') await rescueLostLeadToSdr({ tenantId: opts.tenantId, leadId, reason: opts.result, actor: { id: opts.actorId } })
     return { leadId, dealId, customerId }
   }
@@ -160,6 +162,7 @@ export async function ensureAttendanceLead(opts: AttendanceLeadInput): Promise<A
       ...common,
     },
   }).catch(() => null)
+  if (created) await leadUpdated({ tenantId: opts.tenantId, leadId: created.id, userId: opts.sellerId })
   if (created && common.status === 'LOST') await rescueLostLeadToSdr({ tenantId: opts.tenantId, leadId: created.id, reason: opts.result, actor: { id: opts.actorId } })
   return { leadId: created?.id ?? null, dealId, customerId }
 }

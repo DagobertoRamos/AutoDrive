@@ -4,6 +4,7 @@
 // ainda sem unidade); quem vê tudo, todas.
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { searchedVehicleFromMeta } from '@/lib/crm/reply-library'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
@@ -138,5 +139,6 @@ export async function sendConversationReply(tenantId: string, conv: NonNullable<
       data: { tenantId, leadId: conv.leadId, type: 'WHATSAPP', channel: 'WHATSAPP', summary: `Resposta pela Caixa de Entrada: ${messagePreview(body, 300)}`, authorId: author.id, authorName: author.name ?? 'Vendedor', occurredAt: now },
     }).catch(() => {})
   }
+  if (conv.leadId) await leadUpdated({ tenantId, leadId: conv.leadId, userId: author.id })
   return { ok: true, messageId: msg.id }
 }

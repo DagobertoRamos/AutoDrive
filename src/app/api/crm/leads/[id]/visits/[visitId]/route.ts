@@ -11,6 +11,7 @@
 // Tolerante a migration pendente. Gate: crm.visit.manage.
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse, createSafeAuditLog } from '@/lib/auth-guards'
@@ -127,6 +128,7 @@ export async function PATCH(
       await prisma.marketingLead.update({ where: { id: leadId }, data: { lastContactAt: now } }).catch(() => {})
     }
 
+    await leadUpdated({ tenantId, leadId, userId: user.id })
     await createSafeAuditLog({ userId: user.id, tenantId, action: `VISIT_${action.toUpperCase()}`, entity: 'CrmLeadVisit', entityId: visitId, userName: user.name, userRole: user.role }).catch(() => {})
 
     // Notifica o anfitrião em reagendamentos e cancelamentos.

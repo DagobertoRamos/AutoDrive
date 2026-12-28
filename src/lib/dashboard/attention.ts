@@ -11,6 +11,7 @@
 // Operações (lists/overview), preparação (prep-core).
 // =============================================================================
 
+import { CLOSED_LEAD_STATUSES } from '@/lib/crm/lead-follow-up-core'
 import type { DealStatus, Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import type { Module } from '@/lib/permissions'
@@ -210,6 +211,7 @@ async function crm(ctx: DashboardContext, push: Push, now: Date, todayStart: Dat
       assignedToUserId: ctx.user.id,
       status: 'PENDING',
       dueAt: { lt: now },
+      NOT: { lead: { status: { in: [...CLOSED_LEAD_STATUSES] } } },
     },
   }).then((n) => push({
     id: 'followup-atrasado', area: 'crm', severity: 'IMPORTANTE', bucket: 'ATRASADAS', count: n,

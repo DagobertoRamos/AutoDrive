@@ -1,3 +1,4 @@
+import { CLOSED_LEAD_STATUSES } from '@/lib/crm/lead-follow-up-core'
 import { NextResponse } from 'next/server'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse } from '@/lib/auth-guards'
 import { prisma } from '@/lib/prisma'
@@ -152,6 +153,7 @@ export async function GET(req: Request) {
         assignedToUserId: user.id,
         status: 'PENDING',
         dueAt: { gte: today.start, lte: today.end },
+        NOT: { lead: { status: { in: [...CLOSED_LEAD_STATUSES] } } },
       },
     })
 
@@ -161,6 +163,7 @@ export async function GET(req: Request) {
         assignedToUserId: user.id,
         status: 'PENDING',
         dueAt: { lt: now },
+        NOT: { lead: { status: { in: [...CLOSED_LEAD_STATUSES] } } },
       },
     })
 

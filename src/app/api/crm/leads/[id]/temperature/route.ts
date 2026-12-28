@@ -4,6 +4,7 @@
 // escopo do lead. Registra quem/quando setou.
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse } from '@/lib/auth-guards'
@@ -39,6 +40,7 @@ export async function PATCH(req: Request, ctxArg: { params: { id: string } | Pro
     const nextMeta = { ...meta, temperature, temperatureSetAt: new Date().toISOString(), temperatureSetBy: user.id }
     await prisma.marketingLead.update({ where: { id }, data: { metadata: nextMeta as Prisma.InputJsonValue } })
     await claimLeadIfUnassigned({ tenantId, leadId: id, user, via: 'INTERACAO' }).catch(() => {})
+    await leadUpdated({ tenantId, leadId: id, userId: user.id })
     return NextResponse.json({ success: true, data: { temperature } })
   } catch (err) {
     return handlePrismaError(err)

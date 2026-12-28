@@ -1,7 +1,7 @@
 import { enfileirarEncerramento } from '@/lib/integrations/unidas-fila'
 import { searchedVehicleFromMeta } from '@/lib/crm/reply-library'
 import { NextResponse } from 'next/server'
-import { markLeadUpdated } from '@/lib/crm/lead-touch'
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { isFinalized } from '@/lib/finance/fi/finalized-core'
 import { prisma } from '@/lib/prisma'
 import { ensureLeadOriginVehicle } from '@/lib/crm/lead-vehicles'
@@ -228,7 +228,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         id: `sla-${item.id}`,
         at: item.breachedAt ?? item.deadline,
         type: 'SLA',
-        title: item.status === 'BREACHED' ? 'SLA estourado' : `SLA ${item.status.toLowerCase()}`,
+        title: item.breachedAt ? 'SLA estourado' : `SLA ${item.status.toLowerCase()}`,
         detail: `Prazo de ${item.slaSeconds} segundos`,
         actorName: null,
         ownerName: null,
@@ -481,9 +481,6 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (move?.changesStage && pipelinesMaterialized) {
       await savePlacement({ tenantId, leadId: id, pipelineId: move.toPipeline.id, stageId: move.toStage.id, stageChanged: true })
     }
-    if (move?.changesStage || statusChanges) await markLeadUpdated(tenantId, id)
-    // Passou para outra pessoa: o novo responsável ainda precisa atender.
-    if (updated.assignedToUserId && updated.assignedToUserId !== lead.assignedToUserId && updated.assignedToUserId !== user.id) await markLeadUpdated(tenantId, id, 'handoffAt')
     if (move?.changesStage || statusChanges) await fireAutomations(tenantId, 'STAGE_ENTERED', id)
     if (body.assignedToUserId !== undefined || statusChanges) {
       await prisma.marketingLeadAssignment.create({
@@ -503,6 +500,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (statusChanges && nextStatus && ['LOST', 'DISCARDED', 'RECYCLED'].includes(nextStatus)) {
       await enfileirarEncerramento(tenantId, id, { outcome: nextStatus, reason: String(body.lostReason ?? '').trim() || null })
     }
+    // Sai do atraso e ganha o próximo contato. Passou para outra pessoa: o novo responsável ainda precisa atender.
+    const handoff = !!updated.assignedToUserId && updated.assignedToUserId !== lead.assignedToUserId && updated.assignedToUserId !== user.id
+    await leadUpdated({ tenantId, leadId: id, userId: user.id, handoff })
     // Perdido + loja com Mesa SDR → volta para o resgate do SDR.
     const rescuedToSdr = statusChanges && nextStatus === 'LOST'
       ? await rescueLostLeadToSdr({ tenantId, leadId: id, reason: String(body.lostReason ?? ''), actor: { id: user.id, name: user.name } })

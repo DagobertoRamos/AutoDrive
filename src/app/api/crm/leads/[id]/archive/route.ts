@@ -4,6 +4,7 @@
 // Body: { reason }
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse, createSafeAuditLog } from '@/lib/auth-guards'
@@ -42,6 +43,7 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
       metadata: { ...(typeof currentMeta === 'object' ? currentMeta : {}), archived: true, archivedAt: now.toISOString(), archivedBy: user.id, archiveReason: reason } as never,
     }})
     await prisma.crmLeadInteraction.create({ data: { tenantId, leadId: id, type: 'NOTE', result: 'ARCHIVED', summary: `Lead arquivado: ${reason}`, authorId: user.id, authorName: user.name, occurredAt: now }}).catch(() => {})
+    await leadUpdated({ tenantId, leadId: id, userId: user.id })
     await createSafeAuditLog({ userId: user.id, tenantId, action: 'ARCHIVE', entity: 'MarketingLead', entityId: id, userName: user.name, userRole: user.role, afterData: { reason } })
     return NextResponse.json({ success: true })
   } catch (err) { return handlePrismaError(err) }

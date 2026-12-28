@@ -6,6 +6,7 @@
 // Body: { action: 'finish' | 'reopen' | 'cancel' | 'delete' | 'transfer', toSellerId? }
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse, createSafeAuditLog } from '@/lib/auth-guards'
@@ -47,7 +48,9 @@ export async function POST(req: Request, { params }: Ctx) {
     if (!ownsTenant(user.role, user.tenantId, att.tenantId)) return forbiddenResponse('Atendimento de outra loja.')
 
     const setLead = async (status: LeadStatus) => {
-      if (att.leadId) await prisma.marketingLead.update({ where: { id: att.leadId }, data: { status, lastContactAt: new Date() } }).catch(() => {})
+      if (!att.leadId) return
+      await prisma.marketingLead.update({ where: { id: att.leadId }, data: { status, lastContactAt: new Date() } }).catch(() => {})
+      await leadUpdated({ tenantId, leadId: att.leadId, userId: user.id })
     }
 
     if (action === 'transfer') {

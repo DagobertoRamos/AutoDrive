@@ -9,10 +9,11 @@
 // (header x-autoconf-token → SystemSetting t:<tenantId>:autoconf_token).
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
+import { CLOSED_LEAD_STATUSES } from '@/lib/crm/lead-follow-up-core'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { assignLeadNumber } from '@/lib/crm/lead-number'
-import { closeOpenLeadSlas } from '@/lib/marketing/distribution'
 import { notify } from '@/services/notification.service'
 import {
   interacaoDoHistorico, lerInteresse, lerLinhaVeiculo, marcaDoModelo, separarHistorico,
@@ -420,7 +421,7 @@ export async function recordUnidasContact(tenantId: string, i: ContactInput, now
       },
     })
   })
-  if (!ligacaoSemContato) await closeOpenLeadSlas(prisma, lead.id).catch(() => {})
+  await leadUpdated({ tenantId, leadId: lead.id, userId: lead.assignedToUserId, now })
 
   return { repetida: false, record, next, resultLabel: CONTACT_RESULTS[i.result], etapa }
 }
@@ -428,7 +429,7 @@ export async function recordUnidasContact(tenantId: string, i: ContactInput, now
 /** Agenda do vendedor: tarefas pendentes dos leads da Unidas, atrasadas primeiro. */
 export async function unidasAgenda(tenantId: string, now = new Date()) {
   const tasks = await prisma.marketingLeadTask.findMany({
-    where: { tenantId, status: 'PENDING', lead: { source: UNIDAS_SOURCE, deletedAt: null } },
+    where: { tenantId, status: 'PENDING', lead: { source: UNIDAS_SOURCE, deletedAt: null, status: { notIn: [...CLOSED_LEAD_STATUSES] } } },
     orderBy: { dueAt: 'asc' },
     take: 100,
     select: { id: true, title: true, type: true, dueAt: true, lead: { select: { name: true, leadNumber: true, metadata: true } } },

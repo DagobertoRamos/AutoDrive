@@ -4,6 +4,7 @@
 // Valida que o responsável pertence ao tenant. Registra motivo + auditoria.
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -46,6 +47,7 @@ export async function POST(req: Request, { params }: Ctx) {
         data: { tenantId: tid, leadId: id, assignedToUserId: d.assignedToUserId, assignedByUserId: user.id, mode: 'MANUAL', status: 'ASSIGNED', reason: d.reason ?? null },
       })
     })
+    await leadUpdated({ tenantId: tid, leadId: id, userId: d.assignedToUserId, handoff: d.assignedToUserId !== user.id })
     await createSafeAuditLog({ userId: user.id, tenantId: tid, action: 'ASSIGN', entity: 'MarketingLead', entityId: id, userName: user.name, userRole: user.role })
     return NextResponse.json({ success: true })
   } catch (err) {

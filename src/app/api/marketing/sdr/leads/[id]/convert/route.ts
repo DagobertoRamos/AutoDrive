@@ -5,6 +5,7 @@
 // NÃO cria/aprova venda automaticamente — apenas registra a conversão do lead.
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -51,6 +52,7 @@ export async function POST(req: Request, { params }: Ctx) {
     })
     // Sync veículos da negociação → lead (best-effort).
     if (d.dealId) await onDealLinkedToLead({ tenantId: tid, leadId: id, dealId: d.dealId, actor: { id: user.id, name: user.name ?? null, role: user.role } }).catch(() => {})
+    await leadUpdated({ tenantId: tid, leadId: id, userId: user.id })
     await createSafeAuditLog({ userId: user.id, tenantId: tid, action: 'CONVERT', entity: 'MarketingLead', entityId: id, userName: user.name, userRole: user.role })
     return NextResponse.json({ success: true })
   } catch (err) {

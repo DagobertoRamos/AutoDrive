@@ -7,7 +7,7 @@
 // =============================================================================
 
 import { NextResponse } from 'next/server'
-import { markLeadUpdated } from '@/lib/crm/lead-touch'
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse, createSafeAuditLog } from '@/lib/auth-guards'
 import { resolveActingTenant, actingTenantError } from '@/lib/acting-tenant'
@@ -82,7 +82,7 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
     })
 
     // O novo responsável ainda precisa atender: o lead não fica "em dia" só pela transferência.
-    await markLeadUpdated(tenantId, id, 'handoffAt', now)
+    await leadUpdated({ tenantId, leadId: id, userId: toUserId, handoff: true })
 
     // Notifica o novo responsável.
     await db.notification.create({ data: { userId: toUserId, tenantId, type: 'NOVA_PENDENCIA', title: 'Lead transferido para você', message: `${user.name} transferiu o lead${lead.name ? ' de ' + lead.name : ''} para você. Motivo: ${reason}`, actionUrl: `/crm/leads/${id}` } }).catch(() => {})

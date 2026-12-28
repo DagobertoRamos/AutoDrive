@@ -484,7 +484,7 @@ export default function CrmKanbanPage() {
                     {' · '}<Link href={`/crm/leads?busca=${encodeURIComponent(debSearch.trim())}`} className="font-medium text-brand-600 hover:underline dark:text-brand-400">buscar em todos os leads</Link>
                   </>
                 : `${boardRows.length} leads · ${stages.length} etapas · arraste os cards para mover`}
-              <HelpHint size={11} title="Funil / pipeline" text={`${opsText('FUNIL')}\nSelos "1º contato atrasado" e "Parado há +Xh" mostram leads fora do SLA configurado no CRM.\nBorda verde e selo "Lead em dia": lead atualizado dentro do prazo. Ele desce na coluna e volta para cima quando o prazo vence, a tarefa atrasa ou o cliente pede de novo.`} />
+              <HelpHint size={11} title="Funil / pipeline" text={`${opsText('FUNIL')}\nSelos "1º contato atrasado" e "Parado há +Xh" mostram leads fora do SLA configurado no CRM.\nBorda verde e selo "Lead em dia": lead atualizado dentro do prazo. Ele desce na coluna e volta para cima quando o prazo vence, a tarefa atrasa ou o cliente pede de novo.\nTodo lead atualizado sai do atraso. Sem data marcada, o próximo contato fica para 24 h depois (menos sucesso, perdido e desqualificado).`} />
             </p>
           </div>
 

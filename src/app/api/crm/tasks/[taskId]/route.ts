@@ -1,9 +1,12 @@
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { createSafeAuditLog, forbiddenResponse, getSessionUser, unauthorizedResponse } from '@/lib/auth-guards'
 import { resolveActingTenant, actingTenantError } from '@/lib/acting-tenant'
 import { handlePrismaError } from '@/lib/prisma-errors'
 import { assertModuleEnabled, canAccessModuleForUser } from '@/lib/tenant-modules'
+import { parseLocalDateTime } from '@/lib/crm/local-datetime'
+import { AUTO_FOLLOW_UP_NOTE } from '@/lib/crm/lead-follow-up-core'
 import { canAccessLeadByScope, resolveCrmScope } from '@/lib/crm/shared'
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ taskId: string }> }) {
@@ -35,7 +38,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ taskId
       ...(body.title !== undefined ? { title: String(body.title ?? '').trim() || task.title } : {}),
       ...(body.type !== undefined ? { type: String(body.type ?? '').trim() || task.type } : {}),
       ...(body.notes !== undefined ? { notes: String(body.notes ?? '').trim() || null } : {}),
-      ...(body.dueAt !== undefined ? { dueAt: body.dueAt ? new Date(String(body.dueAt)) : null } : {}),
+      ...(body.dueAt !== undefined ? { dueAt: parseLocalDateTime(body.dueAt), ...(task.notes === AUTO_FOLLOW_UP_NOTE && body.notes === undefined ? { notes: null } : {}) } : {}),
       ...(body.assignedToUserId !== undefined && canEditUnit
         ? { assignedToUserId: String(body.assignedToUserId ?? '').trim() || null }
         : {}),
@@ -45,6 +48,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ taskId
 
     const updated = await prisma.marketingLeadTask.update({ where: { id: taskId }, data: updateData })
     await createSafeAuditLog({ userId: user.id, tenantId, action: 'UPDATE_TASK', entity: 'MarketingLeadTask', entityId: updated.id, userName: user.name, userRole: user.role })
+    // Só reabrir uma tarefa não é atendimento (e ela seria baixada de novo se já venceu).
+    const reopened = nextStatus === 'PENDING' && task.status !== 'PENDING'
+    if (!reopened) await leadUpdated({ tenantId, leadId: task.lead.id, userId: user.id })
     return NextResponse.json({ success: true, data: updated })
   } catch (err) {
     return handlePrismaError(err)

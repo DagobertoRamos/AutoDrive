@@ -4,6 +4,7 @@
 // Body: { dealId?, note? }  — dealId pode ser omitido com permissão especial.
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse, createSafeAuditLog } from '@/lib/auth-guards'
@@ -51,6 +52,7 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
     }
     await prisma.crmLeadInteraction.create({ data: { tenantId, leadId: id, type: 'NOTE', result: 'CONVERTED', summary: note ?? `Lead convertido${dealId ? ` — negociação ${dealId.slice(-8)}` : ''}.`, authorId: user.id, authorName: user.name, occurredAt: now }}).catch(() => {})
     await fireAutomations(tenantId, 'STAGE_ENTERED', id, { settings })
+    await leadUpdated({ tenantId, leadId: id, userId: user.id })
     await createSafeAuditLog({ userId: user.id, tenantId, action: 'CONVERT', entity: 'MarketingLead', entityId: id, userName: user.name, userRole: user.role, afterData: { dealId, note } })
     return NextResponse.json({ success: true })
   } catch (err) { return handlePrismaError(err) }

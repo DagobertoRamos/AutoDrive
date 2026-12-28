@@ -3,6 +3,7 @@
 // GET: lista com detalhes do Deal. POST: vincula negociação existente.
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse } from '@/lib/auth-guards'
@@ -58,6 +59,7 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
     })
     // Traz veículos (interesse/troca) e avaliações da negociação; registra no lead e na negociação.
     await onDealLinkedToLead({ tenantId, leadId: id, dealId, actor: { id: user.id, name: user.name ?? null, role: user.role } }).catch(() => {})
+    await leadUpdated({ tenantId, leadId: id, userId: user.id })
     return NextResponse.json({ success: true, data: { ...link, deal } }, { status: 201 })
   } catch (err) { return handlePrismaError(err) }
 }

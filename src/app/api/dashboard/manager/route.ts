@@ -1,3 +1,4 @@
+import { CLOSED_LEAD_STATUSES } from '@/lib/crm/lead-follow-up-core'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse } from '@/lib/auth-guards'
@@ -238,7 +239,7 @@ export async function GET(req: Request) {
     const leadsRetornoHoje = await prisma.marketingLeadTask.count({
       where: {
         tenantId,
-        lead: { unitId: targetUnitId },
+        lead: { unitId: targetUnitId, status: { notIn: [...CLOSED_LEAD_STATUSES] } },
         status: 'PENDING',
         dueAt: { gte: today.start, lte: today.end },
       },
@@ -247,7 +248,7 @@ export async function GET(req: Request) {
     const leadsAtrasados = await prisma.marketingLeadTask.count({
       where: {
         tenantId,
-        lead: { unitId: targetUnitId },
+        lead: { unitId: targetUnitId, status: { notIn: [...CLOSED_LEAD_STATUSES] } },
         status: 'PENDING',
         dueAt: { lt: now },
       },
@@ -447,6 +448,7 @@ export async function GET(req: Request) {
         assignedToUserId: { in: sellerUserIds },
         status: 'PENDING',
         dueAt: { lt: now },
+        NOT: { lead: { status: { in: [...CLOSED_LEAD_STATUSES] } } },
       },
     })
 

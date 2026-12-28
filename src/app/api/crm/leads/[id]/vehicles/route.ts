@@ -4,6 +4,7 @@
 // { brand, model, year } (fora do estoque) — regras em lib/crm/lead-vehicles.
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse } from '@/lib/auth-guards'
@@ -54,6 +55,7 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
       ? await addStockInterest(tenantId, id, vehicleId, user.id)
       : await addManualInterest(tenantId, id, { brand: b?.brand ? String(b.brand) : null, model, year: Number.isInteger(year) && year > 1900 && year < 2100 ? year : null }, user.id)
     if (!entry) return NextResponse.json({ success: false, error: 'Veículo não encontrado no estoque.' }, { status: 404 })
+    await leadUpdated({ tenantId, leadId: id, userId: user.id })
     return NextResponse.json({ success: true, data: entry }, { status: 201 })
   } catch (err) { return handlePrismaError(err) }
 }

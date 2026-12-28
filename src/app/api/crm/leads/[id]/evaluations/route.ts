@@ -5,6 +5,7 @@
 // Gate: crm.evaluation.create_from_lead (via crm.vehicle.manage).
 // =============================================================================
 
+import { leadUpdated } from '@/lib/crm/lead-touch'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, unauthorizedResponse, forbiddenResponse } from '@/lib/auth-guards'
@@ -76,6 +77,7 @@ export async function POST(req: Request, ctxArg: { params: { id: string } | Prom
     // Registra interação na timeline.
     await prisma.crmLeadInteraction.create({ data: { tenantId, leadId: id, type: 'NOTE', summary: `Avaliação iniciada para ${b?.plate ?? 'veículo do cliente'}.`, authorId: user.id, authorName: user.name, occurredAt: new Date() }}).catch(() => {})
 
+    await leadUpdated({ tenantId, leadId: id, userId: user.id })
     return NextResponse.json({ success: true, data: { evaluation, linkedAt: new Date() } }, { status: 201 })
   } catch (err) { return handlePrismaError(err) }
 }
