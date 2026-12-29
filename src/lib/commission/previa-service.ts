@@ -7,7 +7,8 @@
 
 import { prisma } from '@/lib/prisma'
 import type { Alvo } from './alvo'
-import { getFolhaConfig, type FolhaConfig } from './folha-config'
+import { descontosDoMes } from './descontos-folha'
+import { colaboradorVazio, getFolhaConfig, type FolhaConfig } from './folha-config'
 import { dataPagamento, previaPagamento, resumoDoMes, vaVrDoMes } from './folha-previa'
 import { trimestrePagoNoMes, trimestrePorChave } from './trimestral'
 import { getTrimestralConfig, montarTrimestral, type TrimestralConfig } from './trimestral-service'
@@ -49,20 +50,21 @@ export async function calcularPrevia(tenantId: string, alvo: Alvo, period: strin
   const comissoes = rows.reduce((s, r) => s + num(r.commissionValue), 0)
 
   const cfg = opts?.cfg ?? await getFolhaConfig(tenantId)
-  const colab = (alvo.userId && cfg.colaboradores[alvo.userId]) || { salarioFixo: 0, dependentes: 0, vaVrDia: 0, diasTrabalhados: {} as Record<string, number> }
+  const colab = (alvo.userId && cfg.colaboradores[alvo.userId]) || colaboradorVazio()
   // Trimestral pago neste mesmo dia (jan/abr/jul/out) entra no bruto.
   const outros: Array<{ rotulo: string; valor: number }> = []
   const tcfg = opts?.tcfg ?? await getTrimestralConfig(tenantId)
-  const triPago = trimestrePagoNoMes(dataPagamento(period, cfg.diaPagamento).slice(0, 7), tcfg.diaPagamento)
+  const mesPagamento = dataPagamento(period, cfg.diaPagamento).slice(0, 7)
+  const triPago = trimestrePagoNoMes(mesPagamento, tcfg.diaPagamento)
   if (triPago && alvo.sellerId && tcfg.ativo) {
     const t = await montarTrimestral(tenantId, alvo.sellerId, triPago.key, tcfg).catch(() => null)
     if (t && t.total > 0) outros.push({ rotulo: `Trimestral ${triPago.label}`, valor: t.total })
   }
   const base = {
     period, comissoes, salarioFixo: colab.salarioFixo, dependentes: colab.dependentes,
-    feriadosExtras: cfg.feriadosExtras, dsrAtivo: cfg.dsrAtivo, diaPagamento: cfg.diaPagamento,
+    feriadosExtras: cfg.feriadosExtras, dsrAtivo: cfg.dsrAtivo, dsrBase: cfg.dsrBase, diaPagamento: cfg.diaPagamento,
   }
-  const previa = previaPagamento({ ...base, outros })
+  const previa = previaPagamento({ ...base, outros, horasExtras: colab.horasExtras[mesPagamento] ?? 0, descontos: descontosDoMes(colab.descontos, mesPagamento) })
 
   // Mês TRABALHADO: agregados das fichas faturadas no mês (vão para o
   // trimestral) + VA/VR por dia trabalhado (fora do holerite).
@@ -79,7 +81,8 @@ export async function calcularPrevia(tenantId: string, alvo: Alvo, period: strin
     agregados = { total: Math.round(doMes.reduce((s, f) => s + f.total, 0) * 100) / 100, fichas: doMes.length, porItem }
   }
   const vaVr = vaVrDoMes(colab.vaVrDia, period, cfg.feriadosExtras, colab.diasTrabalhados[period] ?? null)
-  const liquidoSemTrimestral = outros.length ? previaPagamento(base).liquido : previa.liquido
+  // horas extras são do mês do holerite: ficam fora do rendimento do mês trabalhado
+  const liquidoSemTrimestral = outros.length || previa.horasExtras ? previaPagamento(base).liquido : previa.liquido
   const mes = {
     agregados: { ...agregados, trimestre: triDoMes.label, pagamentoEm: triDoMes.pagamentoEm },
     vaVr,

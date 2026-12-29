@@ -13,7 +13,7 @@ import { getServerAuthSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { canAccessModule } from '@/lib/permissions'
 import { assertModuleEnabled } from '@/lib/tenant-modules'
-import { getFolhaConfig, saveFolhaConfig } from '@/lib/commission/folha-config'
+import { colaboradorVazio, getFolhaConfig, saveFolhaConfig } from '@/lib/commission/folha-config'
 import { getTrimestralConfig, saveTrimestralConfig } from '@/lib/commission/trimestral-service'
 import { getPromocoes, savePromocoes } from '@/lib/commission/promocoes-service'
 import { errosDaPromocao, janelaDasPromocoes, normalizePromocoes } from '@/lib/commission/promocoes'
@@ -54,7 +54,7 @@ async function montar(tenantId: string) {
       para: r.sellerId ? 'Vendedor específico' : r.position?.name ?? (r.role ? ROLE_TXT[r.role] ?? r.role : 'Todos'),
     })),
     trimestral,
-    folha: { dsrAtivo: folha.dsrAtivo, diaPagamento: folha.diaPagamento, feriadosExtras: folha.feriadosExtras },
+    folha: { dsrAtivo: folha.dsrAtivo, dsrBase: folha.dsrBase, diaPagamento: folha.diaPagamento, feriadosExtras: folha.feriadosExtras },
     colaboradores: sellers.filter((s) => s.userId).map((s) => {
       const c = folha.colaboradores[s.userId!]
       return { userId: s.userId!, nome: s.fullName, salarioFixo: c?.salarioFixo ?? 0, dependentes: c?.dependentes ?? 0, vaVrDia: c?.vaVrDia ?? 0 }
@@ -97,6 +97,7 @@ export async function PUT(req: NextRequest) {
     case 'folha': {
       const cfg = await getFolhaConfig(tenantId)
       if ('dsrAtivo' in body) cfg.dsrAtivo = body.dsrAtivo !== false
+      if ('dsrBase' in body) cfg.dsrBase = body.dsrBase === 'TRABALHADO' ? 'TRABALHADO' : 'PAGAMENTO'
       if ('diaPagamento' in body) cfg.diaPagamento = Number(body.diaPagamento) || 30
       if (Array.isArray(body.feriadosExtras)) cfg.feriadosExtras = body.feriadosExtras.map(String)
       await saveFolhaConfig(tenantId, cfg)
@@ -107,7 +108,7 @@ export async function PUT(req: NextRequest) {
       const ok = await prisma.user.findFirst({ where: { id: userId, tenantId }, select: { id: true } })
       if (!ok) return NextResponse.json({ success: false, error: 'Colaborador não encontrado.' }, { status: 404 })
       const cfg = await getFolhaConfig(tenantId)
-      const atual = cfg.colaboradores[userId] ?? { salarioFixo: 0, dependentes: 0, vaVrDia: 0, diasTrabalhados: {} }
+      const atual = cfg.colaboradores[userId] ?? colaboradorVazio()
       cfg.colaboradores[userId] = {
         ...atual,
         salarioFixo: 'salarioFixo' in body ? Number(body.salarioFixo) || 0 : atual.salarioFixo,

@@ -115,7 +115,7 @@ export async function listarColaboradores(tenantId: string): Promise<{ colaborad
     let aPagar: ColaboradorLinha['aPagar'] = null
     if (!desligado) {
       const p = await calcularPrevia(tenantId, alvo, period, { cfg, tcfg }).catch(() => null)
-      if (p) aPagar = { valor: p.previa.liquido, pagamentoEm: p.previa.pagamentoEm, period }
+      if (p) aPagar = { valor: p.previa.aReceber, pagamentoEm: p.previa.pagamentoEm, period }
     }
     let provisao = { total: 0, fichas: 0 }
     if (!desligado && alvo.sellerId) {
@@ -162,7 +162,7 @@ export async function historicoColaborador(tenantId: string, alvo: Alvo) {
     const cfg = await getFolhaConfig(tenantId)
     const period = periodoDoProximoPagamento(cfg.diaPagamento)
     const p = await calcularPrevia(tenantId, alvo, period, { cfg }).catch(() => null)
-    if (p) aPagar = { valor: p.previa.liquido, pagamentoEm: p.previa.pagamentoEm, period }
+    if (p) aPagar = { valor: p.previa.aReceber, pagamentoEm: p.previa.pagamentoEm, period }
   }
   return {
     colaborador: {

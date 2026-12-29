@@ -2,15 +2,20 @@
 // commission/folha-previa.ts — Prévia do pagamento das comissões (puro, testável)
 //
 // Comissões faturadas no mês M são pagas no dia 30 do mês M+1, junto com o
-// salário fixo e o DSR. DSR (Lei 605/49, Súmula 27 TST) é calculado com o
-// calendário do mês TRABALHADO (M):
+// salário fixo e o DSR (Lei 605/49, Súmula 27 TST):
 //   DSR = comissões ÷ dias úteis (seg–sáb sem feriado) × (domingos + feriados)
+// O calendário é o do mês do PAGAMENTO (M+1), como no holerite da Unidas
+// (dezembro/2026: comissões ÷ 26 × 5). A loja pode trocar para o mês
+// TRABALHADO (M) na configuração.
 // Descontos: INSS progressivo e IRRF (tabela progressiva + redutor de 2026,
 // Lei 15.270/2025). É uma PRÉVIA: não substitui o holerite.
 // =============================================================================
 
+import type { DescontoDoMes } from './descontos-folha'
+
 // arredonda a centavo (meio para cima), sem o erro de ponto flutuante (121,575 → 121,58)
 const r2 = (n: number) => Math.round(Number((n * 100).toFixed(6))) / 100
+const t2 = (n: number) => Math.floor(Number((n * 100).toFixed(6))) / 100
 
 // ── Feriados ─────────────────────────────────────────────────────────────────
 
@@ -60,7 +65,11 @@ export function feriadosExtrasDoAno(extras: string[] | null | undefined, ano: nu
 
 // ── DSR ──────────────────────────────────────────────────────────────────────
 
+/** Qual calendário divide o DSR: o do mês do pagamento ou o do mês trabalhado. */
+export type DsrBase = 'PAGAMENTO' | 'TRABALHADO'
+
 export interface DsrMes {
+  period: string              // mês do calendário usado ('AAAA-MM')
   diasNoMes: number
   domingos: number
   feriados: string[]          // feriados que caem fora do domingo
@@ -69,7 +78,7 @@ export interface DsrMes {
   valor: number
 }
 
-/** period = 'AAAA-MM' (mês trabalhado). */
+/** period = 'AAAA-MM' (mês cujo calendário divide o DSR). */
 export function dsrDoMes(comissoes: number, period: string, extras?: string[] | null): DsrMes {
   const [ano, mes] = period.split('-').map(Number)
   const diasNoMes = new Date(Date.UTC(ano, mes, 0)).getUTCDate()
@@ -85,7 +94,7 @@ export function dsrDoMes(comissoes: number, period: string, extras?: string[] | 
   const descansos = domingos + feriados.length
   const diasUteis = diasNoMes - descansos
   const valor = comissoes > 0 && diasUteis > 0 ? r2((comissoes / diasUteis) * descansos) : 0
-  return { diasNoMes, domingos, feriados, diasUteis, descansos, valor }
+  return { period, diasNoMes, domingos, feriados, diasUteis, descansos, valor }
 }
 
 // ── INSS (empregado) ─────────────────────────────────────────────────────────
@@ -106,12 +115,13 @@ function tabelaDoAno<T>(t: Record<number, T>, ano: number): { ano: number; tabel
   return { ano: usado, tabela: t[usado] }
 }
 
+/** Progressivo, truncando os centavos de cada faixa, como no holerite. */
 export function inssEmpregado(bruto: number, ano: number): number {
   const { tabela } = tabelaDoAno(INSS, ano)
   let total = 0, piso = 0
   for (const f of tabela) {
     if (bruto <= piso) break
-    total += (Math.min(bruto, f.ate) - piso) * f.aliquota
+    total += t2((Math.min(bruto, f.ate) - piso) * f.aliquota)
     piso = f.ate
   }
   return r2(total)
@@ -181,7 +191,10 @@ export interface PreviaInput {
   dependentes?: number
   feriadosExtras?: string[] | null
   dsrAtivo?: boolean
+  dsrBase?: DsrBase           // padrão: PAGAMENTO
   diaPagamento?: number
+  horasExtras?: number        // total das horas extras do holerite (sem o DSR delas)
+  descontos?: DescontoDoMes[] // descontos pessoais (depois dos impostos)
   outros?: Array<{ rotulo: string; valor: number }> // ex.: trimestral pago neste dia
 }
 
@@ -191,24 +204,35 @@ export interface Previa {
   salarioFixo: number
   comissoes: number
   dsr: DsrMes | null
+  horasExtras: number
+  dsrHorasExtras: number
   outros: Array<{ rotulo: string; valor: number }>
   bruto: number
   inss: number
   irrf: Irrf
-  liquido: number
+  liquido: number             // bruto − INSS − IRRF
+  descontos: DescontoDoMes[]
+  totalDescontos: number
+  aReceber: number            // líquido − descontos pessoais
 }
 
 export function previaPagamento(i: PreviaInput): Previa {
   const comissoes = r2(Math.max(0, i.comissoes))
   const salarioFixo = r2(Math.max(0, i.salarioFixo))
-  const dsr = i.dsrAtivo === false ? null : dsrDoMes(comissoes, i.period, i.feriadosExtras)
   const pagamentoEm = dataPagamento(i.period, i.diaPagamento ?? 30)
+  const mesDsr = i.dsrBase === 'TRABALHADO' ? i.period : pagamentoEm.slice(0, 7)
+  const dsr = i.dsrAtivo === false ? null : dsrDoMes(comissoes, mesDsr, i.feriadosExtras)
+  const horasExtras = r2(Math.max(0, i.horasExtras ?? 0))
+  const dsrHorasExtras = i.dsrAtivo === false ? 0 : dsrDoMes(horasExtras, mesDsr, i.feriadosExtras).valor
   const anoPagamento = Number(pagamentoEm.slice(0, 4))
   const outros = (i.outros ?? []).filter((o) => o.valor > 0).map((o) => ({ rotulo: o.rotulo, valor: r2(o.valor) }))
-  const bruto = r2(salarioFixo + comissoes + (dsr?.valor ?? 0) + outros.reduce((s, o) => s + o.valor, 0))
+  const bruto = r2(salarioFixo + comissoes + (dsr?.valor ?? 0) + horasExtras + dsrHorasExtras + outros.reduce((s, o) => s + o.valor, 0))
   const inss = inssEmpregado(bruto, anoPagamento)
   const irrf = irrfMensal(bruto, inss, i.dependentes ?? 0, anoPagamento)
-  return { period: i.period, pagamentoEm, salarioFixo, comissoes, dsr, outros, bruto, inss, irrf, liquido: r2(bruto - inss - irrf.valor) }
+  const liquido = r2(bruto - inss - irrf.valor)
+  const descontos = i.descontos ?? []
+  const totalDescontos = r2(descontos.reduce((s, d) => s + d.valor, 0))
+  return { period: i.period, pagamentoEm, salarioFixo, comissoes, dsr, horasExtras, dsrHorasExtras, outros, bruto, inss, irrf, liquido, descontos, totalDescontos, aReceber: r2(liquido - totalDescontos) }
 }
 
 // ── Resumo do MÊS TRABALHADO (competência) ───────────────────────────────────
