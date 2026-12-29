@@ -378,6 +378,7 @@ export const NAV_GROUPS: NavItem[] = [
       { label: 'Leads',                href: '/relatorios/leads',              icon: Users,         module: 'crm.reports.view', gate: 'crm' },
       { label: 'Vendas',               href: '/relatorios/negociacoes/vendas', icon: LineChart,     module: 'negotiations' },
       { label: 'Comissões',            href: '/relatorios/comissoes',          icon: DollarSign,    module: 'commissions' },
+      { label: 'Estoque',              href: '/relatorios/estoque',            icon: Car,           module: 'logs' },
       { label: 'Financiamentos',       href: '/financiamento/relatorios',      icon: Landmark,      module: 'financing' },
       { label: 'Fila de Atendimento',  href: '/vendedor-da-vez/relatorios',    icon: ListOrdered,   module: 'sellerQueue.reports' },
       {
@@ -402,17 +403,6 @@ export const NAV_GROUPS: NavItem[] = [
           { label: 'Resultado por Unidade',  href: '/relatorios/financeiro/resultado-unidade',  module: 'finance' },
           { label: 'Resultado por Vendedor', href: '/relatorios/financeiro/resultado-vendedor', module: 'finance' },
           { label: 'Resultado por Período',  href: '/relatorios/financeiro/resultado-periodo',  module: 'finance' },
-        ],
-      },
-      {
-        label: 'Estoque', icon: Car, module: 'logs',
-        children: [
-          { label: 'Estoque Atual',       href: '/relatorios/estoque/atual',       module: 'logs' },
-          { label: 'Giro de Estoque',     href: '/relatorios/estoque/giro',        module: 'logs' },
-          { label: 'Veículos Parados',    href: '/relatorios/estoque/parados',     module: 'logs' },
-          { label: 'Margem por Veículo',  href: '/relatorios/estoque/margem',      module: 'logs' },
-          { label: 'Custo de Preparação', href: '/relatorios/estoque/preparacao',  module: 'logs' },
-          { label: 'Avaliações',          href: '/relatorios/estoque/avaliacoes',  module: 'logs' },
         ],
       },
       {

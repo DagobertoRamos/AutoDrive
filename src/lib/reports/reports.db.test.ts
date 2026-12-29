@@ -122,4 +122,43 @@ d('relatórios (banco local)', () => {
     }
     expect(n).toBeGreaterThan(0)
   })
+
+  it('estoque: posição igual à do dashboard, vendidos iguais aos de Vendas e custo só para quem pode', async () => {
+    const report = await import('@/app/api/reports/stock/route'), sales = await import('@/app/api/reports/sales/route')
+    const { inStockVehicleWhere, daysAgo } = await import('@/lib/dashboard/sources')
+    const { getStockPosition, getStockPreparation } = await import('./stock')
+    for (const t of tenants) {
+      session.user = as(t, 'ADM')
+      const ctx = { user: { role: 'ADM' }, tenantId: t, profile: { scope: 'TENANT' } } as any
+      const now = Date.now(), count = (extra?: object) => prisma.vehicle.count({ where: inStockVehicleWhere(ctx, extra) })
+      const d = (await get(report, 'view=estoque')).json.data
+      expect(d.totals.cars).toBe(await count())
+      expect(cents(d.totals.value)).toBe(cents(Number((await prisma.vehicle.aggregate({ where: inStockVehicleWhere(ctx), _sum: { salePrice: true } }))._sum.salePrice ?? 0)))
+      expect(d.bands[3].count).toBe(await count({ entryDate: { lt: daysAgo(90, now) } }))
+      expect(d.bands.reduce((a: number, b: any) => a + b.count, 0)).toBe(d.totals.cars)
+      const range = 'from=2026-01-01&to=2026-12-31'
+      const g = (await get(report, `view=giro&${range}`)).json.data
+      expect(g.totals.sold).toBe((await get(sales, range)).json.data.totals.cars)
+      expect((await get(report, `view=avaliacoes&${range}`)).json.data.totals.count).toBe(await prisma.vehicleEvaluation.count({ where: { tenantId: t, createdAt: { gte: new Date('2026-01-01T03:00:00Z'), lt: new Date('2027-01-01T03:00:00Z') } } }))
+      session.user = as(t, 'VENDEDOR')
+      expect((await get(report, 'view=estoque')).status).toBe(403)
+    }
+    // Carro de teste com compra, preparação paga, prevista e negada.
+    const tenantId = tenants[0], car = await prisma.vehicle.create({ data: { tenantId, plate: 'TST0A01', brand: 'Teste', model: 'Relatório', salePrice: 100000, purchasePrice: 80000, entryDate: new Date(Date.now() - 94.5 * 86_400_000), stockStatus: 'EM_SERVICO' } })
+    try {
+      const svc = (status: string, estimatedCost: number, actualCost: number | null, extra = {}) => ({ tenantId, vehicleId: car.id, description: status, status, estimatedCost, actualCost, ...extra })
+      await prisma.vehicleService.createMany({ data: [svc('CONCLUIDO', 900, 1000, { sentAt: new Date('2026-07-01T12:00:00Z'), finishedAt: new Date('2026-07-05T12:00:00Z') }), svc('EM_SERVICO', 500, null, { dueAt: new Date('2026-07-10T12:00:00Z') }), svc('NEGADO', 7000, null)] })
+      const p = { tenantId, range: { from: '2026-07-01', to: '2026-07-31' } }
+      const row = (await getStockPosition({ ...p, canCost: true })).rows.find((r) => r.id === car.id)!
+      expect(row).toMatchObject({ purchase: 80000, prep: 1500, days: 95, margin: { cost: 81500, margin: 18500, marginPct: 18.5 } })
+      const hidden = await getStockPosition({ ...p, canCost: false }), mine = hidden.rows.find((r) => r.id === car.id)!
+      expect([hidden.margin, mine.purchase, mine.prep, mine.margin]).toEqual([null, null, null, null])
+      const prep = await getStockPreparation({ ...p, canCost: true }), own = prep.rows.filter((r) => r.vehicleId === car.id)
+      expect(own.map((r) => [r.status, r.cost, r.late]).sort()).toEqual([['CONCLUIDO', 1000, false], ['EM_SERVICO', 500, true]])
+      expect(own.find((r) => r.status === 'CONCLUIDO')!.days).toBe(4)
+      const blind = await getStockPreparation({ ...p, canCost: false })
+      expect(blind.totals.doneCost).toBeNull()
+      expect(blind.rows.every((r) => r.cost == null && r.estimated == null)).toBe(true)
+    } finally { await prisma.vehicle.delete({ where: { id: car.id } }) }
+  }, 60_000)
 })

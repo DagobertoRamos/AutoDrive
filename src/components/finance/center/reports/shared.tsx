@@ -2,7 +2,7 @@
 
 // Peças comuns da DRE e dos relatórios gerenciais do Centro Financeiro.
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Download, Printer, RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { addMonths, monthKeySP, monthLabel, toCsv } from '@/lib/finance/reports-core'
@@ -61,20 +61,25 @@ export function useFinanceData<T>(url: string | null) {
   const [data, setData] = useState<T | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const last = useRef(0)
   const load = useCallback(async () => {
     if (!url) return
+    // Trocou o filtro antes da resposta: a consulta antiga não sobrescreve a nova.
+    const turn = ++last.current
     setLoading(true)
     setError(null)
     try {
       const res = await fetch(url, { credentials: 'include', cache: 'no-store' })
       const json = await res.json().catch(() => null)
+      if (turn !== last.current) return
       if (!res.ok || !json?.success) { setError(json?.error ?? 'Não foi possível carregar.'); setData(null) }
       else setData(json.data as T)
     } catch {
+      if (turn !== last.current) return
       setError('Erro de rede.')
       setData(null)
     } finally {
-      setLoading(false)
+      if (turn === last.current) setLoading(false)
     }
   }, [url])
   useEffect(() => { void load() }, [load])
@@ -92,12 +97,12 @@ export function MonthInput({ label, value, onChange }: { label: string; value: s
   )
 }
 
-export function SelectInput({ label, value, onChange, options, all }: { label: string; value: string; onChange: (v: string) => void; options: Option[]; all: string }) {
+export function SelectInput({ label, value, onChange, options, all }: { label: string; value: string; onChange: (v: string) => void; options: Option[]; all?: string }) {
   return (
     <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-gray-600">
       {label}
       <select className={cn(inputClass, 'w-full min-w-[10rem] max-w-full truncate sm:w-auto sm:max-w-[18rem]')} value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{all}</option>
+        {all != null && <option value="">{all}</option>}
         {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
       </select>
     </label>
