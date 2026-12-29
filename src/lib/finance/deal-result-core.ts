@@ -72,6 +72,22 @@ export function dealResult(i: DealResultInput): DealResult {
   }
 }
 
+/**
+ * Venda de terceiro (Unidas): saleAmount já é o preço final, então o desconto
+ * da chamada é só informativo e não pode ser abatido de novo.
+ */
+export const saleDiscount = (external: boolean, discount: number, approvedRequests: number[]) =>
+  external ? 0 : c2(discount + approvedRequests.reduce((s, x) => s + x, 0))
+
+/**
+ * Documentação cobrada. Na Ficha Única a mesma taxa vem em documentationFee e
+ * no serviço "Despachante": com a taxa informada, o serviço não soma de novo.
+ */
+export function documentationCharge(o: { external: boolean; fee: number; paidByStore: boolean }): { fee: number; serviceRepeats: boolean } {
+  const fee = o.external && o.paidByStore ? 0 : o.fee
+  return { fee, serviceRepeats: o.external && fee > 0 }
+}
+
 /** Agrupa os serviços por tipo (mesmo tipo soma). */
 export function groupServices(rows: DealResultService[]): DealResultService[] {
   const map = new Map<string, DealResultService>()

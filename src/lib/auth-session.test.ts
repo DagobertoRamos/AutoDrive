@@ -4,6 +4,8 @@ import {
   isProtectedPath,
   isPublicPath,
   isSessionAuthFailure,
+  loginReturnPath,
+  safeReturnPath,
   decideClientAccess,
   decideRouteAccess,
   resolveSessionStatus,
@@ -34,6 +36,24 @@ describe('rotas públicas x protegidas', () => {
   it('ignora barra final e query string', () => {
     expect(isPublicPath('/login/')).toBe(true)
     expect(isProtectedPath('/dashboard?tab=1')).toBe(true)
+  })
+})
+
+describe('volta para a tela pedida depois do login', () => {
+  it('abre a tela interna pedida, com os filtros', () => {
+    expect(safeReturnPath('/financeiro/vendas')).toBe('/financeiro/vendas')
+    expect(safeReturnPath('/crm/leads?id=1&aba=x')).toBe('/crm/leads?id=1&aba=x')
+  })
+
+  it('cai no Início sem destino ou com destino que não é tela interna', () => {
+    for (const raw of [null, '', '/', '/login', '/login?callbackUrl=/x', '/api/users', '/auth/change-password', 'https://outro.com', '//outro.com', '/\\outro.com', '/\t/outro.com', '/.//outro.com', '/x/..//outro.com', 'javascript:alert(1)']) {
+      expect(safeReturnPath(raw)).toBe('/inicio')
+    }
+  })
+
+  it('guarda a tela sem os parâmetros internos', () => {
+    expect(loginReturnPath('/crm/leads', '?id=1&_rsc=abc')).toBe('/crm/leads?id=1')
+    expect(loginReturnPath('/financeiro/vendas')).toBe('/financeiro/vendas')
   })
 })
 

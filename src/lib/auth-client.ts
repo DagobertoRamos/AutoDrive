@@ -9,7 +9,7 @@
 // =============================================================================
 
 import { signOut } from 'next-auth/react'
-import { LOGIN_ROUTE } from '@/lib/auth-session'
+import { LOGIN_ROUTE, isProtectedPath, loginReturnPath } from '@/lib/auth-session'
 import { clearSidebarMenuState } from '@/lib/sidebar-menu-state'
 import { useAuthStore } from '@/store/auth.store'
 
@@ -69,7 +69,12 @@ export interface ForceLogoutOptions {
  */
 export async function forceClientLogout(options: ForceLogoutOptions = {}): Promise<void> {
   if (typeof window === 'undefined') return
-  const target = options.redirectTo ?? LOGIN_ROUTE
+  // Sessão perdida (não o botão Sair): depois do login volta para a mesma tela.
+  const { pathname, search } = window.location
+  const back = options.reason && options.reason !== 'manual' && isProtectedPath(pathname)
+    ? `${LOGIN_ROUTE}?${new URLSearchParams({ callbackUrl: loginReturnPath(pathname, search) })}`
+    : LOGIN_ROUTE
+  const target = options.redirectTo ?? back
 
   if (loggingOut) return
   loggingOut = true

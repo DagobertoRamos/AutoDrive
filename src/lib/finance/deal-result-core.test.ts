@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dealResult, groupServices } from './deal-result-core'
+import { dealResult, documentationCharge, groupServices, saleDiscount } from './deal-result-core'
 
 describe('dealResult', () => {
   it('soma receitas e custos da venda completa', () => {
@@ -21,6 +21,18 @@ describe('dealResult', () => {
     const r = dealResult({ vehicleSale: 0, discount: 0, vehicleCost: { acquisition: 0, preparation: 0, documentation: 0 }, fi: 0, services: [], storeDebts: 0, commissions: 0 })
     expect(r.margin).toBeNull()
     expect(r.profit).toBe(0)
+  })
+
+  it('venda de terceiro: o preço já vem com o desconto', () => {
+    expect(saleDiscount(true, 5_200, [300])).toBe(0)
+    expect(saleDiscount(false, 5_200, [300])).toBe(5_500)
+  })
+
+  it('venda de terceiro: a taxa de documentação conta uma vez só', () => {
+    expect(documentationCharge({ external: true, fee: 1_330, paidByStore: false })).toEqual({ fee: 1_330, serviceRepeats: true })
+    expect(documentationCharge({ external: true, fee: 0, paidByStore: false })).toEqual({ fee: 0, serviceRepeats: false })
+    expect(documentationCharge({ external: true, fee: 1_330, paidByStore: true })).toEqual({ fee: 0, serviceRepeats: false })
+    expect(documentationCharge({ external: false, fee: 1_330, paidByStore: true })).toEqual({ fee: 1_330, serviceRepeats: false })
   })
 
   it('agrupa serviços do mesmo tipo', () => {

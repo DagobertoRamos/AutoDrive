@@ -14,8 +14,9 @@
 import { prisma } from '@/lib/prisma'
 import { commissionEligibleDealWindowWhere } from '@/lib/commission/status'
 import { costOf, loadDealCommissions, type CostEntry } from './deal-costs'
-import { dealResult, groupServices, type DealResult, type DealResultService } from './deal-result-core'
+import { dealResult, documentationCharge, groupServices, saleDiscount, type DealResult, type DealResultService } from './deal-result-core'
 import { SALE_DEAL_TYPES, loadFinanceRefs, monthBounds, type FinanceRefs } from './dre'
+import { EXTERNAL_DEAL_SOURCES } from './external-deals'
 import { SERVICE_KIND_BY_KEY, isChargedDocDebt, serviceKindOf } from './result-centers-core'
 
 const r2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100
@@ -38,8 +39,8 @@ export async function loadDealResults(tenantId: string, where: Record<string, un
   const deals = await prisma.deal.findMany({
     where: { tenantId, type: { in: [...SALE_DEAL_TYPES] }, ...where } as never,
     select: {
-      id: true, dealNumber: true, status: true, sellerId: true, unitId: true, saleAmount: true, vehicleValue: true, discountAmount: true,
-      returnNetValue: true, documentationFee: true, warrantyPaidBy: true,
+      id: true, dealNumber: true, source: true, status: true, sellerId: true, unitId: true, saleAmount: true, vehicleValue: true, discountAmount: true,
+      returnNetValue: true, documentationFee: true, documentationPaidBy: true, warrantyPaidBy: true,
       approvedAt: true, releasedAt: true, finalizedAt: true, saleDate: true, createdAt: true,
       customer: { select: { name: true } }, person: { select: { nomeCompleto: true } },
       seller: { select: { fullName: true, shortName: true } },
@@ -101,7 +102,8 @@ export async function loadDealResults(tenantId: string, where: Record<string, un
     const vehicleSale = d.vehicles.length
       ? d.vehicles.reduce((s, v) => s + Number(v.agreedValue ?? (single ? d.vehicleValue ?? d.saleAmount : 0) ?? 0), 0)
       : Number(d.vehicleValue ?? d.saleAmount ?? 0)
-    const discount = Number(d.discountAmount ?? 0) + d.discountRequests.reduce((s, r) => s + Number(r.approvedValue ?? r.requestedValue ?? 0), 0)
+    const external = EXTERNAL_DEAL_SOURCES.includes(String(d.source ?? '').toUpperCase())
+    const discount = saleDiscount(external, Number(d.discountAmount ?? 0), d.discountRequests.map((r) => Number(r.approvedValue ?? r.requestedValue ?? 0)))
 
     let acquisition = 0, preparation = 0, documentation = 0
     let acquisitionSource: DealResultRow['acquisitionSource'] = null
@@ -117,12 +119,13 @@ export async function loadDealResults(tenantId: string, where: Record<string, un
 
     const services: DealResultService[] = []
     const docDebts = d.debts.filter(isChargedDocDebt)
-    const docCharged = Number(d.documentationFee ?? 0) + docDebts.reduce((s, x) => s + Number(x.value), 0)
+    const doc = documentationCharge({ external, fee: Number(d.documentationFee ?? 0), paidByStore: d.documentationPaidBy === 'LOJA' })
+    const docCharged = doc.fee + docDebts.reduce((s, x) => s + Number(x.value), 0)
     const docCost = costOf(docDebts.flatMap((x) => bySource.get(`NEG_DEBITO_${x.id}`) ?? []), 0).cost
     if (docCharged || docCost) services.push({ kind: 'DOCUMENTACAO', label: 'Documentação', charged: docCharged, cost: docCost })
     for (const s of d.services) {
       const kind = serviceKindOf(s)
-      services.push({ kind, label: SERVICE_KIND_BY_KEY[kind]?.label ?? s.name, charged: Number(s.value ?? 0), cost: costOf(bySource.get(`NEG_SERV_${s.id}`) ?? [], Number(s.cost ?? 0)).cost })
+      services.push({ kind, label: SERVICE_KIND_BY_KEY[kind]?.label ?? s.name, charged: kind === 'DOCUMENTACAO' && doc.serviceRepeats ? 0 : Number(s.value ?? 0), cost: costOf(bySource.get(`NEG_SERV_${s.id}`) ?? [], Number(s.cost ?? 0)).cost })
     }
     for (const w of d.warrantySales) {
       if (w.status !== 'ATIVA') continue

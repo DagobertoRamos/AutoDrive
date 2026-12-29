@@ -72,6 +72,33 @@ export function isProtectedPath(pathname: string): boolean {
   return true
 }
 
+// ── Volta para a tela pedida depois do login ────────────────────────────────
+
+/** Tela aberta depois do login quando nenhuma outra foi pedida. */
+export const HOME_ROUTE = '/inicio'
+
+/** Endereço do login que lembra a tela pedida (sem os parâmetros internos do Next). */
+export function loginReturnPath(pathname: string, search = ''): string {
+  const params = new URLSearchParams(search)
+  params.delete('_rsc')
+  const qs = params.toString()
+  return `${pathname}${qs ? `?${qs}` : ''}`
+}
+
+/**
+ * Destino seguro após o login. O valor vem da URL, então só vale caminho
+ * interno de tela protegida; qualquer outra coisa (outro site, API, a própria
+ * tela de login) cai no Início.
+ */
+export function safeReturnPath(raw: string | null | undefined): string {
+  if (!raw || !raw.startsWith('/')) return HOME_ROUTE
+  let url: URL
+  try { url = new URL(raw, 'http://interno.invalid') } catch { return HOME_ROUTE }
+  if (url.origin !== 'http://interno.invalid' || url.pathname.startsWith('//')) return HOME_ROUTE
+  if (url.pathname === '/' || url.pathname.startsWith('/auth/') || !isProtectedPath(url.pathname)) return HOME_ROUTE
+  return `${url.pathname}${url.search}${url.hash}`
+}
+
 // ── Classificação de falha de autenticação vinda da API ──────────────────────
 
 /** Código devolvido pelas rotas de API quando o problema é de sessão. */

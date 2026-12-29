@@ -12,6 +12,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import Link from 'next/link'
 import { Eye, EyeOff, Loader2 } from 'lucide-react'
+import { safeReturnPath } from '@/lib/auth-session'
 import { clearSidebarMenuState } from '@/lib/sidebar-menu-state'
 
 // ── Schema ─────────────────────────────────────────────────────────────────
@@ -38,6 +39,7 @@ export default function LoginPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { data: session, status } = useSession()
+  const returnTo = safeReturnPath(searchParams.get('callbackUrl'))
 
   const [showPassword, setShowPassword] = useState(false)
   const [authError, setAuthError] = useState<string | null>(null)
@@ -56,9 +58,9 @@ export default function LoginPage() {
   // Redireciona se já autenticado
   useEffect(() => {
     if (status === 'authenticated' && session) {
-      router.replace('/inicio')
+      router.replace(returnTo)
     }
-  }, [status, session, router])
+  }, [status, session, router, returnTo])
 
   // Lê erro da URL (next-auth redirect com ?error=)
   useEffect(() => {
@@ -94,7 +96,7 @@ export default function LoginPage() {
         )
       } else if (result?.ok) {
         clearSidebarMenuState()
-        router.replace('/inicio')
+        router.replace(returnTo)
       }
     } catch {
       setAuthError('Erro inesperado. Tente novamente.')

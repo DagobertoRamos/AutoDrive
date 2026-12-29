@@ -27,7 +27,7 @@
 
 import { getToken } from 'next-auth/jwt'
 import { NextResponse, type NextRequest } from 'next/server'
-import { decideRouteAccess, isPublicPath, LOGIN_ROUTE, SESSION_ERROR_CODE } from '@/lib/auth-session'
+import { decideRouteAccess, isPublicPath, loginReturnPath, LOGIN_ROUTE, SESSION_ERROR_CODE } from '@/lib/auth-session'
 import { resolveSiteHost, SITE_HOST_HEADER, SITE_PATH_HEADER } from '@/lib/site/host'
 
 /** Cookies de sessão do NextAuth (com e sem prefixo seguro, incluindo chunks). */
@@ -64,7 +64,7 @@ function redirectToLogin(req: NextRequest, expired: boolean): NextResponse {
   const url = req.nextUrl.clone()
   url.pathname = LOGIN_ROUTE
   url.search = ''
-  url.searchParams.set('callbackUrl', req.nextUrl.pathname)
+  url.searchParams.set('callbackUrl', loginReturnPath(req.nextUrl.pathname, req.nextUrl.search))
   if (expired) url.searchParams.set('expired', '1')
   return clearSessionCookies(req, NextResponse.redirect(url))
 }
