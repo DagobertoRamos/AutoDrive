@@ -62,14 +62,15 @@ export default function DashboardShell({
   return (
     <DealPeekProvider>
       <ThemeInjector />
-      <div className="flex h-screen w-full overflow-hidden bg-gray-50">
+      {/* Na impressão a moldura solta a altura da tela; senão só sairia a primeira página. */}
+      <div className="flex h-screen w-full overflow-hidden bg-gray-50 print:block print:h-auto print:overflow-visible print:bg-white">
         <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden print:block print:overflow-visible">
           <ImpersonationBanner />
           <SystemBannerBar />
           <PendencyCriticalBanner />
           <Topbar />
-          <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-6">{children}</main>
+          <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:p-6 print:p-0">{children}</main>
         </div>
         <NotificationToastContainer />
       </div>

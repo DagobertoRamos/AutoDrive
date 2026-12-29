@@ -32,11 +32,22 @@ export const FIN_PRINT_CSS = `
   @page { size: A4; margin: 10mm 10mm 8mm; }
   html, body { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .fin-print-footer { display: flex !important; position: fixed !important; left: 0; right: 0; bottom: 0; }
-  .fin-print-frame { display: table; width: 100%; border-collapse: collapse; }
+  .fin-print-frame { display: table; width: 100%; table-layout: fixed; border-collapse: collapse; }
   .fin-print-frame > tbody { display: table-row-group; }
   .fin-print-frame > tbody > tr { display: table-row; }
   .fin-print-frame > tbody > tr > td { display: table-cell; padding: 0; }
   .fin-print-frame > tfoot { display: table-footer-group; }
+  .fin-print-frame tr { break-inside: avoid; }
+  .fin-print-frame > tbody > tr { break-inside: auto; }
+  /* Tabela compacta para caber na folha; o total sai uma vez só, no fim. */
+  .fin-print-frame section table { font-size: 9px; line-height: 1.35; }
+  .fin-print-frame section th, .fin-print-frame section td { padding: 4px 5px; }
+  .fin-print-frame section th { font-size: 8px; white-space: normal; }
+  .fin-print-frame section td * { font-size: 9px; line-height: 1.35; }
+  .fin-print-frame section tfoot { display: table-row-group; }
+  /* O gráfico guarda a largura da tela; no papel encolhe até caber. */
+  .fin-print-frame .recharts-responsive-container, .fin-print-frame .recharts-responsive-container > div, .fin-print-frame .recharts-wrapper, .fin-print-frame .recharts-wrapper > svg { width: 100% !important; height: auto !important; }
+  .fin-print-frame .recharts-legend-wrapper { position: static !important; width: 100% !important; }
 }
 `
 

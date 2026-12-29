@@ -93,6 +93,10 @@ export interface NavItem {
   href?:      string
   icon?:      LucideIcon
   module?:    Module
+  /** Some se este módulo estiver desligado na loja ou para o colaborador (não olha o cargo). */
+  gate?:      Module
+  /** Exige também este módulo, além de `module`. */
+  also?:      Module
   badge?:     string
   disabled?:  boolean
   external?:  boolean
@@ -368,19 +372,24 @@ export const NAV_GROUPS: NavItem[] = [
   {
     label: 'Relatórios',
     icon:  BarChart3,
-    module: 'logs',
+    // Vendedor abre leads, vendas e comissões (só os dele); o resto pede 'logs'.
+    gate: 'logs',
     children: [
+      { label: 'Leads',                href: '/relatorios/leads',              icon: Users,         module: 'crm.reports.view', gate: 'crm' },
+      { label: 'Vendas',               href: '/relatorios/negociacoes/vendas', icon: LineChart,     module: 'negotiations' },
+      { label: 'Comissões',            href: '/relatorios/comissoes',          icon: DollarSign,    module: 'commissions' },
+      { label: 'Financiamentos',       href: '/financiamento/relatorios',      icon: Landmark,      module: 'financing' },
+      { label: 'Fila de Atendimento',  href: '/vendedor-da-vez/relatorios',    icon: ListOrdered,   module: 'sellerQueue.reports' },
       {
         label: 'Negociações', icon: Handshake, module: 'logs',
         children: [
-          { label: 'Vendas',      href: '/relatorios/negociacoes/vendas',      module: 'logs' },
           { label: 'Trocas',      href: '/relatorios/negociacoes/trocas',      module: 'logs' },
           { label: 'Compras',     href: '/relatorios/negociacoes/compras',     module: 'logs' },
           { label: 'Consignação', href: '/relatorios/negociacoes/consignacao', module: 'logs' },
         ],
       },
       {
-        label: 'Financeiro', icon: Wallet, module: 'finance',
+        label: 'Financeiro', icon: Wallet, module: 'finance', also: 'logs',
         children: [
           { label: 'Visão Geral',            href: '/relatorios/financeiro/visao-geral',        module: 'finance' },
           { label: 'DRE',                    href: '/relatorios/financeiro/dre',                module: 'finance' },
@@ -404,15 +413,6 @@ export const NAV_GROUPS: NavItem[] = [
           { label: 'Margem por Veículo',  href: '/relatorios/estoque/margem',      module: 'logs' },
           { label: 'Custo de Preparação', href: '/relatorios/estoque/preparacao',  module: 'logs' },
           { label: 'Avaliações',          href: '/relatorios/estoque/avaliacoes',  module: 'logs' },
-        ],
-      },
-      {
-        label: 'Comissões', icon: DollarSign, module: 'logs',
-        children: [
-          { label: 'Extrato Geral', href: '/relatorios/comissoes/extrato',   module: 'logs' },
-          { label: 'Por Vendedor',  href: '/relatorios/comissoes/vendedor',  module: 'logs' },
-          { label: 'Garantias',     href: '/relatorios/comissoes/garantias', module: 'logs' },
-          { label: 'Retornos',      href: '/relatorios/comissoes/retornos',  module: 'logs' },
         ],
       },
       {

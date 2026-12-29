@@ -16,7 +16,7 @@ export default function HelpChatLauncher() {
   return (
     <>
       {open && (
-        <div className="fixed z-[9998] w-[min(92vw,24rem)] animate-slide-in-right" style={{ bottom: 'calc(6rem + env(safe-area-inset-bottom, 0px))', right: '1.25rem' }}>
+        <div className="fixed z-[9998] w-[min(92vw,24rem)] animate-slide-in-right print:hidden" style={{ bottom: 'calc(6rem + env(safe-area-inset-bottom, 0px))', right: '1.25rem' }}>
           <HelpChat />
         </div>
       )}
@@ -25,7 +25,7 @@ export default function HelpChatLauncher() {
         title={open ? 'Fechar assistente' : 'Assistente de ajuda'}
         aria-label="Assistente de ajuda"
         className={cn(
-          'fixed z-[9998] flex h-14 w-14 items-center justify-center rounded-full text-white shadow-xl transition-colors',
+          'fixed z-[9998] flex h-14 w-14 items-center justify-center rounded-full text-white shadow-xl transition-colors print:hidden',
           open ? 'bg-gray-700 hover:bg-gray-800' : 'bg-brand-600 hover:bg-brand-700',
         )}
         style={{ bottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))', right: '1.25rem' }}

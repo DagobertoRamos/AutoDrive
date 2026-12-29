@@ -5,6 +5,7 @@
 //   • a conferência de cada venda com os lançamentos dela.
 // =============================================================================
 
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { commissionEligibleDealWindowWhere, commissionReferenceDate } from '@/lib/commission/status'
 import { getManuais } from '@/lib/commission/trimestral-service'
@@ -45,10 +46,11 @@ const FI_PARTS = [
   { key: 'CHARGEBACK', label: 'Retorno devolvido', prefix: 'NEG_CHARGEBACK_', help: 'Retorno que o banco pediu de volta.' },
 ]
 
-async function loadSales(tenantId: string, month: string) {
+/** Vendas de uma janela, com os valores de cada uma. `scope` recorta por vendedor ou unidade (relatório de vendas). */
+export async function loadSales(tenantId: string, window: { start: Date; end: Date }, scope: Prisma.DealWhereInput = {}) {
   const [deals, manuais] = await Promise.all([
     prisma.deal.findMany({
-      where: { tenantId, type: { in: [...SALE_DEAL_TYPES] }, ...commissionEligibleDealWindowWhere(monthBounds(month, month)) },
+      where: { AND: [scope, { tenantId, type: { in: [...SALE_DEAL_TYPES] }, ...commissionEligibleDealWindowWhere(window) }] },
       select: SALE_SELECT,
     }),
     getManuais(tenantId).catch(() => ({} as Awaited<ReturnType<typeof getManuais>>)),
@@ -98,6 +100,7 @@ async function loadSales(tenantId: string, month: string) {
     const trades = d.vehicles.filter((v) => v.role === 'TROCA')
     const v = sold[0]
     return {
+      sellerId: d.sellerId, unitId: d.unitId, counts: n,
       dealId: d.id, dealNumber: d.dealNumber, date: spYmd(commissionReferenceDate(d))!, external,
       customer: d.person?.nomeCompleto ?? d.customer?.name ?? null,
       vehicle: v ? [v.brand, v.model, v.year].filter(Boolean).join(' ') || null : null, plate: v?.plate ?? null,
@@ -123,7 +126,9 @@ async function loadSales(tenantId: string, month: string) {
     }
   }).filter((p) => p.items.length)
   return {
-    rows: rows.map(({ products: _p, ...r }) => r),
+    rows: rows.map(({ products: _p, sellerId: _s, unitId: _u, counts: _c, ...r }) => r),
+    /** Vendedor, unidade e quantidades por venda: só para os relatórios, não vai para a tela do mês. */
+    facts: rows.map((r) => ({ dealId: r.dealId, sellerId: r.sellerId, unitId: r.unitId, n: r.counts })),
     cars: { all: group(rows), own: group(own), third: group(third) },
     trades: { count: rows.reduce((s, r) => s + r.trades, 0), value: sumMoney(rows.map((r) => r.tradeValue)) },
     products,
@@ -195,7 +200,7 @@ async function loadCash(tenantId: string, month: string, refs: FinanceRefs, canS
 
 export async function getSalesMonth(p: { tenantId: string; month: string; canSeePayroll: boolean }) {
   const refs = await loadFinanceRefs(p.tenantId)
-  const [sales, cash] = await Promise.all([loadSales(p.tenantId, p.month), loadCash(p.tenantId, p.month, refs, p.canSeePayroll)])
+  const [{ facts: _facts, ...sales }, cash] = await Promise.all([loadSales(p.tenantId, monthBounds(p.month, p.month)), loadCash(p.tenantId, p.month, refs, p.canSeePayroll)])
   return { month: p.month, sales, cash }
 }
 export type SalesMonth = Awaited<ReturnType<typeof getSalesMonth>>

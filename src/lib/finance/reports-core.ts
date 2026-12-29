@@ -415,7 +415,9 @@ export function toCsv(headers: string[], rows: (string | number | null | undefin
   const cell = (v: string | number | null | undefined) => {
     if (v == null) return ''
     if (typeof v === 'number') return Number.isFinite(v) ? String(r2(v)).replace('.', ',') : ''
-    const s = String(v)
+    // Texto que o Excel leria como fórmula (nome de lead vem de fora) ganha apóstrofo; telefone "+55 …" não.
+    const t = String(v)
+    const s = /^[=@\t\r]|^[+-].*[^\d\s().,-]/.test(t) ? `'${t}` : t
     return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
   return '﻿' + [headers, ...rows].map((r) => r.map(cell).join(';')).join('\r\n')

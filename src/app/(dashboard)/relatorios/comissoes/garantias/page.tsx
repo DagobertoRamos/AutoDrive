@@ -1,8 +1,6 @@
-'use client'
+import { redirect } from 'next/navigation'
 
-import { Shield } from 'lucide-react'
-import CommissionLedgerReport from '@/components/reports/CommissionLedgerReport'
-
-export default function ComissoesGarantiasReportPage() {
-  return <CommissionLedgerReport view="garantias" title="Comissões — Garantias" Icon={Shield} />
+// Endereço antigo: o relatório agora é um só, com filtros e abas.
+export default function Page() {
+  redirect('/relatorios/comissoes?aba=lista&tipo=GARANTIA')
 }

@@ -171,6 +171,8 @@ describe('categorias e orçamento', () => {
 describe('csv', () => {
   it('separador ; e decimal com vírgula', () => {
     expect(toCsv(['A', 'B'], [['x;y', 1234.5], [null, 'ok']])).toBe('﻿A;B\r\n"x;y";1234,5\r\n;ok')
+    // Texto de fora nunca vira fórmula no Excel; telefone e número seguem iguais.
+    expect(toCsv(['A'], [['=1+1'], ['@x'], ['+cmd|x'], ['+55 (11) 99999-0000'], [-5]])).toBe('\uFEFFA\r\n\'=1+1\r\n\'@x\r\n\'+cmd|x\r\n+55 (11) 99999-0000\r\n-5')
   })
 })
 

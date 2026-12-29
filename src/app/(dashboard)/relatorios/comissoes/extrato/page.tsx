@@ -1,8 +1,6 @@
-'use client'
+import { redirect } from 'next/navigation'
 
-import { DollarSign } from 'lucide-react'
-import CommissionLedgerReport from '@/components/reports/CommissionLedgerReport'
-
-export default function ExtratoGeralReportPage() {
-  return <CommissionLedgerReport view="geral" title="Extrato Geral de Comissões" Icon={DollarSign} />
+// Endereço antigo: o relatório agora é um só, com filtros e abas.
+export default function Page() {
+  redirect('/relatorios/comissoes')
 }

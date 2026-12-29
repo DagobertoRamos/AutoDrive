@@ -1,8 +1,6 @@
-'use client'
+import { Suspense } from 'react'
+import SalesReport from '@/components/reports/pro/SalesReport'
 
-import { ShoppingCart } from 'lucide-react'
-import NegotiationsReport from '@/components/reports/NegotiationsReport'
-
-export default function VendasReportPage() {
-  return <NegotiationsReport type="VENDA" title="Vendas" valueLabel="Vendido (finalizado)" Icon={ShoppingCart} />
+export default function Page() {
+  return <Suspense><SalesReport /></Suspense>
 }

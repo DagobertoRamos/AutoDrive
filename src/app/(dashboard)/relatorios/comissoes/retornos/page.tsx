@@ -1,8 +1,6 @@
-'use client'
+import { redirect } from 'next/navigation'
 
-import { ArrowLeftRight } from 'lucide-react'
-import CommissionLedgerReport from '@/components/reports/CommissionLedgerReport'
-
-export default function ComissoesRetornosReportPage() {
-  return <CommissionLedgerReport view="retornos" title="Comissões — Retornos" Icon={ArrowLeftRight} />
+// Endereço antigo: o relatório agora é um só, com filtros e abas.
+export default function Page() {
+  redirect('/relatorios/comissoes?aba=lista&tipo=RETORNO')
 }

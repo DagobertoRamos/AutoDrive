@@ -799,7 +799,8 @@ const MODULE_PERMISSIONS: Record<Module, ModulePermission> = {
     actions: ['read', 'update', 'configure'],
   },
   'crm.reports.view': {
-    roles: ['MASTER', 'ADM', 'GERENTE_GERAL', 'GERENTE_ADMINISTRATIVO', 'GERENTE', 'VENDEDOR_LIDER'],
+    // Vendedor entra: o relatório mostra só os leads dele (escopo no servidor).
+    roles: ['MASTER', 'ADM', 'GERENTE_GERAL', 'GERENTE_ADMINISTRATIVO', 'GERENTE', 'VENDEDOR_LIDER', 'VENDEDOR'],
     actions: ['read'],
   },
   // ── Comercial › Fila de Atendimento ("Vendedor da Vez") ──────────────────────

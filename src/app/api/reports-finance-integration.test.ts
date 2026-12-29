@@ -24,9 +24,11 @@ const { prismaMock, authMock } = vi.hoisted(() => {
       financialCategory: { findMany: fn(), findFirst: fn(), create: fn(), findUnique: fn(), update: fn(), count: fn() },
       seller: { findMany: fn(), findFirst: fn() },
       unit: { findMany: fn(), findFirst: fn() },
-      user: { findMany: fn() },
+      user: { findMany: fn(), findUnique: fn() },
+      manager: { findMany: fn() },
+      tenant: { findUnique: fn() },
       userModule: { findUnique: fn() },
-      tenantModule: { findUnique: fn() },
+      tenantModule: { findUnique: fn(), findMany: fn() },
       systemSetting: { findFirst: fn(), findUnique: fn(), findMany: fn() },
       $queryRaw: fn(),
     },
@@ -62,7 +64,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   authMock.mockResolvedValue(session('ADM', 't1'))
   // Defaults que evitam throw nos handlers (Promise.all etc.)
-  for (const m of [prismaMock.deal, prismaMock.commissionCalculation, prismaMock.pendency, prismaMock.notification, prismaMock.pendencyMessage, prismaMock.notificationDelivery, prismaMock.auditLog, prismaMock.financialEntry, prismaMock.financialAccount, prismaMock.financialCategory, prismaMock.seller, prismaMock.unit, prismaMock.user]) {
+  for (const m of [prismaMock.deal, prismaMock.commissionCalculation, prismaMock.pendency, prismaMock.notification, prismaMock.pendencyMessage, prismaMock.notificationDelivery, prismaMock.auditLog, prismaMock.financialEntry, prismaMock.financialAccount, prismaMock.financialCategory, prismaMock.seller, prismaMock.unit, prismaMock.user, prismaMock.manager]) {
     if ('findMany' in m) (m as { findMany: ReturnType<typeof vi.fn> }).findMany.mockResolvedValue([])
     if ('groupBy' in m) (m as { groupBy: ReturnType<typeof vi.fn> }).groupBy.mockResolvedValue([])
   }
@@ -70,6 +72,7 @@ beforeEach(() => {
   // Overrides de módulo por colaborador e período fechado do financeiro: nenhum.
   prismaMock.userModule.findUnique.mockResolvedValue(null)
   prismaMock.tenantModule.findUnique.mockResolvedValue(null)
+  prismaMock.tenantModule.findMany.mockResolvedValue([])
   prismaMock.systemSetting.findFirst.mockResolvedValue(null)
   prismaMock.systemSetting.findUnique.mockResolvedValue(null)
   prismaMock.systemSetting.findMany.mockResolvedValue([])
@@ -94,7 +97,6 @@ beforeEach(() => {
 describe('Relatórios — RBAC (logs) e tenant', () => {
   const cases: [string, (r: Request) => Promise<Response>, string][] = [
     ['negotiations', negGET, 'http://x/api/reports/negotiations?type=VENDA'],
-    ['commissions', comReportGET, 'http://x/api/reports/commissions?view=geral'],
     ['pendencies', pendGET, 'http://x/api/reports/pendencies?view=abertas'],
     ['communication', commGET, 'http://x/api/reports/communication?view=avisos'],
     ['audit', auditGET, 'http://x/api/reports/audit?view=acessos'],
@@ -114,6 +116,33 @@ describe('Relatórios — RBAC (logs) e tenant', () => {
       expect((await handler(req(url))).status).toBe(200)
     })
   }
+
+  // Comissões: aberto a quem tem 'commissions'; o recorte (só a própria) fica no where.
+  it('commissions: 401 sem sessão, 403 sem o módulo', async () => {
+    authMock.mockResolvedValueOnce(null)
+    expect((await comReportGET(req('http://x/api/reports/commissions'))).status).toBe(401)
+    authMock.mockResolvedValue(session('USUARIO', 't1'))
+    expect((await comReportGET(req('http://x/api/reports/commissions'))).status).toBe(403)
+  })
+  it.each(['VENDEDOR', 'GERENTE'])('commissions: %s vê só a própria comissão da loja da sessão', async (role) => {
+    authMock.mockResolvedValue(session(role, 't1', 'un1'))
+    prismaMock.user.findUnique.mockResolvedValue({ unitId: 'un1', seller: { id: 'sel1', unitId: 'un1' }, manager: null })
+    expect((await comReportGET(req('http://x/api/reports/commissions?earner=s:outro&unitId=un2'))).status).toBe(200)
+    const where = JSON.stringify(prismaMock.commissionCalculation.findMany.mock.calls[0][0].where)
+    expect(where).toContain('"tenantId":"t1"')
+    expect(where).toContain('"OR":[{"sellerId":"sel1"}')
+  })
+  it('commissions: MASTER sempre preso à loja escolhida', async () => {
+    authMock.mockResolvedValue(session('MASTER', 't9'))
+    expect((await comReportGET(req('http://x/api/reports/commissions'))).status).toBe(200)
+    expect(JSON.stringify(prismaMock.commissionCalculation.findMany.mock.calls[0][0].where)).toContain('"tenantId":"t9"')
+  })
+  it('commissions: relatórios desligados na loja → 403', async () => {
+    prismaMock.tenantModule.findMany.mockResolvedValue([{ module: 'logs' }])
+    authMock.mockResolvedValue(session('ADM', 't-sem-relatorios'))
+    const r = await comReportGET(req('http://x/api/reports/commissions'))
+    expect(r.status).toBe(403)
+  })
 
   it("negotiations: where inclui tenantId da sessão e type", async () => {
     await negGET(req('http://x/api/reports/negotiations?type=TROCA'))

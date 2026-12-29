@@ -55,6 +55,8 @@ function BrandLogo({ size = 22 }: { size?: number }) {
 
 function hasAccess(item: NavItem, role: string | undefined, disabled: Set<string>, open: Set<string>): boolean {
   if (item.separator) return true
+  if (item.gate && disabled.has(item.gate)) return false
+  if (item.also && !hasAccess({ label: '', module: item.also }, role, disabled, open)) return false
   if (!item.module) return true
   if (disabled.has(item.module)) return false // desligado pelo MASTER p/ a loja
   // Papel normal OU módulo liberado para todos pela chavinha da loja.
