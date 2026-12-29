@@ -16,6 +16,8 @@ import { MoneyInput } from '@/components/ui/money-input'
 import { maskCEP, maskCNPJ, maskCPF, maskPhone } from '@/lib/masks'
 import { COM_CONJUGE, commonRequiredFor, FIELD_BY_KEY, isFilled, missingFields, socioTotal, type PersonType } from '@/lib/finance/fi/fields-core'
 import { FIELD_INPUT, LIST_SHAPE, SELECT_OPTIONS } from '@/lib/finance/fi/field-input'
+import { FANDI_ORGAOS, FANDI_RAMOS, foldFandi } from '@/lib/integrations/fandi-options'
+import { ProfissaoCombo } from './ProfissaoCombo'
 
 type Values = Record<string, unknown>
 type Row = Record<string, unknown>
@@ -231,6 +233,19 @@ export function CadastroForm({ endpoints, mode = 'interno', onSaved, highlight }
       )
       case 'list': return disabled ? <p className="rounded-lg bg-gray-50 px-3 py-2.5 text-sm text-gray-500">Já informado</p> : <ListEditor field={k} value={Array.isArray(v) ? (v as Row[]) : []} onChange={(rows) => set(k, rows)} />
       default:
+        // Mesmas opções do FANDI (o robô escolhe pelo texto). Valor antigo fora da lista continua visível.
+        if (k === 'profissao') return <ProfissaoCombo id={id} className={`${c} pr-8`} disabled={disabled} value={String(v ?? '')} onChange={(x) => set(k, x)} />
+        if (k === 'rgOrgao' || (k === 'atividade' && type === 'PF')) {
+          const opts: readonly string[] = k === 'rgOrgao' ? FANDI_ORGAOS : FANDI_RAMOS
+          const cur = opts.find((o) => foldFandi(o) === foldFandi(v)) ?? String(v ?? '')
+          return (
+            <select id={id} className={c} disabled={disabled} value={cur} onChange={(e) => set(k, e.target.value)}>
+              <option value="">Selecione</option>
+              {cur && !opts.includes(cur) && <option value={cur}>{cur} (fora da lista do FANDI)</option>}
+              {opts.map((o) => <option key={o} value={o}>{o}</option>)}
+            </select>
+          )
+        }
         if (k === 'nomePai') {
           const nd = v === PAI_ND
           return (

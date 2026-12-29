@@ -10,6 +10,8 @@
 // pessoal e CNH) — vale para toda ficha, mesmo a que já tinha esses dados.
 // =============================================================================
 
+import { fandiCargo, fandiOrgao, vinculoDef } from './fandi-options'
+
 export const FANDI_DEFAULTS = {
   departamento: 'SEMINOVOS',
   tipoResidencia: 'PRÓPRIA',
@@ -230,13 +232,15 @@ export function fandiDesde(meses: unknown, hoje = new Date()): string {
 // FUNCIONÁRIO PÚBLICO, PRODUTOR RURAL, PROFISSIONAL LIBERAL.
 const OCUPACAO: Record<string, string> = {
   APOSENTADO_PENSIONISTA: 'APOSENTADO', CLT: 'ASSALARIADO', ASSALARIADO: 'ASSALARIADO', EMPRESARIO: 'EMPRESÁRIO', AUTONOMO: 'AUTÔNOMO', APOSENTADO: 'APOSENTADO',
-  PENSIONISTA: 'PENSIONISTA', FUNCIONARIO_PUBLICO: 'FUNCIONÁRIO PÚBLICO', PROFISSIONAL_LIBERAL: 'PROFISSIONAL LIBERAL',
+  // O FANDI não tem "PENSIONISTA" no vínculo: vai como APOSENTADO.
+  PENSIONISTA: 'APOSENTADO', FUNCIONARIO_PUBLICO: 'FUNCIONÁRIO PÚBLICO', PROFISSIONAL_LIBERAL: 'PROFISSIONAL LIBERAL', PRODUTOR_RURAL: 'PRODUTOR RURAL',
 }
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().replace(/\s+/g, '_')
 
-/** Proponente (linha do Prisma ou objeto equivalente) → ficha do FANDI. */
-export function toFandiFicha(p: Record<string, unknown>, codigo: string | null = null): FandiFicha {
+/** Proponente (linha do Prisma ou objeto equivalente) → ficha do FANDI. `vinculo`: opção exata escolhida na ficha. */
+export function toFandiFicha(p: Record<string, unknown>, codigo: string | null = null, vinculo: string | null = null): FandiFicha {
+  const profissao = p.profissao ?? p.cargo
   const f: FandiFicha = {
     codigo,
     cpf: fmtCpf(p.cpf),
@@ -248,7 +252,7 @@ export function toFandiFicha(p: Record<string, unknown>, codigo: string | null =
     mae: upper(p.nomeMae ?? p.mae),
     pai: upper(p.nomePai ?? p.pai),
     rg: digits(p.rg) || clean(p.rg).toUpperCase(),
-    rgOrgao: upper(p.rgOrgao).replace(/\/.*$/, '').replace(/^SSP.*/, 'SSP'),
+    rgOrgao: fandiOrgao(p.rgOrgao) || upper(p.rgOrgao),
     rgUf: upper(p.rgUf),
     rgEmissao: fmtData(p.rgDataEmissao ?? p.rgEmissao),
     estadoCivil: ESTADO_CIVIL[fold(clean(p.estadoCivil))] ?? upper(p.estadoCivil),
@@ -268,11 +272,11 @@ export function toFandiFicha(p: Record<string, unknown>, codigo: string | null =
     valorImovel: FANDI_DEFAULTS.valorImovel,
     residenteDesde: FANDI_FIXOS.residenteDesde,
     padroes: [],
-    ocupacao: OCUPACAO[fold(clean(p.occupation ?? p.ocupacao))] ?? upper(p.occupation ?? p.ocupacao),
+    ocupacao: vinculoDef(vinculo)?.label ?? OCUPACAO[fold(clean(p.occupation ?? p.ocupacao))] ?? upper(p.occupation ?? p.ocupacao),
     ramo: fandiRamo(p.atividade),
     pep: FANDI_FIXOS.pep,
     possuiCnh: FANDI_FIXOS.possuiCnh,
-    profissao: upper(p.profissao ?? p.cargo),
+    profissao: fandiCargo(profissao) || upper(profissao),
     empresa: upper(p.empresaNome ?? p.empresa),
     empresaTelefone: fmtFone(p.empresaTelefone),
     empresaCep: fmtCep(p.empresaCep),
@@ -292,6 +296,7 @@ export function toFandiFicha(p: Record<string, unknown>, codigo: string | null =
     ['renda', 'renda'], ['ocupacao', 'ocupação'], ['ramo', 'ramo de atividade'],
   ]
   f.faltando = need.filter(([k]) => !f[k]).map(([, label]) => label)
+  if (f.profissao && !fandiCargo(f.profissao)) f.faltando.push(`profissão da lista do FANDI ("${f.profissao}" não existe lá)`)
   if (f.ocupacao === 'EMPRESÁRIO') { if (!f.empresaCnpj) f.faltando.push('CNPJ da empresa'); if (!f.admissao) f.faltando.push('sócio desde') }
   if (!clean(p.complemento)) f.padroes.push('complemento (CS)')
   if (f.cpf.length !== 14) f.faltando = [...new Set(['CPF', ...f.faltando])]

@@ -12,6 +12,7 @@ import { parseFichaTexto, toFandiFicha, toFandiVeiculo, type FandiEstoque } from
 import { getCnpj } from '@/lib/brasilapi/service'
 import { tenantFromRequest } from '../../unidas/_auth'
 import { manterEntradaOf } from '@/lib/finance/fi/cnh'
+import { vinculoOf } from '@/lib/finance/fi/vinculo'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,7 +33,7 @@ export async function GET(req: Request) {
       ? await prisma.vehicle.findFirst({ where: { id: row.vehicleId }, // carro da vitrine (pode ser de parceiro, como a Unidas)
          select: { brand: true, model: true, version: true, year: true, modelYear: true, km: true, plate: true, color: true, chassi: true, renavam: true } })
       : null
-    const ficha = toFandiFicha(row.proponent as unknown as Record<string, unknown>, row.code)
+    const ficha = toFandiFicha(row.proponent as unknown as Record<string, unknown>, row.code, vinculoOf(row.originMeta, row.proponent.occupation))
     // Regra do Beto (04/12/2026): toda ficha vai ao FANDI com "Possui CNH = Sim".
     // A resposta do cliente continua guardada na ficha (selo verde/vermelho no AutoDrive).
     ficha.possuiCnh = 'SIM'

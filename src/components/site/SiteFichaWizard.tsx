@@ -10,6 +10,8 @@
 // Regra do Beto (05/12/2026): CNH, nacionalidade/naturalidade, PEP, residência
 // e referências pessoal/bancária saíram do formulário — a extensão lança no
 // FANDI sempre os mesmos valores fixos (FANDI_FIXOS em fandi-core.ts).
+// Os menus têm as MESMAS opções do FANDI (fandi-options.ts): o robô escolhe
+// a opção pelo texto, então nada de profissão/órgão/ramo digitado livre.
 // Cada etapa é salva pelo link seguro (só completa o que está vazio; o que o
 // cliente já informou antes aparece como "já informado"). Com tudo preenchido,
 // a loja confere no F&I e dispara a análise no FANDI pela extensão.
@@ -21,20 +23,20 @@ import { maskCEP, maskCPF, maskPhone } from '@/lib/masks'
 import { isValidCPF } from '@/lib/br-docs/cpf'
 import { moneyMask } from './lead-utils'
 import { SiteDateInput } from './SiteDateInput'
+import { ProfissaoCombo } from '@/components/fi/ProfissaoCombo'
+import { FANDI_ORGAOS, FANDI_RAMOS, FANDI_VINCULOS, vinculoDef } from '@/lib/integrations/fandi-options'
 
 type V = Record<string, string>
 
 const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO']
-const ORGAOS = ['SSP', 'DETRAN', 'PC', 'IIRGD', 'IFP', 'SDS', 'SESP', 'SEJUSP', 'DPF', 'MEX', 'OAB', 'CREA', 'CRM', 'OUTRO']
-const RAMOS = ['Comércio', 'Indústria', 'Prestação de serviços', 'Agropecuária', 'Serviço público']
 const PAI_ND = 'NÃO DECLARADO'
 const COM_CONJUGE = ['CASADO', 'UNIAO_ESTAVEL']
 
 const opt = (pairs: [string, string][]) => pairs.map(([value, label]) => ({ value, label }))
 const SEXO = opt([['M', 'Masculino'], ['F', 'Feminino']])
-const ESTADO_CIVIL = opt([['SOLTEIRO', 'Solteiro(a)'], ['CASADO', 'Casado(a)'], ['UNIAO_ESTAVEL', 'União estável'], ['DIVORCIADO', 'Divorciado(a)'], ['SEPARADO', 'Separado(a)'], ['VIUVO', 'Viúvo(a)']])
-const ESCOLARIDADE = opt([['FUNDAMENTAL', 'Ensino fundamental'], ['MEDIO', 'Ensino médio'], ['SUPERIOR_INCOMPLETO', 'Superior incompleto'], ['SUPERIOR', 'Superior completo'], ['POS', 'Pós-graduação']])
-const OCUPACAO = opt([['CLT', 'Assalariado (CLT ou servidor)'], ['AUTONOMO', 'Autônomo / profissional liberal'], ['EMPRESARIO', 'Empresário / sócio'], ['APOSENTADO_PENSIONISTA', 'Aposentado / pensionista']])
+const ESTADO_CIVIL = opt([['SOLTEIRO', 'Solteiro(a)'], ['CASADO', 'Casado(a)'], ['UNIAO_ESTAVEL', 'União estável'], ['DIVORCIADO', 'Divorciado(a)'], ['SEPARADO', 'Separado(a) judicialmente'], ['VIUVO', 'Viúvo(a)']])
+const ESCOLARIDADE = opt([['FUNDAMENTAL', 'Ensino fundamental'], ['MEDIO', 'Ensino médio'], ['SUPERIOR_INCOMPLETO', 'Ensino superior incompleto'], ['SUPERIOR', 'Ensino superior completo'], ['POS', 'Pós-graduação']])
+const lista = (l: readonly string[]) => l.map((x) => ({ value: x, label: x }))
 
 export const FICHA_STEPS = ['Dados pessoais', 'Endereço', 'Ocupação e renda'] as const
 
@@ -72,7 +74,8 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
       if (!live) return
       setLoading(false)
       if (!r.ok) { setFatal(r.json?.error ?? 'Não foi possível abrir sua ficha. Use o link seguro para continuar.'); return }
-      setLocked(new Set<string>(r.json?.data?.filled ?? []))
+      const filled: string[] = r.json?.data?.filled ?? []
+      setLocked(new Set<string>(filled.includes('occupation') ? [...filled, 'vinculo'] : filled))
       const pub = (r.json?.data?.values ?? {}) as Record<string, unknown>
       setV((cur) => ({ ...cur, ...Object.fromEntries(Object.entries(pub).filter(([, x]) => typeof x === 'string' && x).map(([k, x]) => [k, String(x)])) }))
     })
@@ -83,6 +86,16 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
 
   const set = (k: string, x: string) => { setV((cur) => ({ ...cur, [k]: x })); setErrors((e) => (e[k] ? { ...e, [k]: '' } : e)); setMsg('') }
   const has = (k: string) => locked.has(k)
+  /** Vínculo do FANDI → também a natureza da ocupação (que define os campos da etapa). */
+  const setVinculo = (x: string) => {
+    const d = vinculoDef(x)
+    setV((cur) => {
+      const aposentado = cur.profissao === 'APOSENTADO'
+      const profissao = x === 'APOSENTADO' ? cur.profissao || 'APOSENTADO' : aposentado ? '' : cur.profissao ?? ''
+      return { ...cur, vinculo: x, occupation: d?.occupation ?? '', profissao }
+    })
+    setErrors((e) => ({ ...e, vinculo: '', profissao: '' })); setMsg('')
+  }
   const occ = v.occupation ?? ''
   const casado = COM_CONJUGE.includes(v.estadoCivil ?? '')
   const comEmpresa = occ === 'CLT' || occ === 'EMPRESARIO'
@@ -120,7 +133,7 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
   const required = (i: number): string[] => {
     if (i === 0) return ['sexo', 'estadoCivil', 'escolaridade', 'rg', 'rgOrgao', 'rgUf', 'rgDataEmissao', 'nomeMae', 'nomePai', ...(casado ? ['conjugeNome', 'conjugeCpf', 'conjugeDataNascimento'] : [])]
     if (i === 1) return ['cep', 'logradouro', 'numero', 'bairro', 'cidade', 'estado']
-    const base = ['occupation', 'profissao', 'atividade', 'renda']
+    const base = ['vinculo', 'profissao', 'atividade', 'renda']
     if (occ === 'APOSENTADO_PENSIONISTA') base.push('numeroBeneficio')
     if (comEmpresa) base.push('empresaNome', 'empresaTelefone', 'empresaCep', 'empresaLogradouro', 'empresaNumero', 'empresaBairro', 'empresaCidade', 'empresaEstado')
     if (occ === 'CLT') base.push('dataAdmissao')
@@ -157,7 +170,7 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
     } else if (i === 1) {
       put('cep', digits(v.cep ?? '')); for (const k of ['logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'estado']) put(k, v[k]?.trim())
     } else {
-      put('occupation', occ); put('profissao', v.profissao?.trim()); put('atividade', v.atividade); put('renda', toNumber(v.renda ?? ''))
+      put('vinculo', v.vinculo); put('occupation', occ); put('profissao', v.profissao?.trim()); put('atividade', v.atividade); put('renda', toNumber(v.renda ?? ''))
       if (occ === 'CLT' || occ === 'AUTONOMO') put('cargo', v.profissao?.trim())
       if (occ === 'APOSENTADO_PENSIONISTA') put('numeroBeneficio', v.numeroBeneficio?.trim())
       if (comEmpresa) {
@@ -238,7 +251,7 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
         </fieldset>
         <fieldset><legend>Documento de identidade (RG)</legend>
           <Field {...fp('rg')} label="Número do RG">{txt('rg', { autoComplete: 'off', maxLength: 20 })}</Field>
-          <Field {...fp('rgOrgao')} label="Órgão emissor">{sel('rgOrgao', ORGAOS.map((o) => ({ value: o, label: o })))}</Field>
+          <Field {...fp('rgOrgao')} label="Órgão emissor">{sel('rgOrgao', lista(FANDI_ORGAOS))}</Field>
           <Field {...fp('rgUf')} label="UF do RG">{uf('rgUf')}</Field>
           <Field {...fp('rgDataEmissao')} label="Data de emissão">{date('rgDataEmissao', 'Data de emissão do RG')}</Field>
         </fieldset>
@@ -274,10 +287,12 @@ export function SiteFichaWizard({ token, onStep, onComplete }: { token: string; 
     return (
       <>
         <fieldset><legend>Ocupação</legend>
-          <Field {...fp('occupation')} label="Você é" full>{chips('occupation', OCUPACAO)}</Field>
-          <Field {...fp('profissao')} label={occ === 'APOSENTADO_PENSIONISTA' ? 'Profissão (antes de aposentar)' : 'Profissão / cargo'}>{txt('profissao', { placeholder: 'Ex.: Vendedor, Motorista' })}</Field>
+          <Field {...fp('vinculo')} label="Vínculo empregatício">
+            <select value={v.vinculo ?? ''} onChange={(e) => setVinculo(e.target.value)}><option value="">Selecione</option>{FANDI_VINCULOS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+          </Field>
+          <Field {...fp('profissao')} label="Profissão / cargo" hint="Digite para buscar e escolha a mais próxima da sua."><ProfissaoCombo tema="site" value={v.profissao ?? ''} onChange={(x) => set('profissao', x)} /></Field>
           <Field {...fp('renda')} label="Renda bruta mensal">{money('renda')}</Field>
-          <Field {...fp('atividade')} label="Ramo de atividade" full>{chips('atividade', RAMOS.map((r) => ({ value: r, label: r })))}</Field>
+          <Field {...fp('atividade')} label="Ramo de atividade">{sel('atividade', lista(FANDI_RAMOS))}</Field>
           {occ === 'APOSENTADO_PENSIONISTA' && <Field {...fp('numeroBeneficio')} label="Número do benefício (INSS)">{txt('numeroBeneficio', { inputMode: 'numeric', maxLength: 20 })}</Field>}
         </fieldset>
         {comEmpresa && (

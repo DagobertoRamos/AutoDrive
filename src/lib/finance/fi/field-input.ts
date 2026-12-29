@@ -4,6 +4,7 @@
 // =============================================================================
 
 import { isValidCPF } from '@/lib/br-docs/cpf'
+import { fandiCargo, fandiOrgao } from '@/lib/integrations/fandi-options'
 import { FIELD_BY_KEY, socioTotal } from './fields-core'
 
 export type FieldResult = { ok: true; value: unknown } | { ok: false; error: string }
@@ -171,6 +172,9 @@ export function normalizeField(key: string, raw: unknown): FieldResult {
   if (kind === 'list') return normalizeList(key, raw, label)
   switch (key) {
     case 'cnpj': case 'empresaCnpj': { const c = digits(raw); return cnpjOk(c) ? { ok: true, value: c } : { ok: false, error: `${label} inválido.` } }
+    // Nome exato do FANDI quando existe (o robô escolhe a opção pelo texto); senão fica o que foi digitado.
+    case 'profissao': { const t = fandiCargo(raw) || text(raw); return t.length >= 2 ? { ok: true, value: t } : { ok: false, error: `${label}: muito curto.` } }
+    case 'rgOrgao': { const t = fandiOrgao(raw) || text(raw); return t ? { ok: true, value: t } : { ok: false, error: `${label}: muito curto.` } }
     case 'dataNascimento': case 'conjugeDataNascimento': return date(raw, 16, 110, label)
     case 'dataFundacao': return date(raw, 0, 200, label)
     case 'rgDataEmissao': return date(raw, 0, 100, label)
