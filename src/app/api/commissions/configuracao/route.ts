@@ -54,7 +54,7 @@ async function montar(tenantId: string) {
       para: r.sellerId ? 'Vendedor específico' : r.position?.name ?? (r.role ? ROLE_TXT[r.role] ?? r.role : 'Todos'),
     })),
     trimestral,
-    folha: { dsrAtivo: folha.dsrAtivo, diaPagamento: folha.diaPagamento, feriadosExtras: folha.feriadosExtras },
+    folha: { dsrAtivo: folha.dsrAtivo, dsrBase: folha.dsrBase, diaPagamento: folha.diaPagamento, feriadosExtras: folha.feriadosExtras },
     colaboradores: sellers.filter((s) => s.userId).map((s) => {
       const c = folha.colaboradores[s.userId!]
       return { userId: s.userId!, nome: s.fullName, salarioFixo: c?.salarioFixo ?? 0, dependentes: c?.dependentes ?? 0, vaVrDia: c?.vaVrDia ?? 0 }
@@ -97,6 +97,7 @@ export async function PUT(req: NextRequest) {
     case 'folha': {
       const cfg = await getFolhaConfig(tenantId)
       if ('dsrAtivo' in body) cfg.dsrAtivo = body.dsrAtivo !== false
+      if ('dsrBase' in body) cfg.dsrBase = body.dsrBase === 'TRABALHADO' ? 'TRABALHADO' : 'PAGAMENTO'
       if ('diaPagamento' in body) cfg.diaPagamento = Number(body.diaPagamento) || 30
       if (Array.isArray(body.feriadosExtras)) cfg.feriadosExtras = body.feriadosExtras.map(String)
       await saveFolhaConfig(tenantId, cfg)

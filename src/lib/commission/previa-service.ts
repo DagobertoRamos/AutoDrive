@@ -60,7 +60,7 @@ export async function calcularPrevia(tenantId: string, alvo: Alvo, period: strin
   }
   const base = {
     period, comissoes, salarioFixo: colab.salarioFixo, dependentes: colab.dependentes,
-    feriadosExtras: cfg.feriadosExtras, dsrAtivo: cfg.dsrAtivo, diaPagamento: cfg.diaPagamento,
+    feriadosExtras: cfg.feriadosExtras, dsrAtivo: cfg.dsrAtivo, dsrBase: cfg.dsrBase, diaPagamento: cfg.diaPagamento,
   }
   const previa = previaPagamento({ ...base, outros })
 

@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react'
 import { BadgePercent, CalendarRange, Plus, Receipt, Settings2, Trash2, Wallet } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import type { DsrBase } from '@/lib/commission/folha-previa'
 
 type Alcance = 'TODAS' | 'MARCADAS' | 'PLACAS' | 'CUPOM'
 type ItemK = 'spf' | 'seguroAuto' | 'doc' | 'garantia' | 'laudo' | 'troca' | 'starglass'
@@ -23,7 +24,7 @@ interface Promo {
 interface Dados {
   regras: Array<{ id: string; nome: string; ativo: boolean; prioridade: number; tipo: string; percentual: number | null; fixo: number | null; para: string }>
   trimestral: { ativo: boolean; diaPagamento: number; valores: Valores }
-  folha: { dsrAtivo: boolean; diaPagamento: number; feriadosExtras: string[] }
+  folha: { dsrAtivo: boolean; dsrBase: DsrBase; diaPagamento: number; feriadosExtras: string[] }
   colaboradores: Array<{ userId: string; nome: string; salarioFixo: number; dependentes: number; vaVrDia: number }>
   promocoes: Promo[]
 }
@@ -86,7 +87,7 @@ export default function ConfiguracaoComissoesPage() {
   // formulários locais (texto, para aceitar vírgula)
   const [pcts, setPcts] = useState<Record<string, string>>({})
   const [tri, setTri] = useState<{ ativo: boolean; dia: string; retorno: string[] } & Record<ItemK, string> | null>(null)
-  const [folha, setFolha] = useState<{ dsrAtivo: boolean; dia: string; feriados: string } | null>(null)
+  const [folha, setFolha] = useState<{ dsrAtivo: boolean; dsrBase: DsrBase; dia: string; feriados: string } | null>(null)
   const [colabs, setColabs] = useState<Record<string, { salario: string; dep: string; vaVr: string }>>({})
   const [promos, setPromos] = useState<Promo[]>([])
 
@@ -95,7 +96,7 @@ export default function ConfiguracaoComissoesPage() {
     setPcts(Object.fromEntries(d.regras.map((r) => [r.id, txt(r.percentual)])))
     const v = d.trimestral.valores
     setTri({ ativo: d.trimestral.ativo, dia: String(d.trimestral.diaPagamento), retorno: v.retorno.map((x) => txt(x)), spf: txt(v.spf), seguroAuto: txt(v.seguroAuto), doc: txt(v.doc), garantia: txt(v.garantia), laudo: txt(v.laudo), troca: txt(v.troca), starglass: txt(v.starglass) })
-    setFolha({ dsrAtivo: d.folha.dsrAtivo, dia: String(d.folha.diaPagamento), feriados: d.folha.feriadosExtras.join(', ') })
+    setFolha({ dsrAtivo: d.folha.dsrAtivo, dsrBase: d.folha.dsrBase, dia: String(d.folha.diaPagamento), feriados: d.folha.feriadosExtras.join(', ') })
     setColabs(Object.fromEntries(d.colaboradores.map((c) => [c.userId, { salario: txt(c.salarioFixo || null), dep: String(c.dependentes), vaVr: txt(c.vaVrDia || null) }])))
     setPromos(d.promocoes)
   }
@@ -188,12 +189,18 @@ export default function ConfiguracaoComissoesPage() {
       <Secao icon={Receipt} titulo="Prévia do pagamento" sub="DSR sobre comissões, dia do pagamento e feriados locais (além dos nacionais). INSS e IRRF seguem a tabela oficial do ano.">
         <div className="flex flex-wrap items-end gap-3">
           <Liga on={folha.dsrAtivo} onChange={(v) => setFolha({ ...folha, dsrAtivo: v })} rotulo={['DSR ligado', 'DSR desligado']} />
+          <label className="text-xs text-gray-600">Calendário do DSR
+            <select className="input mt-1 w-auto" value={folha.dsrBase} onChange={(e) => setFolha({ ...folha, dsrBase: e.target.value as DsrBase })}>
+              <option value="PAGAMENTO">Mês do pagamento (Unidas)</option>
+              <option value="TRABALHADO">Mês trabalhado</option>
+            </select>
+          </label>
           <Num label="Dia do pagamento" value={folha.dia} onChange={(v) => setFolha({ ...folha, dia: v })} w="w-16" />
           <label className="min-w-[220px] flex-1 text-xs text-gray-600">Feriados locais (DD/MM ou DD/MM/AAAA)
             <input className="input mt-1" value={folha.feriados} onChange={(e) => setFolha({ ...folha, feriados: e.target.value })} placeholder="25/01, 09/07" />
           </label>
           <button className="btn-primary text-xs" disabled={salvando === 'folha'} onClick={() => salvar('folha', {
-            secao: 'folha', dsrAtivo: folha.dsrAtivo, diaPagamento: lerNum(folha.dia) ?? 30, feriadosExtras: folha.feriados.split(/[\s,;]+/).filter(Boolean),
+            secao: 'folha', dsrAtivo: folha.dsrAtivo, dsrBase: folha.dsrBase, diaPagamento: lerNum(folha.dia) ?? 30, feriadosExtras: folha.feriados.split(/[\s,;]+/).filter(Boolean),
           }, 'Prévia salva.')}>{salvando === 'folha' ? 'Salvando...' : 'Salvar'}</button>
         </div>
         <div className="mt-4 overflow-x-auto">

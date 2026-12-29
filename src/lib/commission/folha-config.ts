@@ -1,12 +1,13 @@
 // =============================================================================
 // commission/folha-config.ts — Configuração da PRÉVIA do pagamento (por loja)
 // JSON em SystemSetting (sem migration):
-//   dsrAtivo, diaPagamento, feriadosExtras ('DD/MM' ou 'DD/MM/AAAA') e, por
+//   dsrAtivo, dsrBase (calendário do DSR), diaPagamento, feriadosExtras ('DD/MM' ou 'DD/MM/AAAA') e, por
 //   colaborador (User.id), salário fixo, nº de dependentes do IR, VA/VR por
 //   dia e dias trabalhados por mês.
 // =============================================================================
 
 import { prisma } from '@/lib/prisma'
+import type { DsrBase } from './folha-previa'
 
 const KEY = (tenantId: string) => `t:${tenantId}:folha_previa`
 
@@ -18,12 +19,13 @@ export interface FolhaColaborador {
 }
 export interface FolhaConfig {
   dsrAtivo: boolean
+  dsrBase: DsrBase
   diaPagamento: number
   feriadosExtras: string[]
   colaboradores: Record<string, FolhaColaborador>
 }
 
-export const DEFAULT_FOLHA_CONFIG: FolhaConfig = { dsrAtivo: true, diaPagamento: 30, feriadosExtras: [], colaboradores: {} }
+export const DEFAULT_FOLHA_CONFIG: FolhaConfig = { dsrAtivo: true, dsrBase: 'PAGAMENTO', diaPagamento: 30, feriadosExtras: [], colaboradores: {} }
 
 const n = (v: unknown, min = 0, max = Number.MAX_SAFE_INTEGER) => {
   const x = Number(v)
@@ -48,6 +50,7 @@ export function normalizeFolhaConfig(raw: unknown): FolhaConfig {
   }
   return {
     dsrAtivo: o.dsrAtivo !== false,
+    dsrBase: o.dsrBase === 'TRABALHADO' ? 'TRABALHADO' : 'PAGAMENTO',
     diaPagamento: Math.round(n(o.diaPagamento ?? 30, 1, 31)),
     feriadosExtras: Array.isArray(o.feriadosExtras)
       ? [...new Set(o.feriadosExtras.map((x) => String(x).trim()).filter((x) => /^\d{1,2}\/\d{1,2}(\/\d{4})?$/.test(x)))]

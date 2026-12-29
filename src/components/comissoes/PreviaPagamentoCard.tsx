@@ -8,13 +8,14 @@
 import { useEffect, useState } from 'react'
 import { CalendarClock, Pencil, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import type { DsrBase } from '@/lib/commission/folha-previa'
 
 interface Previa {
   period: string
   pagamentoEm: string
   salarioFixo: number
   comissoes: number
-  dsr: { diasUteis: number; domingos: number; feriados: string[]; descansos: number; valor: number } | null
+  dsr: { period: string; diasUteis: number; domingos: number; feriados: string[]; descansos: number; valor: number } | null
   outros?: Array<{ rotulo: string; valor: number }>
   bruto: number
   inss: number
@@ -31,7 +32,7 @@ interface Dados {
   mes?: Mes
   lancamentos: number
   colaborador: { nome: string; salarioFixo: number; dependentes: number; vaVrDia?: number; configurado: boolean }
-  loja: { dsrAtivo: boolean; diaPagamento: number; feriadosExtras: string[] }
+  loja: { dsrAtivo: boolean; dsrBase: DsrBase; diaPagamento: number; feriadosExtras: string[] }
   podeEditarColaborador: boolean
   podeConfigurarLoja: boolean
 }
@@ -49,7 +50,7 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
   const [erro, setErro] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [editando, setEditando] = useState(false)
-  const [form, setForm] = useState({ salarioFixo: '', dependentes: '', feriados: '', dsrAtivo: true, diaPagamento: '30', vaVrDia: '', diasTrabalhados: '' })
+  const [form, setForm] = useState({ salarioFixo: '', dependentes: '', feriados: '', dsrAtivo: true, dsrBase: 'PAGAMENTO' as DsrBase, diaPagamento: '30', vaVrDia: '', diasTrabalhados: '' })
   const [salvando, setSalvando] = useState(false)
   const [versao, setVersao] = useState(0)
 
@@ -81,6 +82,7 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
       dependentes: String(dados.colaborador.dependentes ?? 0),
       feriados: dados.loja.feriadosExtras.join(', '),
       dsrAtivo: dados.loja.dsrAtivo,
+      dsrBase: dados.loja.dsrBase,
       diaPagamento: String(dados.loja.diaPagamento),
       vaVrDia: dados.colaborador.vaVrDia ? String(dados.colaborador.vaVrDia).replace('.', ',') : '',
       diasTrabalhados: dados.mes?.vaVr.diasInformados ? String(dados.mes.vaVr.dias) : '',
@@ -102,6 +104,7 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
       if (dados.podeConfigurarLoja) {
         body.feriadosExtras = form.feriados.split(/[\s,;]+/).filter(Boolean)
         body.dsrAtivo = form.dsrAtivo
+        body.dsrBase = form.dsrBase
         body.diaPagamento = Number(form.diaPagamento) || 30
       }
       const res = await fetch('/api/commissions/folha-previa', { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -182,6 +185,12 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
                 <label className="flex items-center gap-2 text-xs text-gray-600">
                   <input type="checkbox" checked={form.dsrAtivo} onChange={(e) => setForm({ ...form, dsrAtivo: e.target.checked })} /> Pagar DSR sobre comissões
                 </label>
+                <label className="flex items-center gap-2 text-xs text-gray-600">Calendário do DSR
+                  <select className="input w-auto" value={form.dsrBase} onChange={(e) => setForm({ ...form, dsrBase: e.target.value as DsrBase })}>
+                    <option value="PAGAMENTO">Mês do pagamento (Unidas)</option>
+                    <option value="TRABALHADO">Mês trabalhado</option>
+                  </select>
+                </label>
                 <label className="flex items-center gap-2 text-xs text-gray-600">Dia do pagamento
                   <input className="input w-16" type="number" min={1} max={31} value={form.diaPagamento} onChange={(e) => setForm({ ...form, diaPagamento: e.target.value })} />
                 </label>
@@ -206,7 +215,7 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
           {linha('Salário fixo', p.salarioFixo)}
           {linha('Comissões', p.comissoes, { detalhe: `${dados.lancamentos} lançamento(s) de ${mesTxt(p.period)}` })}
           {p.dsr && linha('DSR sobre comissões', p.dsr.valor, {
-            detalhe: `${fmt(p.comissoes)} ÷ ${p.dsr.diasUteis} dias úteis × ${p.dsr.descansos} (${p.dsr.domingos} domingos${p.dsr.feriados.length ? ` + feriados ${p.dsr.feriados.map(diaCurto).join(', ')}` : ''})`,
+            detalhe: `${fmt(p.comissoes)} ÷ ${p.dsr.diasUteis} dias úteis de ${mesTxt(p.dsr.period)} × ${p.dsr.descansos} (${p.dsr.domingos} domingos${p.dsr.feriados.length ? ` + feriados ${p.dsr.feriados.map(diaCurto).join(', ')}` : ''})`,
           })}
           {(p.outros ?? []).map((o) => <div key={o.rotulo}>{linha(o.rotulo, o.valor, { detalhe: 'Agregados do trimestre, pagos junto neste dia' })}</div>)}
           {linha('Bruto', p.bruto, { forte: true })}
@@ -220,7 +229,7 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
             <p className="text-lg font-bold tabular-nums text-brand-800">{fmt(p.liquido)}</p>
           </div>
           <p className="mt-2 text-[11px] text-gray-400">
-            Prévia com as tabelas de INSS e IR de {p.pagamentoEm.slice(0, 4)}. Vale-transporte, adiantamento e faltas não entram — confira com o holerite.
+            Prévia com as tabelas de INSS e IR de {p.pagamentoEm.slice(0, 4)}. Horas extras, adiantamento, plano de saúde, consignado, vales e faltas não entram — confira com o holerite.
           </p>
 
           {dados.mes && (

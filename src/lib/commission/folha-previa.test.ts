@@ -35,9 +35,12 @@ describe('DSR', () => {
 
 describe('INSS e IRRF 2026', () => {
   it('INSS progressivo e teto', () => {
-    expect(inssEmpregado(1621, 2026)).toBe(121.58)
-    expect(inssEmpregado(6468.32, 2026)).toBe(707.08)
-    expect(inssEmpregado(20000, 2026)).toBe(988.09)
+    expect(inssEmpregado(1621, 2026)).toBe(121.57)
+    expect(inssEmpregado(6468.32, 2026)).toBe(707.06)
+    expect(inssEmpregado(20000, 2026)).toBe(988.07)
+  })
+  it('INSS trunca os centavos de cada faixa', () => {
+    expect(inssEmpregado(6000, 2026)).toBe(641.50)
   })
   it('até R$ 5 mil o IR zera pelo redutor', () => {
     const b = 5000
@@ -58,8 +61,17 @@ describe('prévia do pagamento', () => {
   it('novembro pago em 30/12: 2.000 + comissões + DSR − INSS − IRRF', () => {
     const p = previaPagamento({ period: '2026-11', comissoes: 3425.71, salarioFixo: 2000 })
     expect(p.pagamentoEm).toBe('2026-12-30')
+    expect(p.dsr).toMatchObject({ period: '2026-12', diasUteis: 26, descansos: 5, valor: 658.79 })
+    expect(p.bruto).toBe(6084.50)
+  })
+  it('DSR pelo mês trabalhado, se a loja escolher', () => {
+    const p = previaPagamento({ period: '2026-11', comissoes: 3425.71, salarioFixo: 2000, dsrBase: 'TRABALHADO' })
+    expect(p.dsr?.valor).toBe(1042.61)
     expect(p.bruto).toBe(6468.32)
-    expect(p.liquido).toBe(5203.03)
+    expect(p.liquido).toBe(5203.04)
+  })
+  it('mês trabalhado de dezembro usa o calendário de janeiro do ano seguinte', () => {
+    expect(previaPagamento({ period: '2026-12', comissoes: 1000, salarioFixo: 0 }).dsr).toMatchObject({ period: '2027-01', descansos: 6, diasUteis: 25 })
   })
   it('janeiro é pago no último dia de fevereiro', () => {
     expect(dataPagamento('2027-01', 30)).toBe('2027-02-28')

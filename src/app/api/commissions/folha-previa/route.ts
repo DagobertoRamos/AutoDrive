@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
         mes,
         lancamentos,
         colaborador: { nome: alvo.nome, ...colab, configurado },
-        loja: { dsrAtivo: cfg.dsrAtivo, diaPagamento: cfg.diaPagamento, feriadosExtras: cfg.feriadosExtras },
+        loja: { dsrAtivo: cfg.dsrAtivo, dsrBase: cfg.dsrBase, diaPagamento: cfg.diaPagamento, feriadosExtras: cfg.feriadosExtras },
         podeEditarColaborador: !!alvo.userId && (ehProprio(alvo, user.id) || podeConfigurar),
         podeConfigurarLoja: podeConfigurar,
       },
@@ -52,7 +52,7 @@ export async function PUT(req: NextRequest) {
 
     const cfg = await getFolhaConfig(tenantId)
     const mexeColab = 'salarioFixo' in body || 'dependentes' in body || 'vaVrDia' in body || 'diasTrabalhados' in body
-    const mexeLoja = 'feriadosExtras' in body || 'dsrAtivo' in body || 'diaPagamento' in body
+    const mexeLoja = 'feriadosExtras' in body || 'dsrAtivo' in body || 'dsrBase' in body || 'diaPagamento' in body
 
     if (mexeColab) {
       if (!alvo.userId || !(ehProprio(alvo, user.id) || podeConfigurar)) return NextResponse.json({ success: false, error: 'Acesso negado' }, { status: 403 })
@@ -75,10 +75,11 @@ export async function PUT(req: NextRequest) {
       if (!podeConfigurar) return NextResponse.json({ success: false, error: 'Só a gestão altera feriados, DSR e dia do pagamento.' }, { status: 403 })
       if ('feriadosExtras' in body) cfg.feriadosExtras = Array.isArray(body.feriadosExtras) ? body.feriadosExtras.map(String) : String(body.feriadosExtras ?? '').split(/[\s,;]+/)
       if ('dsrAtivo' in body) cfg.dsrAtivo = body.dsrAtivo !== false
+      if ('dsrBase' in body) cfg.dsrBase = body.dsrBase === 'TRABALHADO' ? 'TRABALHADO' : 'PAGAMENTO'
       if ('diaPagamento' in body) cfg.diaPagamento = Number(body.diaPagamento) || 30
     }
     const salvo = await saveFolhaConfig(tenantId, cfg)
-    return NextResponse.json({ success: true, data: { loja: { dsrAtivo: salvo.dsrAtivo, diaPagamento: salvo.diaPagamento, feriadosExtras: salvo.feriadosExtras } } })
+    return NextResponse.json({ success: true, data: { loja: { dsrAtivo: salvo.dsrAtivo, dsrBase: salvo.dsrBase, diaPagamento: salvo.diaPagamento, feriadosExtras: salvo.feriadosExtras } } })
   } catch (err) {
     console.error('[folha-previa PUT]', err)
     return NextResponse.json({ success: false, error: 'Erro interno' }, { status: 500 })
