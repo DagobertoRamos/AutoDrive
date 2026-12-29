@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  classifyPayrollEntry, computeEmployeeMonth, discountedMonth, isMonth, monthRange, planAdvanceDiscount,
+  classifyPayrollEntry, computeEmployeeMonth, computePreviaMonth, discountedMonth, isMonth, monthRange, planAdvanceDiscount, planNetPayment, previaLinhas,
   removeDiscountTag, shiftMonth, withDiscountTag, type CommissionIn, type PayrollEntryIn,
 } from './payroll-core'
 
@@ -106,5 +106,30 @@ describe('planAdvanceDiscount', () => {
   it('pode zerar salário e passar para o próximo lançamento', () => {
     const p = planAdvanceDiscount([{ id: 's1', amount: 500 }, { id: 's2', amount: 300 }], [{ id: 'a', amount: 700, date: null }])
     expect(p.salary).toEqual([{ id: 's1', original: 500, amount: 0 }, { id: 's2', original: 300, amount: 100 }])
+  })
+})
+
+describe('folha pela prévia', () => {
+  const previa = {
+    period: '2026-11', pagamentoEm: '2026-12-30', salarioFixo: 2000, comissoes: 3425.71, dsr: { valor: 658.79 }, horasExtras: 111.41, dsrHorasExtras: 21.43,
+    outros: [], bruto: 6217.34, inss: 671.92, irrf: { valor: 413.31 }, descontos: [{ id: 'a', nome: 'Descontos', valor: 2017.69, parcela: null, de: null }], totalDescontos: 2017.69, aReceber: 3114.42,
+  }
+  const sal = e({ id: 's', amount: 2000 })
+  const com = c({ id: 'k', value: 3425.71 })
+
+  it('mostra o líquido da prévia e as linhas fecham com ele', () => {
+    expect(computePreviaMonth('2026-12', [sal], [com], previa)).toMatchObject({ net: 3114.42, gross: 6217.34, extras: 791.63, deductions: 3102.92, status: 'ABERTO' })
+    const soma = previaLinhas(previa).reduce((s, l) => s + (l.discount ? -l.value : l.value), 0)
+    expect(soma).toBeCloseTo(3114.42, 2)
+  })
+  it('já pago abate pelo valor que saiu do caixa; benefício soma e adiantamento desconta', () => {
+    expect(computePreviaMonth('2026-12', [{ ...sal, amount: 0, grossAmount: 2000, status: 'PAGO' }], [{ ...com, status: 'PAGO', paidAmount: 3114.42 }], previa)).toMatchObject({ net: 0, status: 'PAGO' })
+    expect(computePreviaMonth('2026-12', [{ ...sal, status: 'PAGO' }], [com], previa)).toMatchObject({ net: 1114.42, status: 'PARCIAL' })
+    expect(computePreviaMonth('2026-12', [sal, e({ id: 'b', kind: 'BENEFICIO', amount: 100 }), e({ id: 'v', kind: 'ADIANTAMENTO', amount: 300, status: 'PAGO' })], [com], previa).net).toBe(2914.42)
+  })
+  it('distribui o líquido: corta na ordem ou completa', () => {
+    const cut = planNetPayment([{ id: 's', amount: 2000 }, { id: 'k', amount: 3425.71 }], 3114.42)
+    expect(cut).toEqual({ lines: [{ id: 's', original: 2000, amount: 0 }, { id: 'k', original: 3425.71, amount: 3114.42 }], complement: 0 })
+    expect(planNetPayment([{ id: 's', amount: 2000 }], 2500.5)).toEqual({ lines: [{ id: 's', original: 2000, amount: 2000 }], complement: 500.5 })
   })
 })

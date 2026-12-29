@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils'
 import { WithHint } from '@/components/ui/help-hint'
 import { FieldLabel } from '@/components/ui/field'
 import { Modal, Toggle, api, brl, dateBR, inputClass, todayYmd } from '../config/ui'
+import { planAdvanceDiscount } from '@/lib/finance/payroll-core'
+import { PreviaLines } from './EmployeeDrawer'
 import type { PayrollEmployee, PayrollMonthData } from './types'
 
 interface Props {
@@ -36,6 +38,13 @@ export default function PayModal({ employee, month, accounts, onClose, onPaid }:
   const toggle = (set: Set<string>, id: string, fn: (s: Set<string>) => void) => { const n = new Set(set); if (n.has(id)) n.delete(id); else n.add(id); fn(n) }
 
   const preview = useMemo(() => {
+    // Prévia configurada: paga o fechamento inteiro (mesma conta do servidor).
+    if (employee.previa) {
+      const s = employee.summary
+      const open = Math.round((s.net + s.advances.toDiscount) * 100) / 100
+      const disc = discount ? planAdvanceDiscount([{ id: 'net', amount: open }], advances.map((a) => ({ id: a.id, amount: a.amount, date: a.date }))).total : 0
+      return { entriesTotal: 0, comTotal: 0, disc, net: Math.max(0, Math.round((open - disc) * 100) / 100) }
+    }
     const sal = pendingEntries.filter((e) => entryIds.has(e.id))
     const salaryOnly = sal.filter((e) => e.kind === 'SALARIO').reduce((s, e) => s + e.amount, 0)
     const entriesTotal = sal.reduce((s, e) => s + e.amount, 0)
@@ -48,15 +57,15 @@ export default function PayModal({ employee, month, accounts, onClose, onPaid }:
       }
     }
     return { entriesTotal, comTotal, disc, net: Math.max(0, entriesTotal + comTotal - disc) }
-  }, [pendingEntries, pendingComs, advances, entryIds, comIds, discount])
+  }, [employee, pendingEntries, pendingComs, advances, entryIds, comIds, discount])
 
   const submit = async () => {
     if (!accountId || !paidDate) { setError('Informe a conta e a data do pagamento.'); return }
-    if (!entryIds.size && !comIds.size) { setError('Selecione o que pagar.'); return }
+    if (!employee.previa && !entryIds.size && !comIds.size) { setError('Selecione o que pagar.'); return }
     setSaving(true); setError(null)
     const r = await api<{ result: { paidEntries: number; paidCommissions: number; discounted: number; total: number; held?: string[] } }>('/api/finance/payroll/pay', {
       method: 'POST',
-      body: { month, userId: employee.userId, accountId, paidDate, entryIds: [...entryIds], commissionIds: [...comIds], discountAdvances: discount, note: note.trim() || null },
+      body: { month, userId: employee.userId, accountId, paidDate, entryIds: [...entryIds], commissionIds: [...comIds], discountAdvances: discount, note: note.trim() || null, ...(employee.previa ? { expectedNet: preview.net } : {}) },
     })
     setSaving(false)
     if (!r.ok) { setError(r.error); return }
@@ -89,7 +98,9 @@ export default function PayModal({ employee, month, accounts, onClose, onPaid }:
           <div><FieldLabel required>Data do pagamento</FieldLabel><input type="date" className={cn(inputClass, 'mt-1')} value={paidDate} onChange={(e) => setPaidDate(e.target.value)} /></div>
         </div>
 
-        {pendingEntries.length > 0 && (
+        {employee.previa && <PreviaLines previa={employee.previa} />}
+
+        {!employee.previa && pendingEntries.length > 0 && (
           <div>
             <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">Salário e benefícios</p>
             <div className="divide-y divide-gray-100 rounded-lg border border-gray-200">
@@ -104,7 +115,7 @@ export default function PayModal({ employee, month, accounts, onClose, onPaid }:
           </div>
         )}
 
-        {pendingComs.length > 0 && (
+        {!employee.previa && pendingComs.length > 0 && (
           <div>
             <div className="mb-1.5 flex items-center justify-between">
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Comissões</p>
@@ -129,17 +140,18 @@ export default function PayModal({ employee, month, accounts, onClose, onPaid }:
 
         {advances.length > 0 && (
           <div className="rounded-lg bg-amber-50 px-3 py-2.5">
-            <Toggle checked={discount} onChange={setDiscount} label={`Descontar adiantamentos no salário (${brl(advances.reduce((s, a) => s + a.amount, 0))})`} helpText="Vales e adiantamentos já pagos ao colaborador que ainda não foram abatidos. Na hora de pagar, saem do salário (os mais antigos primeiro)." />
+            <Toggle checked={discount} onChange={setDiscount} label={`Descontar adiantamentos pagos no Financeiro (${brl(advances.reduce((s, a) => s + a.amount, 0))})`} helpText="Vales e adiantamentos já pagos ao colaborador que ainda não foram abatidos. Na hora de pagar, saem do salário (os mais antigos primeiro)." />
           </div>
         )}
 
         <div><FieldLabel>Observação</FieldLabel><input className={cn(inputClass, 'mt-1')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} /></div>
 
         <div className="space-y-1 rounded-lg bg-gray-50 px-4 py-3 text-sm">
-          <div className="flex justify-between"><span className="text-gray-600">Salário e benefícios</span><span className="tabular-nums">{brl(preview.entriesTotal)}</span></div>
-          <div className="flex justify-between"><span className="text-gray-600">Comissões</span><span className="tabular-nums">{brl(preview.comTotal)}</span></div>
+          {!employee.previa && <><div className="flex justify-between"><span className="text-gray-600">Salário e benefícios</span><span className="tabular-nums">{brl(preview.entriesTotal)}</span></div>
+          <div className="flex justify-between"><span className="text-gray-600">Comissões</span><span className="tabular-nums">{brl(preview.comTotal)}</span></div></>}
+          {employee.previa && employee.summary.benefits.total > 0 && <div className="flex justify-between"><span className="text-gray-600">Benefícios</span><span className="tabular-nums">{brl(employee.summary.benefits.total)}</span></div>}
           {preview.disc > 0 && <div className="flex justify-between"><span className="text-gray-600">Adiantamentos descontados</span><span className="tabular-nums text-red-600">− {brl(preview.disc)}</span></div>}
-          <div className="flex justify-between border-t border-gray-200 pt-1 font-semibold"><WithHint text="Salário + benefícios + comissões do mês, menos os adiantamentos descontados.">Líquido a pagar</WithHint><span className="tabular-nums">{brl(preview.net)}</span></div>
+          <div className="flex justify-between border-t border-gray-200 pt-1 font-semibold"><WithHint text={employee.previa ? 'Líquido do Meu Extrato, menos o que já foi pago neste mês.' : 'Salário + benefícios + comissões do mês, menos os adiantamentos descontados.'}>Líquido a pagar</WithHint><span className="tabular-nums">{brl(preview.net)}</span></div>
         </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
       </div>

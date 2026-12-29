@@ -1,6 +1,7 @@
 // Recibo / holerite gerencial do colaborador — HTML próprio para impressão
 // (abre numa janela nova e chama a impressão do navegador).
 
+import { previaLinhas } from '@/lib/finance/payroll-core'
 import type { PayrollEmployee } from './types'
 
 const esc = (s: string | null | undefined) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
@@ -11,14 +12,18 @@ export function payslipHtml(emp: PayrollEmployee, month: string, tenant: { name:
   const [y, m] = month.split('-')
   const s = emp.summary
   const earnings: { label: string; ref?: string; value: number }[] = []
-  for (const e of emp.entries.filter((x) => x.kind !== 'ADIANTAMENTO')) {
+  const lines = emp.previa ? previaLinhas(emp.previa) : []
+  for (const l of lines.filter((x) => !x.discount)) earnings.push({ label: l.label, ref: l.ref, value: l.value })
+  for (const e of emp.entries.filter((x) => x.kind !== 'ADIANTAMENTO' && (!emp.previa || x.kind === 'BENEFICIO'))) {
     earnings.push({ label: e.description, ref: e.kind === 'BENEFICIO' ? 'Benefício' : 'Salário', value: e.kind === 'SALARIO' ? (e.originalAmount ?? e.amount) : e.amount })
   }
-  for (const t of s.commissions.byType) earnings.push({ label: `Comissões — ${t.label}`, ref: `${t.count} lanç.`, value: t.total })
+  if (!emp.previa) for (const t of s.commissions.byType) earnings.push({ label: `Comissões — ${t.label}`, ref: `${t.count} lanç.`, value: t.total })
 
   const discounts: { label: string; ref?: string; value: number }[] = emp.entries
     .filter((e) => e.kind === 'ADIANTAMENTO' && e.status === 'PAGO' && (!e.discountedMonth || e.discountedMonth === month))
     .map((e) => ({ label: e.description, ref: dateBR(e.paidDate ?? e.date), value: e.amount }))
+
+  discounts.unshift(...lines.filter((x) => x.discount).map((l) => ({ label: l.label, ref: l.ref, value: l.value })))
 
   const totalEarn = earnings.reduce((a, b) => a + b.value, 0)
   const totalDisc = discounts.reduce((a, b) => a + b.value, 0)

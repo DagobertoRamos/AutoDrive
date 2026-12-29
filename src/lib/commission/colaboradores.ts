@@ -61,13 +61,19 @@ async function pagamentosFeitos(tenantId: string, alvos: Alvo[]): Promise<Map<st
   const [coms, folha] = await Promise.all([
     prisma.commissionCalculation.findMany({
       where: { tenantId, status: 'PAGO', paidAt: { not: null }, OR: or as never },
-      select: { sellerId: true, managerId: true, ruleDetails: true, paidAt: true, commissionValue: true, description: true },
+      select: { id: true, sellerId: true, managerId: true, ruleDetails: true, paidAt: true, commissionValue: true, description: true },
     }),
     prisma.financialEntry.findMany({
       where: { tenantId, status: 'PAGO', paidDate: { not: null }, commissionCalculationId: null, employeeUserId: { in: alvos.map((a) => a.userId).filter(Boolean) as string[] } },
       select: { employeeUserId: true, paidDate: true, amount: true, description: true },
     }),
   ])
+  // Baixa pela folha com retenções: o que saiu do caixa é menor que a comissão cheia.
+  const baixas = coms.length ? await prisma.financialEntry.findMany({
+    where: { tenantId, status: 'PAGO', chargedAmount: { not: null }, commissionCalculationId: { in: coms.map((c) => c.id) } },
+    select: { commissionCalculationId: true, amount: true },
+  }) : []
+  const pagoDe = new Map(baixas.map((b) => [b.commissionCalculationId!, num(b.amount)]))
   const dono = (c: { sellerId: string | null; managerId: string | null; ruleDetails: unknown }) => alvos.find((a) =>
     (c.sellerId && a.sellerId === c.sellerId) || (!c.sellerId && c.managerId && a.managerId === c.managerId) ||
     (!c.sellerId && !c.managerId && detalhes(c.ruleDetails).employeeUserId === a.userId))
@@ -80,7 +86,7 @@ async function pagamentosFeitos(tenantId: string, alvos: Alvo[]): Promise<Map<st
     if (it) it.valor = r2(it.valor + valor); else p.itens.push({ rotulo, valor: r2(valor) })
     m.set(data, p); porDono.set(userId, m)
   }
-  for (const c of coms) { const a = dono(c); if (a?.userId) add(a.userId, diaSP(c.paidAt!), 'comissoes', num(c.commissionValue), 'Comissões') }
+  for (const c of coms) { const a = dono(c); if (a?.userId) add(a.userId, diaSP(c.paidAt!), 'comissoes', pagoDe.get(c.id) ?? num(c.commissionValue), 'Comissões') }
   for (const e of folha) add(e.employeeUserId!, diaSP(e.paidDate!), 'folha', num(e.amount), e.description || 'Folha')
   for (const [uid, m] of porDono) out.set(uid, [...m.values()].sort((a, b) => (a.data < b.data ? 1 : -1)))
   return out

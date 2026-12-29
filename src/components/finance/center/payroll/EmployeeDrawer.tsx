@@ -12,6 +12,7 @@ import { FieldLabel } from '@/components/ui/field'
 import { MoneyInput } from '@/components/ui/money-input'
 import { Badge, Toggle, api, brl, dateBR, iconBtn, inputClass, todayYmd } from '../config/ui'
 import { DocumentsPanel } from '@/components/documents/DocumentsPanel'
+import { previaLinhas } from '@/lib/finance/payroll-core'
 import { payrollEntityId } from '@/lib/documents/attachment-types'
 import { DealPeekLink } from '@/components/deals/DealPeek'
 import { STATUS_LABEL, STATUS_TONE, type PayrollEmployee, type PayrollMonthData, type PayrollRecurrenceRow } from './types'
@@ -31,6 +32,21 @@ interface RecForm { id?: string; kind: 'SALARIO' | 'BENEFICIO'; description: str
 interface AdvForm { kind: 'ADIANTAMENTO' | 'BENEFICIO'; amount: number | null; date: string; paid: boolean; accountId: string; description: string; notes: string }
 
 const ENTRY_STATUS: Record<string, string> = { PREVISTO: 'A pagar', PAGO: 'Pago', CANCELADO: 'Cancelado' }
+
+/** Linhas do holerite pela prévia (proventos, descontos e líquido). */
+export function PreviaLines({ previa }: { previa: NonNullable<PayrollEmployee['previa']> }) {
+  return (
+    <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 text-sm">
+      {previaLinhas(previa).map((l, i) => (
+        <div key={i} className="flex items-center justify-between gap-3 px-3 py-1.5">
+          <span className="text-gray-700">{l.label}{l.ref && <span className="ml-2 text-xs text-gray-400">{l.ref}</span>}</span>
+          <span className={cn('whitespace-nowrap tabular-nums', l.discount && 'text-red-600')}>{l.discount ? '− ' : ''}{brl(l.value)}</span>
+        </div>
+      ))}
+      <div className="flex items-center justify-between bg-gray-50 px-3 py-2 font-semibold"><span>Líquido a receber</span><span className="tabular-nums">{brl(previa.aReceber)}</span></div>
+    </div>
+  )
+}
 
 export default function EmployeeDrawer({ employee: emp, data, onClose, onChanged, onPay, onPrint }: Props) {
   const [tab, setTab] = useState<Tab>('resumo')
@@ -130,17 +146,26 @@ export default function EmployeeDrawer({ employee: emp, data, onClose, onChanged
 
           {tab === 'resumo' && <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[['Salário', s.salary.total], ['Comissões', s.commissions.total], ['Benefícios', s.benefits.total], ['Adiant. a descontar', s.advances.toDiscount]].map(([l, v]) => (
+              {(emp.previa
+                ? [['Salário', s.salary.total], ['Comissões', s.commissions.total], ['DSR e extras', s.extras], ['Descontos', s.deductions]]
+                : [['Salário', s.salary.total], ['Comissões', s.commissions.total], ['Benefícios', s.benefits.total], ['Adiant. a descontar', s.advances.toDiscount]]).map(([l, v]) => (
                 <div key={l as string} className="rounded-lg border border-gray-200 px-3 py-2"><p className="text-[11px] text-gray-500">{l}</p><p className="font-semibold tabular-nums">{brl(v as number)}</p></div>
               ))}
             </div>
             <div className="flex items-center justify-between rounded-lg bg-gray-50 px-4 py-3">
-              <div><p className="flex items-center gap-1 text-xs text-gray-500">Líquido a pagar<HelpHint size={12} title="Líquido a pagar" text="Salário + benefícios + comissões do mês, menos os adiantamentos descontados." /></p><p className="text-xl font-bold tabular-nums">{brl(s.net)}</p></div>
+              <div><p className="flex items-center gap-1 text-xs text-gray-500">Líquido a pagar<HelpHint size={12} title="Líquido a pagar" text={emp.previa ? 'O mesmo líquido do Meu Extrato, menos o que já foi pago.' : 'Salário + benefícios + comissões do mês, menos os adiantamentos descontados.'} /></p><p className="text-xl font-bold tabular-nums">{brl(s.net)}</p></div>
               {s.net > 0 && <button onClick={onPay} className="btn-primary text-sm"><CheckCircle2 size={15} />Pagar</button>}
             </div>
 
+            {emp.previa && (
+              <section>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Pagamento de {emp.previa.pagamentoEm.split('-').reverse().join('/')}</h3>
+                <PreviaLines previa={emp.previa} />
+              </section>
+            )}
+
             <section>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Salário e benefícios do mês</h3>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{emp.previa ? 'Lançamentos do financeiro' : 'Salário e benefícios do mês'}</h3>
               {fixedEntries.length === 0 ? <p className="text-sm text-gray-400">Nenhum lançamento no mês.</p> : (
                 <div className="divide-y divide-gray-100 rounded-lg border border-gray-200">
                   {fixedEntries.map((e) => (
@@ -155,7 +180,7 @@ export default function EmployeeDrawer({ employee: emp, data, onClose, onChanged
             </section>
 
             <section>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Comissões do período</h3>
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Comissões {emp.previa ? `de ${emp.previa.period.split('-').reverse().join('/')}` : 'do período'}</h3>
               {emp.commissions.length === 0 ? <p className="text-sm text-gray-400">Nenhuma comissão no período.</p> : <>
                 <div className="mb-2 flex flex-wrap gap-2">
                   {s.commissions.byType.map((t) => <Badge key={t.ruleType} tone="blue">{t.label}: {brl(t.total)} ({t.count})</Badge>)}

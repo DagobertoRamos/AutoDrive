@@ -4,7 +4,10 @@
 //   • agrupa as comissões do período por tipo de regra;
 //   • calcula bruto, descontos (adiantamentos pagos e ainda não descontados) e
 //     líquido a pagar;
-//   • planeja o desconto dos adiantamentos no salário na hora do pagamento.
+//   • planeja o desconto dos adiantamentos no salário na hora do pagamento;
+//   • colaborador com a PRÉVIA configurada (Comissões › Meu Extrato): a folha do
+//     mês M é o pagamento feito em M — comissões do mês trabalhado M−1 + salário +
+//     DSR + extras − INSS − IRRF − descontos — e o Pagar baixa esse líquido.
 // I/O (Prisma) em payroll.ts.
 // =============================================================================
 
@@ -104,6 +107,8 @@ export interface CommissionIn {
   status: string // PREVISTO | APROVADO | AJUSTADO | PAGO | CANCELADO
   entryId?: string | null
   entryStatus?: string | null
+  /** Valor que saiu do caixa na baixa (menor que `value` quando houve retenção na folha). */
+  paidAmount?: number | null
 }
 
 export interface EmployeeMonth {
@@ -114,6 +119,8 @@ export interface EmployeeMonth {
     byType: { ruleType: string; label: string; count: number; total: number; pending: number }[]
   }
   advances: { total: number; toDiscount: number; discountedHere: number; scheduled: number }
+  /** DSR, horas extras e trimestral (só com a prévia configurada). */
+  extras: number
   gross: number
   deductions: number
   net: number
@@ -178,7 +185,100 @@ export function computeEmployeeMonth(month: string, entries: PayrollEntryIn[], c
   else if (round(salary.paid + benefits.paid + commissions_.paid) > 0) status = 'PARCIAL'
   else status = 'ABERTO'
 
-  return { salary, benefits, commissions: commissions_, advances, gross, deductions, net, status }
+  return { salary, benefits, commissions: commissions_, advances, extras: 0, gross, deductions, net, status }
+}
+
+// ── Folha pela prévia do pagamento ───────────────────────────────────────────
+
+/** Parte da Previa (commission/folha-previa.ts) usada na folha. */
+export interface PreviaFolha {
+  period: string
+  pagamentoEm: string
+  salarioFixo: number
+  comissoes: number
+  dsr: { valor: number } | null
+  horasExtras: number
+  dsrHorasExtras: number
+  outros: { rotulo: string; valor: number }[]
+  bruto: number
+  inss: number
+  irrf: { valor: number }
+  descontos: { id: string; nome: string; valor: number; parcela: number | null; de: number | null }[]
+  totalDescontos: number
+  aReceber: number
+}
+
+export interface FolhaLinha { label: string; ref?: string; value: number; discount: boolean }
+
+/** Linhas do holerite: proventos e descontos (somadas dão `aReceber`). */
+export function previaLinhas(p: PreviaFolha): FolhaLinha[] {
+  const prov = (label: string, value: number, ref?: string): FolhaLinha => ({ label, value, ref, discount: false })
+  const desc = (label: string, value: number, ref?: string): FolhaLinha => ({ label, value, ref, discount: true })
+  return [
+    prov('Salário fixo', p.salarioFixo),
+    prov('Comissões', p.comissoes, monthLabel(p.period)),
+    prov('DSR sobre comissões', p.dsr?.valor ?? 0),
+    prov('Horas extras', p.horasExtras),
+    prov('DSR sobre horas extras', p.dsrHorasExtras),
+    ...p.outros.map((o) => prov(o.rotulo, o.valor)),
+    desc('INSS', p.inss),
+    desc('IRRF', p.irrf.valor),
+    ...p.descontos.map((d) => desc(d.nome, d.valor, d.parcela ? `parcela ${d.parcela} de ${d.de}` : undefined)),
+  ].filter((l) => l.value > 0)
+}
+
+/**
+ * Fechamento pela prévia. O que já saiu do caixa (salário, benefícios e comissões
+ * baixados) abate do líquido; benefícios lançados na folha somam e adiantamentos
+ * pagos no Financeiro descontam, como na folha comum.
+ */
+export function computePreviaMonth(month: string, entries: PayrollEntryIn[], commissions: CommissionIn[], p: PreviaFolha): EmployeeMonth {
+  const base = computeEmployeeMonth(month, entries, commissions)
+  const live = entries.filter((e) => e.status !== 'CANCELADO' && e.kind !== 'ADIANTAMENTO')
+  const coms = commissions.filter((c) => c.status !== 'CANCELADO')
+  const paid = round(live.filter((e) => isPaid(e.status)).reduce((s, e) => s + e.amount, 0)
+    + coms.filter(commissionPaid).reduce((s, c) => s + (c.paidAmount ?? c.value), 0))
+  const due = round(p.aReceber + base.benefits.total - base.advances.discountedHere)
+  const open = Math.max(0, round(due - paid))
+  const cut = round(Math.min(base.advances.toDiscount, open))
+  const net = round(open - cut)
+  const gross = round(p.bruto + base.benefits.total)
+  const pending = live.some((e) => !isPaid(e.status)) || coms.some((c) => !commissionPaid(c))
+
+  let status: EmployeeMonth['status']
+  if (gross === 0 && base.advances.total === 0) status = 'SEM_VALORES'
+  else if (net === 0 && !pending) status = 'PAGO'
+  else if (paid > 0) status = 'PARCIAL'
+  else status = 'ABERTO'
+
+  return {
+    ...base,
+    salary: { ...base.salary, total: p.salarioFixo },
+    extras: round((p.dsr?.valor ?? 0) + p.horasExtras + p.dsrHorasExtras + p.outros.reduce((s, o) => s + o.valor, 0)),
+    gross, net, status,
+    deductions: round(p.inss + p.irrf.valor + p.totalDescontos + base.advances.discountedHere + cut),
+  }
+}
+
+export interface NetPlan {
+  lines: { id: string; original: number; amount: number }[]
+  /** Falta para chegar ao líquido (DSR, horas extras...): vira um lançamento novo. */
+  complement: number
+}
+
+/**
+ * Distribui o líquido nos lançamentos em aberto (na ordem recebida o corte sai
+ * primeiro): a soma das linhas + complemento é sempre igual a `net`.
+ */
+export function planNetPayment(lines: { id: string; amount: number }[], net: number): NetPlan {
+  const total = round(lines.reduce((s, l) => s + l.amount, 0))
+  let cutLeft = Math.max(0, round(total - net))
+  const out = lines.map((l) => {
+    const cut = round(Math.min(l.amount, cutLeft))
+    cutLeft = round(cutLeft - cut)
+    return { id: l.id, original: l.amount, amount: round(l.amount - cut) }
+  })
+  return { lines: out, complement: Math.max(0, round(net - total)) }
 }
 
 // ── Desconto dos adiantamentos no pagamento ──────────────────────────────────

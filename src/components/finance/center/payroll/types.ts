@@ -1,5 +1,7 @@
 // Tipos da resposta de GET /api/finance/payroll (espelham src/lib/finance/payroll.ts).
 
+import type { PreviaFolha } from '@/lib/finance/payroll-core'
+
 export type PayrollKind = 'SALARIO' | 'BENEFICIO' | 'ADIANTAMENTO'
 
 export interface PayrollEntryRow {
@@ -9,7 +11,7 @@ export interface PayrollEntryRow {
 }
 export interface PayrollCommissionRow {
   id: string; ruleType: string; label: string; description: string; value: number; status: string
-  entryId: string | null; entryStatus: string | null; paid: boolean; createdAt: string
+  entryId: string | null; entryStatus: string | null; paidAmount: number | null; paid: boolean; createdAt: string
   dealId?: string | null
 }
 export interface PayrollRecurrenceRow {
@@ -21,7 +23,7 @@ export interface EmployeeMonth {
   benefits: { total: number; paid: number; pending: number }
   commissions: { total: number; paid: number; pending: number; byType: { ruleType: string; label: string; count: number; total: number; pending: number }[] }
   advances: { total: number; toDiscount: number; discountedHere: number; scheduled: number }
-  gross: number; deductions: number; net: number
+  extras: number; gross: number; deductions: number; net: number
   status: 'SEM_VALORES' | 'ABERTO' | 'PARCIAL' | 'PAGO'
 }
 export interface PayrollEmployee {
@@ -30,13 +32,15 @@ export interface PayrollEmployee {
   recurrences: PayrollRecurrenceRow[]
   entries: PayrollEntryRow[]
   commissions: PayrollCommissionRow[]
+  /** Prévia configurada: folha = pagamento feito no mês (comissões do mês anterior). */
+  previa: PreviaFolha | null
   summary: EmployeeMonth
 }
 export interface PayrollMonthData {
   month: string; monthLabel: string
   categories: { salaryId: string | null; benefitId: string | null; advanceId: string | null; proLaboreId: string | null }
   employees: PayrollEmployee[]
-  totals: { gross: number; deductions: number; net: number; salary: number; commissions: number; advancesToDiscount: number }
+  totals: { gross: number; deductions: number; net: number; salary: number; commissions: number; extras: number; advancesToDiscount: number }
   accounts: { id: string; name: string; type: string }[]
   tenant: { name: string; cnpj: string | null }
 }

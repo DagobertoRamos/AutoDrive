@@ -74,12 +74,12 @@ export default function PayrollCenter() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           ['Salários', t?.salary],
-          ['Comissões', t?.commissions],
-          ['Adiantamentos a descontar', t?.advancesToDiscount],
+          ['Comissões, DSR e extras', t ? t.commissions + t.extras : undefined],
+          ['Descontos', t?.deductions],
           ['Líquido a pagar', t?.net],
         ].map(([label, v], i) => (
           <div key={label as string} className={cn('rounded-xl border bg-white p-4 shadow-card', i === 3 ? 'border-brand-200' : 'border-gray-200')}>
-            <p className="flex items-center gap-1 text-xs text-gray-500">{label}{i === 2 ? <HelpHint size={12} title="Adiantamentos a descontar" text="Vales e adiantamentos já pagos ao colaborador que ainda não foram abatidos. Na hora de pagar, saem do salário (os mais antigos primeiro)." /> : i === 3 ? <HelpHint size={12} title="Líquido a pagar" text="Salário + benefícios + comissões do mês, menos os adiantamentos descontados." /> : null}</p>
+            <p className="flex items-center gap-1 text-xs text-gray-500">{label}{i === 2 ? <HelpHint size={12} title="Descontos" text="INSS, IRRF e descontos cadastrados no Meu Extrato, mais os adiantamentos já pagos que ainda não foram abatidos." /> : i === 3 ? <HelpHint size={12} title="Líquido a pagar" text="O que falta pagar. Com a prévia configurada, é o mesmo líquido do Meu Extrato: salário, comissões do mês anterior e DSR, menos impostos e descontos." /> : null}</p>
             <p className={cn('mt-1 text-lg font-bold tabular-nums', i === 3 ? 'text-brand-700' : 'text-gray-900')}>{loading ? '—' : brl(v as number)}</p>
           </div>
         ))}
@@ -99,8 +99,9 @@ export default function PayrollCenter() {
               <th className="px-4 py-3 text-left">Colaborador</th>
               <th className="px-3 py-3 text-right">Salário</th>
               <th className="px-3 py-3 text-right">Comissões</th>
+              <th className="hidden px-3 py-3 text-right md:table-cell"><WithHint text="DSR, horas extras e trimestral pagos neste mês.">DSR e extras</WithHint></th>
               <th className="hidden px-3 py-3 text-right md:table-cell">Benefícios</th>
-              <th className="px-3 py-3 text-right"><WithHint text="Adiantamentos e vales a descontar do salário neste mês.">Adiant.</WithHint></th>
+              <th className="px-3 py-3 text-right"><WithHint text="INSS, IRRF, descontos do holerite e adiantamentos.">Descontos</WithHint></th>
               <th className="px-3 py-3 text-right">Líquido</th>
               <th className="px-3 py-3 text-left">Situação</th>
               <th className="px-3 py-3" />
@@ -108,19 +109,21 @@ export default function PayrollCenter() {
           </thead>
           <tbody className="divide-y divide-gray-100">
             {loading ? (
-              Array.from({ length: 5 }).map((_, i) => <tr key={i}>{Array.from({ length: 8 }).map((__, j) => <td key={j} className="px-4 py-3"><div className="h-4 animate-pulse rounded bg-gray-200" /></td>)}</tr>)
+              Array.from({ length: 5 }).map((_, i) => <tr key={i}>{Array.from({ length: 9 }).map((__, j) => <td key={j} className="px-4 py-3"><div className="h-4 animate-pulse rounded bg-gray-200" /></td>)}</tr>)
             ) : employees.length === 0 ? (
-              <tr><td colSpan={8}><EmptyState icon={<Briefcase size={32} strokeWidth={1} />} text="Nenhum colaborador." /></td></tr>
+              <tr><td colSpan={9}><EmptyState icon={<Briefcase size={32} strokeWidth={1} />} text="Nenhum colaborador." /></td></tr>
             ) : employees.map((e) => {
               const s = e.summary
               return (
                 <tr key={e.userId} className="cursor-pointer hover:bg-gray-50" onClick={() => setDetailId(e.userId)}>
                   <td className="px-4 py-3">
                     <p className="font-medium text-gray-900">{e.name}</p>
-                    <p className="text-xs text-gray-500">{[e.cargo, e.unit].filter(Boolean).join(' · ') || '—'}{!e.recurrences.some((r) => r.active && r.kind === 'SALARIO') ? ' · sem salário fixo' : ''}</p>
+                    <p className="text-xs text-gray-500">{[e.cargo, e.unit].filter(Boolean).join(' · ') || '—'}{!e.previa?.salarioFixo && !e.recurrences.some((r) => r.active && r.kind === 'SALARIO') ? ' · sem salário fixo' : ''}</p>
+                    {e.previa && <p className="text-xs text-gray-400">Comissões de {e.previa.period.split('-').reverse().join('/')}, pagas em {e.previa.pagamentoEm.split('-').reverse().join('/')}</p>}
                   </td>
                   <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-gray-700">{s.salary.total ? brl(s.salary.total) : '—'}</td>
                   <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-gray-700">{s.commissions.total ? brl(s.commissions.total) : '—'}</td>
+                  <td className="hidden whitespace-nowrap px-3 py-3 text-right tabular-nums text-gray-700 md:table-cell">{s.extras ? brl(s.extras) : '—'}</td>
                   <td className="hidden whitespace-nowrap px-3 py-3 text-right tabular-nums text-gray-700 md:table-cell">{s.benefits.total ? brl(s.benefits.total) : '—'}</td>
                   <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-red-600">{s.deductions ? `− ${brl(s.deductions)}` : <span className="text-gray-300">—</span>}</td>
                   <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums text-gray-900">{brl(s.net)}</td>
@@ -139,6 +142,7 @@ export default function PayrollCenter() {
                 <td className="px-4 py-3">Total</td>
                 <td className="px-3 py-3 text-right tabular-nums">{brl(t.salary)}</td>
                 <td className="px-3 py-3 text-right tabular-nums">{brl(t.commissions)}</td>
+                <td className="hidden px-3 py-3 text-right tabular-nums md:table-cell">{t.extras ? brl(t.extras) : '—'}</td>
                 <td className="hidden md:table-cell" />
                 <td className="px-3 py-3 text-right tabular-nums text-red-600">{t.deductions ? `− ${brl(t.deductions)}` : '—'}</td>
                 <td className="px-3 py-3 text-right tabular-nums">{brl(t.net)}</td>

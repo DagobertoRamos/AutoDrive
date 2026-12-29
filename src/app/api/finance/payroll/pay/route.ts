@@ -1,7 +1,7 @@
 // =============================================================================
 // POST /api/finance/payroll/pay — paga a folha de um colaborador no mês. finance.payroll
 //   { month*, userId*, accountId*, paidDate* 'YYYY-MM-DD', entryIds?, commissionIds?,
-//     discountAdvances? (padrão true), note? }
+//     discountAdvances? (padrão true), note?, expectedNet? }
 //   Baixa salário/benefícios e as comissões (comissão vira PAGO no sistema de
 //   comissões) e desconta os adiantamentos pagos no salário.
 //   → { success, data: { result: { paidEntries, paidCommissions, discounted, total }, employee } }
@@ -25,6 +25,7 @@ const schema = z.object({
   commissionIds:    z.array(z.string()).optional(),
   discountAdvances: z.boolean().optional(),
   note:             z.string().max(500).nullish(),
+  expectedNet:      z.number().optional(),
 })
 
 export async function POST(req: Request) {
