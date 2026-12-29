@@ -9,6 +9,7 @@ import { Kpi, Panel, SortTh, StateBox, fmt, fmtDate, fmtPct, td, tdR, useFinance
 import type { ReportViewProps } from './types'
 
 interface Row {
+  external: boolean
   dealId: string; dealNumber: string | null; status: string; date: string; customer: string | null; vehicle: string | null; plate: string | null
   sellerName: string | null; vehicleMargin: number; profit: number; margin: number | null
   revenue: { vehicle: number; services: number; fi: number; total: number }
@@ -50,7 +51,7 @@ export function DealResultReport({ url, onData, registerCsv }: ReportViewProps) 
         <Kpi label="Margem" value={loading ? '—' : fmtPct(t?.margin)} />
         <Kpi label="Resultado médio" value={loading ? '—' : fmt(t?.avgProfit ?? 0)} />
       </div>
-      <Panel title="Negociações" helpText="Receita da venda (veículo − desconto, serviços, documentação, garantia e F&I) menos custo real do carro, custos dos serviços, débitos assumidos pela loja e comissões.">
+      <Panel title="Negociações" helpText="Receita da venda (veículo − desconto, serviços, documentação, garantia e F&I) menos custo real do carro, custos dos serviços, débitos assumidos pela loja e comissões. No carro de terceiro (Unidas), o preço do carro não entra: conta só a parte da loja.">
         <StateBox loading={loading} error={error} empty={!rows.length} />
         {!loading && !error && rows.length > 0 && (
           <div className="overflow-x-auto">
@@ -74,7 +75,7 @@ export function DealResultReport({ url, onData, registerCsv }: ReportViewProps) 
                     <td className={td}>{r.customer ?? '—'}<span className="block text-xs text-gray-500">{[r.vehicle, r.plate].filter(Boolean).join(' · ')}</span></td>
                     <td className={td}>{r.sellerName ?? '—'}</td>
                     <td className={tdR}>{fmt(r.revenue.total)}</td>
-                    <td className={cn(tdR, r.vehicleMargin < 0 && 'text-red-600')}>{fmt(r.vehicleMargin)}</td>
+                    <td className={cn(tdR, r.vehicleMargin < 0 && 'text-red-600')}>{r.external && !r.vehicleMargin ? '—' : fmt(r.vehicleMargin)}</td>
                     <td className={tdR}>{r.revenue.fi ? fmt(r.revenue.fi) : '—'}</td>
                     <td className={tdR}>{r.revenue.services || r.cost.services ? fmt(r.revenue.services - r.cost.services) : '—'}</td>
                     <td className={cn(tdR, 'text-red-600')}>{r.cost.commissions ? fmt(-r.cost.commissions) : '—'}</td>

@@ -8,6 +8,8 @@
 //   Resultado = receitas − custos; margem sobre a receita.
 // O custo do veículo é o do carro (centro de resultado do veículo); o resultado
 // da negociação soma tudo o que a venda gerou.
+// Carro de terceiro (Unidas): o preço e a compra do carro não são da loja e
+// ficam fora; conta só a parte da loja (serviços, F&I, custos e comissões).
 // =============================================================================
 
 const c2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100
@@ -15,6 +17,8 @@ const c2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100
 export interface DealResultService { kind: string; label: string; charged: number; cost: number }
 
 export interface DealResultInput {
+  /** Carro de terceiro: preço, desconto e compra do carro ficam fora. */
+  external?: boolean
   vehicleSale: number
   discount: number
   vehicleCost: { acquisition: number; preparation: number; documentation: number }
@@ -35,7 +39,8 @@ export interface DealResult {
   lines: DealResultLine[]
 }
 
-export function dealResult(i: DealResultInput): DealResult {
+export function dealResult(input: DealResultInput): DealResult {
+  const i = input.external ? { ...input, vehicleSale: 0, discount: 0, vehicleCost: { ...input.vehicleCost, acquisition: 0 } } : input
   const vehicleRevenue = c2(i.vehicleSale - i.discount)
   const servicesRevenue = c2(i.services.reduce((s, x) => s + x.charged, 0))
   const fi = c2(i.fi)
@@ -48,9 +53,9 @@ export function dealResult(i: DealResultInput): DealResult {
   const profit = c2(revenueTotal - costTotal)
 
   const lines: DealResultLine[] = [
-    { key: 'venda', label: 'Venda do veículo', value: c2(i.vehicleSale), sign: 1 },
+    ...(i.external ? [] : [{ key: 'venda', label: 'Venda do veículo', value: c2(i.vehicleSale), sign: 1 as const }]),
     ...(i.discount ? [{ key: 'desconto', label: 'Desconto', value: c2(i.discount), sign: -1 as const }] : []),
-    { key: 'aquisicao', label: 'Aquisição', value: c2(i.vehicleCost.acquisition), sign: -1 },
+    ...(i.external ? [] : [{ key: 'aquisicao', label: 'Aquisição', value: c2(i.vehicleCost.acquisition), sign: -1 as const }]),
     ...(i.vehicleCost.preparation ? [{ key: 'preparacao', label: 'Preparação', value: c2(i.vehicleCost.preparation), sign: -1 as const }] : []),
     ...(i.vehicleCost.documentation ? [{ key: 'doc_veiculo', label: 'Documentação do veículo', value: c2(i.vehicleCost.documentation), sign: -1 as const }] : []),
     ...(fi ? [{ key: 'fi', label: 'F&I', value: fi, sign: 1 as const }] : []),

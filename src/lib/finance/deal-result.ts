@@ -7,6 +7,7 @@
 //     relatório "Serviços vendidos").
 //   • F&I: receitas de F&I lançadas na negociação (ou o retorno líquido).
 //   • Comissões: todas as não canceladas da negociação.
+//   • Carro de terceiro (Unidas): preço e compra do carro ficam fora.
 // Carro com várias negociações de venda no período: o custo vai inteiro em cada
 // uma (o relatório mostra a negociação; o carro é o centro de resultado).
 // =============================================================================
@@ -22,6 +23,8 @@ import { SERVICE_KIND_BY_KEY, isChargedDocDebt, serviceKindOf } from './result-c
 const r2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100
 
 export interface DealResultRow extends DealResult {
+  /** Venda de carro de terceiro (Unidas): só a parte da loja conta. */
+  external: boolean
   dealId: string
   dealNumber: string | null
   status: string
@@ -138,18 +141,18 @@ export async function loadDealResults(tenantId: string, where: Record<string, un
 
     const fi = fiByDeal.has(d.id) ? fiByDeal.get(d.id)! : Number(d.returnNetValue ?? 0)
     const res = dealResult({
-      vehicleSale: r2(vehicleSale), discount: r2(discount),
+      external, vehicleSale: r2(vehicleSale), discount: r2(discount),
       vehicleCost: { acquisition: r2(acquisition), preparation: r2(preparation), documentation: r2(documentation) },
       fi: r2(fi), services: groupServices(services), storeDebts: r2(storeDebts), commissions: r2(comByDeal.get(d.id) ?? 0),
     })
     const v = d.vehicles[0]
     return {
-      ...res, dealId: d.id, dealNumber: d.dealNumber, status: d.status,
+      ...res, external, dealId: d.id, dealNumber: d.dealNumber, status: d.status,
       date: d.approvedAt ?? d.releasedAt ?? d.finalizedAt ?? d.saleDate ?? d.createdAt,
       customer: d.person?.nomeCompleto ?? d.customer?.name ?? null,
       vehicle: v ? [v.brand, v.model, v.year].filter(Boolean).join(' ') || null : null, plate: v?.plate ?? null,
       sellerId: d.sellerId, sellerName: d.seller ? d.seller.shortName || d.seller.fullName : null, unitId: d.unitId,
-      acquisitionSource,
+      acquisitionSource: external ? null : acquisitionSource,
     }
   })
 }

@@ -23,6 +23,20 @@ describe('dealResult', () => {
     expect(r.profit).toBe(0)
   })
 
+  it('carro de terceiro: conta só a parte da loja', () => {
+    const r = dealResult({
+      external: true, vehicleSale: 80_000, discount: 1_000,
+      vehicleCost: { acquisition: 75_000, preparation: 200, documentation: 0 },
+      fi: 1_500, services: [{ kind: 'DOCUMENTACAO', label: 'Documentação', charged: 1_330, cost: 700 }],
+      storeDebts: 0, commissions: 640,
+    })
+    expect(r.revenue).toEqual({ vehicle: 0, services: 1_330, fi: 1_500, total: 2_830 })
+    expect(r.cost.vehicle).toBe(200)
+    expect(r.profit).toBe(2_830 - 200 - 700 - 640)
+    expect(r.lines.map((l) => l.key)).toEqual(['preparacao', 'fi', 'srv_DOCUMENTACAO_r', 'srv_DOCUMENTACAO_c', 'comissoes'])
+    expect(r.lines.reduce((s, l) => s + l.sign * l.value, 0)).toBe(r.profit)
+  })
+
   it('venda de terceiro: o preço já vem com o desconto', () => {
     expect(saleDiscount(true, 5_200, [300])).toBe(0)
     expect(saleDiscount(false, 5_200, [300])).toBe(5_500)

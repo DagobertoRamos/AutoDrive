@@ -29,7 +29,7 @@ export default function DealResultCard({ dealId, version }: { dealId: string; ve
       <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50 px-4 py-3">
         <h3 className="flex items-center gap-2 font-semibold text-gray-800">
           <TrendingUp size={15} className="text-brand-600" />Resultado
-          <HelpHint size={13} text="Receitas da venda (veículo, serviços, documentação, garantia e F&I) menos custo real do carro, custos dos serviços, débitos assumidos pela loja e comissões." />
+          <HelpHint size={13} text="Receitas da venda (veículo, serviços, documentação, garantia e F&I) menos custo real do carro, custos dos serviços, débitos assumidos pela loja e comissões. No carro de terceiro (Unidas), o preço do carro não entra: conta só a parte da loja." />
         </h3>
         <span className={`text-sm font-bold tabular-nums ${r.profit < 0 ? 'text-red-600' : 'text-emerald-700'}`}>
           {brl(r.profit)}{r.margin != null && <span className="ml-1.5 text-xs font-semibold text-gray-500">{r.margin.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</span>}
