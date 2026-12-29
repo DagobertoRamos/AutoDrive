@@ -21,8 +21,8 @@ import { getTrimestralConfig } from '@/lib/commission/trimestral-service'
 import { applyStatusSideEffects } from './entry-settlement'
 import { syncTenantFinance } from './finance-sync'
 import {
-  COMMISSION_TYPE_LABEL, PAYROLL_CODES, classifyPayrollEntry, commissionPaid, computeEmployeeMonth, computePreviaMonth, discountedMonth,
-  monthLabel, monthRange, planAdvanceDiscount, planNetPayment, shiftMonth, withDiscountTag, type EmployeeMonth, type PayrollKind, type PreviaFolha,
+  COMMISSION_TYPE_LABEL, PAYROLL_CODES, advanceCutTag, classifyPayrollEntry, commissionPaid, computeEmployeeMonth, computePreviaMonth, discountedMonth,
+  monthLabel, monthRange, planAdvanceDiscount, planNetPayment, planPreviaAdvances, shiftMonth, withDiscountTag, type EmployeeMonth, type PayrollKind, type PreviaFolha,
 } from './payroll-core'
 
 const num = (d: Prisma.Decimal | number | null | undefined) => (d == null ? 0 : Number(d))
@@ -277,10 +277,9 @@ async function payByPrevia(tenantId: string, input: PayInput, emp: PayrollEmploy
   if (closed) return { error: closed }
 
   const advances = emp.entries.filter((e) => e.kind === 'ADIANTAMENTO' && e.status === 'PAGO' && !e.discountedMonth)
-  // summary.net já abate os adiantamentos; volta ao valor cheio e abate só os inteiros que cabem.
-  const open = computePreviaMonth(input.month, emp.entries.filter((e) => !advances.includes(e)), emp.commissions, emp.previa!).net
-  const adv = planAdvanceDiscount([{ id: 'net', amount: open }], input.discountAdvances === false ? [] : advances.map((a) => ({ id: a.id, amount: a.amount, date: a.date })))
-  const net = Math.round((open - adv.total) * 100) / 100
+  const base = emp.summary.previa!
+  const adv = planPreviaAdvances(input.discountAdvances === false ? [] : advances, base)
+  const net = Math.round((base.open - adv.total) * 100) / 100
   if (input.expectedNet != null && Math.abs(input.expectedNet - net) > 0.009) return { error: 'O valor da folha mudou. Feche e abra o pagamento de novo.' }
 
   const full = (e: PayrollEntryRow) => (e.kind === 'SALARIO' ? e.originalAmount ?? e.amount : e.amount)
@@ -322,8 +321,9 @@ async function payByPrevia(tenantId: string, input: PayInput, emp: PayrollEmploy
           },
         })
       }
-      for (const a of advances.filter((x) => adv.advanceIds.includes(x.id))) {
-        await tx.financialEntry.update({ where: { id: a.id }, data: { notes: withDiscountTag(a.notes, input.month, note) } })
+      for (const c of adv.cuts) {
+        const a = advances.find((x) => x.id === c.id)!
+        await tx.financialEntry.update({ where: { id: a.id }, data: { notes: withDiscountTag(a.notes, input.month, [c.cut > 0 ? advanceCutTag(c.cut) : null, note].filter(Boolean).join(' ')) } })
       }
     }, { timeout: 30_000 })
   } catch (err) {

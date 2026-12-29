@@ -19,7 +19,9 @@ export function payslipHtml(emp: PayrollEmployee, month: string, tenant: { name:
   }
   if (!emp.previa) for (const t of s.commissions.byType) earnings.push({ label: `Comissões — ${t.label}`, ref: `${t.count} lanç.`, value: t.total })
 
-  const discounts: { label: string; ref?: string; value: number }[] = emp.entries
+  // Pela prévia os adiantamentos já estão nas linhas dela; só o excedente abatido entra à parte.
+  const extraAdv = emp.previa ? Math.round((s.deductions - emp.previa.inss - emp.previa.irrf.valor - emp.previa.totalDescontos) * 100) / 100 : 0
+  const discounts: { label: string; ref?: string; value: number }[] = emp.previa ? (extraAdv > 0 ? [{ label: 'Outros adiantamentos', value: extraAdv }] : []) : emp.entries
     .filter((e) => e.kind === 'ADIANTAMENTO' && e.status === 'PAGO' && (!e.discountedMonth || e.discountedMonth === month))
     .map((e) => ({ label: e.description, ref: dateBR(e.paidDate ?? e.date), value: e.amount }))
 

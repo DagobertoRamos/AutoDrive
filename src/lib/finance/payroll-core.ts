@@ -121,6 +121,8 @@ export interface EmployeeMonth {
   advances: { total: number; toDiscount: number; discountedHere: number; scheduled: number }
   /** DSR, horas extras e trimestral (só com a prévia configurada). */
   extras: number
+  /** Só na folha pela prévia: em aberto antes dos adiantamentos e quanto deles a prévia já desconta. */
+  previa?: { open: number; covered: number }
   gross: number
   deductions: number
   net: number
@@ -227,10 +229,31 @@ export function previaLinhas(p: PreviaFolha): FolhaLinha[] {
   ].filter((l) => l.value > 0)
 }
 
+// Adiantamento abatido ALÉM da prévia no pagamento da folha (na linha da marca de desconto).
+const CUT_RE = /\[abatido:(\d+(?:\.\d+)?)\]/
+export const advanceCutTag = (value: number) => `[abatido:${value.toFixed(2)}]`
+const advanceCut = (notes: string | null | undefined) => Number(CUT_RE.exec(notes ?? '')?.[1] ?? 0)
+
+/**
+ * Adiantamentos (inteiros, mais antigos primeiro) a marcar como descontados. O que a
+ * prévia já desconta ("Adiantamento quinzenal") não é abatido de novo: só o excedente.
+ */
+export function planPreviaAdvances(advances: { id: string; amount: number; date: string | null }[], p: { open: number; covered: number }): { cuts: { id: string; cut: number }[]; total: number } {
+  const plan = planAdvanceDiscount([{ id: 'net', amount: round(p.open + p.covered) }], advances)
+  let covered = p.covered
+  const cuts = plan.advanceIds.map((id) => {
+    const amount = advances.find((a) => a.id === id)!.amount
+    const free = Math.min(amount, covered)
+    covered = round(covered - free)
+    return { id, cut: round(amount - free) }
+  })
+  return { cuts, total: round(cuts.reduce((s, c) => s + c.cut, 0)) }
+}
+
 /**
  * Fechamento pela prévia. O que já saiu do caixa (salário, benefícios e comissões
  * baixados) abate do líquido; benefícios lançados na folha somam e adiantamentos
- * pagos no Financeiro descontam, como na folha comum.
+ * pagos no Financeiro só descontam no que passar do adiantamento já descontado na prévia.
  */
 export function computePreviaMonth(month: string, entries: PayrollEntryIn[], commissions: CommissionIn[], p: PreviaFolha): EmployeeMonth {
   const base = computeEmployeeMonth(month, entries, commissions)
@@ -238,9 +261,13 @@ export function computePreviaMonth(month: string, entries: PayrollEntryIn[], com
   const coms = commissions.filter((c) => c.status !== 'CANCELADO')
   const paid = round(live.filter((e) => isPaid(e.status)).reduce((s, e) => s + e.amount, 0)
     + coms.filter(commissionPaid).reduce((s, c) => s + (c.paidAmount ?? c.value), 0))
-  const due = round(p.aReceber + base.benefits.total - base.advances.discountedHere)
+  const here = entries.filter((e) => e.kind === 'ADIANTAMENTO' && e.status !== 'CANCELADO' && discountedMonth(e.notes) === month)
+  const cutHere = round(here.reduce((s, e) => s + advanceCut(e.notes), 0))
+  const inPrevia = p.descontos.filter((d) => /adiantamento/i.test(d.nome)).reduce((s, d) => s + d.valor, 0)
+  const covered = Math.max(0, round(inPrevia - (base.advances.discountedHere - cutHere)))
+  const due = round(p.aReceber + base.benefits.total - cutHere)
   const open = Math.max(0, round(due - paid))
-  const cut = round(Math.min(base.advances.toDiscount, open))
+  const cut = round(Math.min(Math.max(0, base.advances.toDiscount - covered), open))
   const net = round(open - cut)
   const gross = round(p.bruto + base.benefits.total)
   const pending = live.some((e) => !isPaid(e.status)) || coms.some((c) => !commissionPaid(c))
@@ -255,8 +282,8 @@ export function computePreviaMonth(month: string, entries: PayrollEntryIn[], com
     ...base,
     salary: { ...base.salary, total: p.salarioFixo },
     extras: round((p.dsr?.valor ?? 0) + p.horasExtras + p.dsrHorasExtras + p.outros.reduce((s, o) => s + o.valor, 0)),
-    gross, net, status,
-    deductions: round(p.inss + p.irrf.valor + p.totalDescontos + base.advances.discountedHere + cut),
+    gross, net, status, previa: { open, covered },
+    deductions: round(p.inss + p.irrf.valor + p.totalDescontos + cutHere + cut),
   }
 }
 

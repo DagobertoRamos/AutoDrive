@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import { WithHint } from '@/components/ui/help-hint'
 import { FieldLabel } from '@/components/ui/field'
 import { Modal, Toggle, api, brl, dateBR, inputClass, todayYmd } from '../config/ui'
-import { planAdvanceDiscount } from '@/lib/finance/payroll-core'
+import { planPreviaAdvances } from '@/lib/finance/payroll-core'
 import { PreviaLines } from './EmployeeDrawer'
 import type { PayrollEmployee, PayrollMonthData } from './types'
 
@@ -40,9 +40,8 @@ export default function PayModal({ employee, month, accounts, onClose, onPaid }:
   const preview = useMemo(() => {
     // Prévia configurada: paga o fechamento inteiro (mesma conta do servidor).
     if (employee.previa) {
-      const s = employee.summary
-      const open = Math.round((s.net + s.advances.toDiscount) * 100) / 100
-      const disc = discount ? planAdvanceDiscount([{ id: 'net', amount: open }], advances.map((a) => ({ id: a.id, amount: a.amount, date: a.date }))).total : 0
+      const { open, covered } = employee.summary.previa ?? { open: employee.summary.net, covered: 0 }
+      const disc = discount ? planPreviaAdvances(advances, { open, covered }).total : 0
       return { entriesTotal: 0, comTotal: 0, disc, net: Math.max(0, Math.round((open - disc) * 100) / 100) }
     }
     const sal = pendingEntries.filter((e) => entryIds.has(e.id))
@@ -140,7 +139,7 @@ export default function PayModal({ employee, month, accounts, onClose, onPaid }:
 
         {advances.length > 0 && (
           <div className="rounded-lg bg-amber-50 px-3 py-2.5">
-            <Toggle checked={discount} onChange={setDiscount} label={`Descontar adiantamentos pagos no Financeiro (${brl(advances.reduce((s, a) => s + a.amount, 0))})`} helpText="Vales e adiantamentos já pagos ao colaborador que ainda não foram abatidos. Na hora de pagar, saem do salário (os mais antigos primeiro)." />
+            <Toggle checked={discount} onChange={setDiscount} label={`Descontar adiantamentos pagos no Financeiro (${brl(advances.reduce((s, a) => s + a.amount, 0))})`} helpText={employee.previa ? 'O adiantamento que já está nos descontos do Meu Extrato não é abatido de novo: só o que passar dele.' : "Vales e adiantamentos já pagos ao colaborador que ainda não foram abatidos. Na hora de pagar, saem do salário (os mais antigos primeiro)."} />
           </div>
         )}
 

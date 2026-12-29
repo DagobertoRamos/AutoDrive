@@ -73,6 +73,16 @@ describe.runIf(!!DB)('folha pela prévia', () => {
     expect(await caixa()).toBeCloseTo(3114.42, 2)
   })
 
+  it('adiantamento de 1.000 no Financeiro: 800 já estão na prévia, abate só 200 e fecha como pago', async () => {
+    for (const p of await prisma.financialEntry.findMany({ where: { tenantId, status: 'PAGO' } })) await reverseSettlement(tenantId, p.id, 'teste', { id: userId, name: 'x', role: 'ADM' } as never)
+    const { advanceId } = await payrollCategories(tenantId)
+    const adv = await prisma.financialEntry.create({ data: { tenantId, type: 'DESPESA', status: 'PAGO', description: 'Vale', amount: 1000, employeeUserId: userId, categoryId: advanceId, dueDate: dia('2026-12-15'), competenceDate: dia('2026-12-15'), paidDate: dia('2026-12-15') } })
+    expect(await pagar('2026-12', userId, { expectedNet: 2914.42 })).toMatchObject({ result: { total: 2914.42, discounted: 200 } })
+    expect(await caixa()).toBeCloseTo(3914.42, 2)
+    expect((await loadPayrollMonth(tenantId, '2026-12', userId)).employees[0].summary).toMatchObject({ net: 0, status: 'PAGO' })
+    await prisma.financialEntry.delete({ where: { id: adv.id } })
+  })
+
   it('sem descontos, o DSR e as horas extras entram como lançamento e a soma fecha', async () => {
     const antes = await caixa()
     await saveFolhaConfig(tenantId, normalizeFolhaConfig({ colaboradores: { [userId]: { salarioFixo: 2000, dependentes: 1 }, [outroId]: { salarioFixo: 2000, horasExtras: { '2026-12': 100 } } } }))

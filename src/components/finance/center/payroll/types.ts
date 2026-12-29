@@ -23,6 +23,7 @@ export interface EmployeeMonth {
   benefits: { total: number; paid: number; pending: number }
   commissions: { total: number; paid: number; pending: number; byType: { ruleType: string; label: string; count: number; total: number; pending: number }[] }
   advances: { total: number; toDiscount: number; discountedHere: number; scheduled: number }
+  previa?: { open: number; covered: number }
   extras: number; gross: number; deductions: number; net: number
   status: 'SEM_VALORES' | 'ABERTO' | 'PARCIAL' | 'PAGO'
 }

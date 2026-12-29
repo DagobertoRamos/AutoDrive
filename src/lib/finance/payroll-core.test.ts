@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  classifyPayrollEntry, computeEmployeeMonth, computePreviaMonth, discountedMonth, isMonth, monthRange, planAdvanceDiscount, planNetPayment, previaLinhas,
+  classifyPayrollEntry, computeEmployeeMonth, computePreviaMonth, discountedMonth, isMonth, monthRange, planAdvanceDiscount, planNetPayment, planPreviaAdvances, previaLinhas,
   removeDiscountTag, shiftMonth, withDiscountTag, type CommissionIn, type PayrollEntryIn,
 } from './payroll-core'
 
@@ -126,6 +126,15 @@ describe('folha pela prévia', () => {
     expect(computePreviaMonth('2026-12', [{ ...sal, amount: 0, grossAmount: 2000, status: 'PAGO' }], [{ ...com, status: 'PAGO', paidAmount: 3114.42 }], previa)).toMatchObject({ net: 0, status: 'PAGO' })
     expect(computePreviaMonth('2026-12', [{ ...sal, status: 'PAGO' }], [com], previa)).toMatchObject({ net: 1114.42, status: 'PARCIAL' })
     expect(computePreviaMonth('2026-12', [sal, e({ id: 'b', kind: 'BENEFICIO', amount: 100 }), e({ id: 'v', kind: 'ADIANTAMENTO', amount: 300, status: 'PAGO' })], [com], previa).net).toBe(2914.42)
+  })
+  it('adiantamento que a prévia já desconta não é abatido de novo', () => {
+    const p800 = { ...previa, descontos: [{ id: 'q', nome: 'Adiantamento quinzenal', valor: 800, parcela: null, de: null }, { id: 'o', nome: 'Outros', valor: 1217.69, parcela: null, de: null }] }
+    const adv = (amount: number, notes: string | null = null) => e({ id: 'v', kind: 'ADIANTAMENTO', amount, status: 'PAGO', notes })
+    const net = (a: PayrollEntryIn) => computePreviaMonth('2026-12', [sal, a], [com], p800).net
+    expect(net(adv(800, withDiscountTag(null, '2026-12')))).toBe(3114.42) // marcado à mão
+    expect(net(adv(800))).toBe(3114.42) // ainda não marcado
+    expect(net(adv(1000))).toBe(2914.42) // só o excedente
+    expect(planPreviaAdvances([{ id: 'v', amount: 1000, date: null }], { open: 3114.42, covered: 800 })).toEqual({ cuts: [{ id: 'v', cut: 200 }], total: 200 })
   })
   it('distribui o líquido: corta na ordem ou completa', () => {
     const cut = planNetPayment([{ id: 's', amount: 2000 }, { id: 'k', amount: 3425.71 }], 3114.42)
