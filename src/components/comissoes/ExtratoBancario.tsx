@@ -10,6 +10,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { ChevronRight, Hourglass, Pencil } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { extratoDoMes, mesDoLancamento } from '@/lib/commission/extrato-filtro'
 
 type Tipo = 'COMISSAO' | 'AGREGADOS' | 'ESTORNO' | 'PAGAMENTO'
 interface Lanc { id: string; em: string; tipo: Tipo; descricao: string; detalhe: string | null; valor: number; saldo: number; period: string | null; status: string | null; pagamentoEm?: string | null }
@@ -35,7 +36,6 @@ const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julh
 const sp = (iso: string) => new Date(new Date(iso).getTime() - 3 * 3600_000).toISOString()
 const dataBR = (iso: string) => sp(iso).slice(0, 10).split('-').reverse().join('/')
 const horaBR = (iso: string) => sp(iso).slice(11, 16)
-const mesDe = (iso: string) => sp(iso).slice(0, 7)
 const mesTxt = (p: string) => { const [a, m] = p.split('-').map(Number); return `${MESES[m - 1]}/${a}` }
 const diaTxt = (d: string | null | undefined) => (d ? d.slice(0, 10).split('-').reverse().join('/') : '—')
 
@@ -145,23 +145,39 @@ export default function ExtratoBancario({ earner }: { earner?: string }) {
     return () => { vivo = false }
   }, [earner, versao])
 
-  const meses = useMemo(() => [...new Set((dados?.lancamentos ?? []).map((l) => mesDe(l.em)))], [dados])
-  const visiveis = (dados?.lancamentos ?? []).filter((l) => (!mes || mesDe(l.em) === mes) && (!tipo || l.tipo === tipo))
+  const meses = useMemo(() => [...new Set((dados?.lancamentos ?? []).map((l) => mesDoLancamento(l.em)))], [dados])
+  const recorte = useMemo(() => (dados ? extratoDoMes(dados.lancamentos, mes) : null), [dados, mes])
+  const visiveis = (recorte?.lancamentos ?? []).filter((l) => !tipo || l.tipo === tipo)
   const noFiltro = { entradas: visiveis.filter((l) => l.valor > 0).reduce((s, l) => s + l.valor, 0), saidas: visiveis.filter((l) => l.valor < 0).reduce((s, l) => s + l.valor, 0) }
-  const t = dados?.totais
+  const t = recorte?.totais
   const p = dados?.provisao
 
   if (erro) return <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>
   return (
     <div className="space-y-5">
+      {/* Filtro: vale para os cartões e para a lista */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
+          <select value={mes} onChange={(e) => setMes(e.target.value)} className="input w-auto">
+            <option value="">Todo o período</option>
+            {meses.map((m) => <option key={m} value={m}>{mesTxt(m)}</option>)}
+          </select>
+          <select value={tipo} onChange={(e) => setTipo(e.target.value as '' | Tipo)} className="input w-auto">
+            <option value="">Todos os lançamentos</option>
+            {(Object.keys(TIPO) as Tipo[]).map((k) => <option key={k} value={k}>{TIPO[k].rotulo}</option>)}
+          </select>
+        </div>
+        {(mes || tipo) && <p className="text-xs text-gray-500">No filtro: <span className="text-green-700">+{fmt(noFiltro.entradas)}</span> · <span className="text-red-600">{fmt(noFiltro.saidas)}</span></p>}
+      </div>
+
       {/* Resumo */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {[
-          { rotulo: 'Saldo', valor: t?.saldo, cls: 'border-brand-200 text-brand-700' },
+          { rotulo: mes ? `Saldo de ${mesTxt(mes)}` : 'Saldo', valor: t?.saldo, cls: 'border-brand-200 text-brand-700' },
           { rotulo: 'Comissões', valor: t?.comissoes, cls: 'border-gray-200 text-gray-900' },
           { rotulo: 'Agregados (trimestral)', valor: t?.agregados, cls: 'border-gray-200 text-gray-900' },
           { rotulo: 'Pagos / estornos', valor: t ? t.pagamentos + t.estornos : undefined, cls: 'border-gray-200 text-gray-900' },
-          { rotulo: 'Provisão (não faturadas)', valor: p?.total, cls: 'border-amber-200 bg-amber-50/60 text-amber-800' },
+          { rotulo: mes ? 'Provisão (todas, hoje)' : 'Provisão (não faturadas)', valor: p?.total, cls: 'border-amber-200 bg-amber-50/60 text-amber-800' },
         ].map((c) => (
           <div key={c.rotulo} className={cn('rounded-xl border bg-white p-3 shadow-card', c.cls)}>
             <p className="text-[11px] uppercase tracking-wide opacity-70">{c.rotulo}</p>
@@ -204,19 +220,6 @@ export default function ExtratoBancario({ earner }: { earner?: string }) {
       )}
 
       {/* Extrato */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-2">
-          <select value={mes} onChange={(e) => setMes(e.target.value)} className="input w-auto">
-            <option value="">Todo o período</option>
-            {meses.map((m) => <option key={m} value={m}>{mesTxt(m)}</option>)}
-          </select>
-          <select value={tipo} onChange={(e) => setTipo(e.target.value as '' | Tipo)} className="input w-auto">
-            <option value="">Todos os lançamentos</option>
-            {(Object.keys(TIPO) as Tipo[]).map((k) => <option key={k} value={k}>{TIPO[k].rotulo}</option>)}
-          </select>
-        </div>
-        {(mes || tipo) && <p className="text-xs text-gray-500">No filtro: <span className="text-green-700">+{fmt(noFiltro.entradas)}</span> · <span className="text-red-600">{fmt(noFiltro.saidas)}</span></p>}
-      </div>
 
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-card">
         <div className="overflow-x-auto">
@@ -227,7 +230,7 @@ export default function ExtratoBancario({ earner }: { earner?: string }) {
                 <th className="px-2 py-3 text-left">Hora</th>
                 <th className="px-4 py-3 text-left">Descrição</th>
                 <th className="px-4 py-3 text-right">Valor</th>
-                <th className="px-4 py-3 text-right">Saldo</th>
+                <th className="px-4 py-3 text-right">{mes ? 'Saldo do mês' : 'Saldo'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -261,7 +264,7 @@ export default function ExtratoBancario({ earner }: { earner?: string }) {
           </table>
         </div>
       </div>
-      <p className="text-[11px] text-gray-400">Comissão entra na data e hora do faturamento da ficha (NF do veículo autorizada). Saldo = comissões + agregados − estornos − pagamentos. Salário fixo, DSR e impostos ficam na prévia do pagamento.</p>
+      <p className="text-[11px] text-gray-400">Comissão entra na data e hora do faturamento da ficha (NF do veículo autorizada). Saldo = comissões + agregados − estornos − pagamentos; com um mês escolhido, conta só o que entrou e saiu nele. Salário fixo, DSR e impostos ficam na prévia do pagamento.</p>
     </div>
   )
 }

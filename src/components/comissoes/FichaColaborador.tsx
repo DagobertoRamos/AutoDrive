@@ -4,6 +4,7 @@
 // FichaColaborador — pagamentos de um colaborador (/comissoes/colaborador e o
 // Meu Extrato do próprio vendedor).
 // Resumo (prévia do dia 30 + mês trabalhado), Extrato (comissões por mês),
+// Descontos (consignado, adiantamento, saúde, vales e horas extras),
 // Trimestral (agregados, só vendedor) e Histórico (pagamentos feitos).
 // Gestão abre qualquer um pela lista; o colaborador, só a própria.
 // =============================================================================
@@ -17,7 +18,7 @@ import TrimestralView from './TrimestralView'
 import ExtratoDetalheModal, { type ExtratoEntry } from '@/components/comissoes/ExtratoDetalheModal'
 import ExtratoBancario from './ExtratoBancario'
 
-export type Aba = 'resumo' | 'extrato' | 'trimestral' | 'historico'
+export type Aba = 'resumo' | 'extrato' | 'descontos' | 'trimestral' | 'historico'
 interface Pagamento { data: string; comissoes: number; folha: number; total: number; itens: Array<{ rotulo: string; valor: number }> }
 interface Dados {
   colaborador: { earner: string; nome: string; cargo: string | null; desligado: boolean; temVendedor: boolean }
@@ -55,6 +56,7 @@ export default function FichaColaborador({ earner = '', abaInicial = 'extrato', 
   const abas: Array<{ k: Aba; rotulo: string }> = [
     { k: 'extrato', rotulo: 'Extrato' },
     { k: 'resumo', rotulo: 'Resumo e prévia' },
+    { k: 'descontos', rotulo: 'Descontos' },
     ...(c?.temVendedor ? [{ k: 'trimestral' as Aba, rotulo: 'Trimestral' }] : []),
     { k: 'historico', rotulo: 'Histórico de pagamentos' },
   ]
@@ -101,7 +103,9 @@ export default function FichaColaborador({ earner = '', abaInicial = 'extrato', 
             ))}
           </div>
 
-          {aba === 'resumo' && <PreviaPagamentoCard earner={earnerAlvo} />}
+          {aba === 'resumo' && <PreviaPagamentoCard key="resumo" earner={earnerAlvo} onSalvo={() => setVersao((v) => v + 1)} />}
+
+          {aba === 'descontos' && <PreviaPagamentoCard key="descontos" earner={earnerAlvo} descontosAbertos onSalvo={() => setVersao((v) => v + 1)} />}
 
           {aba === 'extrato' && <ExtratoBancario earner={earnerAlvo} />}
 

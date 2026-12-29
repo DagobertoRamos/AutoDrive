@@ -51,14 +51,14 @@ const diaTxt = (iso: string) => iso.split('-').reverse().join('/')
 const diaCurto = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7)
 const ITEM_TXT: Record<string, string> = { retorno: 'Retorno', spf: 'SPF', seguroAuto: 'Seguro', doc: 'DOC', garantia: 'Garantia', laudo: 'Laudo', troca: 'Troca', starglass: 'Starglass' }
 
-export default function PreviaPagamentoCard({ period, earner }: { period?: string; earner?: string }) {
+export default function PreviaPagamentoCard({ period, earner, descontosAbertos = false, onSalvo }: { period?: string; earner?: string; /** aba Descontos: já abre o cadastro */ descontosAbertos?: boolean; onSalvo?: () => void }) {
   const [mesEscolhido, setMesEscolhido] = useState('')
   const [dados, setDados] = useState<Dados | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [editando, setEditando] = useState(false)
   const [form, setForm] = useState({ salarioFixo: '', dependentes: '', feriados: '', dsrAtivo: true, dsrBase: 'PAGAMENTO' as DsrBase, diaPagamento: '30', vaVrDia: '', diasTrabalhados: '' })
-  const [editandoDescontos, setEditandoDescontos] = useState(false)
+  const [editandoDescontos, setEditandoDescontos] = useState(descontosAbertos)
   const [salvando, setSalvando] = useState(false)
   const [versao, setVersao] = useState(0)
 
@@ -121,6 +121,7 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
       if (!j.success) { setErro(j.error ?? 'Não foi possível salvar.'); return }
       setEditando(false)
       recarregar()
+      onSalvo?.()
     } finally { setSalvando(false) }
   }
 
@@ -130,6 +131,7 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
     if (!j.success) return j.error ?? 'Não foi possível salvar.'
     setEditandoDescontos(false)
     recarregar()
+    onSalvo?.()
     return null
   }
 
@@ -162,10 +164,10 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <input type="month" value={mes || p?.period || ''} onChange={(e) => { setLoading(true); setEditandoDescontos(false); setMesEscolhido(e.target.value) }} className="input w-auto text-xs" title="Mês trabalhado (faturamento)" />
+          <input type="month" value={mes || p?.period || ''} onChange={(e) => { setLoading(true); setEditandoDescontos(descontosAbertos); setMesEscolhido(e.target.value) }} className="input w-auto text-xs" title="Mês trabalhado (faturamento)" />
           {dados?.podeEditarColaborador && !editandoDescontos && (
             <button onClick={() => { setEditando(false); setEditandoDescontos(true) }} className="btn-secondary text-xs" title="Consignado, adiantamento, plano de saúde, vales e horas extras">
-              <MinusCircle size={13} /> Descontos
+              <MinusCircle size={13} /> Cadastrar descontos
             </button>
           )}
           {dados && (dados.podeEditarColaborador || dados.podeConfigurarLoja) && !editando && (
@@ -227,7 +229,11 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
         </div>
       )}
 
-      {editandoDescontos && dados && p && (
+      {descontosAbertos && dados && !dados.podeEditarColaborador && (
+        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">Só o próprio colaborador (com usuário no sistema) ou a gestão altera os descontos.</p>
+      )}
+
+      {editandoDescontos && dados?.podeEditarColaborador && p && (
         <DescontosFolhaEditor key={mesPagamento} mes={mesPagamento} descontos={dados.colaborador.descontos} horasExtras={dados.colaborador.horasExtras[mesPagamento] ?? 0}
           onSalvar={salvarDescontos} onFechar={() => setEditandoDescontos(false)} />
       )}
