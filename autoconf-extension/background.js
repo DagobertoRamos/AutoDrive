@@ -1434,6 +1434,16 @@ async function fandiEnviandoConcluir() {
   await fandiRoboViuRetorno(corpo, resp).catch(() => {})
 }
 
+/**
+ * O FANDI está logado (o monitor respondeu): a "senha recusada" ficou para trás e não pode segurar a fila.
+ * Se a senha salva estiver mesmo errada, a próxima queda de sessão trava de novo depois de uma tentativa.
+ */
+async function fandiSoltarTravaLogin() {
+  if (!(await getLocal('fandiLoginErro')).fandiLoginErro) return
+  await setLocal({ fandiLoginErro: null, fandiLoginTent: [], [FANDI_ROBO_LAST]: { at: Date.now(), ok: true, msg: 'O FANDI está logado de novo: o robô voltou a pegar as fichas da fila.' } })
+  setTimeout(() => fandiRoboTick().catch(() => {}), 1000)
+}
+
 async function fandiRoboTick() {
   await fandiEnviandoConcluir().catch(() => {})
   if (fandiRoboRodando) return
@@ -1483,7 +1493,7 @@ async function fandiRoboTick() {
       res = await fetch(`${AUTODRIVE}/api/integrations/fandi/fila`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-autoconf-token': cfgT.token },
-        body: JSON.stringify({ maquina: cfg.maquina || 'PC da loja', ocupado, tentativa: atual ? atual.tentativa : null, versao: chrome.runtime.getManifest().version }),
+        body: JSON.stringify({ maquina: cfg.maquina || 'PC da loja', ocupado, motivo: atual ? null : semLogin ? 'LOGIN_RECUSADO' : manual ? 'FICHA_MANUAL' : null, tentativa: atual ? atual.tentativa : null, versao: chrome.runtime.getManifest().version }),
       })
       body = await res.json().catch(() => ({}))
     } catch (e) { await setLocal({ [FANDI_ROBO_LAST]: { at: Date.now(), ok: false, msg: 'Sem conexão com o AutoDrive.' } }); return }
@@ -1492,10 +1502,15 @@ async function fandiRoboTick() {
       return
     }
     const t = body.tarefa
+    // Travado pela senha e com o acompanhamento desligado: lê o monitor a cada 5 min só para saber se o FANDI já está logado.
+    if (semLogin && !atual && cfg.acompanhar === false) {
+      const ult = (await getLocal(FANDI_ACOMP_LAST))[FANDI_ACOMP_LAST]
+      if (!ult || Date.now() - ult.at > 5 * 60 * 1000) setTimeout(() => fandiAcompTick(true).catch(() => {}), 500)
+    }
     // Leitura forçada do monitor (envio falhou / "Conferir no FANDI agora"): o AutoDrive confere se a ficha entrou.
     if (!t && body.lerMonitor) setTimeout(() => fandiAcompTick(true).catch(() => {}), 500)
     if (!t) {
-      if (semLogin && !atual) await setLocal({ [FANDI_ROBO_LAST]: { at: Date.now(), ok: false, msg: 'Parado: o FANDI recusou a senha salva. Salve a senha certa em Robô FANDI.', consultaEm: Date.now(), naFila: body.naFila || 0 } })
+      if (semLogin && !atual) await setLocal({ [FANDI_ROBO_LAST]: { at: Date.now(), ok: false, msg: 'Parado: o FANDI recusou a senha salva. Salve a senha certa em Robô FANDI ou entre no FANDI neste PC.', consultaEm: Date.now(), naFila: body.naFila || 0 } })
       else if (!ocupado) {
         const last = (await getLocal(FANDI_ROBO_LAST))[FANDI_ROBO_LAST]
         // Mantém a última mensagem de envio; só marca a hora da consulta.
@@ -1672,6 +1687,7 @@ async function fandiAcompTick(forcar = false) {
       else await fandiAcompMsg(false, `Leitura do monitor falhou: ${resp.error}`)
       return
     }
+    await fandiSoltarTravaLogin()
     const env = await fandiApi({ metodo: 'POST', caminho: '/api/integrations/fandi/acompanhar', corpo: { resultados: resp.resultados } })
     if (!env.ok) { await fandiAcompMsg(false, `AutoDrive recusou a atualização: ${env.error}`); return }
     const d = env.data || {}

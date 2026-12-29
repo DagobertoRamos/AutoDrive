@@ -13,6 +13,7 @@
 
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { notify } from '@/services/notification.service'
 import { recordFandiResult } from './fandi-dispatch'
 import { temPedidoLeitura, tomarPedidoLeitura } from './fandi-leitura'
 
@@ -41,7 +42,46 @@ export async function queueFandiRobo(submissionId: string, url: string, pedidoPo
   await prisma.financeProposalSubmission.update({ where: { id: submissionId }, data: { terms: terms as unknown as Prisma.InputJsonValue } })
 }
 
-interface Heartbeat { vistoEm: string; maquina: string | null; ocupado: boolean; tentativa: string | null; versao: string | null }
+interface Heartbeat {
+  vistoEm: string; maquina: string | null; ocupado: boolean; tentativa: string | null; versao: string | null
+  /** Por que o robô não pega ficha (LOGIN_RECUSADO = parado até resolver o login). */
+  motivo?: string | null
+  /** Último aviso de "robô parado" (guardado entre consultas para não repetir). */
+  avisadoEm?: string | null
+}
+
+export const MOTIVO_LOGIN = 'LOGIN_RECUSADO'
+/** Parado pelo mesmo motivo: avisa de novo só depois deste intervalo. */
+export const ROBO_AVISO_MS = 12 * 60 * 60 * 1000
+
+const lerHeartbeat = (value: string | null | undefined): Partial<Heartbeat> => {
+  try { const v = value ? JSON.parse(value) : null; return v && typeof v === 'object' ? v : {} } catch { return {} }
+}
+
+/** O robô está parado pelo login e ainda não avisamos (ou o último aviso já venceu)? */
+export function deveAvisarParada(motivo: string | null | undefined, avisadoEm: string | null | undefined, agora = Date.now()): boolean {
+  if (motivo !== MOTIVO_LOGIN) return false
+  const t = avisadoEm ? new Date(avisadoEm).getTime() : 0
+  return !(t > 0) || agora - t >= ROBO_AVISO_MS
+}
+
+/** Avisa quem tem ficha esperando na fila e os administradores/gerentes da loja que o robô parou. */
+async function avisarParada(tenantId: string, maquina: string | null, naFila: Prisma.FinanceProposalSubmissionWhereInput) {
+  try {
+    const [gestores, fila] = await Promise.all([
+      prisma.user.findMany({ where: { tenantId, status: 'ATIVO', role: { in: ['ADM', 'GERENTE_GERAL', 'GERENTE'] } }, select: { id: true }, take: 50 }),
+      prisma.financeProposalSubmission.findMany({ where: naFila, select: { proposal: { select: { createdById: true } } }, take: 50 }),
+    ])
+    const ids = new Set([...gestores.map((u) => u.id), ...fila.map((f) => f.proposal.createdById).filter((x): x is string => !!x)])
+    await Promise.all([...ids].map((userId) => notify({
+      userId, tenantId, type: 'ERRO_INTEGRACAO', title: 'Robô FANDI parado: senha recusada',
+      message: `O FANDI recusou o login salvo${maquina ? ` no ${maquina}` : ' no PC do robô'}.${fila.length ? ` ${fila.length} ficha(s) esperando na fila.` : ''} Entre no FANDI nesse PC ou salve a senha certa na extensão (aba FANDI). As fichas saem sozinhas depois.`,
+      actionUrl: '/financiamento/fichas', metadata: { module: 'fi', entityType: 'FandiRobo' },
+    })))
+  } catch (err) {
+    console.error('[fandi/robo] falha ao avisar parada', { tenantId, err: err instanceof Error ? err.message : err })
+  }
+}
 
 async function saveHeartbeat(tenantId: string, hb: Heartbeat) {
   await prisma.systemSetting.upsert({
@@ -71,12 +111,19 @@ export interface RoboTarefa { tentativa: string; proposalId: string; url: string
  * Consulta da extensão: registra o "visto por último" e, se o robô estiver livre,
  * entrega a próxima ficha da fila (a mais antiga) já marcada como EXECUTANDO.
  */
-export async function roboConsultar(tenantId: string, d: { maquina?: string | null; ocupado: boolean; tentativa?: string | null; versao?: string | null }): Promise<{ tarefa: RoboTarefa | null; naFila: number; lerMonitor: boolean }> {
+export async function roboConsultar(tenantId: string, d: { maquina?: string | null; ocupado: boolean; motivo?: string | null; tentativa?: string | null; versao?: string | null }): Promise<{ tarefa: RoboTarefa | null; naFila: number; lerMonitor: boolean }> {
   const maquina = (d.maquina ?? '').trim().slice(0, 60) || null
-  await saveHeartbeat(tenantId, { vistoEm: new Date().toISOString(), maquina, ocupado: d.ocupado, tentativa: d.tentativa ?? null, versao: d.versao ?? null })
+  const motivo = d.ocupado ? (d.motivo ?? null) : null
+  const antes = lerHeartbeat((await prisma.systemSetting.findUnique({ where: { key: heartbeatKey(tenantId) }, select: { value: true } }))?.value)
+  const avisar = deveAvisarParada(motivo, antes.avisadoEm)
+  await saveHeartbeat(tenantId, {
+    vistoEm: new Date().toISOString(), maquina, ocupado: d.ocupado, motivo, tentativa: d.tentativa ?? null, versao: d.versao ?? null,
+    avisadoEm: avisar ? new Date().toISOString() : (antes.avisadoEm ?? null),
+  })
   await expirarTravadas(tenantId)
 
   const where: Prisma.FinanceProposalSubmissionWhereInput = { tenantId, active: true, status: { in: OPEN }, terms: { path: ['robo', 'estado'], equals: 'AGUARDANDO' } }
+  if (avisar) await avisarParada(tenantId, maquina, where)
   if (d.ocupado) return { tarefa: null, naFila: await prisma.financeProposalSubmission.count({ where }), lerMonitor: false }
 
   const fila = await prisma.financeProposalSubmission.findMany({
@@ -104,7 +151,7 @@ export async function roboConsultar(tenantId: string, d: { maquina?: string | nu
   return { tarefa: null, naFila: 0, lerMonitor: await tomarPedidoLeitura(tenantId) }
 }
 
-export interface RoboStatus { online: boolean; vistoEm: string | null; maquina: string | null; ocupado: boolean; naFila: number; versao: string | null; leituraPedida: boolean }
+export interface RoboStatus { online: boolean; vistoEm: string | null; maquina: string | null; ocupado: boolean; motivo: string | null; naFila: number; versao: string | null; leituraPedida: boolean }
 
 /** Situação do robô para a tela (modal de disparo e ficha). */
 export async function roboStatus(tenantId: string): Promise<RoboStatus> {
@@ -113,8 +160,7 @@ export async function roboStatus(tenantId: string): Promise<RoboStatus> {
     prisma.financeProposalSubmission.count({ where: { tenantId, active: true, status: { in: OPEN }, terms: { path: ['robo', 'estado'], equals: 'AGUARDANDO' } } }),
     temPedidoLeitura(tenantId),
   ])
-  let hb: Partial<Heartbeat> = {}
-  try { hb = row ? JSON.parse(row.value) : {} } catch { hb = {} }
+  const hb = lerHeartbeat(row?.value)
   const visto = hb.vistoEm ? new Date(hb.vistoEm).getTime() : 0
-  return { online: !!visto && Date.now() - visto < ROBO_ONLINE_MS, vistoEm: hb.vistoEm ?? null, maquina: hb.maquina ?? null, ocupado: !!hb.ocupado, naFila, versao: hb.versao ?? null, leituraPedida }
+  return { online: !!visto && Date.now() - visto < ROBO_ONLINE_MS, vistoEm: hb.vistoEm ?? null, maquina: hb.maquina ?? null, ocupado: !!hb.ocupado, motivo: hb.motivo ?? null, naFila, versao: hb.versao ?? null, leituraPedida }
 }

@@ -846,13 +846,14 @@
       if (ativo && dona && Date.now() - avisouBloqueio > 60000) { avisouBloqueio = Date.now(); await loginImpede(ativo, 'a senha salva foi recusada pelo FANDI. Salve a senha certa no popup da extensão.') }
       return true
     }
-    // Senha recusada na tentativa anterior?
-    if (/(usuario|login|senha).{0,40}(invalid|incorret|nao confere|errad)|credenciais invalidas|usuario bloqueado|conta bloqueada|acesso bloqueado/.test(tela)) {
+    const tent = ((await get(K_LOGIN_TENT)) || []).filter((t) => Date.now() - t < 10 * 60 * 1000)
+    // Senha recusada na tentativa anterior? Só vale se foi a extensão que tentou: senha digitada
+    // errada por uma pessoa não pode condenar a senha salva (e parar o robô).
+    if (tent.length && /(usuario|login|senha).{0,40}(invalid|incorret|nao confere|errad)|credenciais invalidas|usuario bloqueado|conta bloqueada|acesso bloqueado/.test(tela)) {
       await set({ [K_LOGIN_ERRO]: { t: Date.now(), msg: 'Senha recusada pelo FANDI' } })
       await loginImpede(ativo, 'o FANDI recusou o login/senha salvos. Parei de tentar para não bloquear a conta — salve a senha certa no popup.')
       return true
     }
-    const tent = ((await get(K_LOGIN_TENT)) || []).filter((t) => Date.now() - t < 10 * 60 * 1000)
     if (tent.length >= 3) {
       if (ativo && dona && Date.now() - avisouBloqueio > 60000) { avisouBloqueio = Date.now(); await loginImpede(ativo, '3 logins seguidos em 10 min sem conseguir entrar — confira o FANDI no PC do robô.') }
       return true

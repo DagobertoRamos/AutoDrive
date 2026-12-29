@@ -1,6 +1,6 @@
 // =============================================================================
 // POST /api/integrations/fandi/fila — consulta do robô FANDI (extensão).
-//   { maquina?, ocupado, tentativa?, versao? }
+//   { maquina?, ocupado, motivo?, tentativa?, versao? }
 //   → { tarefa: { tentativa, proposalId, url, codigo, cliente } | null, naFila }
 // Registra o "visto por último" do robô e, se ele estiver livre, entrega a próxima
 // ficha da fila já marcada como EXECUTANDO (só um PC leva cada ficha).
@@ -16,6 +16,8 @@ export const dynamic = 'force-dynamic'
 const schema = z.object({
   maquina: z.string().max(80).nullish(),
   ocupado: z.boolean().default(false),
+  /** Por que não pega ficha (LOGIN_RECUSADO, FICHA_MANUAL); extensões antigas não mandam. */
+  motivo: z.string().max(40).nullish(),
   tentativa: z.string().max(60).nullish(),
   versao: z.string().max(20).nullish(),
 })

@@ -80,7 +80,7 @@ export function EditOperationModal({ view, onClose, onDone }: { view: ProposalVi
   )
 }
 
-interface RoboStatus { online: boolean; vistoEm: string | null; maquina: string | null; ocupado: boolean; naFila: number; versao: string | null }
+interface RoboStatus { online: boolean; vistoEm: string | null; maquina: string | null; ocupado: boolean; motivo?: string | null; naFila: number; versao: string | null }
 
 /** Situação do robô FANDI (extensão no PC da loja), atualizada a cada 10 s. */
 function useRoboStatus(ativo = true) {
@@ -107,8 +107,11 @@ const haQuanto = (iso: string | null) => {
 
 function RoboLinha({ st }: { st: RoboStatus | null }) {
   if (!st) return <span className="text-gray-400">verificando o robô…</span>
+  if (st.online && st.motivo === 'LOGIN_RECUSADO') return (
+    <span className="text-red-700"><span className="mr-1 inline-block h-2 w-2 rounded-full bg-red-500" />Robô parado: o FANDI recusou a senha salva{st.maquina ? ` no ${st.maquina}` : ''}{st.naFila ? ` · ${st.naFila} na fila` : ''}. Entre no FANDI nesse PC ou salve a senha certa na extensão (aba FANDI); a ficha sai sozinha depois.</span>
+  )
   return st.online
-    ? <span className="text-green-700"><span className="mr-1 inline-block h-2 w-2 rounded-full bg-green-500" />Robô online{st.maquina ? ` — ${st.maquina}` : ''}{st.ocupado ? ' · enviando outra ficha' : ''}{st.naFila ? ` · ${st.naFila} na fila` : ''}</span>
+    ? <span className="text-green-700"><span className="mr-1 inline-block h-2 w-2 rounded-full bg-green-500" />Robô online{st.maquina ? ` — ${st.maquina}` : ''}{st.ocupado ? (st.motivo === 'FICHA_MANUAL' ? ' · ficha manual aberta no FANDI' : ' · enviando outra ficha') : ''}{st.naFila ? ` · ${st.naFila} na fila` : ''}</span>
     : <span className="text-amber-700"><span className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-500" />Robô offline (visto {haQuanto(st.vistoEm)}). A ficha fica na fila e sai assim que o PC do robô ligar o Chrome.</span>
 }
 
