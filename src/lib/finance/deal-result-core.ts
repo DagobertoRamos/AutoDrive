@@ -93,6 +93,19 @@ export function documentationCharge(o: { external: boolean; fee: number; paidByS
   return { fee, serviceRepeats: o.external && fee > 0 }
 }
 
+/**
+ * Carro de terceiro nos relatórios de lucro do veículo: no lugar do preço do
+ * carro entra o que a loja ganhou nos serviços. O lucro fica igual ao do
+ * "Resultado por negociação". `share` rateia a negociação com vários carros.
+ */
+export function thirdPartyCarProfit(r: Pick<DealResult, 'revenue' | 'cost'>, share = 1): { saleValue: number; commissions: number; fiReturn: number } {
+  return {
+    saleValue: c2((r.revenue.services - r.cost.services - r.cost.storeDebts) * share),
+    commissions: c2(r.cost.commissions * share),
+    fiReturn: c2(r.revenue.fi * share),
+  }
+}
+
 /** Agrupa os serviços por tipo (mesmo tipo soma). */
 export function groupServices(rows: DealResultService[]): DealResultService[] {
   const map = new Map<string, DealResultService>()

@@ -16,11 +16,12 @@ import {
 } from './result-centers-core'
 import { loadDealRefundLines } from './deal-refunds'
 import { costOf, loadDealCommissions, type CostEntry, type DealCommission } from './deal-costs'
-import { dealResultsReport } from './deal-result'
+import { dealResultsReport, loadDealResults } from './deal-result'
+import { documentationCharge, thirdPartyCarProfit } from './deal-result-core'
 import { partnersReport } from './partners-report'
 import { FI_STAGE_LABEL, loadTracks } from './fi-contract-track'
 import { SALE_DEAL_TYPES, loadAllocated, loadFinanceRefs, monthBounds, type EntryFilters, type FinanceRefs } from './dre'
-import { notExternalPayment } from './external-deals'
+import { isExternalDeal, notExternalPayment } from './external-deals'
 import {
   AGING_BUCKETS, addMonths, agingBucket, agingSummary, aggregateProfit, budgetVsActual, buildCategoryTree, daysBetweenSP,
   entryDate, monthsBetween, previousRange, r2, sumByPeriod, vehicleProfit,
@@ -230,7 +231,7 @@ async function servicesReport(p: ReportParams, onlyKinds?: Set<string>) {
       ...commissionEligibleDealWindowWhere({ start, end }),
     },
     select: {
-      id: true, dealNumber: true, documentationFee: true, warrantyPaidBy: true,
+      id: true, dealNumber: true, source: true, documentationFee: true, documentationPaidBy: true, warrantyPaidBy: true,
       approvedAt: true, releasedAt: true, finalizedAt: true, saleDate: true, createdAt: true,
       customer: { select: { name: true } },
       vehicles: { where: { role: 'VENDIDO' }, select: { plate: true, brand: true, model: true } },
@@ -282,7 +283,8 @@ async function servicesReport(p: ReportParams, onlyKinds?: Set<string>) {
 
     // Documentação: taxa + débitos de documentação cobrados do cliente.
     const docDebts = d.debts.filter(isChargedDocDebt)
-    const docCharged = Number(d.documentationFee ?? 0) + docDebts.reduce((s, x) => s + Number(x.value), 0)
+    const doc = documentationCharge({ external: isExternalDeal(d), fee: Number(d.documentationFee ?? 0), paidByStore: d.documentationPaidBy === 'LOJA' })
+    const docCharged = doc.fee + docDebts.reduce((s, x) => s + Number(x.value), 0)
     const docEntries = docDebts.flatMap((x) => bySource.get(`NEG_DEBITO_${x.id}`) ?? [])
     if (docCharged > 0 || docEntries.length) {
       const c = costOf(docEntries, 0)
@@ -297,11 +299,15 @@ async function servicesReport(p: ReportParams, onlyKinds?: Set<string>) {
     for (const s of d.services) {
       const ents = bySource.get(`NEG_SERV_${s.id}`) ?? []
       const c = costOf(ents, Number(s.cost ?? 0))
+      const kind = serviceKindOf(s), commissions = sumCom((x) => x.serviceId === s.id)
+      // Ficha Única: o "Despachante" repete a taxa já contada na documentação.
+      const repeated = kind === 'DOCUMENTACAO' && doc.serviceRepeats
+      if (repeated && !c.cost && !commissions) continue
       push({
-        id: `serv:${s.id}`, origin: 'SERVICO', kind: serviceKindOf(s), service: s.name,
+        id: `serv:${s.id}`, origin: 'SERVICO', kind, service: s.name,
         supplier: (s.supplierId ? supName.get(s.supplierId) : null) ?? s.supplier ?? ents.find((e) => e.supplier)?.supplier ?? null,
-        charged: r2(Number(s.value ?? 0)), cost: c.cost, costItems: c.items, status: c.status,
-        commissions: sumCom((x) => x.serviceId === s.id), outsideBalance: false,
+        charged: repeated ? 0 : r2(Number(s.value ?? 0)), cost: c.cost, costItems: c.items, status: c.status,
+        commissions, outsideBalance: false,
       })
     }
     for (const w of d.warrantySales) {
@@ -500,7 +506,7 @@ async function vehicleProfitability(p: ReportParams, refs: FinanceRefs): Promise
       ...commissionEligibleDealWindowWhere({ start, end }),
     },
     select: {
-      id: true, dealNumber: true, sellerId: true, unitId: true, saleAmount: true, vehicleValue: true, returnNetValue: true,
+      id: true, dealNumber: true, source: true, sellerId: true, unitId: true, saleAmount: true, vehicleValue: true, returnNetValue: true,
       approvedAt: true, releasedAt: true, finalizedAt: true, saleDate: true, createdAt: true,
       seller: { select: { fullName: true, shortName: true } },
       vehicles: { where: { role: 'VENDIDO' }, select: { id: true, vehicleId: true, agreedValue: true, plate: true, brand: true, model: true, year: true } },
@@ -511,7 +517,9 @@ async function vehicleProfitability(p: ReportParams, refs: FinanceRefs): Promise
   const dealIds = deals.map((d) => d.id)
   const vehicleIds = [...new Set(sold.map((s) => s.dv.vehicleId).filter((x): x is string => !!x))]
 
-  const [vehicles, entries, calcs, trades] = await Promise.all([
+  const externalIds = deals.filter(isExternalDeal).map((d) => d.id)
+
+  const [vehicles, entries, calcs, trades, externalResults] = await Promise.all([
     vehicleIds.length
       ? prisma.vehicle.findMany({ where: { id: { in: vehicleIds } }, select: { id: true, plate: true, brand: true, model: true, modelYear: true, year: true, purchasePrice: true, salePrice: true, entryDate: true, createdAt: true } })
       : [],
@@ -532,8 +540,11 @@ async function vehicleProfitability(p: ReportParams, refs: FinanceRefs): Promise
           select: { vehicleId: true, agreedValue: true, evaluatedValue: true },
         })
       : [],
+    // Carro de terceiro (Unidas): só a parte da loja, a mesma do Resultado por negociação.
+    externalIds.length ? loadDealResults(p.tenantId, { id: { in: externalIds } }, refs) : [],
   ])
 
+  const thirdParty = new Map(externalResults.map((r) => [r.dealId, r]))
   const vById = new Map(vehicles.map((v) => [v.id, v]))
   const tradeValue = new Map<string, number>()
   for (const t of trades) if (t.vehicleId) tradeValue.set(t.vehicleId, Number(t.agreedValue ?? t.evaluatedValue ?? 0))
@@ -584,16 +595,18 @@ async function vehicleProfitability(p: ReportParams, refs: FinanceRefs): Promise
     const commissions = (dealCom.has(deal.id) ? dealCom.get(deal.id)! : dealComEntries.get(deal.id) ?? 0) * share
     const fiFromEntries = (dealFi.get(deal.id) ?? 0) * share + (dv.vehicleId ? vehFi.get(dv.vehicleId) ?? 0 : 0)
     const fiReturn = dealFi.has(deal.id) || (dv.vehicleId && vehFi.has(dv.vehicleId)) ? fiFromEntries : Number(deal.returnNetValue ?? 0) * share
+    const external = thirdParty.get(deal.id)
+    if (external) { acquisition = 0; acquisitionSource = null }
     const saleDate = deal.approvedAt ?? deal.releasedAt ?? deal.finalizedAt ?? deal.saleDate ?? deal.createdAt
     const entryAt = v?.entryDate ?? v?.createdAt ?? null
     const plate = dv.plate ?? v?.plate ?? null
     const desc = [dv.brand ?? v?.brand, dv.model ?? v?.model, dv.year ?? v?.modelYear ?? v?.year].filter(Boolean).join(' ')
     return {
-      ...vehicleProfit({ saleValue: r2(saleValue), acquisition: r2(acquisition), preparation: r2(cost?.prep ?? 0), documentation: r2(cost?.doc ?? 0), commissions: r2(commissions), fiReturn: r2(fiReturn) }),
+      ...vehicleProfit({ saleValue: r2(saleValue), acquisition: r2(acquisition), preparation: r2(cost?.prep ?? 0), documentation: r2(cost?.doc ?? 0), commissions: r2(commissions), fiReturn: r2(fiReturn), ...(external && thirdPartyCarProfit(external, share)) }),
       id: dv.id, vehicleId: dv.vehicleId, dealId: deal.id, dealNumber: deal.dealNumber, plate, description: desc || 'Veículo',
       saleDate, sellerId: deal.sellerId, sellerName: deal.seller ? deal.seller.shortName || deal.seller.fullName : null,
       unitId: deal.unitId, unitName: deal.unitId ? units.get(deal.unitId) ?? null : null,
-      daysInStock: entryAt ? Math.max(0, daysBetweenSP(entryAt, saleDate)) : null,
+      daysInStock: entryAt && !external ? Math.max(0, daysBetweenSP(entryAt, saleDate)) : null,
       acquisitionSource,
     }
   }).sort((a, b) => +b.saleDate - +a.saleDate)

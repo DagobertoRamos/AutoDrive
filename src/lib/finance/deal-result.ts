@@ -17,7 +17,7 @@ import { commissionEligibleDealWindowWhere } from '@/lib/commission/status'
 import { costOf, loadDealCommissions, type CostEntry } from './deal-costs'
 import { dealResult, documentationCharge, groupServices, saleDiscount, type DealResult, type DealResultService } from './deal-result-core'
 import { SALE_DEAL_TYPES, loadFinanceRefs, monthBounds, type FinanceRefs } from './dre'
-import { EXTERNAL_DEAL_SOURCES } from './external-deals'
+import { isExternalDeal } from './external-deals'
 import { SERVICE_KIND_BY_KEY, isChargedDocDebt, serviceKindOf } from './result-centers-core'
 
 const r2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100
@@ -105,7 +105,7 @@ export async function loadDealResults(tenantId: string, where: Record<string, un
     const vehicleSale = d.vehicles.length
       ? d.vehicles.reduce((s, v) => s + Number(v.agreedValue ?? (single ? d.vehicleValue ?? d.saleAmount : 0) ?? 0), 0)
       : Number(d.vehicleValue ?? d.saleAmount ?? 0)
-    const external = EXTERNAL_DEAL_SOURCES.includes(String(d.source ?? '').toUpperCase())
+    const external = isExternalDeal(d)
     const discount = saleDiscount(external, Number(d.discountAmount ?? 0), d.discountRequests.map((r) => Number(r.approvedValue ?? r.requestedValue ?? 0)))
 
     let acquisition = 0, preparation = 0, documentation = 0

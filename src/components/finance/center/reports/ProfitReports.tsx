@@ -62,6 +62,7 @@ function Composition({ t }: { t: Aggregate }) {
 
 /** "?" nos cabeçalhos das tabelas de lucratividade. */
 const COL_HINT: Record<string, HintProps | undefined> = {
+  saleValue: { helpTitle: 'Venda', helpText: 'Preço do carro vendido. No carro de terceiro (Unidas), só o que a loja ganhou em serviços e documentação.' },
   fiReturn: { helpTitle: 'Retorno F&I', helpText: 'Receitas de F&I desta venda (retorno líquido do financiamento, PLUS…). Somam no lucro do veículo.' },
   profit: { helpTerm: 'LUCRO_VEICULO' },
   daysInStock: { helpTerm: 'DIAS_ESTOQUE' },

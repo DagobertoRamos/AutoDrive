@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { dealResult, documentationCharge, groupServices, saleDiscount } from './deal-result-core'
+import { vehicleProfit } from './reports-core'
+import { dealResult, documentationCharge, groupServices, saleDiscount, thirdPartyCarProfit } from './deal-result-core'
 
 describe('dealResult', () => {
   it('soma receitas e custos da venda completa', () => {
@@ -35,6 +36,17 @@ describe('dealResult', () => {
     expect(r.profit).toBe(2_830 - 200 - 700 - 640)
     expect(r.lines.map((l) => l.key)).toEqual(['preparacao', 'fi', 'srv_DOCUMENTACAO_r', 'srv_DOCUMENTACAO_c', 'comissoes'])
     expect(r.lines.reduce((s, l) => s + l.sign * l.value, 0)).toBe(r.profit)
+  })
+
+  it('carro de terceiro: o lucro por veículo é igual ao resultado da negociação', () => {
+    const r = dealResult({
+      external: true, vehicleSale: 80_000, discount: 0, vehicleCost: { acquisition: 0, preparation: 200, documentation: 50 },
+      fi: 1_500, services: [{ kind: 'DOCUMENTACAO', label: 'Documentação', charged: 1_330, cost: 700 }], storeDebts: 100, commissions: 640,
+    })
+    const p = vehicleProfit({ acquisition: 0, preparation: 200, documentation: 50, ...thirdPartyCarProfit(r) })
+    expect(p.saleValue).toBe(530)
+    expect(p.profit).toBe(r.profit)
+    expect(thirdPartyCarProfit(r, 0.5)).toEqual({ saleValue: 265, commissions: 320, fiReturn: 750 })
   })
 
   it('venda de terceiro: o preço já vem com o desconto', () => {
