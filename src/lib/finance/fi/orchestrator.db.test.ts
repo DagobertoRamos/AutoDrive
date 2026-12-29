@@ -89,7 +89,7 @@ describe.runIf(!!DB)('F&I Core — orquestrador (Postgres real)', () => {
     ids.bankOther = (await prisma.financeBank.create({ data: { tenantId: otherTenantId, name: 'Banco da outra loja' } })).id
     ids.person = (await prisma.financeProponent.create({
       data: { tenantId, personType: 'PF', nomeCompleto: 'João da Silva', cpf: '52998224725', dataNascimento: new Date('1990-05-10'), celular: '11999990000', cep: '06400000', logradouro: 'Rua A', numero: '10', cidade: 'Barueri', estado: 'SP', occupation: 'CLT', renda: 8000,
-        email: 'joao@exemplo.com', sexo: 'M', estadoCivil: 'SOLTEIRO', nacionalidade: 'Brasileira', naturalidade: 'São Paulo', naturalidadeUf: 'SP', pep: 'NAO',
+        email: 'joao@exemplo.com', sexo: 'M', estadoCivil: 'SOLTEIRO', escolaridade: 'MEDIO', atividade: 'COMÉRCIO', nacionalidade: 'Brasileira', naturalidade: 'São Paulo', naturalidadeUf: 'SP', pep: 'NAO',
         rg: '123456789', rgOrgao: 'SSP', rgUf: 'SP', rgDataEmissao: new Date('2010-01-01'), nomeMae: 'Ana da Silva', nomePai: 'José da Silva', bairro: 'Centro',
         tipoResidencia: 'PROPRIA', tempoResidenciaMeses: 60, profissao: 'Analista', empresaNome: 'ACME', empresaTelefone: '1133334444', cargo: 'Analista',
         dataAdmissao: new Date('2018-01-01'), empresaCep: '06400000', empresaLogradouro: 'Av B', empresaNumero: '100', empresaBairro: 'Centro', empresaCidade: 'Barueri', empresaEstado: 'SP' },
