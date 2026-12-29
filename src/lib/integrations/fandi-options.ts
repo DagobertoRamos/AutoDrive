@@ -129,6 +129,22 @@ export function fandiCargo(v: unknown): string {
   return CARGO_IDX.filter((c) => s.startsWith(`${c.key} `)).sort((a, b) => b.key.length - a.key.length)[0]?.name ?? ''
 }
 
+/**
+ * "Fonte de renda" do FANDI para FUNCIONÁRIO PÚBLICO: a esfera sai da profissão
+ * escolhida e, se ela não diz, do nome do órgão. '' quando não dá para saber.
+ */
+export function fandiFontePublica(profissao: unknown, empresa: unknown): string {
+  for (const s of [foldFandi(profissao), foldFandi(empresa)]) {
+    if (/\b(MUNICIPAL|MUNICIPIO|PREFEITURA|PREFEITO|VEREADOR|CAMARA DE VEREADORES)\b/.test(s)) return 'GOVERNO MUNICIPAL'
+    if (/\b(BANCO DO BRASIL|PETROBRAS|ECONOMIA MISTA)\b/.test(s)) return 'ECONOMIA MISTA'
+    // O Distrito Federal é governo de estado; "ministro de Estado" é federal.
+    if (/\b(DISTRITO FEDERAL|GDF)\b/.test(s)) return 'GOVERNO ESTADUAL'
+    if (/\b(FEDERAL|MINISTRO|MINISTERIO|INSS|UNIAO|EXERCITO|MARINHA|AERONAUTICA|FORCA AEREA|FORCAS ARMADAS|SENADOR|SENADO|DIPLOMATA|PRESIDENTE DA REPUBLICA|CORREIOS)\b/.test(s)) return 'GOVERNO FEDERAL'
+    if (/\b(ESTADUAL|ESTADO|GOVERNADOR|POLICIA MILITAR|POLICIAL MILITAR|POLICIA CIVIL|POLICIAL CIVIL|DETRAN|TRIBUNAL DE JUSTICA)\b/.test(s)) return 'GOVERNO ESTADUAL'
+  }
+  return ''
+}
+
 /** Busca do menu de profissões: todas as palavras digitadas, no nome ou no apelido. */
 export function buscarCargos(q: string): readonly string[] {
   const words = foldFandi(q).split(' ').filter(Boolean)

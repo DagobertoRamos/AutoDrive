@@ -1185,13 +1185,13 @@
                 else await rel('CNPJ da empresa: a ficha não tem — informe no F&I (Cadastro › Empresa)', false)
               }
               await preencher(['Nome da empresa', 'Razão social', 'Razao social'], f.empresa, 'Nome da empresa', { em: E })
-              if (campoEm(E, ['Fonte de renda'])) await preencherOpcoes(['Fonte de renda'], [f.ocupacao === 'FUNCIONÁRIO PÚBLICO' ? 'GOVERNO' : 'EMPRESA PRIVADA'], 'Fonte de renda', E)
+              if (campoEm(E, ['Fonte de renda'])) await preencherOpcoes(['Fonte de renda'], [f.fonteRenda || (f.ocupacao === 'FUNCIONÁRIO PÚBLICO' ? 'GOVERNO MUNICIPAL' : 'EMPRESA PRIVADA')], 'Fonte de renda', E)
               // "Ramo de atividade" no FANDI é o TIPO da empresa: ECONOMIA MISTA, EMPRESA PRIVADA, GOVERNO ESTADUAL /
               // FEDERAL / MUNICIPAL, PESSOA FÍSICA (não existe "PRESTAÇÃO DE SERVIÇOS" — era 1 campo vazio em toda ficha).
               if (campoEm(E, ['Ramo de atividade'])) {
                 const emp = norm(f.empresa)
                 const gov = /prefeitura|municip|camara municipal/.test(emp) ? 'GOVERNO MUNICIPAL' : /federal|inss|receita federal|uniao\b/.test(emp) ? 'GOVERNO FEDERAL' : /estad|governo do estado/.test(emp) ? 'GOVERNO ESTADUAL' : null
-                const ramos = [f.ramo, gov || (f.ocupacao === 'FUNCIONÁRIO PÚBLICO' ? 'GOVERNO MUNICIPAL' : null), 'EMPRESA PRIVADA']
+                const ramos = [f.ramo, (f.ocupacao === 'FUNCIONÁRIO PÚBLICO' && f.fonteRenda) || gov || (f.ocupacao === 'FUNCIONÁRIO PÚBLICO' ? 'GOVERNO MUNICIPAL' : null), 'EMPRESA PRIVADA']
                 await preencherOpcoes(['Ramo de atividade'], [...new Set(ramos.filter(Boolean))], 'Ramo de atividade', E)
               }
               await preencher(['Telefone'], f.empresaTelefone, 'Telefone da empresa', { mascara: true, em: E })

@@ -10,7 +10,7 @@
 // pessoal e CNH) — vale para toda ficha, mesmo a que já tinha esses dados.
 // =============================================================================
 
-import { fandiCargo, fandiOrgao, vinculoDef } from './fandi-options'
+import { fandiCargo, fandiFontePublica, fandiOrgao, vinculoDef } from './fandi-options'
 
 export const FANDI_DEFAULTS = {
   departamento: 'SEMINOVOS',
@@ -72,6 +72,8 @@ export interface FandiFicha {
   pep: 'SIM' | 'NAO'
   /** Ramo de atividade (FANDI): AGROPECUÁRIA | COMÉRCIO | INDÚSTRIA | PRESTAÇÃO DE SERVIÇOS. */
   ramo: string
+  /** Fonte de renda (FANDI): EMPRESA PRIVADA | ECONOMIA MISTA | GOVERNO FEDERAL / ESTADUAL / MUNICIPAL | PESSOA FÍSICA. */
+  fonteRenda: string
   profissao: string
   empresa: string
   empresaTelefone: string
@@ -274,6 +276,7 @@ export function toFandiFicha(p: Record<string, unknown>, codigo: string | null =
     padroes: [],
     ocupacao: vinculoDef(vinculo)?.label ?? OCUPACAO[fold(clean(p.occupation ?? p.ocupacao))] ?? upper(p.occupation ?? p.ocupacao),
     ramo: fandiRamo(p.atividade),
+    fonteRenda: 'EMPRESA PRIVADA',
     pep: FANDI_FIXOS.pep,
     possuiCnh: FANDI_FIXOS.possuiCnh,
     profissao: fandiCargo(profissao) || upper(profissao),
@@ -298,6 +301,11 @@ export function toFandiFicha(p: Record<string, unknown>, codigo: string | null =
   f.faltando = need.filter(([k]) => !f[k]).map(([, label]) => label)
   if (f.profissao && !fandiCargo(f.profissao)) f.faltando.push(`profissão da lista do FANDI ("${f.profissao}" não existe lá)`)
   if (f.ocupacao === 'EMPRESÁRIO') { if (!f.empresaCnpj) f.faltando.push('CNPJ da empresa'); if (!f.admissao) f.faltando.push('sócio desde') }
+  if (f.ocupacao === 'FUNCIONÁRIO PÚBLICO') {
+    f.fonteRenda = fandiFontePublica(f.profissao, f.empresa)
+    // Sem a esfera na ficha: vai como municipal (a mais comum) e o relatório do robô avisa para conferir.
+    if (!f.fonteRenda) { f.fonteRenda = 'GOVERNO MUNICIPAL'; f.padroes.push('fonte de renda (GOVERNO MUNICIPAL — a ficha não diz se é municipal, estadual ou federal; confira)') }
+  }
   if (!clean(p.complemento)) f.padroes.push('complemento (CS)')
   if (f.cpf.length !== 14) f.faltando = [...new Set(['CPF', ...f.faltando])]
   return f

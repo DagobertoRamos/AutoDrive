@@ -36,6 +36,22 @@ describe('listas do FANDI', () => {
     expect(toFandiFicha({ profissao: 'Astronauta' }).faltando).toContain('profissão da lista do FANDI ("ASTRONAUTA" não existe lá)')
   })
 
+  it('fonte de renda do funcionário público segue a esfera certa', () => {
+    const fonte = (profissao: string, empresaNome = '', v = 'FUNCIONARIO_PUBLICO') => toFandiFicha({ occupation: 'CLT', profissao, empresaNome, complemento: 'CS' }, null, v)
+    const casos: [string, string, string][] = [
+      ['SERVIDOR PÚBLICO MUNICIPAL', '', 'GOVERNO MUNICIPAL'], ['SERVIDOR PÚBLICO ESTADUAL', '', 'GOVERNO ESTADUAL'], ['SERVIDOR PÚBLICO FEDERAL', '', 'GOVERNO FEDERAL'],
+      ['GOVERNADOR DE ESTADO/DISTRITO FEDERAL', '', 'GOVERNO ESTADUAL'], ['MINISTRO DE ESTADO', '', 'GOVERNO FEDERAL'], ['DEPUTADO ESTADUAL/DISTRITAL', '', 'GOVERNO ESTADUAL'],
+      ['MÉDICO', 'Prefeitura de Osasco', 'GOVERNO MUNICIPAL'], ['MÉDICO', 'Universidade Federal de São Paulo', 'GOVERNO FEDERAL'],
+      ['PROFESSOR/DEMAIS', 'Secretaria de Educação do Estado de SP', 'GOVERNO ESTADUAL'], ['MILITAR EM GERAL', 'Exército Brasileiro', 'GOVERNO FEDERAL'],
+      ['MILITAR EM GERAL', 'Polícia Militar', 'GOVERNO ESTADUAL'], ['ENGENHEIRO', 'Petrobras', 'ECONOMIA MISTA'],
+    ]
+    for (const [p, e, r] of casos) { const f = fonte(p, e); expect([p, e, f.fonteRenda]).toEqual([p, e, r]); expect(f.padroes).toEqual([]) }
+    const semEsfera = fonte('MÉDICO', 'Hospital Central')
+    expect(semEsfera.fonteRenda).toBe('GOVERNO MUNICIPAL')
+    expect(semEsfera.padroes[0]).toContain('confira')
+    expect(fonte('MÉDICO', 'Prefeitura de Osasco', 'ASSALARIADO').fonteRenda).toBe('EMPRESA PRIVADA')
+  })
+
   it('busca acha por pedaço, sem acento e por apelido', () => {
     expect(buscarCargos('')).toHaveLength(273)
     expect(buscarCargos('vendedor')[0]).toBe('VENDEDOR')
