@@ -3,10 +3,11 @@
 // JSON em SystemSetting (sem migration):
 //   dsrAtivo, dsrBase (calendário do DSR), diaPagamento, feriadosExtras ('DD/MM' ou 'DD/MM/AAAA') e, por
 //   colaborador (User.id), salário fixo, nº de dependentes do IR, VA/VR por
-//   dia e dias trabalhados por mês.
+//   dia, dias trabalhados por mês, horas extras e descontos do holerite.
 // =============================================================================
 
 import { prisma } from '@/lib/prisma'
+import { mesValido, normalizeDescontos, type DescontoFolha } from './descontos-folha'
 import type { DsrBase } from './folha-previa'
 
 const KEY = (tenantId: string) => `t:${tenantId}:folha_previa`
@@ -16,7 +17,10 @@ export interface FolhaColaborador {
   dependentes: number
   vaVrDia: number                          // VA/VR por dia trabalhado
   diasTrabalhados: Record<string, number>  // 'AAAA-MM' → dias (sem = dias úteis do mês)
+  horasExtras: Record<string, number>      // mês do PAGAMENTO 'AAAA-MM' → R$
+  descontos: DescontoFolha[]
 }
+export const colaboradorVazio = (): FolhaColaborador => ({ salarioFixo: 0, dependentes: 0, vaVrDia: 0, diasTrabalhados: {}, horasExtras: {}, descontos: [] })
 export interface FolhaConfig {
   dsrAtivo: boolean
   dsrBase: DsrBase
@@ -41,11 +45,16 @@ export function normalizeFolhaConfig(raw: unknown): FolhaConfig {
     const dias: Record<string, number> = {}
     const rd = (c.diasTrabalhados && typeof c.diasTrabalhados === 'object' ? c.diasTrabalhados : {}) as Record<string, unknown>
     for (const [mes, d] of Object.entries(rd)) if (/^\d{4}-\d{2}$/.test(mes) && d != null && d !== '') dias[mes] = Math.round(n(d, 0, 31))
+    const extras: Record<string, number> = {}
+    const rh = (c.horasExtras && typeof c.horasExtras === 'object' ? c.horasExtras : {}) as Record<string, unknown>
+    for (const [mes, v] of Object.entries(rh)) { const x = Math.round(n(v, 0, 1e7) * 100) / 100; if (mesValido(mes) && x > 0) extras[mes] = x }
     colabs[id] = {
       salarioFixo: Math.round(n(c.salarioFixo, 0, 1e7) * 100) / 100,
       dependentes: Math.round(n(c.dependentes, 0, 20)),
       vaVrDia: Math.round(n(c.vaVrDia, 0, 1e4) * 100) / 100,
       diasTrabalhados: dias,
+      horasExtras: extras,
+      descontos: normalizeDescontos(c.descontos),
     }
   }
   return {

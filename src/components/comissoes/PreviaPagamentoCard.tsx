@@ -6,8 +6,10 @@
 // =============================================================================
 
 import { useEffect, useState } from 'react'
-import { CalendarClock, Pencil, X } from 'lucide-react'
+import { CalendarClock, MinusCircle, Pencil, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import type { DescontoDoMes, DescontoFolha } from '@/lib/commission/descontos-folha'
+import DescontosFolhaEditor from './DescontosFolhaEditor'
 import type { DsrBase } from '@/lib/commission/folha-previa'
 
 interface Previa {
@@ -21,6 +23,11 @@ interface Previa {
   inss: number
   irrf: { base: number; deducao: number; usouSimplificado: boolean; tabela: number; redutor: number; valor: number }
   liquido: number
+  horasExtras: number
+  dsrHorasExtras: number
+  descontos: DescontoDoMes[]
+  totalDescontos: number
+  aReceber: number
 }
 interface Mes {
   agregados: { total: number; fichas: number; porItem: Record<string, { qtd: number; valor: number }>; trimestre: string; pagamentoEm: string }
@@ -31,7 +38,7 @@ interface Dados {
   previa: Previa
   mes?: Mes
   lancamentos: number
-  colaborador: { nome: string; salarioFixo: number; dependentes: number; vaVrDia?: number; configurado: boolean }
+  colaborador: { nome: string; salarioFixo: number; dependentes: number; vaVrDia?: number; descontos: DescontoFolha[]; horasExtras: Record<string, number>; configurado: boolean }
   loja: { dsrAtivo: boolean; dsrBase: DsrBase; diaPagamento: number; feriadosExtras: string[] }
   podeEditarColaborador: boolean
   podeConfigurarLoja: boolean
@@ -51,6 +58,7 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
   const [loading, setLoading] = useState(true)
   const [editando, setEditando] = useState(false)
   const [form, setForm] = useState({ salarioFixo: '', dependentes: '', feriados: '', dsrAtivo: true, dsrBase: 'PAGAMENTO' as DsrBase, diaPagamento: '30', vaVrDia: '', diasTrabalhados: '' })
+  const [editandoDescontos, setEditandoDescontos] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [versao, setVersao] = useState(0)
 
@@ -87,6 +95,7 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
       vaVrDia: dados.colaborador.vaVrDia ? String(dados.colaborador.vaVrDia).replace('.', ',') : '',
       diasTrabalhados: dados.mes?.vaVr.diasInformados ? String(dados.mes.vaVr.dias) : '',
     })
+    setEditandoDescontos(false)
     setEditando(true)
   }
 
@@ -115,7 +124,17 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
     } finally { setSalvando(false) }
   }
 
+  async function salvarDescontos(body: Record<string, unknown>): Promise<string | null> {
+    const res = await fetch('/api/commissions/folha-previa', { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ earner, ...body }) })
+    const j = await res.json()
+    if (!j.success) return j.error ?? 'Não foi possível salvar.'
+    setEditandoDescontos(false)
+    recarregar()
+    return null
+  }
+
   const p = dados?.previa
+  const mesPagamento = p?.pagamentoEm.slice(0, 7) ?? ''
   const linha = (rotulo: React.ReactNode, valor: number, opts?: { neg?: boolean; forte?: boolean; detalhe?: React.ReactNode }) => (
     <div className={cn('flex items-start justify-between gap-3 py-1.5', opts?.forte && 'border-t border-gray-200 pt-2')}>
       <div>
@@ -143,7 +162,12 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <input type="month" value={mes || p?.period || ''} onChange={(e) => { setLoading(true); setMesEscolhido(e.target.value) }} className="input w-auto text-xs" title="Mês trabalhado (faturamento)" />
+          <input type="month" value={mes || p?.period || ''} onChange={(e) => { setLoading(true); setEditandoDescontos(false); setMesEscolhido(e.target.value) }} className="input w-auto text-xs" title="Mês trabalhado (faturamento)" />
+          {dados?.podeEditarColaborador && !editandoDescontos && (
+            <button onClick={() => { setEditando(false); setEditandoDescontos(true) }} className="btn-secondary text-xs" title="Consignado, adiantamento, plano de saúde, vales e horas extras">
+              <MinusCircle size={13} /> Descontos
+            </button>
+          )}
           {dados && (dados.podeEditarColaborador || dados.podeConfigurarLoja) && !editando && (
             <button onClick={abrirEdicao} className="btn-secondary text-xs" title="Salário fixo, dependentes e feriados">
               <Pencil size={13} /> Ajustar
@@ -203,6 +227,11 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
         </div>
       )}
 
+      {editandoDescontos && dados && p && (
+        <DescontosFolhaEditor key={mesPagamento} mes={mesPagamento} descontos={dados.colaborador.descontos} horasExtras={dados.colaborador.horasExtras[mesPagamento] ?? 0}
+          onSalvar={salvarDescontos} onFechar={() => setEditandoDescontos(false)} />
+      )}
+
       {loading && !dados ? (
         <div className="mt-3 space-y-2">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-4 animate-pulse rounded bg-gray-100" />)}</div>
       ) : p && dados ? (
@@ -217,6 +246,8 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
           {p.dsr && linha('DSR sobre comissões', p.dsr.valor, {
             detalhe: `${fmt(p.comissoes)} ÷ ${p.dsr.diasUteis} dias úteis de ${mesTxt(p.dsr.period)} × ${p.dsr.descansos} (${p.dsr.domingos} domingos${p.dsr.feriados.length ? ` + feriados ${p.dsr.feriados.map(diaCurto).join(', ')}` : ''})`,
           })}
+          {p.horasExtras > 0 && linha('Horas extras', p.horasExtras)}
+          {p.dsrHorasExtras > 0 && linha('DSR sobre horas extras', p.dsrHorasExtras)}
           {(p.outros ?? []).map((o) => <div key={o.rotulo}>{linha(o.rotulo, o.valor, { detalhe: 'Agregados do trimestre, pagos junto neste dia' })}</div>)}
           {linha('Bruto', p.bruto, { forte: true })}
           {linha('INSS', p.inss, { neg: true })}
@@ -224,19 +255,21 @@ export default function PreviaPagamentoCard({ period, earner }: { period?: strin
             neg: true,
             detalhe: `base ${fmt(p.irrf.base)} (${p.irrf.usouSimplificado ? 'desconto simplificado' : `INSS${dados.colaborador.dependentes ? ` + ${dados.colaborador.dependentes} dependente(s)` : ''}`}) · tabela ${fmt(p.irrf.tabela)}${p.irrf.redutor ? ` − redutor ${fmt(p.irrf.redutor)}` : ''}`,
           })}
+          {p.descontos.length > 0 && linha('Líquido antes dos descontos', p.liquido, { forte: true })}
+          {p.descontos.map((d) => <div key={d.id}>{linha(d.nome, d.valor, { neg: true, detalhe: d.de ? `parcela ${d.parcela} de ${d.de}` : undefined })}</div>)}
           <div className="mt-1 flex items-center justify-between rounded-lg bg-brand-50 px-3 py-2">
-            <p className="text-sm font-semibold text-brand-800">Líquido estimado</p>
-            <p className="text-lg font-bold tabular-nums text-brand-800">{fmt(p.liquido)}</p>
+            <p className="text-sm font-semibold text-brand-800">{p.descontos.length ? 'Líquido a receber' : 'Líquido estimado'}</p>
+            <p className="text-lg font-bold tabular-nums text-brand-800">{fmt(p.aReceber)}</p>
           </div>
           <p className="mt-2 text-[11px] text-gray-400">
-            Prévia com as tabelas de INSS e IR de {p.pagamentoEm.slice(0, 4)}. Horas extras, adiantamento, plano de saúde, consignado, vales e faltas não entram — confira com o holerite.
+            Prévia com as tabelas de INSS e IR de {p.pagamentoEm.slice(0, 4)}. Horas extras e descontos entram só se cadastrados em Descontos; faltas não entram — confira com o holerite.
           </p>
 
           {dados.mes && (
             <div className="mt-4 border-t border-dashed border-gray-200 pt-3">
               <p className="text-sm font-semibold text-gray-900">Resumo do mês trabalhado — {mesTxt(p.period)}</p>
               <p className="mb-1 text-xs text-gray-500">Quanto {mesTxt(p.period)} rendeu, mesmo o que é pago em outra data.</p>
-              {linha('Líquido do dia 30', dados.mes.resumo.liquido, { detalhe: `salário + comissões 0,8% + DSR − INSS − IRRF${(p.outros ?? []).length ? ' (sem o trimestral de outro período)' : ''}` })}
+              {linha('Líquido do mês', dados.mes.resumo.liquido, { detalhe: `salário + comissões 0,8% + DSR − INSS − IRRF, sem horas extras nem descontos pessoais${(p.outros ?? []).length ? ' nem o trimestral de outro período' : ''}` })}
               {linha('Agregados do mês (trimestral)', dados.mes.agregados.total, {
                 detalhe: dados.mes.agregados.fichas
                   ? `${dados.mes.agregados.fichas} ficha(s): ${Object.entries(dados.mes.agregados.porItem).map(([k, v]) => `${ITEM_TXT[k] ?? k} ${v.qtd}× ${fmt(v.valor)}`).join(' · ')} — pago em ${diaTxt(dados.mes.agregados.pagamentoEm)} (${dados.mes.agregados.trimestre}), valor bruto`

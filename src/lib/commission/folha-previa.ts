@@ -11,6 +11,8 @@
 // Lei 15.270/2025). É uma PRÉVIA: não substitui o holerite.
 // =============================================================================
 
+import type { DescontoDoMes } from './descontos-folha'
+
 // arredonda a centavo (meio para cima), sem o erro de ponto flutuante (121,575 → 121,58)
 const r2 = (n: number) => Math.round(Number((n * 100).toFixed(6))) / 100
 const t2 = (n: number) => Math.floor(Number((n * 100).toFixed(6))) / 100
@@ -191,6 +193,8 @@ export interface PreviaInput {
   dsrAtivo?: boolean
   dsrBase?: DsrBase           // padrão: PAGAMENTO
   diaPagamento?: number
+  horasExtras?: number        // total das horas extras do holerite (sem o DSR delas)
+  descontos?: DescontoDoMes[] // descontos pessoais (depois dos impostos)
   outros?: Array<{ rotulo: string; valor: number }> // ex.: trimestral pago neste dia
 }
 
@@ -200,11 +204,16 @@ export interface Previa {
   salarioFixo: number
   comissoes: number
   dsr: DsrMes | null
+  horasExtras: number
+  dsrHorasExtras: number
   outros: Array<{ rotulo: string; valor: number }>
   bruto: number
   inss: number
   irrf: Irrf
-  liquido: number
+  liquido: number             // bruto − INSS − IRRF
+  descontos: DescontoDoMes[]
+  totalDescontos: number
+  aReceber: number            // líquido − descontos pessoais
 }
 
 export function previaPagamento(i: PreviaInput): Previa {
@@ -213,12 +222,17 @@ export function previaPagamento(i: PreviaInput): Previa {
   const pagamentoEm = dataPagamento(i.period, i.diaPagamento ?? 30)
   const mesDsr = i.dsrBase === 'TRABALHADO' ? i.period : pagamentoEm.slice(0, 7)
   const dsr = i.dsrAtivo === false ? null : dsrDoMes(comissoes, mesDsr, i.feriadosExtras)
+  const horasExtras = r2(Math.max(0, i.horasExtras ?? 0))
+  const dsrHorasExtras = i.dsrAtivo === false ? 0 : dsrDoMes(horasExtras, mesDsr, i.feriadosExtras).valor
   const anoPagamento = Number(pagamentoEm.slice(0, 4))
   const outros = (i.outros ?? []).filter((o) => o.valor > 0).map((o) => ({ rotulo: o.rotulo, valor: r2(o.valor) }))
-  const bruto = r2(salarioFixo + comissoes + (dsr?.valor ?? 0) + outros.reduce((s, o) => s + o.valor, 0))
+  const bruto = r2(salarioFixo + comissoes + (dsr?.valor ?? 0) + horasExtras + dsrHorasExtras + outros.reduce((s, o) => s + o.valor, 0))
   const inss = inssEmpregado(bruto, anoPagamento)
   const irrf = irrfMensal(bruto, inss, i.dependentes ?? 0, anoPagamento)
-  return { period: i.period, pagamentoEm, salarioFixo, comissoes, dsr, outros, bruto, inss, irrf, liquido: r2(bruto - inss - irrf.valor) }
+  const liquido = r2(bruto - inss - irrf.valor)
+  const descontos = i.descontos ?? []
+  const totalDescontos = r2(descontos.reduce((s, d) => s + d.valor, 0))
+  return { period: i.period, pagamentoEm, salarioFixo, comissoes, dsr, horasExtras, dsrHorasExtras, outros, bruto, inss, irrf, liquido, descontos, totalDescontos, aReceber: r2(liquido - totalDescontos) }
 }
 
 // ── Resumo do MÊS TRABALHADO (competência) ───────────────────────────────────

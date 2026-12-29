@@ -13,7 +13,7 @@ import { getServerAuthSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { canAccessModule } from '@/lib/permissions'
 import { assertModuleEnabled } from '@/lib/tenant-modules'
-import { getFolhaConfig, saveFolhaConfig } from '@/lib/commission/folha-config'
+import { colaboradorVazio, getFolhaConfig, saveFolhaConfig } from '@/lib/commission/folha-config'
 import { getTrimestralConfig, saveTrimestralConfig } from '@/lib/commission/trimestral-service'
 import { getPromocoes, savePromocoes } from '@/lib/commission/promocoes-service'
 import { errosDaPromocao, janelaDasPromocoes, normalizePromocoes } from '@/lib/commission/promocoes'
@@ -108,7 +108,7 @@ export async function PUT(req: NextRequest) {
       const ok = await prisma.user.findFirst({ where: { id: userId, tenantId }, select: { id: true } })
       if (!ok) return NextResponse.json({ success: false, error: 'Colaborador não encontrado.' }, { status: 404 })
       const cfg = await getFolhaConfig(tenantId)
-      const atual = cfg.colaboradores[userId] ?? { salarioFixo: 0, dependentes: 0, vaVrDia: 0, diasTrabalhados: {} }
+      const atual = cfg.colaboradores[userId] ?? colaboradorVazio()
       cfg.colaboradores[userId] = {
         ...atual,
         salarioFixo: 'salarioFixo' in body ? Number(body.salarioFixo) || 0 : atual.salarioFixo,
